@@ -25,6 +25,7 @@ const state = {
   schedules: [],
   schedulesPaused: false,
   groups: [],
+  openGroups: new Set(), // chat ids whose member list is expanded
   health: null,
   inbox: null,
   outbox: null,
@@ -1746,6 +1747,20 @@ const GROUP_MODE_OPTIONS = [
   { value: 'silent', label: 'Silent' },
 ];
 
+function groupMemberHTML(m) {
+  const name = m.person_id
+    ? `<a class="group-member-name" href="${VIEW_PATHS.people}" data-route="people" data-open-person="${escapeHTML(m.person_id)}">${escapeHTML(m.name)}</a>`
+    : `<span class="group-member-name">${escapeHTML(m.name)}</span>`;
+  const handle = m.person_id && m.handle ? `<span class="row-meta">${escapeHTML(formatHandle(m.handle))}</span>` : '';
+  const me = m.is_blatbot ? '<span class="pill tone-accent">Blatbot</span>' : '';
+  return `<li class="group-member">${avatar(m.name)}${name}${handle}${me}</li>`;
+}
+// A phone number the way a person reads it; the API already formats unmatched members.
+function formatHandle(handle) {
+  const digits = String(handle || '').replace(/\D/g, '');
+  return String(handle).startsWith('+1') && digits.length === 11 ? `+1 (${digits.slice(1, 4)}) ${digits.slice(4, 7)}-${digits.slice(7)}` : String(handle || '');
+}
+
 function renderGroups() {
   const host = $('#groups-list');
   host.setAttribute('aria-busy', 'false');
@@ -1755,17 +1770,22 @@ function renderGroups() {
     return;
   }
   const MODE_TONE = { natural: 'done', mention: 'accent', silent: '' };
-  host.innerHTML = state.groups.map(g => `<article class="card group-card group-row" data-chat-id="${escapeHTML(g.chat_id)}">
-    <header class="title-bar">${avatar(g.title, 'group')}<h2 class="group-row-title">${escapeHTML(g.title)}</h2>${channelMark(g.channel)}</header>
+  host.innerHTML = state.groups.map(g => {
+    const open = state.openGroups.has(g.chat_id);
+    const count = g.member_count ?? (g.members || []).length;
+    return `<article class="card group-card group-row${open ? ' is-open' : ''}" data-chat-id="${escapeHTML(g.chat_id)}">
+    <header class="title-bar group-row-head" data-group-toggle>${avatar(g.title, 'group')}<h2 class="group-row-title">${escapeHTML(g.title)}</h2>${channelMark(g.channel)}</header>
     <div class="card-body">
-      <span class="tag-line"><span class="pill">${g.member_count} member${g.member_count === 1 ? '' : 's'}</span><span class="pill tone-${MODE_TONE[g.response_mode] ?? ''}">${escapeHTML((GROUP_MODE_OPTIONS.find(o => o.value === g.response_mode) || {}).label || g.response_mode)}</span>${g.updated_at ? `<span class="pill">${escapeHTML(relTime(g.updated_at))}</span>` : ''}</span>
+      <span class="tag-line"><button type="button" class="pill group-members-toggle" data-group-toggle aria-expanded="${open}" aria-controls="members-${escapeHTML(g.chat_id)}">${count} member${count === 1 ? '' : 's'}<span class="group-chevron" aria-hidden="true"></span></button><span class="pill tone-${MODE_TONE[g.response_mode] ?? ''}">${escapeHTML((GROUP_MODE_OPTIONS.find(o => o.value === g.response_mode) || {}).label || g.response_mode)}</span>${g.updated_at ? `<span class="pill">${escapeHTML(relTime(g.updated_at))}</span>` : ''}</span>
       <label class="group-row-mode">
         <span class="visually-hidden">Reply mode for ${escapeHTML(g.title)}</span>
         <select data-group-mode aria-label="Reply mode for ${escapeHTML(g.title)}">${GROUP_MODE_OPTIONS.map(o => `<option value="${o.value}" ${o.value === g.response_mode ? 'selected' : ''}>${o.label}</option>`).join('')}</select>
       </label>
       <span class="group-row-save-state pill" role="status" hidden></span>
     </div>
-  </article>`).join('');
+    ${open ? `<ul class="group-members" id="members-${escapeHTML(g.chat_id)}">${(g.members || []).map(groupMemberHTML).join('') || '<li class="empty-line">No members seen yet.</li>'}</ul>` : ''}
+  </article>`;
+  }).join('');
 }
 
 async function saveGroupMode(chatId, mode) {
@@ -2242,6 +2262,22 @@ function isTypingTarget(target) {
 }
 
 document.addEventListener('click', event => {
+  const openPerson = event.target.closest('a[data-open-person]');
+  if (openPerson && !event.metaKey && !event.ctrlKey && !event.shiftKey && !event.altKey) {
+    state.selectedPerson = openPerson.dataset.openPerson; state.personDirty = false;
+    event.preventDefault();
+    navigate(openPerson.pathname);
+    if (state.loaded.people) { renderPeople(); renderPersonEditor(); }
+    return;
+  }
+  const groupToggle = event.target.closest('[data-group-toggle]');
+  if (groupToggle && !event.target.closest('select, a')) {
+    const chatId = groupToggle.closest('[data-chat-id]').dataset.chatId;
+    if (state.openGroups.has(chatId)) state.openGroups.delete(chatId); else state.openGroups.add(chatId);
+    renderGroups();
+    $(`.group-row[data-chat-id="${CSS.escape(chatId)}"] .group-members-toggle`)?.focus({ preventScroll: true });
+    return;
+  }
   const routeLink = event.target.closest('a[data-route]');
   if (routeLink && !event.metaKey && !event.ctrlKey && !event.shiftKey && !event.altKey) {
     event.preventDefault();
