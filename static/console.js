@@ -1751,7 +1751,7 @@ function groupMemberHTML(m) {
   const name = m.person_id
     ? `<a class="group-member-name" href="${VIEW_PATHS.people}" data-route="people" data-open-person="${escapeHTML(m.person_id)}">${escapeHTML(m.name)}</a>`
     : `<span class="group-member-name">${escapeHTML(m.name)}</span>`;
-  const handle = m.person_id && m.handle ? `<span class="row-meta">${escapeHTML(formatHandle(m.handle))}</span>` : '';
+  const handle = m.person_id && m.handle && formatHandle(m.handle) !== m.name ? `<span class="row-meta">${escapeHTML(formatHandle(m.handle))}</span>` : '';
   const me = m.is_blatbot ? '<span class="pill tone-accent">Blatbot</span>' : '';
   return `<li class="group-member">${avatar(m.name)}${name}${handle}${me}</li>`;
 }
