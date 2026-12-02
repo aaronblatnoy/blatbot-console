@@ -54,7 +54,7 @@ static/
   console.css            all styling: one quiet surface, Inter with tabular figures, one button system
   console.js              the thin client: fetch, render, post -- no business rules
   config.js                API base + events URL, read before console.js runs
-  brand.svg                the abstract logo mark, used as the tab icon; the sidebar shows the
+  brand.svg                Blatbot's profile photo, used as the tab icon; the sidebar shows the
                             assistant's real picture, loaded from the API (`/console/api/avatar`)
   fonts/
     Inter-Variable-latin.woff2    self-hosted, SIL OFL (see font section below)
