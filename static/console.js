@@ -2598,7 +2598,6 @@ connectEvents();
 // Blatbot's picture comes from the backend, which fetches it from its Inkbox identity.
 document.querySelectorAll('.brand-avatar').forEach(img => { img.src = `${API}/avatar`; });
 // The tab icon is the same picture; the brand mark stays only if the picture fails to load.
-{ const icon = new Image(); icon.onload = () => { const link = document.getElementById('favicon'); link.removeAttribute('type'); link.href = icon.src; }; icon.src = `${API}/avatar`; }
 
 // Card navigation is deliberately read-only. Nested controls retain their own actions.
 function openCardDetail(title, text) {
