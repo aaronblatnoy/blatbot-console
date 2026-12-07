@@ -3324,6 +3324,39 @@ function readonlyChoices(b) {
   ];
   return `<div class="bot-choices">${groups.map(([t, o]) => `<div class="bot-choice"><h3 class="bot-choice-title">${escapeHTML(t)}</h3><div class="bot-choice-tiles">${tile(o)}</div>${t === 'Agent' && b.model ? `<div class="bot-chips"><span class="bot-chip is-picked">${escapeHTML(b.model)}</span></div>` : ''}</div>`).join('')}</div>`;
 }
+// The bot's own contact identity: one row per channel, its logo, name and value. A missing one
+// opens, on a click, the fields where it is entered and a link to where it is made.
+function contactRows(b) {
+  const rows = b.contacts || [];
+  if (!rows.length) return '';
+  const open = state.openContact || '';
+  const body = rows.map(r => {
+    const id = `${b.slug}:${r.kind}`;
+    const isOpen = open === id && r.missing;
+    const fields = isOpen ? `<div class="bot-contact-fields">${(r.fields || []).map(f => f.secret
+        ? `<form class="bot-key" data-bot-secret="${escapeHTML(b.slug)}" data-name="${escapeHTML(f.name)}" autocomplete="off"><span></span><input type="password" name="value" placeholder="${escapeHTML(f.title)}" aria-label="${escapeHTML(f.title)}" required minlength="8" spellcheck="false" autocomplete="new-password"><button type="submit" class="button button-primary button-small">${icon('check')}Save</button></form>`
+        : `<form class="bot-key" data-bot-value="${escapeHTML(b.slug)}" data-name="${escapeHTML(f.name)}" autocomplete="off"><span></span><input name="value" placeholder="${escapeHTML(f.title)}" aria-label="${escapeHTML(f.title)}" value="${escapeHTML(f.value || '')}" required spellcheck="false"><button type="submit" class="button button-primary button-small">${icon('check')}Save</button></form>`).join('')}
+        ${r.where ? `<a class="button button-secondary button-small bot-where" href="${escapeHTML(r.where)}" target="_blank" rel="noopener">${icon('external')}${escapeHTML(new URL(r.where).hostname.replace(/^www\./, ''))}</a>` : ''}</div>` : '';
+    return `<div class="bot-contact${r.missing ? ' is-missing' : ''}${isOpen ? ' is-open' : ''}"${r.missing ? ` data-bot-contact="${escapeHTML(id)}" role="button" tabindex="0" aria-expanded="${isOpen}"` : ''}>${choiceMark({ logo: r.logo })}<span class="bot-contact-name">${escapeHTML(r.title)}</span><span class="bot-contact-value">${r.missing ? `<span class="state state-pending">Missing</span>` : escapeHTML(r.value)}</span></div>${fields}`;
+  }).join('');
+  return `<div class="bot-choice"><h3 class="bot-choice-title">Contact</h3><div class="bot-contacts">${body}</div></div>`;
+}
+// What the bot is connected to, from its own console API: logos and names, and the way to add one.
+function connectionMarks(b) {
+  const list = (state.botConnections || {})[b.slug];
+  const marks = (list || []).map(c => `<span class="bot-conn">${choiceMark({ logo: c.logo })}<span>${escapeHTML(c.title || c.name)}</span></span>`).join('');
+  return `<div class="bot-choice"><h3 class="bot-choice-title">Connections</h3><div class="bot-conns">${marks}<button type="button" class="bot-conn bot-conn-add" data-bot-connections="${escapeHTML(b.slug)}">${icon('plus')}<span>Add</span></button></div></div>`;
+}
+async function loadBotConnections(b) {
+  state.botConnections = state.botConnections || {};
+  if (state.botConnections[b.slug] || !b.api_base) return;
+  try {
+    const r = await fetch(`${b.api_base}/connections`, { headers: { Accept: 'application/json' } });
+    const d = await r.json();
+    state.botConnections[b.slug] = [...(d.added || []), ...(d.builtin || [])].filter(c => c.status === 'connected' || c.connected !== false);
+  } catch { state.botConnections[b.slug] = []; }
+  renderBots();
+}
 function agentOf(key) { return (((state.botOptions || {}).agent) || []).find(o => o.key === key) || null; }
 // The agent's models as small value chips under its tile; the picked one lit.
 function modelGroup(agentKey, picked, slug = '') {
@@ -3356,9 +3389,11 @@ function renderNewBotChoices() {
     + (kind === 'agent' ? modelGroup(agentKey, NEW_BOT.model || agentOf(agentKey)?.default_model || '') : '')).join('');
 }
 function botChoices(b) {
-  if (b.builtin) return readonlyChoices(b);
+  loadBotConnections(b);
+  const extra = `<div class="bot-choices">${contactRows(b)}${connectionMarks(b)}</div>`;
+  if (b.builtin) return readonlyChoices(b) + extra;
   return `<div class="bot-choices">${BOT_CHOICES.map(([kind, title]) => choiceGroup(kind, title, b[kind], b.slug)
-    + (kind === 'agent' ? modelGroup(b.agent, b.model, b.slug) + keyFields(b) : '')).join('')}</div>`;
+    + (kind === 'agent' ? modelGroup(b.agent, b.model, b.slug) + keyFields(b) : '')).join('')}</div>` + extra;
 }
 
 function botRow(b) {
@@ -3459,16 +3494,17 @@ document.addEventListener('click', async event => {
 });
 
 document.addEventListener('submit', async event => {
-  const form = event.target.closest('[data-bot-secret]');
+  const form = event.target.closest('[data-bot-secret], [data-bot-value]');
   if (!form) return;
   event.preventDefault();
-  const slug = form.dataset.botSecret, name = form.dataset.name;
+  const isValue = form.hasAttribute('data-bot-value');
+  const slug = form.dataset.botSecret || form.dataset.botValue, name = form.dataset.name;
   const input = form.querySelector('input[name="value"]');
   const value = input.value;
   input.value = '';
   state.botBusy = `cfg:${slug}`; form.classList.add('is-busy');
   try {
-    const result = await homePost('/instances/secret', { slug, name, value });
+    const result = await homePost(isValue ? '/instances/value' : '/instances/secret', { slug, name, value });
     state.bots = result.instances || state.bots;
   } catch (error) {
     showNotice(error.message, 'error', 8000);
@@ -3485,6 +3521,23 @@ document.addEventListener('click', async event => {
     event.preventDefault(); event.stopPropagation();
     const b = (state.bots || []).find(x => x.slug === sw.dataset.botSwitch);
     if (b && b.slug !== (SELECTED_BOT?.slug || 'blatbot')) chooseBot(b);
+    return;
+  }
+  const contact = event.target.closest('[data-bot-contact]');
+  if (contact && !event.target.closest('form, a, input, button')) {
+    state.openContact = state.openContact === contact.dataset.botContact ? '' : contact.dataset.botContact;
+    renderBots();
+    return;
+  }
+  const conn = event.target.closest('[data-bot-connections]');
+  if (conn) {
+    const b = (state.bots || []).find(x => x.slug === conn.dataset.botConnections);
+    if (!b) return;
+    try {
+      if (b.slug === 'blatbot') localStorage.removeItem(BOT_KEY);
+      else localStorage.setItem(BOT_KEY, JSON.stringify({ slug: b.slug, title: b.title, api_base: b.api_base, events_url: b.events_url }));
+    } catch { /* storage off */ }
+    location.href = VIEW_PATHS.connections;
     return;
   }
   const unset = event.target.closest('[data-bot-unset]');
