@@ -7,8 +7,8 @@
   <meta name="theme-color" content="#090d1d">
   <title>Blatbot console</title>
   <link rel="icon" id="favicon" type="image/svg+xml" href="/static/brand.svg">
-  <link rel="stylesheet" href="/static/console.css?v=switch20261207">
-  <link rel="stylesheet" href="/static/theme.css?v=switch20261207">
+  <link rel="stylesheet" href="/static/console.css?v=botcfg20261207">
+  <link rel="stylesheet" href="/static/theme.css?v=botcfg20261207">
   <script src="/static/config.js"></script>
 </head>
 <body>
@@ -348,7 +348,7 @@
         <form id="bot-form" class="conn-form" autocomplete="off">
           <input name="name" placeholder="Name" aria-label="Name" required minlength="2" maxlength="40" pattern="[A-Za-z][A-Za-z0-9 .'\-]{1,39}" spellcheck="false">
           <button type="submit" class="button button-primary"><svg class="ic"><use href="#i-plus"/></svg>Create</button>
-          <details class="bot-more"><summary>Owner</summary><input name="owner" placeholder="Owner" aria-label="Owner" maxlength="60" spellcheck="false"></details>
+          <details class="bot-more"><summary><svg class="ic"><use href="#i-settings"/></svg>Options</summary><input name="owner" placeholder="Owner" aria-label="Owner" maxlength="60" spellcheck="false"><div id="bot-form-choices" class="bot-choices"></div></details>
         </form>
       </div></div></div>
       <div id="bots-list" class="stack" aria-live="polite" aria-busy="true"></div>
@@ -459,6 +459,6 @@
     </fieldset>
   </template>
 
-  <script type="module" src="/static/console.js?v=switch20261207"></script>
+  <script type="module" src="/static/console.js?v=botcfg20261207"></script>
 </body>
 </html>

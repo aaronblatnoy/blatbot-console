@@ -3264,7 +3264,10 @@ function renderBotSwitcher() {
 
 async function loadBotSwitcher() {
   try {
-    state.bots = (await homeApi('/instances')).instances || [];
+    const data = await homeApi('/instances');
+    state.bots = data.instances || [];
+    state.botOptions = data.options || {};
+    renderNewBotChoices();
   } catch { return; }
   // A bot named in the address (?bot=gondroid) is opened; a remembered bot that is gone is dropped.
   const wanted = new URLSearchParams(location.search).get('bot');
@@ -3272,6 +3275,42 @@ async function loadBotSwitcher() {
   if (pick && pick.slug !== (SELECTED_BOT?.slug || 'blatbot')) { chooseBot(pick); return; }
   if (SELECTED_BOT && !state.bots.some(b => b.slug === SELECTED_BOT.slug)) { chooseBot(null); return; }
   renderBotSwitcher();
+}
+
+// The parts of a bot that are its own and chosen per bot. Each choice is a tile: the real
+// organization's logo (or a stamp) and its name. The options and what works come from the API.
+const BOT_CHOICES = [['memory', 'Memory']];
+const NEW_BOT = {};
+function choiceMark(o) {
+  const domain = String(o?.logo || '').toLowerCase();
+  if (/^[a-z0-9-]+(\.[a-z0-9-]+)+$/.test(domain)) return `<img class="conn-logo" src="${HOME_API}/connections/logo/${escapeHTML(domain)}" alt="" loading="lazy">`;
+  return `<span class="conn-logo conn-stamp" aria-hidden="true">${icon(o?.stamp || 'memory')}</span>`;
+}
+function choiceGroup(kind, title, picked, slug = '') {
+  const opts = (state.botOptions || {})[kind] || [];
+  if (!opts.length) return '';
+  const busy = state.botBusy === `cfg:${slug}`;
+  const tiles = opts.map(o => {
+    const on = o.key === picked;
+    const off = !o.available || busy;
+    return `<button type="button" class="conn-tile bot-tile${on ? ' is-picked' : ''}" role="radio" aria-checked="${on}" data-bot-choice="${escapeHTML(kind)}" data-value="${escapeHTML(o.key)}"${slug ? ` data-slug="${escapeHTML(slug)}"` : ''}${off ? ' disabled' : ''}>${choiceMark(o)}<span>${escapeHTML(o.title)}</span></button>`;
+  }).join('');
+  return `<div class="bot-choice" role="radiogroup" aria-label="${escapeHTML(title)}"><h3 class="bot-choice-title">${escapeHTML(title)}</h3><div class="bot-choice-tiles">${tiles}</div></div>`;
+}
+function renderNewBotChoices() {
+  const host = $('#bot-form-choices');
+  if (!host) return;
+  host.innerHTML = BOT_CHOICES.map(([kind, title]) => {
+    const def = (((state.botOptions || {})[kind]) || []).find(o => o.default)?.key || '';
+    return choiceGroup(kind, title, NEW_BOT[kind] || def);
+  }).join('');
+}
+function botChoices(b) {
+  if (b.builtin) {
+    const vals = [b.memory_title].filter(Boolean).map(v => `<span class="scope-chip">${escapeHTML(v)}</span>`).join('');
+    return vals ? `<div class="tag-line">${vals}</div>` : '';
+  }
+  return `<div class="bot-choices">${BOT_CHOICES.map(([kind, title]) => choiceGroup(kind, title, b[kind], b.slug)).join('')}</div>`;
 }
 
 function botRow(b) {
@@ -3283,7 +3322,7 @@ function botRow(b) {
     : '';
   const values = [b.unit, b.port, b.owner].filter(Boolean).map(v => `<span class="scope-chip">${escapeHTML(String(v))}</span>`).join('');
   const remove = b.builtin ? '' : `<div class="conn-actions"><button type="button" class="button button-quiet button-small" data-bot-remove="${escapeHTML(b.slug)}" ${state.botBusy === b.slug ? 'disabled' : ''}>${icon('trash')}${confirm ? 'Remove?' : 'Remove'}</button></div>`;
-  const detail = open ? `<div class="conn-detail">${login}<div class="tag-line">${values}</div>${remove}</div>` : '';
+  const detail = open ? `<div class="conn-detail">${login}${botChoices(b)}<div class="tag-line">${values}</div>${remove}</div>` : '';
   return `<article class="card conn-row${open ? ' is-open' : ''}" data-bot="${escapeHTML(b.slug)}">
     <header class="title-bar conn-head" data-bot-toggle aria-expanded="${open}">${botMark(b)}<h2 class="conn-name">${escapeHTML(b.title)}</h2><span class="state state-${tone}">${escapeHTML(word)}</span></header>${detail}</article>`;
 }
@@ -3297,7 +3336,10 @@ function renderBots() {
 
 async function refreshBots({ throwOnError = false } = {}) {
   try {
-    state.bots = (await homeApi('/instances')).instances || [];
+    const data = await homeApi('/instances');
+    state.bots = data.instances || [];
+    state.botOptions = data.options || state.botOptions || {};
+    renderNewBotChoices();
     renderBots();
     renderBotSwitcher();
   } catch (error) {
@@ -3332,8 +3374,10 @@ $('#bot-form')?.addEventListener('submit', async event => {
   const button = form.querySelector('button[type="submit"]');
   button.disabled = true; form.classList.add('is-busy');
   try {
-    const result = await homePost('/instances/create', { name: data.name, owner: data.owner || '' });
+    const result = await homePost('/instances/create', { name: data.name, owner: data.owner || '', ...NEW_BOT });
     form.reset();
+    for (const k of Object.keys(NEW_BOT)) delete NEW_BOT[k];
+    renderNewBotChoices();
     toggleBotDrawer(false);
     state.bots = result.instances || state.bots;
     if (result.created) state.openBots.add(result.created.slug);
@@ -3354,6 +3398,24 @@ document.addEventListener('click', async event => {
     event.preventDefault(); event.stopPropagation();
     const b = (state.bots || []).find(x => x.slug === sw.dataset.botSwitch);
     if (b && b.slug !== (SELECTED_BOT?.slug || 'blatbot')) chooseBot(b);
+    return;
+  }
+  const choice = event.target.closest('[data-bot-choice]');
+  if (choice) {
+    event.preventDefault();
+    const kind = choice.dataset.botChoice, value = choice.dataset.value, slug = choice.dataset.slug;
+    if (!slug) { NEW_BOT[kind] = value; renderNewBotChoices(); return; }
+    const b = (state.bots || []).find(x => x.slug === slug);
+    if (!b || b[kind] === value) return;
+    state.botBusy = `cfg:${slug}`; renderBots();
+    try {
+      const result = await homePost('/instances/configure', { slug, [kind]: value });
+      state.bots = result.instances || state.bots;
+    } catch (error) {
+      showNotice(error.message, 'error', 8000);
+    } finally {
+      state.botBusy = ''; renderBots(); watchBots();
+    }
     return;
   }
   const copy = event.target.closest('[data-bot-copy]');

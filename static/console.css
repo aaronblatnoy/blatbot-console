@@ -760,3 +760,14 @@ kbd { display: inline-flex; min-width: 22px; height: 22px; padding: 0 6px; align
 .bot-dot.dot-failed { background: var(--failed); }
 .brand-avatar-link.no-photo::before { content: ""; width: 38px; height: 38px; border-radius: 50%; background: var(--surface-3); box-shadow: inset 0 0 0 1px var(--line); flex: none; }
 @media (max-width: 900px) { .nav-bots-list { flex-direction: row; gap: 4px; } }
+
+/* Bot choices: a header and a row of tiles (logo and name), the picked one lit. */
+.bot-choices { display: grid; gap: var(--s3); grid-column: 1 / -1; }
+.bot-choice { display: grid; gap: var(--s2); }
+.bot-choice-title { margin: 0; font-size: 12.5px; font-weight: 600; color: var(--muted); }
+.bot-choice-tiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(112px, 1fr)); gap: var(--s2); }
+.bot-tile[disabled] { opacity: .45; cursor: default; }
+.bot-tile.is-picked[disabled] { opacity: 1; }
+.bot-more summary { display: inline-flex; align-items: center; gap: 6px; }
+.bot-more summary .ic { width: 14px; height: 14px; }
+.bot-more[open] { display: grid; gap: var(--s3); }
