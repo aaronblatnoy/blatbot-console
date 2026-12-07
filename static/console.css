@@ -771,3 +771,14 @@ kbd { display: inline-flex; min-width: 22px; height: 22px; padding: 0 6px; align
 .bot-more summary { display: inline-flex; align-items: center; gap: 6px; }
 .bot-more summary .ic { width: 14px; height: 14px; }
 .bot-more[open] { display: grid; gap: var(--s3); }
+
+/* Agent model chips and key fields. */
+.bot-chips { display: flex; flex-wrap: wrap; gap: var(--s2); }
+.bot-chip { padding: 5px 12px; border-radius: 999px; border: 1px solid var(--line-soft); background: var(--surface-2); color: var(--text); font: inherit; font-size: 12.5px; cursor: pointer; font-variant-numeric: tabular-nums; }
+.bot-chip.is-picked { border-color: var(--accent); box-shadow: var(--glow); }
+.bot-chip[disabled] { opacity: .5; cursor: default; }
+.bot-keys { display: grid; gap: var(--s2); }
+.bot-key { display: grid; grid-template-columns: 32px minmax(0, 1fr) auto; gap: var(--s2); align-items: center; }
+.bot-key.is-set { color: var(--muted); }
+.bot-key.is-set .ic { color: var(--done); justify-self: end; }
+.bot-key.is-busy { opacity: .6; pointer-events: none; }

@@ -3279,7 +3279,7 @@ async function loadBotSwitcher() {
 
 // The parts of a bot that are its own and chosen per bot. Each choice is a tile: the real
 // organization's logo (or a stamp) and its name. The options and what works come from the API.
-const BOT_CHOICES = [['memory', 'Memory']];
+const BOT_CHOICES = [['agent', 'Agent'], ['memory', 'Memory']];
 const NEW_BOT = {};
 function choiceMark(o) {
   const domain = String(o?.logo || '').toLowerCase();
@@ -3297,20 +3297,44 @@ function choiceGroup(kind, title, picked, slug = '') {
   }).join('');
   return `<div class="bot-choice" role="radiogroup" aria-label="${escapeHTML(title)}"><h3 class="bot-choice-title">${escapeHTML(title)}</h3><div class="bot-choice-tiles">${tiles}</div></div>`;
 }
+function agentOf(key) { return (((state.botOptions || {}).agent) || []).find(o => o.key === key) || null; }
+// The agent's models as small value chips under its tile; the picked one lit.
+function modelGroup(agentKey, picked, slug = '') {
+  const a = agentOf(agentKey);
+  if (!a || !(a.models || []).length) return '';
+  const busy = state.botBusy === `cfg:${slug}`;
+  const chips = a.models.map(m => `<button type="button" class="bot-chip${m === picked ? ' is-picked' : ''}" role="radio" aria-checked="${m === picked}" data-bot-choice="model" data-value="${escapeHTML(m)}"${slug ? ` data-slug="${escapeHTML(slug)}"` : ''}${busy ? ' disabled' : ''}>${escapeHTML(m)}</button>`).join('');
+  return `<div class="bot-choice" role="radiogroup" aria-label="Model"><h3 class="bot-choice-title">Model</h3><div class="bot-chips">${chips}</div></div>`;
+}
+// A key the bot's agent still needs: its logo, a one-time field and Save. A stored key shows only as done.
+function keyFields(b) {
+  const a = agentOf(b.agent);
+  const keys = (a && a.keys) || [];
+  if (!keys.length) return '';
+  const rows = keys.map(k => {
+    const missing = (b.missing || []).includes(k.name);
+    const mark = choiceMark({ logo: k.logo });
+    return missing
+      ? `<form class="bot-key" data-bot-secret="${escapeHTML(b.slug)}" data-name="${escapeHTML(k.name)}" autocomplete="off">${mark}<input type="password" name="value" placeholder="${escapeHTML(k.title)}" aria-label="${escapeHTML(k.title)}" required minlength="8" spellcheck="false" autocomplete="new-password"><button type="submit" class="button button-primary button-small">${icon('check')}Save</button></form>`
+      : `<div class="bot-key is-set">${mark}<span class="bot-key-name">${escapeHTML(k.title)}</span>${icon('check')}</div>`;
+  }).join('');
+  return `<div class="bot-choice"><h3 class="bot-choice-title">Keys</h3><div class="bot-keys">${rows}</div></div>`;
+}
 function renderNewBotChoices() {
   const host = $('#bot-form-choices');
   if (!host) return;
-  host.innerHTML = BOT_CHOICES.map(([kind, title]) => {
-    const def = (((state.botOptions || {})[kind]) || []).find(o => o.default)?.key || '';
-    return choiceGroup(kind, title, NEW_BOT[kind] || def);
-  }).join('');
+  const def = kind => (((state.botOptions || {})[kind]) || []).find(o => o.default)?.key || '';
+  const agentKey = NEW_BOT.agent || def('agent');
+  host.innerHTML = BOT_CHOICES.map(([kind, title]) => choiceGroup(kind, title, NEW_BOT[kind] || def(kind))
+    + (kind === 'agent' ? modelGroup(agentKey, NEW_BOT.model || agentOf(agentKey)?.default_model || '') : '')).join('');
 }
 function botChoices(b) {
   if (b.builtin) {
-    const vals = [b.memory_title].filter(Boolean).map(v => `<span class="scope-chip">${escapeHTML(v)}</span>`).join('');
+    const vals = [b.agent_title, b.model, b.memory_title].filter(Boolean).map(v => `<span class="scope-chip">${escapeHTML(v)}</span>`).join('');
     return vals ? `<div class="tag-line">${vals}</div>` : '';
   }
-  return `<div class="bot-choices">${BOT_CHOICES.map(([kind, title]) => choiceGroup(kind, title, b[kind], b.slug)).join('')}</div>`;
+  return `<div class="bot-choices">${BOT_CHOICES.map(([kind, title]) => choiceGroup(kind, title, b[kind], b.slug)
+    + (kind === 'agent' ? modelGroup(b.agent, b.model, b.slug) + keyFields(b) : '')).join('')}</div>`;
 }
 
 function botRow(b) {
@@ -3390,6 +3414,25 @@ $('#bot-form')?.addEventListener('submit', async event => {
   }
 });
 
+document.addEventListener('submit', async event => {
+  const form = event.target.closest('[data-bot-secret]');
+  if (!form) return;
+  event.preventDefault();
+  const slug = form.dataset.botSecret, name = form.dataset.name;
+  const input = form.querySelector('input[name="value"]');
+  const value = input.value;
+  input.value = '';
+  state.botBusy = `cfg:${slug}`; form.classList.add('is-busy');
+  try {
+    const result = await homePost('/instances/secret', { slug, name, value });
+    state.bots = result.instances || state.bots;
+  } catch (error) {
+    showNotice(error.message, 'error', 8000);
+  } finally {
+    state.botBusy = ''; renderBots(); watchBots();
+  }
+});
+
 loadBotSwitcher();
 
 document.addEventListener('click', async event => {
@@ -3404,7 +3447,7 @@ document.addEventListener('click', async event => {
   if (choice) {
     event.preventDefault();
     const kind = choice.dataset.botChoice, value = choice.dataset.value, slug = choice.dataset.slug;
-    if (!slug) { NEW_BOT[kind] = value; renderNewBotChoices(); return; }
+    if (!slug) { NEW_BOT[kind] = value; if (kind === 'agent') delete NEW_BOT.model; renderNewBotChoices(); return; }
     const b = (state.bots || []).find(x => x.slug === slug);
     if (!b || b[kind] === value) return;
     state.botBusy = `cfg:${slug}`; renderBots();
