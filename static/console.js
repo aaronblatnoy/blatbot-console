@@ -1,9 +1,17 @@
 // Config comes from config.js, served beside this page. Every request this client
 // makes, including the live event stream, goes through these two values.
 const CONFIG = window.CONSOLE_CONFIG || { apiBase: '/console/api', eventsUrl: '/console/events' };
-const API = CONFIG.apiBase;
 // The server's own console API: the list of every bot on this server lives here.
 const HOME_API = CONFIG.apiBase;
+// The bot this page shows. Every other view reads and writes that bot's own console API, so
+// switching bots switches everything; the choice is kept in this browser only.
+const BOT_KEY = 'console.bot';
+const SELECTED_BOT = (() => {
+  try { const b = JSON.parse(localStorage.getItem(BOT_KEY) || 'null'); return b && b.api_base ? b : null; } catch { return null; }
+})();
+const API = SELECTED_BOT ? SELECTED_BOT.api_base : CONFIG.apiBase;
+const EVENTS_URL = SELECTED_BOT ? SELECTED_BOT.events_url : CONFIG.eventsUrl;
+const BOT_TITLE = SELECTED_BOT ? SELECTED_BOT.title : 'Blatbot';
 
 const state = {
   overview: null,
@@ -845,7 +853,7 @@ function renderScopesBreakdown() {
     ];
     return treeNode(escapeHTML(group.system), branches, { cls: 'h-system', title: group.description || '' });
   });
-  host.innerHTML = `<div class="h-tree">${treeNode('Blatbot', systems, { cls: 'h-rootnode' })}</div>`;
+  host.innerHTML = `<div class="h-tree">${treeNode(BOT_TITLE, systems, { cls: 'h-rootnode' })}</div>`;
   const scopesBadge = $('#scopes-badge'); if (scopesBadge) scopesBadge.textContent = groups.reduce((n, g) => n + (g.scopes || []).length, 0);
 }
 
@@ -2169,7 +2177,7 @@ function connectEvents() {
   clearTimeout(state.reconnectTimer);
   state.eventSource?.close();
   setStreamState('connecting');
-  const source = new EventSource(CONFIG.eventsUrl);
+  const source = new EventSource(EVENTS_URL);
   state.eventSource = source;
   source.onopen = () => { state.reconnectAttempt = 0; setStreamState('live'); };
   source.addEventListener('ping', () => setStreamState('live'));
@@ -2241,7 +2249,7 @@ function applyRoute({ replaceUnknown = false } = {}) {
     else link.removeAttribute('aria-current');
   });
   $$('.tabs [data-route]').forEach(tab => tab.setAttribute('aria-selected', String(tab.dataset.route === route.view)));
-  document.title = `${VIEW_TITLES[route.view] || 'Console'} · Blatbot`;
+  document.title = `${VIEW_TITLES[route.view] || 'Console'} · ${BOT_TITLE}`;
   const taskDialog = $('#task-dialog');
   if (!route.taskId && taskDialog.open) taskDialog.close();
   window.scrollTo({ top: 0, behavior: 'auto' });
@@ -2611,7 +2619,11 @@ if (state.activeView !== 'overview') refreshWaitingCount().catch(error => showNo
 connectEvents();
 
 // Blatbot's picture comes from the backend, which fetches it from its Inkbox identity.
-document.querySelectorAll('.brand-avatar').forEach(img => { img.src = `${API}/avatar`; });
+document.querySelectorAll('.brand-avatar').forEach(img => {
+  img.addEventListener('error', () => { img.hidden = true; img.closest('.brand-avatar-link')?.classList.add('no-photo'); }, { once: true });
+  img.src = `${API}/avatar`;
+});
+document.querySelectorAll('.wordmark, #nav-g-extra').forEach(el => { el.textContent = BOT_TITLE; });
 // The tab icon is the same picture; the brand mark stays only if the picture fails to load.
 
 // Card navigation is deliberately read-only. Nested controls retain their own actions.
@@ -3234,6 +3246,34 @@ function botMark(b) {
   return `<span class="conn-logo conn-stamp" aria-hidden="true">${icon('system')}</span>`;
 }
 
+function chooseBot(b) {
+  try {
+    if (!b || b.slug === 'blatbot') localStorage.removeItem(BOT_KEY);
+    else localStorage.setItem(BOT_KEY, JSON.stringify({ slug: b.slug, title: b.title, api_base: b.api_base, events_url: b.events_url }));
+  } catch { /* storage off: stay on the server's own bot */ }
+  location.reload();
+}
+
+const BOT_DOT = { ready: 'done', needs_login: 'pending', starting: 'running', down: 'failed' };
+function renderBotSwitcher() {
+  const host = $('#nav-bots-list');
+  if (!host) return;
+  const current = SELECTED_BOT?.slug || 'blatbot';
+  host.innerHTML = (state.bots || []).map(b => `<a href="${VIEW_PATHS[state.activeView] || VIEW_PATHS.overview}" data-bot-switch="${escapeHTML(b.slug)}"${b.slug === current ? ' aria-current="true"' : ''}>${icon('system')}<span class="nav-text">${escapeHTML(b.title)}</span><span class="bot-dot dot-${BOT_DOT[b.state] || 'failed'}" aria-label="${escapeHTML((BOT_STATE[b.state] || [b.state])[0])}"></span></a>`).join('');
+}
+
+async function loadBotSwitcher() {
+  try {
+    state.bots = (await homeApi('/instances')).instances || [];
+  } catch { return; }
+  // A bot named in the address (?bot=gondroid) is opened; a remembered bot that is gone is dropped.
+  const wanted = new URLSearchParams(location.search).get('bot');
+  const pick = wanted && state.bots.find(b => b.slug === wanted);
+  if (pick && pick.slug !== (SELECTED_BOT?.slug || 'blatbot')) { chooseBot(pick); return; }
+  if (SELECTED_BOT && !state.bots.some(b => b.slug === SELECTED_BOT.slug)) { chooseBot(null); return; }
+  renderBotSwitcher();
+}
+
 function botRow(b) {
   const open = state.openBots.has(b.slug);
   const [word, tone] = BOT_STATE[b.state] || [stateWord(b.state), 'neutral'];
@@ -3259,6 +3299,7 @@ async function refreshBots({ throwOnError = false } = {}) {
   try {
     state.bots = (await homeApi('/instances')).instances || [];
     renderBots();
+    renderBotSwitcher();
   } catch (error) {
     if (throwOnError) throw error;
     showNotice(`Bots not refreshed: ${error.message}`, 'error');
@@ -3305,7 +3346,16 @@ $('#bot-form')?.addEventListener('submit', async event => {
   }
 });
 
+loadBotSwitcher();
+
 document.addEventListener('click', async event => {
+  const sw = event.target.closest('[data-bot-switch]');
+  if (sw) {
+    event.preventDefault(); event.stopPropagation();
+    const b = (state.bots || []).find(x => x.slug === sw.dataset.botSwitch);
+    if (b && b.slug !== (SELECTED_BOT?.slug || 'blatbot')) chooseBot(b);
+    return;
+  }
   const copy = event.target.closest('[data-bot-copy]');
   if (copy) {
     const text = copy.closest('.bot-login')?.querySelector('[data-bot-cmd]')?.textContent || '';
