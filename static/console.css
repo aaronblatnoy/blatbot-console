@@ -731,3 +731,6 @@ kbd { display: inline-flex; min-width: 22px; height: 22px; padding: 0 6px; align
 .conn-form-custom button { grid-column: 1 / -1; justify-self: end; }
 .conn-form input { height: 34px; padding: 0 var(--s3); border-radius: var(--r-control); border: 1px solid var(--line); background: var(--field); color: var(--text); font: inherit; min-width: 0; }
 @media (max-width: 640px) { .conn-form, .conn-form-custom { grid-template-columns: minmax(0, 1fr); } .conn-detail { padding-left: var(--s4); } }
+.conn-head > .state { justify-self: end; margin-left: auto; }
+.conn-head { justify-content: flex-start; }
+.conn-head .conn-name { flex: 1 1 auto; min-width: 0; }
