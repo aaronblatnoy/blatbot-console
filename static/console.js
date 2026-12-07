@@ -25,6 +25,10 @@ const state = {
   schedules: [],
   schedulesPaused: false,
   groups: [],
+  connections: null,
+  openConnections: new Set(),
+  connectionPick: '',
+  connectionBusy: '',
   openGroups: new Set(), // chat ids whose member list is expanded
   health: null,
   inbox: null,
@@ -61,20 +65,21 @@ const VIEW_PATHS = {
   outbox: '/console/outbox',
   people: '/console/people',
   groups: '/console/groups',
+  connections: '/console/connections',
   pages: '/console/pages',
   settings: '/console/settings',
 };
 // Pages that live under another menu item: the menu marks the parent as current.
 const NAV_PARENT = { scopes: 'permissions' };
 const VIEW_TITLES = { overview: 'Overview', approvals: 'Approvals', runs: 'Runs', inbox: 'Event inbox', timers: 'Timers', memory: 'Memory',
-  permissions: 'Permissions', scopes: 'Every permission', outbox: 'Outbox', people: 'People', groups: 'Group chats', pages: 'Pages', settings: 'Settings' };
+  permissions: 'Permissions', scopes: 'Every permission', outbox: 'Outbox', people: 'People', groups: 'Group chats', connections: 'Connections', pages: 'Pages', settings: 'Settings' };
 // Every older address keeps working: each one moves to its new home.
 const OLD_PATHS = {
   home: VIEW_PATHS.overview, requests: VIEW_PATHS.approvals, activity: VIEW_PATHS.runs, tasks: VIEW_PATHS.runs,
   messages: VIEW_PATHS.inbox, schedules: VIEW_PATHS.timers, followups: VIEW_PATHS.timers, roles: VIEW_PATHS.permissions,
   health: VIEW_PATHS.settings, scopes: VIEW_PATHS.scopes, overview: VIEW_PATHS.overview, approvals: VIEW_PATHS.approvals,
   runs: VIEW_PATHS.runs, inbox: VIEW_PATHS.inbox, timers: VIEW_PATHS.timers, memory: VIEW_PATHS.memory, permissions: VIEW_PATHS.permissions,
-  outbox: VIEW_PATHS.outbox, people: VIEW_PATHS.people, groups: VIEW_PATHS.groups, pages: VIEW_PATHS.pages, settings: VIEW_PATHS.settings,
+  outbox: VIEW_PATHS.outbox, people: VIEW_PATHS.people, groups: VIEW_PATHS.groups, connections: VIEW_PATHS.connections, pages: VIEW_PATHS.pages, settings: VIEW_PATHS.settings,
 };
 const OLD_DEEP_PATHS = { '/console/people/roles': VIEW_PATHS.permissions, '/console/people/groups': VIEW_PATHS.groups, '/console/scopes': VIEW_PATHS.scopes };
 // Plain words for values the backend stores as code names. The stored value is unchanged.
@@ -258,6 +263,7 @@ async function loadView(view = state.activeView, { force = false } = {}) {
     if (view === 'scopes') await refreshScopesBreakdown(t);
     if (view === 'people') await refreshPeople(t);
     if (view === 'groups') await refreshGroups(t);
+    if (view === 'connections') await refreshConnections(t);
     if (view === 'pages') await refreshPages(t);
     if (view === 'settings') await Promise.all([refreshSettings(t), refreshHealth(t)]);
     state.loaded[view] = true; state.invalidated[view] = false;
@@ -2566,6 +2572,8 @@ document.addEventListener('click', event => {
 $('#retry-all').addEventListener('click', () => loadSnapshot());
 $('#refresh-activity').addEventListener('click', () => refreshActivity());
 $('#refresh-groups').addEventListener('click', () => refreshGroups());
+$('#refresh-connections').addEventListener('click', () => refreshConnections());
+$('#add-connection').addEventListener('click', () => toggleConnectionDrawer());
 $('#refresh-health').addEventListener('click', () => { refreshHealth(); refreshSettings(); });
 $('#refresh-messages').addEventListener('click', () => refreshMessages());
 $('#refresh-inbox').addEventListener('click', () => refreshMessages());
@@ -3007,3 +3015,192 @@ function renderAutoMode() {
   host.innerHTML = [card('GATE_AUTO_MODE', 'auto'), card('GATE_NATIVE_DEFER', 'runs'), card('GATE_ACCESS_ASKS', 'permissions'),
     statCard({ label: 'Approvals waiting', icon: 'approvals', value: waiting, tone: waiting ? 'waiting' : '', href: VIEW_PATHS.approvals, route: 'approvals' })].join('');
 }
+
+
+// ---- Connections ------------------------------------------------------------------------
+// What Blatbot is connected to, and adding one. Marks and names only; every word beyond a
+// name, a value or a control appears only after a click.
+
+function connLogo(c) {
+  const domain = String(c.logo || '').toLowerCase();
+  if (/^[a-z0-9-]+(\.[a-z0-9-]+)+$/.test(domain)) {
+    return `<img class="conn-logo" src="${API}/connections/logo/${escapeHTML(domain)}" alt="" loading="lazy">`;
+  }
+  return `<span class="conn-logo conn-stamp" aria-hidden="true">${icon('plug')}</span>`;
+}
+
+const CONN_STATE = { connected: ['Connected', 'done'], pending: ['Waiting', 'pending'], failed: ['Not working', 'failed'], unavailable: ['Off', 'neutral'] };
+function connState(c) {
+  const [word, tone] = CONN_STATE[c.status] || [stateWord(c.status), 'neutral'];
+  return `<span class="state state-${tone}">${escapeHTML(word)}</span>`;
+}
+
+function connRow(c) {
+  const open = state.openConnections.has(c.name);
+  const busy = state.connectionBusy === c.name;
+  const tools = (c.tools || []).map(t => `<span class="scope-chip${t.read ? '' : ' conn-write'}">${escapeHTML(t.name)}</span>`).join('');
+  const actions = c.removable
+    ? `<div class="conn-actions"><button type="button" class="button button-secondary button-small" data-conn-test="${escapeHTML(c.name)}" ${busy ? 'disabled' : ''}>${icon('refresh')}Test</button><button type="button" class="button button-quiet button-small" data-conn-remove="${escapeHTML(c.name)}" ${busy ? 'disabled' : ''}>${icon('trash')}${state.connectionBusy === `confirm:${c.name}` ? 'Remove?' : 'Remove'}</button></div>`
+    : '';
+  const detail = open ? `<div class="conn-detail">
+      ${c.error ? `<p class="conn-error">${escapeHTML(c.error)}</p>` : ''}
+      ${c.where ? `<code class="conn-where">${escapeHTML(c.where)}</code>` : ''}
+      <div class="tag-line">${tools}</div>${actions}</div>` : '';
+  return `<article class="card conn-row${open ? ' is-open' : ''}" data-conn="${escapeHTML(c.name)}">
+    <header class="title-bar conn-head" data-conn-toggle aria-expanded="${open}">${connLogo(c)}<h2 class="conn-name">${escapeHTML(c.title)}</h2>${connState(c)}</header>${detail}</article>`;
+}
+
+function renderConnections() {
+  const host = $('#connections-list');
+  if (!host) return;
+  host.setAttribute('aria-busy', 'false');
+  const data = state.connections || { added: [], builtin: [], catalog: [] };
+  const block = (title, rows) => rows.length ? `<div class="conn-group"><h2 class="conn-group-title">${escapeHTML(title)}</h2>${rows.map(connRow).join('')}</div>` : '';
+  host.innerHTML = block('Added', data.added) + block('Built in', data.builtin);
+  renderConnectionDrawer();
+}
+
+function renderConnectionDrawer() {
+  const body = $('#connections-add-body');
+  if (!body) return;
+  const data = state.connections || { catalog: [] };
+  const pick = state.connectionPick;
+  const tiles = data.catalog.filter(c => !c.connected).map(c => `<button type="button" class="conn-tile${pick === c.key ? ' is-picked' : ''}" data-conn-pick="${escapeHTML(c.key)}">${connLogo(c)}<span>${escapeHTML(c.title)}</span></button>`).join('')
+    + `<button type="button" class="conn-tile${pick === 'custom' ? ' is-picked' : ''}" data-conn-pick="custom">${connLogo({})}<span>Custom</span></button>`;
+  let form = '';
+  const picked = data.catalog.find(c => c.key === pick);
+  if (picked) {
+    form = `<form class="conn-form" data-conn-form="${escapeHTML(pick)}" autocomplete="off">
+      ${picked.auth === 'secret' ? `<input type="password" name="secret" placeholder="${escapeHTML(picked.secret_label || 'Key')}" aria-label="${escapeHTML(picked.secret_label || 'Key')}" required minlength="8" spellcheck="false">` : ''}
+      <button type="submit" class="button button-primary" ${state.connectionBusy === 'add' ? 'disabled' : ''}>${icon(picked.auth === 'oauth' ? 'external' : 'plug')}${picked.auth === 'oauth' ? 'Sign in' : 'Connect'}</button></form>`;
+  } else if (pick === 'custom') {
+    form = `<form class="conn-form conn-form-custom" data-conn-form="custom" autocomplete="off">
+      <input name="name" placeholder="Name" aria-label="Name" required pattern="[A-Za-z][A-Za-z0-9 -]{1,29}">
+      <input name="where" placeholder="URL or command" aria-label="URL or command" required spellcheck="false">
+      <input name="secret_env" placeholder="Key variable" aria-label="Key variable" spellcheck="false">
+      <input type="password" name="secret" placeholder="Key" aria-label="Key" spellcheck="false">
+      <button type="submit" class="button button-primary" ${state.connectionBusy === 'add' ? 'disabled' : ''}>${icon('plug')}Connect</button></form>`;
+  }
+  body.innerHTML = `<div class="conn-tiles">${tiles}</div>${form}`;
+}
+
+function toggleConnectionDrawer(force) {
+  const drawer = $('#connections-add');
+  const btn = $('#add-connection');
+  const open = force ?? !drawer.classList.contains('is-open');
+  drawer.classList.toggle('is-open', open);
+  drawer.setAttribute('aria-hidden', String(!open));
+  btn.setAttribute('aria-expanded', String(open));
+  if (!open) { state.connectionPick = ''; renderConnectionDrawer(); }
+}
+
+async function refreshConnections({ throwOnError = false } = {}) {
+  try {
+    state.connections = await api('/connections');
+    renderConnections();
+  } catch (error) {
+    if (throwOnError) throw error;
+    showNotice(`Connections not refreshed: ${error.message}`, 'error');
+  }
+}
+
+function connResult(result) {
+  if (result.listing) state.connections = result.listing;
+  renderConnections();
+}
+
+async function submitConnection(form) {
+  const key = form.dataset.connForm;
+  const data = Object.fromEntries(new FormData(form).entries());
+  let body;
+  if (key === 'custom') {
+    const where = String(data.where || '').trim();
+    body = { name: data.name, title: data.name, ...(/^https?:\/\//.test(where) ? { url: where, needs_secret: Boolean(data.secret) } : { command: where }) };
+    if (data.secret_env) body.secret_env = String(data.secret_env).trim().toUpperCase();
+  } else {
+    body = { service: key };
+  }
+  if (data.secret) body.secret = data.secret;
+  // A sign-in opens in a tab of its own: opened now, while the click still counts.
+  const signIn = (state.connections?.catalog || []).find(c => c.key === key)?.auth === 'oauth' ? window.open('', '_blank') : null;
+  state.connectionBusy = 'add'; renderConnectionDrawer();
+  try {
+    const result = await post('/connections/add', body);
+    form.reset();
+    if (result.status === 'needs_signin' && result.link) {
+      if (signIn) signIn.location = result.link; else window.open(result.link, '_blank', 'noopener');
+      watchConnection(result.name);
+    } else if (result.status === 'needs_secret') {
+      watchConnection(result.name);
+    } else {
+      signIn?.close();
+    }
+    state.openConnections.add(result.name);
+    toggleConnectionDrawer(false);
+    connResult(result);
+  } catch (error) {
+    signIn?.close();
+    if (error.payload?.listing) connResult(error.payload);
+    showNotice(error.message, 'error', 8000);
+  } finally {
+    state.connectionBusy = ''; renderConnectionDrawer();
+  }
+}
+
+function watchConnection(name, tries = 0) {
+  if (tries > 100) return;
+  window.setTimeout(async () => {
+    await refreshConnections();
+    const c = (state.connections?.added || []).find(x => x.name === name);
+    if (c && c.status === 'pending') watchConnection(name, tries + 1);
+  }, 3000);
+}
+
+async function connectionAction(kind, name) {
+  state.connectionBusy = name; renderConnections();
+  try {
+    connResult(await post(`/connections/${kind}`, { name }));
+  } catch (error) {
+    if (error.payload?.listing) connResult(error.payload);
+    showNotice(error.message, 'error', 8000);
+  } finally {
+    state.connectionBusy = ''; renderConnections();
+  }
+}
+
+document.addEventListener('click', event => {
+  const pick = event.target.closest('[data-conn-pick]');
+  if (pick) { state.connectionPick = state.connectionPick === pick.dataset.connPick ? '' : pick.dataset.connPick; renderConnectionDrawer(); $('.conn-form input')?.focus(); return; }
+  const test = event.target.closest('[data-conn-test]');
+  if (test) { connectionAction('test', test.dataset.connTest); return; }
+  const remove = event.target.closest('[data-conn-remove]');
+  if (remove) {
+    const name = remove.dataset.connRemove;
+    if (state.connectionBusy === `confirm:${name}`) { connectionAction('remove', name); state.openConnections.delete(name); }
+    else { state.connectionBusy = `confirm:${name}`; renderConnections(); }
+    return;
+  }
+  const toggle = event.target.closest('[data-conn-toggle]');
+  if (toggle) {
+    const name = toggle.closest('[data-conn]').dataset.conn;
+    if (state.openConnections.has(name)) state.openConnections.delete(name); else state.openConnections.add(name);
+    if (state.connectionBusy.startsWith('confirm:')) state.connectionBusy = '';
+    renderConnections();
+  }
+});
+// A service with no logo of its own gets the plug stamp instead of a broken image.
+document.addEventListener('error', event => {
+  const img = event.target;
+  if (img instanceof HTMLImageElement && img.classList.contains('conn-logo')) {
+    const stamp = document.createElement('span');
+    stamp.className = 'conn-logo conn-stamp';
+    stamp.innerHTML = icon('plug');
+    img.replaceWith(stamp);
+  }
+}, true);
+document.addEventListener('submit', event => {
+  const form = event.target.closest('[data-conn-form]');
+  if (!form) return;
+  event.preventDefault();
+  submitConnection(form);
+});
