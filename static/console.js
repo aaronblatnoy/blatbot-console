@@ -3322,7 +3322,7 @@ function readonlyChoices(b) {
     ['Agent', find('agent', b.agent) || { title: b.agent_title, logo: '' }],
     ['Memory', find('memory', b.memory) || { title: b.memory_title, stamp: 'memory' }],
   ];
-  return `<div class="bot-choices">${groups.map(([t, o]) => `<div class="bot-choice"><h3 class="bot-choice-title">${escapeHTML(t)}</h3><div class="bot-choice-tiles">${tile(o)}</div>${t === 'Agent' && b.model ? `<div class="bot-chips"><span class="bot-chip is-picked">${escapeHTML(b.model)}</span></div>` : ''}</div>`).join('')}</div>`;
+  return `<div class="bot-choices bot-choices-row">${groups.map(([t, o]) => `<div class="bot-choice"><h3 class="bot-choice-title">${escapeHTML(t)}</h3><div class="bot-choice-tiles">${tile(o)}</div>${t === 'Agent' && b.model ? `<div class="bot-chips"><span class="bot-chip is-picked">${escapeHTML(b.model)}</span></div>` : ''}</div>`).join('')}</div>`;
 }
 // The bot's own contact identity: one row per channel, its logo, name and value. A missing one
 // opens, on a click, the fields where it is entered and a link to where it is made.
@@ -3403,9 +3403,9 @@ function botRow(b) {
   const login = b.login_command
     ? `<div class="bot-login${b.signed_in ? ' is-done' : ''}"><code class="conn-where" data-bot-cmd>${escapeHTML(b.login_command)}</code><button type="button" class="button button-secondary button-small" data-bot-copy="${escapeHTML(b.slug)}">${icon(b.signed_in ? 'check' : 'notes')}${b.signed_in ? 'Signed in' : 'Copy'}</button></div>`
     : '';
-  const values = [b.unit, b.port, b.owner].filter(Boolean).map(v => `<span class="scope-chip">${escapeHTML(String(v))}</span>`).join('');
+  const values = b.owner ? `<div class="bot-choice"><h3 class="bot-choice-title">Owner</h3><div class="bot-chips"><span class="bot-chip is-static">${escapeHTML(b.owner)}</span></div></div>` : '';
   const remove = b.builtin ? '' : `<div class="conn-actions"><button type="button" class="button button-quiet button-small" data-bot-remove="${escapeHTML(b.slug)}" ${state.botBusy === b.slug ? 'disabled' : ''}>${icon('trash')}${confirm ? 'Remove?' : 'Remove'}</button></div>`;
-  const detail = open ? `<div class="conn-detail">${login}${botChoices(b)}<div class="tag-line">${values}</div>${remove}</div>` : '';
+  const detail = open ? `<div class="conn-detail">${login}${botChoices(b)}<div class="bot-choices">${values}</div>${remove}</div>` : '';
   return `<article class="card conn-row${open ? ' is-open' : ''}" data-bot="${escapeHTML(b.slug)}">
     <header class="title-bar conn-head" data-bot-toggle aria-expanded="${open}">${botMark(b)}<h2 class="conn-name">${escapeHTML(b.title)}</h2><span class="state state-${tone}">${escapeHTML(word)}</span></header>${detail}</article>`;
 }
