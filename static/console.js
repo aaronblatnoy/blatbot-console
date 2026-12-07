@@ -3267,6 +3267,7 @@ async function loadBotSwitcher() {
     const data = await homeApi('/instances');
     state.bots = data.instances || [];
     state.botOptions = data.options || {};
+    state.machineKey = data.machine_key || '';
     renderNewBotChoices();
   } catch { return; }
   // A bot named in the address (?bot=gondroid) is opened; a remembered bot that is gone is dropped.
@@ -3279,7 +3280,7 @@ async function loadBotSwitcher() {
 
 // The parts of a bot that are its own and chosen per bot. Each choice is a tile: the real
 // organization's logo (or a stamp) and its name. The options and what works come from the API.
-const BOT_CHOICES = [['agent', 'Agent'], ['memory', 'Memory']];
+const BOT_CHOICES = [['machine', 'Machine'], ['agent', 'Agent'], ['memory', 'Memory']];
 const NEW_BOT = {};
 function choiceMark(o) {
   const domain = String(o?.logo || '').toLowerCase();
@@ -3292,10 +3293,36 @@ function choiceGroup(kind, title, picked, slug = '') {
   const busy = state.botBusy === `cfg:${slug}`;
   const tiles = opts.map(o => {
     const on = o.key === picked;
-    const off = !o.available || busy;
-    return `<button type="button" class="conn-tile bot-tile${on ? ' is-picked' : ''}" role="radio" aria-checked="${on}" data-bot-choice="${escapeHTML(kind)}" data-value="${escapeHTML(o.key)}"${slug ? ` data-slug="${escapeHTML(slug)}"` : ''}${off ? ' disabled' : ''}>${choiceMark(o)}<span>${escapeHTML(o.title)}</span></button>`;
+    // A target that is not set up yet opens where it is set up; it is never a dead tile.
+    const unset = !o.available && kind === 'machine';
+    const off = (!o.available && !unset) || busy;
+    const attr = unset ? `data-bot-unset="${escapeHTML(o.key)}"` : `data-bot-choice="${escapeHTML(kind)}" data-value="${escapeHTML(o.key)}"${slug ? ` data-slug="${escapeHTML(slug)}"` : ''}`;
+    return `<button type="button" class="conn-tile bot-tile${on ? ' is-picked' : ''}${unset ? ' is-unset' : ''}" role="radio" aria-checked="${on}" ${attr}${off ? ' disabled' : ''}>${choiceMark(o)}<span>${escapeHTML(o.title)}</span></button>`;
   }).join('');
-  return `<div class="bot-choice" role="radiogroup" aria-label="${escapeHTML(title)}"><h3 class="bot-choice-title">${escapeHTML(title)}</h3><div class="bot-choice-tiles">${tiles}</div></div>`;
+  const setup = kind === 'machine' ? machineSetup(opts) : '';
+  return `<div class="bot-choice" role="radiogroup" aria-label="${escapeHTML(title)}"><h3 class="bot-choice-title">${escapeHTML(title)}</h3><div class="bot-choice-tiles">${tiles}</div>${setup}</div>`;
+}
+// The machine a person opened from an unset tile: an ssh host is set up here (host, user, and
+// black-sky's public key to add on that host); a target that cannot hold a bot says why.
+function machineSetup(opts) {
+  const o = opts.find(x => x.key === state.machineSetup);
+  if (!o) return '';
+  if (!o.settable) return `<div class="bot-setup"><p class="bot-setup-why">${escapeHTML(o.title)}: ${escapeHTML(o.fit || 'cannot hold a bot')}</p></div>`;
+  return `<div class="bot-setup" data-machine-form="${escapeHTML(o.key)}">
+    <input name="host" placeholder="Host" aria-label="Host" value="${escapeHTML(o.host || '')}" required spellcheck="false">
+    <input name="user" placeholder="User" aria-label="User" value="${escapeHTML(o.user || '')}" spellcheck="false">
+    <div class="bot-login"><code class="conn-where" data-bot-cmd>${escapeHTML(state.machineKey || '')}</code><button type="button" class="button button-secondary button-small" data-bot-copy="key">${icon('notes')}Copy</button></div>
+    <button type="button" class="button button-primary button-small" data-machine-save>${icon('check')}Save</button></div>`;
+}
+function readonlyChoices(b) {
+  const tile = (o) => `<span class="conn-tile bot-tile is-picked is-static">${choiceMark(o)}<span>${escapeHTML(o.title)}</span></span>`;
+  const find = (kind, key) => (((state.botOptions || {})[kind]) || []).find(o => o.key === key);
+  const groups = [
+    ['Machine', find('machine', b.machine) || { title: b.machine_title || b.machine, logo: '' }],
+    ['Agent', find('agent', b.agent) || { title: b.agent_title, logo: '' }],
+    ['Memory', find('memory', b.memory) || { title: b.memory_title, stamp: 'memory' }],
+  ];
+  return `<div class="bot-choices">${groups.map(([t, o]) => `<div class="bot-choice"><h3 class="bot-choice-title">${escapeHTML(t)}</h3><div class="bot-choice-tiles">${tile(o)}</div>${t === 'Agent' && b.model ? `<div class="bot-chips"><span class="bot-chip is-picked">${escapeHTML(b.model)}</span></div>` : ''}</div>`).join('')}</div>`;
 }
 function agentOf(key) { return (((state.botOptions || {}).agent) || []).find(o => o.key === key) || null; }
 // The agent's models as small value chips under its tile; the picked one lit.
@@ -3329,10 +3356,7 @@ function renderNewBotChoices() {
     + (kind === 'agent' ? modelGroup(agentKey, NEW_BOT.model || agentOf(agentKey)?.default_model || '') : '')).join('');
 }
 function botChoices(b) {
-  if (b.builtin) {
-    const vals = [b.agent_title, b.model, b.memory_title].filter(Boolean).map(v => `<span class="scope-chip">${escapeHTML(v)}</span>`).join('');
-    return vals ? `<div class="tag-line">${vals}</div>` : '';
-  }
+  if (b.builtin) return readonlyChoices(b);
   return `<div class="bot-choices">${BOT_CHOICES.map(([kind, title]) => choiceGroup(kind, title, b[kind], b.slug)
     + (kind === 'agent' ? modelGroup(b.agent, b.model, b.slug) + keyFields(b) : '')).join('')}</div>`;
 }
@@ -3363,6 +3387,7 @@ async function refreshBots({ throwOnError = false } = {}) {
     const data = await homeApi('/instances');
     state.bots = data.instances || [];
     state.botOptions = data.options || state.botOptions || {};
+    state.machineKey = data.machine_key || state.machineKey || '';
     renderNewBotChoices();
     renderBots();
     renderBotSwitcher();
@@ -3414,6 +3439,25 @@ $('#bot-form')?.addEventListener('submit', async event => {
   }
 });
 
+document.addEventListener('click', async event => {
+  const save = event.target.closest('[data-machine-save]');
+  if (!save) return;
+  event.preventDefault();
+  const mform = save.closest('[data-machine-form]');
+  const data = { host: mform.querySelector('[name="host"]').value, user: mform.querySelector('[name="user"]').value };
+  mform.classList.add('is-busy');
+  try {
+    const result = await homePost('/instances/machine', { key: mform.dataset.machineForm, host: data.host, user: data.user });
+    state.bots = result.instances || state.bots;
+    state.botOptions = result.options || state.botOptions;
+    state.machineSetup = '';
+  } catch (error) {
+    showNotice(error.message, 'error', 8000);
+  } finally {
+    renderNewBotChoices(); renderBots();
+  }
+});
+
 document.addEventListener('submit', async event => {
   const form = event.target.closest('[data-bot-secret]');
   if (!form) return;
@@ -3441,6 +3485,13 @@ document.addEventListener('click', async event => {
     event.preventDefault(); event.stopPropagation();
     const b = (state.bots || []).find(x => x.slug === sw.dataset.botSwitch);
     if (b && b.slug !== (SELECTED_BOT?.slug || 'blatbot')) chooseBot(b);
+    return;
+  }
+  const unset = event.target.closest('[data-bot-unset]');
+  if (unset) {
+    event.preventDefault();
+    state.machineSetup = state.machineSetup === unset.dataset.botUnset ? '' : unset.dataset.botUnset;
+    renderNewBotChoices(); renderBots();
     return;
   }
   const choice = event.target.closest('[data-bot-choice]');

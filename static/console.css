@@ -782,3 +782,13 @@ kbd { display: inline-flex; min-width: 22px; height: 22px; padding: 0 6px; align
 .bot-key.is-set { color: var(--muted); }
 .bot-key.is-set .ic { color: var(--done); justify-self: end; }
 .bot-key.is-busy { opacity: .6; pointer-events: none; }
+
+/* Machine set-up (from an unset tile) and read-only values on built-in bots. */
+.bot-tile.is-unset { opacity: .6; }
+.bot-tile.is-unset:hover { opacity: 1; }
+.bot-tile.is-static { cursor: default; max-width: 160px; }
+.bot-setup { display: grid; gap: var(--s2); grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); align-items: center; }
+.bot-setup .bot-login, .bot-setup-why { grid-column: 1 / -1; }
+.bot-setup-why { margin: 0; color: var(--muted); font-size: 12.5px; }
+.bot-setup.is-busy { opacity: .6; pointer-events: none; }
+.bot-setup button[type="submit"] { justify-self: start; }
