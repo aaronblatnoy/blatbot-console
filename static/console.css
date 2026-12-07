@@ -810,3 +810,9 @@ kbd { display: inline-flex; min-width: 22px; height: 22px; padding: 0 6px; align
 .bot-conn-add { cursor: pointer; padding-left: 10px; font: inherit; font-size: 12.5px; }
 .bot-conn-add .ic { width: 14px; height: 14px; }
 @media (max-width: 600px) { .bot-contact { grid-template-columns: 32px 80px minmax(0, 1fr); } .bot-contact-fields { padding-left: var(--s2); } }
+
+/* Built-in bots: their three fixed values side by side, one column each. */
+.bot-choices-row { grid-template-columns: repeat(3, minmax(0, 1fr)); align-items: start; }
+.bot-choices-row .bot-choice-tiles { grid-template-columns: minmax(0, 160px); }
+.bot-chip.is-static { cursor: default; }
+@media (max-width: 600px) { .bot-choices-row { grid-template-columns: 1fr; } }
