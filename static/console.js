@@ -2,6 +2,8 @@
 // makes, including the live event stream, goes through these two values.
 const CONFIG = window.CONSOLE_CONFIG || { apiBase: '/console/api', eventsUrl: '/console/events' };
 const API = CONFIG.apiBase;
+// The server's own console API: the list of every bot on this server lives here.
+const HOME_API = CONFIG.apiBase;
 
 const state = {
   overview: null,
@@ -26,6 +28,9 @@ const state = {
   schedulesPaused: false,
   groups: [],
   connections: null,
+  bots: null,
+  openBots: new Set(),
+  botBusy: '',
   openConnections: new Set(),
   connectionPick: '',
   connectionBusy: '',
@@ -66,20 +71,21 @@ const VIEW_PATHS = {
   people: '/console/people',
   groups: '/console/groups',
   connections: '/console/connections',
+  bots: '/console/bots',
   pages: '/console/pages',
   settings: '/console/settings',
 };
 // Pages that live under another menu item: the menu marks the parent as current.
 const NAV_PARENT = { scopes: 'permissions' };
 const VIEW_TITLES = { overview: 'Overview', approvals: 'Approvals', runs: 'Runs', inbox: 'Event inbox', timers: 'Timers', memory: 'Memory',
-  permissions: 'Permissions', scopes: 'Every permission', outbox: 'Outbox', people: 'People', groups: 'Group chats', connections: 'Connections', pages: 'Pages', settings: 'Settings' };
+  permissions: 'Permissions', scopes: 'Every permission', outbox: 'Outbox', people: 'People', groups: 'Group chats', connections: 'Connections', bots: 'Bots', pages: 'Pages', settings: 'Settings' };
 // Every older address keeps working: each one moves to its new home.
 const OLD_PATHS = {
   home: VIEW_PATHS.overview, requests: VIEW_PATHS.approvals, activity: VIEW_PATHS.runs, tasks: VIEW_PATHS.runs,
   messages: VIEW_PATHS.inbox, schedules: VIEW_PATHS.timers, followups: VIEW_PATHS.timers, roles: VIEW_PATHS.permissions,
   health: VIEW_PATHS.settings, scopes: VIEW_PATHS.scopes, overview: VIEW_PATHS.overview, approvals: VIEW_PATHS.approvals,
   runs: VIEW_PATHS.runs, inbox: VIEW_PATHS.inbox, timers: VIEW_PATHS.timers, memory: VIEW_PATHS.memory, permissions: VIEW_PATHS.permissions,
-  outbox: VIEW_PATHS.outbox, people: VIEW_PATHS.people, groups: VIEW_PATHS.groups, connections: VIEW_PATHS.connections, pages: VIEW_PATHS.pages, settings: VIEW_PATHS.settings,
+  outbox: VIEW_PATHS.outbox, people: VIEW_PATHS.people, groups: VIEW_PATHS.groups, connections: VIEW_PATHS.connections, bots: VIEW_PATHS.bots, pages: VIEW_PATHS.pages, settings: VIEW_PATHS.settings,
 };
 const OLD_DEEP_PATHS = { '/console/people/roles': VIEW_PATHS.permissions, '/console/people/groups': VIEW_PATHS.groups, '/console/scopes': VIEW_PATHS.scopes };
 // Plain words for values the backend stores as code names. The stored value is unchanged.
@@ -264,6 +270,7 @@ async function loadView(view = state.activeView, { force = false } = {}) {
     if (view === 'people') await refreshPeople(t);
     if (view === 'groups') await refreshGroups(t);
     if (view === 'connections') await refreshConnections(t);
+    if (view === 'bots') { await refreshBots(t); watchBots(); }
     if (view === 'pages') await refreshPages(t);
     if (view === 'settings') await Promise.all([refreshSettings(t), refreshHealth(t)]);
     state.loaded[view] = true; state.invalidated[view] = false;
@@ -3203,4 +3210,131 @@ document.addEventListener('submit', event => {
   if (!form) return;
   event.preventDefault();
   submitConnection(form);
+});
+
+
+// ---- Bots -------------------------------------------------------------------------------
+// Every assistant this server runs, and making a new one from a name. Marks, names and values
+// only; the sign-in command is a value with a copy control.
+
+async function homeApi(path, options = {}) {
+  const response = await fetch(`${HOME_API}${path}`, {
+    ...options,
+    headers: { 'Accept': 'application/json', ...(options.body ? { 'Content-Type': 'application/json' } : {}), ...options.headers },
+  });
+  const payload = await response.json().catch(() => ({}));
+  if (!response.ok) throw new ApiError(payload.error || `Request failed (${response.status})`, response.status, payload);
+  return payload;
+}
+const homePost = (path, body) => homeApi(path, { method: 'POST', body: JSON.stringify(body) });
+
+const BOT_STATE = { ready: ['Ready', 'done'], needs_login: ['Sign in', 'pending'], starting: ['Starting', 'running'], down: ['Down', 'failed'] };
+function botMark(b) {
+  if (b.slug === 'blatbot') return `<img class="conn-logo bot-photo" src="${HOME_API}/avatar" alt="">`;
+  return `<span class="conn-logo conn-stamp" aria-hidden="true">${icon('system')}</span>`;
+}
+
+function botRow(b) {
+  const open = state.openBots.has(b.slug);
+  const [word, tone] = BOT_STATE[b.state] || [stateWord(b.state), 'neutral'];
+  const confirm = state.botBusy === `confirm:${b.slug}`;
+  const login = b.login_command
+    ? `<div class="bot-login${b.signed_in ? ' is-done' : ''}"><code class="conn-where" data-bot-cmd>${escapeHTML(b.login_command)}</code><button type="button" class="button button-secondary button-small" data-bot-copy="${escapeHTML(b.slug)}">${icon(b.signed_in ? 'check' : 'notes')}${b.signed_in ? 'Signed in' : 'Copy'}</button></div>`
+    : '';
+  const values = [b.unit, b.port, b.owner].filter(Boolean).map(v => `<span class="scope-chip">${escapeHTML(String(v))}</span>`).join('');
+  const remove = b.builtin ? '' : `<div class="conn-actions"><button type="button" class="button button-quiet button-small" data-bot-remove="${escapeHTML(b.slug)}" ${state.botBusy === b.slug ? 'disabled' : ''}>${icon('trash')}${confirm ? 'Remove?' : 'Remove'}</button></div>`;
+  const detail = open ? `<div class="conn-detail">${login}<div class="tag-line">${values}</div>${remove}</div>` : '';
+  return `<article class="card conn-row${open ? ' is-open' : ''}" data-bot="${escapeHTML(b.slug)}">
+    <header class="title-bar conn-head" data-bot-toggle aria-expanded="${open}">${botMark(b)}<h2 class="conn-name">${escapeHTML(b.title)}</h2><span class="state state-${tone}">${escapeHTML(word)}</span></header>${detail}</article>`;
+}
+
+function renderBots() {
+  const host = $('#bots-list');
+  if (!host) return;
+  host.setAttribute('aria-busy', 'false');
+  host.innerHTML = (state.bots || []).map(botRow).join('');
+}
+
+async function refreshBots({ throwOnError = false } = {}) {
+  try {
+    state.bots = (await homeApi('/instances')).instances || [];
+    renderBots();
+  } catch (error) {
+    if (throwOnError) throw error;
+    showNotice(`Bots not refreshed: ${error.message}`, 'error');
+  }
+}
+
+function toggleBotDrawer(force) {
+  const drawer = $('#bots-add');
+  const open = force ?? !drawer.classList.contains('is-open');
+  drawer.classList.toggle('is-open', open);
+  drawer.setAttribute('aria-hidden', String(!open));
+  $('#add-bot').setAttribute('aria-expanded', String(open));
+  if (open) window.setTimeout(() => $('#bot-form input[name="name"]')?.focus(), 120);
+}
+
+let botWatch = null;
+function watchBots() {
+  window.clearTimeout(botWatch);
+  const waiting = (state.bots || []).some(b => !b.builtin && b.state !== 'ready');
+  if (!waiting || state.activeView !== 'bots') return;
+  botWatch = window.setTimeout(async () => { await refreshBots(); watchBots(); }, 4000);
+}
+
+$('#refresh-bots')?.addEventListener('click', () => refreshBots());
+$('#add-bot')?.addEventListener('click', () => toggleBotDrawer());
+$('#bot-form')?.addEventListener('submit', async event => {
+  event.preventDefault();
+  const form = event.target;
+  const data = Object.fromEntries(new FormData(form).entries());
+  const button = form.querySelector('button[type="submit"]');
+  button.disabled = true; form.classList.add('is-busy');
+  try {
+    const result = await homePost('/instances/create', { name: data.name, owner: data.owner || '' });
+    form.reset();
+    toggleBotDrawer(false);
+    state.bots = result.instances || state.bots;
+    if (result.created) state.openBots.add(result.created.slug);
+    renderBots();
+    watchBots();
+  } catch (error) {
+    showNotice(error.message, 'error', 8000);
+  } finally {
+    button.disabled = false; form.classList.remove('is-busy');
+  }
+});
+
+document.addEventListener('click', async event => {
+  const copy = event.target.closest('[data-bot-copy]');
+  if (copy) {
+    const text = copy.closest('.bot-login')?.querySelector('[data-bot-cmd]')?.textContent || '';
+    try { await navigator.clipboard.writeText(text); copy.classList.add('is-copied'); window.setTimeout(() => copy.classList.remove('is-copied'), 1200); }
+    catch { const range = document.createRange(); range.selectNodeContents(copy.previousElementSibling); const sel = getSelection(); sel.removeAllRanges(); sel.addRange(range); }
+    return;
+  }
+  const remove = event.target.closest('[data-bot-remove]');
+  if (remove) {
+    const slug = remove.dataset.botRemove;
+    if (state.botBusy !== `confirm:${slug}`) { state.botBusy = `confirm:${slug}`; renderBots(); return; }
+    state.botBusy = slug; renderBots();
+    try {
+      const result = await homePost('/instances/remove', { slug });
+      state.openBots.delete(slug);
+      state.bots = result.instances || [];
+    } catch (error) {
+      showNotice(error.message, 'error', 8000);
+    } finally {
+      state.botBusy = ''; renderBots();
+    }
+    return;
+  }
+  const toggle = event.target.closest('[data-bot-toggle]');
+  if (toggle) {
+    const slug = toggle.closest('[data-bot]').dataset.bot;
+    if (state.openBots.has(slug)) state.openBots.delete(slug); else state.openBots.add(slug);
+    if (state.botBusy.startsWith('confirm:')) state.botBusy = '';
+    renderBots();
+    watchBots();
+  }
 });

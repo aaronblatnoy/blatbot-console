@@ -7,8 +7,8 @@
   <meta name="theme-color" content="#090d1d">
   <title>Blatbot console</title>
   <link rel="icon" id="favicon" type="image/svg+xml" href="/static/brand.svg">
-  <link rel="stylesheet" href="/static/console.css?v=conn20261206">
-  <link rel="stylesheet" href="/static/theme.css?v=conn20261206">
+  <link rel="stylesheet" href="/static/console.css?v=bots20261207">
+  <link rel="stylesheet" href="/static/theme.css?v=bots20261207">
   <script src="/static/config.js"></script>
 </head>
 <body>
@@ -80,6 +80,7 @@
         <span class="nav-group-label" id="nav-g-extra">Blatbot</span>
         <a href="/console/people" data-route="people"><svg class="ic"><use href="#i-people"/></svg><span class="nav-text">People</span></a>
         <a href="/console/connections" data-route="connections"><svg class="ic"><use href="#i-plug"/></svg><span class="nav-text">Connections</span></a>
+        <a href="/console/bots" data-route="bots"><svg class="ic"><use href="#i-system"/></svg><span class="nav-text">Bots</span></a>
         <a href="/console/groups" data-route="groups"><svg class="ic"><use href="#i-groups"/></svg><span class="nav-text">Group chats</span></a>
         <a href="/console/pages" data-route="pages"><svg class="ic"><use href="#i-pages"/></svg><span class="nav-text">Pages</span></a>
         <a href="/console/settings" data-route="settings"><svg class="ic"><use href="#i-settings"/></svg><span class="nav-text">Settings</span></a>
@@ -330,6 +331,25 @@
       <div id="connections-list" class="stack" aria-live="polite" aria-busy="true"></div>
     </section>
 
+    <section id="bots" class="section" data-view="bots" aria-labelledby="bots-title" hidden>
+      <header class="page-bar">
+        <span class="pb-icon"><svg class="ic"><use href="#i-system"/></svg></span>
+        <h1 id="bots-title">Bots</h1>
+        <div class="pb-actions">
+          <button id="refresh-bots" class="button button-secondary" type="button" aria-label="Refresh"><svg class="ic"><use href="#i-refresh"/></svg></button>
+          <button id="add-bot" class="button button-primary" type="button" aria-expanded="false" aria-controls="bots-add"><svg class="ic"><use href="#i-plus"/></svg>New</button>
+        </div>
+      </header>
+      <div id="bots-add" class="conn-drawer" aria-hidden="true"><div class="conn-drawer-inner"><div class="card conn-add">
+        <form id="bot-form" class="conn-form" autocomplete="off">
+          <input name="name" placeholder="Name" aria-label="Name" required minlength="2" maxlength="40" pattern="[A-Za-z][A-Za-z0-9 .'\-]{1,39}" spellcheck="false">
+          <button type="submit" class="button button-primary"><svg class="ic"><use href="#i-plus"/></svg>Create</button>
+          <details class="bot-more"><summary>Owner</summary><input name="owner" placeholder="Owner" aria-label="Owner" maxlength="60" spellcheck="false"></details>
+        </form>
+      </div></div></div>
+      <div id="bots-list" class="stack" aria-live="polite" aria-busy="true"></div>
+    </section>
+
     <section id="pages" class="section" data-view="pages" aria-labelledby="pages-title" hidden>
       <header class="page-bar">
         <span class="pb-icon"><svg class="ic"><use href="#i-pages"/></svg></span>
@@ -435,6 +455,6 @@
     </fieldset>
   </template>
 
-  <script type="module" src="/static/console.js?v=conn20261206"></script>
+  <script type="module" src="/static/console.js?v=bots20261207"></script>
 </body>
 </html>
