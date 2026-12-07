@@ -747,3 +747,16 @@ kbd { display: inline-flex; min-width: 22px; height: 22px; padding: 0 6px; align
 .bot-more[open] summary { margin-bottom: var(--s2); }
 .bot-more input { width: 100%; }
 #bot-form.is-busy { opacity: .6; pointer-events: none; }
+
+/* The bot switcher: every bot on the server, one row each, its state as a dot. */
+.nav-bots-list { display: flex; flex-direction: column; gap: 2px; }
+.nav-bots-list a { display: flex; align-items: center; }
+.nav-bots-list a[aria-current="true"] { background: rgba(143,124,255,.12); box-shadow: inset 0 0 0 1px rgba(143,124,255,.16); color: var(--text); }
+.nav-bots-list a[aria-current="true"] .ic { color: var(--accent-hi); }
+.bot-dot { width: 7px; height: 7px; border-radius: 50%; margin-left: auto; flex: none; }
+.bot-dot.dot-done { background: var(--done); }
+.bot-dot.dot-pending { background: var(--waiting); }
+.bot-dot.dot-running { background: var(--running); }
+.bot-dot.dot-failed { background: var(--failed); }
+.brand-avatar-link.no-photo::before { content: ""; width: 38px; height: 38px; border-radius: 50%; background: var(--surface-3); box-shadow: inset 0 0 0 1px var(--line); flex: none; }
+@media (max-width: 900px) { .nav-bots-list { flex-direction: row; gap: 4px; } }

@@ -7,8 +7,8 @@
   <meta name="theme-color" content="#090d1d">
   <title>Blatbot console</title>
   <link rel="icon" id="favicon" type="image/svg+xml" href="/static/brand.svg">
-  <link rel="stylesheet" href="/static/console.css?v=bots20261207">
-  <link rel="stylesheet" href="/static/theme.css?v=bots20261207">
+  <link rel="stylesheet" href="/static/console.css?v=switch20261207">
+  <link rel="stylesheet" href="/static/theme.css?v=switch20261207">
   <script src="/static/config.js"></script>
 </head>
 <body>
@@ -62,6 +62,10 @@
       <a class="brand-avatar-link" href="/console/" data-route="overview" aria-label="Blatbot overview"><img class="brand-avatar" alt="" width="64" height="64"><span class="wordmark">Blatbot</span></a>
     </div>
     <nav class="main-nav" aria-label="Console sections">
+      <div class="nav-group nav-bots" role="group" aria-labelledby="nav-g-bots">
+        <span class="nav-group-label" id="nav-g-bots">Bots</span>
+        <div id="nav-bots-list" class="nav-bots-list"></div>
+      </div>
       <div class="nav-group" role="group" aria-labelledby="nav-g-loop">
         <span class="nav-group-label" id="nav-g-loop">Agent loop</span>
         <a href="/console/" data-route="overview" aria-current="page"><svg class="ic"><use href="#i-overview"/></svg><span class="nav-text">Overview</span></a>
@@ -455,6 +459,6 @@
     </fieldset>
   </template>
 
-  <script type="module" src="/static/console.js?v=bots20261207"></script>
+  <script type="module" src="/static/console.js?v=switch20261207"></script>
 </body>
 </html>
