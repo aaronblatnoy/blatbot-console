@@ -1,0 +1,337 @@
+// The Proactive view: what Blatbot does on its own from the feeds it watches. Each row is one
+// prepared action (the work done, the one write held for a yes, how it ended); the sources are
+// shown with their health and can be switched or dry-run; the settings change in place.
+// Loaded by console.js, which hands over its helpers; nothing here touches another view.
+
+const OUTCOMES = {
+  preparing: { word: 'Preparing', tone: 'running', mark: 'M12 7.5V12l3 2' },
+  pending: { word: 'Asked', tone: 'waiting', mark: 'M7 12h8M12 8l4 4-4 4' },
+  done: { word: 'Done', tone: 'done', mark: 'M8.5 12.5l2.6 2.6 4.6-5' },
+  taken: { word: 'Taken', tone: 'done', mark: 'M7.5 12.5l2.4 2.4 3.2-3.6M12 14.6l1.3 1.3 3.6-4' },
+  declined: { word: 'Declined', tone: 'failed', mark: 'M9.2 9.2l5.6 5.6M14.8 9.2l-5.6 5.6' },
+  lapsed: { word: 'Lapsed', tone: 'muted', mark: 'M8.5 12h7' },
+  failed: { word: 'Failed', tone: 'failed', mark: 'M12 7.8v5M12 15.8v.4' },
+};
+const VERDICTS = { act: { word: 'Act', tone: 'waiting', mark: OUTCOMES.pending.mark }, tell: { word: 'Tell', tone: 'running', mark: OUTCOMES.preparing.mark }, skip: { word: 'Skip', tone: 'muted', mark: OUTCOMES.lapsed.mark } };
+const SETTING_ORDER = ['GATE_PREPARE', 'PREPARE_PER_HOUR', 'PREPARE_EXPIRE_HOURS', 'PREPARE_TIMEOUT_S'];
+const SETTING_NAMES = { GATE_PREPARE: 'Prepare', PREPARE_PER_HOUR: 'Per hour', PREPARE_EXPIRE_HOURS: 'Expires', PREPARE_TIMEOUT_S: 'Draft time' };
+const KIND_WORDS = { reply: 'Reply', rsvp: 'Invite', submit: 'Submit', post: 'Post', fix: 'Fix', agent: 'Agent', other: 'Other' };
+
+export function initPrepared(ctx) {
+  const { api, post, icon, relTime, formatTime, showNotice } = ctx;
+  const esc = ctx.escapeHTML;
+  const prep = {
+    data: null, filter: 'all', panel: null, dry: null, dryBusy: '', editing: '', help: new Set(), busy: new Set(),
+    loopAt: 0, loopBusy: false, loopFeeds: null, loopDay: null,
+  };
+
+  // ---- Marks ----------------------------------------------------------------------------------
+  const logoURL = domain => `${ctx.apiBase()}/connections/logo/${encodeURIComponent(domain)}`;
+  const logo = (domain, extra = '') => domain
+    ? `<img class="prep-logo${extra ? ` ${extra}` : ''}" src="${esc(logoURL(domain))}" alt="" loading="lazy">`
+    : `<span class="prep-logo is-none${extra ? ` ${extra}` : ''}" aria-hidden="true"></span>`;
+  const stamp = (spec, word = spec.word) => `<span class="prep-stamp is-${spec.tone}"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10"/><circle class="in" cx="12" cy="12" r="8"/><path d="${spec.mark}"/></svg><b>${esc(word)}</b></span>`;
+  const outcomeStamp = outcome => stamp(OUTCOMES[outcome] || { word: outcome, tone: 'muted', mark: OUTCOMES.lapsed.mark });
+  const ago = ts => (ts ? relTime(ts) : '–');
+
+  // Chrome once; the parts inside it are redrawn so the side panel keeps its place.
+  function frame() {
+    const host = document.getElementById('proactive-content');
+    if (!host || host.dataset.ready) return host;
+    host.dataset.ready = '1';
+    host.innerHTML = '<section class="card" id="prep-settings-card"></section><section class="card" id="prep-sources-card"></section><section class="card" id="prep-list-card"></section><section class="card" id="prep-down-card"></section>';
+    return host;
+  }
+
+  // ---- Settings, changed in place ----------------------------------------------------------------
+  function settingText(s) {
+    const v = Number(s.value);
+    if (s.kind === 'bool') return s.value ? 'On' : 'Off';
+    if (s.name === 'PREPARE_EXPIRE_HOURS') return `${v} h`;
+    if (s.name === 'PREPARE_TIMEOUT_S') return `${+(v / 60).toFixed(1)} min`;
+    return String(v);
+  }
+  function settingEditor(s) {
+    const minutes = s.name === 'PREPARE_TIMEOUT_S';
+    const f = minutes ? 60 : 1;
+    const unit = minutes ? 'min' : s.name === 'PREPARE_EXPIRE_HOURS' ? 'h' : '';
+    return `<form class="prep-edit" data-prep-save="${esc(s.name)}"><input type="number" name="v" value="${esc(+(Number(s.value) / f).toFixed(2))}" min="${esc((s.min ?? 0) / f)}" max="${esc((s.max ?? 1e6) / f)}" step="${esc((s.step ?? 1) / f)}" aria-label="${esc(SETTING_NAMES[s.name])}" required>${unit ? `<span class="prep-unit">${unit}</span>` : ''}</form>`;
+  }
+  function renderSettings() {
+    const card = document.getElementById('prep-settings-card');
+    if (!card || !prep.data) return;
+    const rows = SETTING_ORDER.map(n => prep.data.settings.find(s => s.name === n)).filter(Boolean);
+    card.innerHTML = `<header class="title-bar"><span class="tb-icon">${icon('settings')}</span><h2>Settings</h2></header>
+      <div class="prep-set-list">${rows.map(s => {
+        const open = prep.help.has(s.name);
+        const control = s.kind === 'bool'
+          ? `<button type="button" class="prep-switch${s.value ? ' is-on' : ''}" role="switch" aria-checked="${!!s.value}" aria-label="${esc(SETTING_NAMES[s.name])}" data-prep-switch="${esc(s.name)}"${prep.busy.has(s.name) ? ' disabled' : ''}><i></i><span>${settingText(s)}</span></button>`
+          : prep.editing === s.name ? settingEditor(s)
+            : `<button type="button" class="prep-value" data-prep-edit="${esc(s.name)}" aria-label="${esc(SETTING_NAMES[s.name])}: ${esc(settingText(s))}">${esc(settingText(s))}</button>`;
+        return `<div class="prep-set" data-prep-setting="${esc(s.name)}">
+          <button type="button" class="prep-set-name" data-prep-help="${esc(s.name)}" aria-expanded="${open}">${esc(SETTING_NAMES[s.name])}<span class="prep-chev" aria-hidden="true"></span></button>
+          <div class="prep-set-value">${control}</div>
+          <div class="prep-fold${open ? ' is-open' : ''}"><div><p>${esc(s.help || '')}</p></div></div>
+        </div>`;
+      }).join('')}</div>`;
+    const input = card.querySelector('.prep-edit input');
+    if (input) { input.focus(); input.select(); }
+  }
+  async function saveSetting(name, value) {
+    prep.busy.add(name); prep.editing = ''; renderSettings();
+    try {
+      const result = await post('/settings', { name, value });
+      const fresh = Object.fromEntries((result.settings || []).map(s => [s.name, s]));
+      prep.data.settings = prep.data.settings.map(s => fresh[s.name] || s);
+      ctx.state.invalidated.settings = true;
+    } catch (error) {
+      showNotice(`${SETTING_NAMES[name]} not saved: ${error.message}`, 'error', 8000);
+    } finally {
+      prep.busy.delete(name); renderSettings();
+    }
+  }
+
+  // ---- Sources: health, on/off, dry run -----------------------------------------------------------
+  function renderSources() {
+    const card = document.getElementById('prep-sources-card');
+    if (!card || !prep.data) return;
+    const rows = prep.data.feeds.map(f => {
+      const failing = f.failures > 0 || f.last_error;
+      const busy = prep.dryBusy === f.source;
+      const action = f.available
+        ? `<button type="button" class="button button-secondary button-small prep-dry${busy ? ' is-busy' : ''}" data-prep-dry="${esc(f.source)}"${prep.dryBusy ? ' disabled' : ''}>${busy ? '<span class="prep-spin" aria-hidden="true"></span>' : ''}Dry run</button>`
+        : `<a class="button button-secondary button-small" href="/console/connections" data-route="connections">Connect</a>`;
+      return `<div class="prep-row prep-src${f.available ? '' : ' is-off'}" data-prep-source="${esc(f.source)}">
+        <span class="prep-mark">${logo(f.logo)}</span>
+        <span class="prep-name">${esc(f.title)}</span>
+        <span class="prep-cell"><button type="button" class="prep-switch${f.on ? ' is-on' : ''}" role="switch" aria-checked="${f.on}" aria-label="${esc(f.title)}" data-prep-feed="${esc(f.source)}"${f.available && !prep.busy.has(f.source) ? '' : ' disabled'}><i></i><span>${f.on ? 'On' : 'Off'}</span></button></span>
+        <span class="prep-cell">${esc(ago(f.last_poll))}</span>
+        <span class="prep-cell">${esc(ago(f.last_new_at))}</span>
+        <span class="prep-cell num">${esc(f.seen)}</span>
+        <span class="prep-cell num">${esc(f.prepared)}</span>
+        <span class="prep-cell${failing ? ' is-bad' : ''}">${failing ? esc(f.last_error || 'Failing') : '–'}</span>
+        <span class="prep-cell end">${action}</span>
+      </div>`;
+    }).join('');
+    card.innerHTML = `<header class="title-bar"><span class="tb-icon">${icon('plug')}</span><h2>Sources</h2></header>
+      <div class="prep-table prep-src-table">
+        <div class="prep-row prep-head prep-src" aria-hidden="true"><span></span><span>Source</span><span>On</span><span>Polled</span><span>New item</span><span class="num">Seen</span><span class="num">Prepared</span><span>Error</span><span></span></div>
+        ${rows}
+      </div>`;
+  }
+  async function toggleFeed(source) {
+    const feed = prep.data.feeds.find(f => f.source === source);
+    if (!feed) return;
+    prep.busy.add(source); renderSources();
+    try { await post('/prepared/feed', { source, on: !feed.on }); await refresh(); }
+    catch (error) { showNotice(`${feed.title} not changed: ${error.message}`, 'error', 8000); }
+    finally { prep.busy.delete(source); renderSources(); }
+  }
+
+  // ---- The list ---------------------------------------------------------------------------------
+  function renderList() {
+    const card = document.getElementById('prep-list-card');
+    if (!card || !prep.data) return;
+    const { items, totals } = prep.data;
+    const all = Object.values(totals).reduce((a, b) => a + b, 0);
+    const chips = [`<button type="button" class="prep-chip${prep.filter === 'all' ? ' is-active' : ''}" data-prep-filter="all"><b>All</b><span>${all}</span></button>`]
+      .concat(Object.keys(OUTCOMES).filter(o => totals[o]).map(o => `<button type="button" class="prep-chip${prep.filter === o ? ' is-active' : ''}" data-prep-filter="${o}">${outcomeStamp(o)}<span>${totals[o]}</span></button>`)).join('');
+    const shown = items.filter(i => prep.filter === 'all' || i.outcome === prep.filter);
+    const open = prep.panel && prep.panel.type === 'row' ? prep.panel.id : null;
+    const rows = shown.map(i => `<div class="prep-row prep-act${open === i.request_id ? ' is-open' : ''}" role="button" tabindex="0" data-prep-open="${i.request_id}" aria-label="${esc(i.about)}">
+        <span class="prep-mark">${logo(i.source_logo)}</span>
+        <span class="prep-mark">${logo(i.org_logo)}</span>
+        <span class="prep-main"><b>${esc(i.who)}</b><span>${esc(i.about)}</span></span>
+        <span class="prep-held${i.held ? '' : ' is-none'}">${i.held ? esc(i.held.words) : '–'}</span>
+        <span class="prep-cell">${outcomeStamp(i.outcome)}</span>
+        <span class="prep-cell end">${esc(ago(i.created_at))}</span>
+      </div>`).join('');
+    card.innerHTML = `<header class="title-bar"><span class="tb-icon tone-waiting">${icon('auto')}</span><h2>Actions</h2><div class="prep-chips">${chips}</div></header>
+      <div class="prep-table">
+        <div class="prep-row prep-head prep-act" aria-hidden="true"><span></span><span></span><span>About</span><span>Held</span><span>Outcome</span><span class="end">When</span></div>
+        ${rows || '<div class="prep-empty">–</div>'}
+      </div>`;
+  }
+
+  function renderDowngrades() {
+    const card = document.getElementById('prep-down-card');
+    if (!card || !prep.data) return;
+    const rows = prep.data.downgrades.map(d => `<div class="prep-row prep-down">
+        <span class="prep-mark">${logo(d.source_logo)}</span>
+        <span class="prep-name">${esc(d.source_title)}</span>
+        <span class="prep-held">${esc(KIND_WORDS[d.kind] || d.kind)}</span>
+        <span class="prep-cell">${d.declined ? `Declined ${d.declined}` : ''}</span>
+        <span class="prep-cell">${d.lapsed ? `Lapsed ${d.lapsed}` : ''}</span>
+      </div>`).join('');
+    card.innerHTML = `<header class="title-bar"><span class="tb-icon tone-failed">${icon('stuck')}</span><h2>Downgraded</h2></header>
+      <div class="prep-table">${rows || '<div class="prep-empty">–</div>'}</div>`;
+  }
+
+  // ---- The side panel: pushes the page over, never floats ---------------------------------------------
+  function sideParts() {
+    return { layout: document.getElementById('prep-layout'), body: document.getElementById('prep-side-body'), side: document.getElementById('prep-side') };
+  }
+  function openPanel(panel) {
+    prep.panel = panel;
+    const { layout, side } = sideParts();
+    renderPanel();
+    layout.classList.add('is-open');
+    side.setAttribute('aria-hidden', 'false');
+    renderList();
+  }
+  function closePanel() {
+    const { layout, side } = sideParts();
+    prep.panel = null;
+    layout.classList.remove('is-open');
+    side.setAttribute('aria-hidden', 'true');
+    renderList();
+  }
+  const field = (name, value) => value ? `<div class="prep-kv"><span>${esc(name)}</span><b>${esc(value)}</b></div>` : '';
+  function rowPanel(i) {
+    const run = i.run || {};
+    return `<header class="prep-side-head">${logo(i.source_logo)}${logo(i.org_logo)}<div><h2>${esc(i.who)}</h2><span class="prep-sub">${esc(i.source_title)} · #${i.request_id}</span></div>${outcomeStamp(i.outcome)}<button type="button" class="prep-close" data-prep-close aria-label="Close"><span aria-hidden="true">&times;</span></button></header>
+      <div class="prep-side-scroll">
+        <blockquote class="prep-quote">${esc(i.about)}</blockquote>
+        ${i.held ? `<section class="prep-block"><h3>${esc(i.held.words)}</h3>${i.held.draft ? `<pre class="prep-draft">${esc(i.held.draft)}</pre>` : i.held.fields.map(([k, v]) => field(k, v)).join('')}</section>` : `<section class="prep-block"><h3>${esc(KIND_WORDS[i.kind] || i.kind)}</h3><p class="prep-plain">${esc(i.task)}</p></section>`}
+        <section class="prep-block prep-times">${field('Prepared', formatTime(i.created_at))}${field('Decided', i.decided_at ? formatTime(i.decided_at) : '')}</section>
+        <section class="prep-block"><h3>Run</h3>
+          <div class="prep-tools">${(run.tools || []).map(t => `<span class="tag">${esc(t)}</span>`).join('')}</div>
+          ${run.error ? `<p class="prep-plain is-bad">${esc(run.error)}</p>` : ''}
+          ${run.summary ? `<details class="prep-notes"><summary>Run notes</summary><p class="prep-plain">${esc(run.summary)}</p></details>` : ''}
+          ${i.task_id ? `<a class="button button-secondary button-small" href="/console/runs/${i.task_id}" data-route="runs">${icon('runs')}Runs</a>` : ''}
+        </section>
+      </div>`;
+  }
+  function dryPanel() {
+    const dry = prep.dry;
+    const meta = prep.data.feeds.find(f => f.source === dry.source) || { title: dry.source, logo: '' };
+    const head = `<header class="prep-side-head">${logo(meta.logo)}<div><h2>${esc(meta.title)}</h2><span class="prep-sub">Dry run</span></div><button type="button" class="prep-close" data-prep-close aria-label="Close"><span aria-hidden="true">&times;</span></button></header>`;
+    if (prep.dryBusy === dry.source) return `${head}<div class="prep-side-scroll"><div class="prep-progress" role="progressbar" aria-label="Dry run"><i></i></div></div>`;
+    if (dry.error) return `${head}<div class="prep-side-scroll"><p class="prep-plain is-bad">${esc(dry.error)}</p></div>`;
+    const rows = (dry.rows || []).map(r => `<section class="prep-block prep-dry-row">
+        <div class="prep-dry-head">${stamp(VERDICTS[r.verdict] || VERDICTS.skip)}<span class="tag">${esc(KIND_WORDS[r.kind] || r.kind)}</span><b>${esc(r.who || '')}</b></div>
+        <blockquote class="prep-quote">${esc(r.about || r.task || '')}</blockquote>
+        ${r.held ? `<h3>${esc(heldWordsOf(r.held))}</h3>` : ''}
+        ${r.ask ? `<pre class="prep-draft">${esc(r.ask)}</pre>` : (r.run && r.run.said ? `<details class="prep-notes"><summary>Run notes</summary><p class="prep-plain">${esc(r.run.said)}</p></details>` : '')}
+      </section>`).join('');
+    return `${head}<div class="prep-side-scroll">${rows || '<div class="prep-empty">–</div>'}</div>`;
+  }
+  function heldWordsOf(held) {
+    const short = String(held.tool || '').split('__').pop().replace(/_/g, ' ');
+    return short.charAt(0).toUpperCase() + short.slice(1);
+  }
+  function renderPanel() {
+    const { body } = sideParts();
+    if (!body || !prep.data || !prep.panel) return;
+    if (prep.panel.type === 'dry') { body.innerHTML = dryPanel(); return; }
+    const item = prep.data.items.find(i => i.request_id === prep.panel.id);
+    body.innerHTML = item ? rowPanel(item) : '';
+  }
+
+  async function dryRun(source) {
+    prep.dryBusy = source; prep.dry = { source };
+    renderSources(); openPanel({ type: 'dry', source });
+    try { prep.dry = { source, rows: await post('/prepare/preview', { source, items: [] }) }; }
+    catch (error) { prep.dry = { source, error: error.message }; }
+    finally { prep.dryBusy = ''; renderSources(); if (prep.panel && prep.panel.type === 'dry') renderPanel(); }
+  }
+
+  // ---- Data ---------------------------------------------------------------------------------------
+  function render() {
+    const host = frame();
+    if (!host) return;
+    host.setAttribute('aria-busy', 'false');
+    renderSettings(); renderSources(); renderList(); renderDowngrades();
+    if (prep.panel && prep.panel.type === 'row') renderPanel();
+  }
+  async function refresh({ throwOnError = false } = {}) {
+    try {
+      prep.data = await api('/prepared?limit=100');
+      prep.loopFeeds = prep.data.feeds; prep.loopDay = prep.data.last_day; prep.loopAt = Date.now();
+      render();
+    } catch (error) {
+      if (throwOnError) throw error;
+      showNotice(`Proactive not refreshed: ${error.message}`, 'error');
+    }
+  }
+
+  // ---- Events ---------------------------------------------------------------------------------------
+  document.addEventListener('click', event => {
+    const t = event.target;
+    const switchBtn = t.closest('[data-prep-switch]');
+    if (switchBtn) { const s = prep.data.settings.find(x => x.name === switchBtn.dataset.prepSwitch); saveSetting(s.name, !s.value); return; }
+    const feedBtn = t.closest('[data-prep-feed]');
+    if (feedBtn) { toggleFeed(feedBtn.dataset.prepFeed); return; }
+    const help = t.closest('[data-prep-help]');
+    if (help) { const n = help.dataset.prepHelp; if (prep.help.has(n)) prep.help.delete(n); else prep.help.add(n); renderSettings(); return; }
+    const edit = t.closest('[data-prep-edit]');
+    if (edit) { prep.editing = edit.dataset.prepEdit; renderSettings(); return; }
+    const dry = t.closest('[data-prep-dry]');
+    if (dry) { dryRun(dry.dataset.prepDry); return; }
+    const filter = t.closest('[data-prep-filter]');
+    if (filter) { prep.filter = filter.dataset.prepFilter; renderList(); return; }
+    const row = t.closest('[data-prep-open]');
+    if (row) { const id = Number(row.dataset.prepOpen); if (prep.panel && prep.panel.type === 'row' && prep.panel.id === id) closePanel(); else openPanel({ type: 'row', id }); return; }
+    if (t.closest('[data-prep-close]')) closePanel();
+  });
+  document.addEventListener('keydown', event => {
+    const row = event.target.closest && event.target.closest('[data-prep-open]');
+    if (row && (event.key === 'Enter' || event.key === ' ')) { event.preventDefault(); row.click(); return; }
+    if (event.key === 'Escape') {
+      if (prep.editing) { prep.editing = ''; renderSettings(); }
+      else if (prep.panel && ctx.state.activeView === 'proactive') closePanel();
+    }
+  });
+  document.addEventListener('submit', event => {
+    const form = event.target.closest('[data-prep-save]');
+    if (!form) return;
+    event.preventDefault();
+    const name = form.dataset.prepSave;
+    const f = name === 'PREPARE_TIMEOUT_S' ? 60 : 1;
+    saveSetting(name, Math.round(Number(form.elements.v.value) * f * 100) / 100);
+  });
+  document.addEventListener('focusout', event => {
+    const form = event.target.closest && event.target.closest('[data-prep-save]');
+    if (form && prep.editing && !form.contains(event.relatedTarget)) setTimeout(() => { if (prep.editing) { prep.editing = ''; renderSettings(); } }, 120);
+  });
+  // A logo the service cannot supply leaves its place empty, never a broken image or a letter.
+  document.addEventListener('error', event => {
+    const img = event.target;
+    if (img instanceof HTMLImageElement && img.classList.contains('prep-logo')) {
+      const hole = document.createElement('span');
+      hole.className = img.className + ' is-none';
+      hole.setAttribute('aria-hidden', 'true');
+      img.replaceWith(hole);
+    }
+  }, true);
+
+  // ---- The Overview diagram's External events node ----------------------------------------------------------
+  function loopNode() {
+    const feeds = prep.loopFeeds;
+    const usable = feeds ? feeds.filter(f => f.available) : [];
+    const live = usable.filter(f => f.on && !(f.failures > 0));
+    const failing = usable.filter(f => f.on && f.failures > 0);
+    return {
+      title: 'External events', icon: 'plug', route: 'proactive',
+      num: feeds ? String(live.length) : '–', unit: feeds ? `of ${usable.length} sources live` : 'sources live',
+      tone: failing.length ? 'bad' : '', chips: [], feeds: usable,
+    };
+  }
+  function loopLogos(node, x, y, h) {
+    return node.feeds.map((f, k) => {
+      const lx = x + 16 + k * 29;
+      const dim = !f.on || f.failures > 0 ? ' is-dim' : '';
+      return `<g class="ext-logo${dim}" pointer-events="none"><rect x="${lx}" y="${y + h - 34}" width="23" height="23" rx="7"/><image href="${esc(logoURL(f.logo))}" x="${lx + 3}" y="${y + h - 31}" width="17" height="17"><title>${esc(f.title)}</title></image></g>`;
+    }).join('');
+  }
+  // The diagram asks for the live source health once it draws; it redraws itself when that arrives.
+  function ensureLoop(redraw) {
+    if (prep.loopBusy || Date.now() - prep.loopAt < 30000) return;
+    prep.loopBusy = true;
+    api('/prepared?limit=1').then(data => { prep.loopFeeds = data.feeds; prep.loopDay = data.last_day; })
+      .catch(() => { prep.loopFeeds = prep.loopFeeds || []; })
+      .finally(() => { prep.loopBusy = false; prep.loopAt = Date.now(); redraw(); });
+  }
+
+  return { refresh, loopNode, loopLogos, ensureLoop, invalidate: () => { if (ctx.state.activeView === 'proactive') refresh(); } };
+}
