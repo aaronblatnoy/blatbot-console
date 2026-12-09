@@ -37,8 +37,10 @@
 }
 .term-icon:hover { color: var(--text, #edf0fb); background: var(--surface-3, #1d2752); }
 .term-icon .ic { width: 16px; height: 16px; }
-.term-screen { height: 460px; padding: 8px 4px 4px 10px; background: #070b18; }
-.term-screen .xterm { height: 100%; }
+/* The padding sits on the .xterm element itself: the fit addon subtracts that one, so the last
+   row never falls under the grip. */
+.term-screen { height: 460px; padding: 0; background: #070b18; box-sizing: border-box; }
+.term-screen .xterm { height: 100%; padding: 8px 4px 6px 10px; box-sizing: border-box; }
 .term-screen .xterm-viewport { background: #070b18 !important; }
 .term-grip { height: 10px; cursor: ns-resize; background: #070b18; border-top: 1px solid var(--line-soft, #1b2448); position: relative; }
 .term-grip::after { content: ""; position: absolute; left: 50%; top: 3px; width: 36px; height: 3px; margin-left: -18px; border-radius: 2px; background: var(--line, #27315c); }

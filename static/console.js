@@ -1,7 +1,7 @@
 import { initPrepared } from './prepared.js';
 import { initMemGraph } from './memgraph.js';
 import { initGoals } from './goals.js';
-import { initTerminal } from './terminal.js?v=terminal20261209';
+import { initTerminal } from './terminal.js?v=terminal20261209b';
 
 // Config comes from config.js, served beside this page. Every request this client
 // makes, including the live event stream, goes through these two values.
