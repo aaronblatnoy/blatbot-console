@@ -8,10 +8,11 @@
   <title>Blatbot console</title>
   <link rel="icon" id="favicon" type="image/jpeg" href="/console/api/avatar">
   <link rel="apple-touch-icon" id="touch-icon" href="/console/api/avatar">
-  <link rel="stylesheet" href="/static/console.css?v=learned20261209">
-  <link rel="stylesheet" href="/static/theme.css?v=learned20261209">
-  <link rel="stylesheet" href="/static/prepared.css?v=learned20261209">
-  <link rel="stylesheet" href="/static/memgraph.css?v=learned20261209">
+  <link rel="stylesheet" href="/static/console.css?v=goals20261209">
+  <link rel="stylesheet" href="/static/theme.css?v=goals20261209">
+  <link rel="stylesheet" href="/static/prepared.css?v=goals20261209">
+  <link rel="stylesheet" href="/static/memgraph.css?v=goals20261209">
+  <link rel="stylesheet" href="/static/goals.css?v=goals20261209">
   <script src="/static/config.js"></script>
 </head>
 <body>
@@ -62,6 +63,7 @@
       <symbol id="i-web" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M3 12h18"/><path d="M12 3c2.5 2.6 3.8 5.6 3.8 9s-1.3 6.4-3.8 9c-2.5-2.6-3.8-5.6-3.8-9S9.5 5.6 12 3z"/></symbol>
       <symbol id="i-plug" viewBox="0 0 24 24"><path d="M9 3v5M15 3v5"/><path d="M6 8h12v3a6 6 0 0 1-12 0z"/><path d="M12 17v4"/></symbol>
       <symbol id="i-check" viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7"/></symbol>
+      <symbol id="i-goal" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5"/><circle cx="12" cy="12" r="1.2"/></symbol>
       <symbol id="i-trash" viewBox="0 0 24 24"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13"/></symbol>
       <symbol id="i-keyboard" viewBox="0 0 24 24"><rect x="2" y="6" width="20" height="12" rx="2"/><path d="M6 10h.01M10 10h.01M14 10h.01M18 10h.01M7 14h10"/></symbol>
     </defs>
@@ -84,6 +86,7 @@
         <a href="/console/approvals" data-route="approvals"><svg class="ic"><use href="#i-approvals"/></svg><span class="nav-text">Approvals</span><span id="nav-waiting-count" class="nav-count" hidden></span></a>
         <a href="/console/runs" data-route="runs"><svg class="ic"><use href="#i-runs"/></svg><span class="nav-text">Runs</span><span id="nav-running-count" class="nav-count nav-count-live" hidden></span></a>
         <a href="/console/proactive" data-route="proactive"><svg class="ic"><use href="#i-auto"/></svg><span class="nav-text">Proactive</span></a>
+        <a href="/console/goals" data-route="goals"><svg class="ic"><use href="#i-goal"/></svg><span class="nav-text">Goals</span></a>
       </div>
       <div class="nav-group" role="group" aria-labelledby="nav-g-prim">
         <span class="nav-group-label" id="nav-g-prim">Primitives</span>
@@ -380,6 +383,18 @@
       </div>
     </section>
 
+    <section id="goals" class="section" data-view="goals" aria-labelledby="goals-title" hidden>
+      <header class="page-bar">
+        <span class="pb-icon"><svg class="ic"><use href="#i-goal"/></svg></span>
+        <h1 id="goals-title">Goals</h1>
+        <div class="pb-actions"><button id="refresh-goals" class="button button-secondary" type="button" aria-label="Refresh"><svg class="ic"><use href="#i-refresh"/></svg></button></div>
+      </header>
+      <div id="goal-layout" class="prep-layout">
+        <div id="goals-content" aria-live="polite" aria-busy="true"></div>
+        <aside id="goal-side" class="prep-side" aria-hidden="true" aria-label="Details"><div id="goal-side-body" class="prep-side-inner"></div></aside>
+      </div>
+    </section>
+
     <section id="pages" class="section" data-view="pages" aria-labelledby="pages-title" hidden>
       <header class="page-bar">
         <span class="pb-icon"><svg class="ic"><use href="#i-pages"/></svg></span>
@@ -485,6 +500,6 @@
     </fieldset>
   </template>
 
-  <script type="module" src="/static/console.js?v=learned20261209"></script>
+  <script type="module" src="/static/console.js?v=goals20261209"></script>
 </body>
 </html>

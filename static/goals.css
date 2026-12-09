@@ -1,0 +1,49 @@
+/* Goals view: reuses the Proactive view's rows, stamps and side panel; only what is new is here. */
+
+#goals-content { display: grid; gap: var(--s4, 20px); align-content: start; min-width: 0; }
+.goal-row { grid-template-columns: 28px minmax(0, 1.5fr) 124px 116px minmax(0, 1.4fr) 68px 74px 92px; min-width: 720px;
+  cursor: pointer; transition: background .15s var(--ease); }
+.goal-row:hover { background: rgba(255, 255, 255, .03); }
+.goal-row:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+.goal-row.is-open { background: rgba(143, 124, 255, .09); }
+.prep-head.goal-row { cursor: default; background: none; }
+
+/* The meter: a thin track with the value beside it. Neutral; only an off-track standing goal is marked. */
+.goal-meter { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 8px; min-width: 0; }
+.goal-meter i { display: block; height: 6px; border-radius: 3px; background: var(--surface-3, rgba(255, 255, 255, .08)); overflow: hidden; }
+.goal-meter i b { display: block; height: 100%; border-radius: 3px; background: var(--accent-hi); transition: width .4s var(--ease); }
+.goal-meter.is-met i b { background: var(--done); }
+.goal-meter.is-off i b { background: var(--waiting); }
+.goal-meter > span { color: var(--text-2); font: 600 12px var(--sans); font-variant-numeric: tabular-nums; white-space: nowrap; }
+
+.goal-beat { margin-left: auto; color: var(--muted); font-size: 12.5px; font-variant-numeric: tabular-nums; }
+
+.goal-kv { display: grid; grid-template-columns: 96px minmax(0, 1fr); align-items: center; gap: 10px; min-height: 32px; font-size: 12.5px; }
+.goal-kv > span { color: var(--muted); }
+.goal-kv b { font-weight: 500; overflow-wrap: anywhere; }
+.goal-blocker { color: var(--text); }
+.goal-status-btn { padding: 0; border: 0; background: none; cursor: pointer; border-radius: 8px; }
+.goal-status-btn:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.goal-choices { display: flex; flex-wrap: wrap; gap: 6px; }
+.goal-choice { padding: 0; border: 0; background: none; cursor: pointer; opacity: .62; border-radius: 8px; transition: opacity .15s var(--ease); }
+.goal-choice:hover, .goal-choice.is-on { opacity: 1; }
+
+.goal-spark { width: 100%; height: 60px; }
+.goal-spark path { fill: none; stroke: var(--accent-hi); stroke-width: 1.8; stroke-linejoin: round; stroke-linecap: round; }
+.goal-spark .goal-target { stroke: var(--muted); stroke-width: 1; stroke-dasharray: 3 4; }
+
+.goal-checklist { display: grid; gap: 4px; }
+.goal-check { display: grid; grid-template-columns: 20px minmax(0, 1fr); align-items: start; gap: 10px; padding: 5px 6px; border: 0; border-radius: 8px;
+  background: none; color: var(--text); font-size: 12.5px; line-height: 1.45; text-align: left; cursor: pointer; }
+.goal-check:hover { background: rgba(255, 255, 255, .04); }
+.goal-check.is-done > span:last-child { color: var(--muted); text-decoration: line-through; }
+.goal-box { width: 18px; height: 18px; border-radius: 5px; box-shadow: inset 0 0 0 1.5px var(--line); display: grid; place-items: center; color: var(--done); }
+.goal-box .ic { width: 13px; height: 13px; }
+.goal-check.is-done .goal-box { box-shadow: inset 0 0 0 1.5px color-mix(in srgb, var(--done) 60%, transparent); }
+
+.goal-events { display: grid; }
+.goal-event { display: grid; grid-template-columns: 28px minmax(0, 1fr) 62px; align-items: start; gap: 8px; padding: 6px 0; font-size: 12.5px; }
+.goal-event + .goal-event { border-top: 1px solid var(--line-soft); }
+.goal-event-text { color: var(--text-2); line-height: 1.45; overflow-wrap: anywhere; padding-top: 5px; }
+.goal-event .prep-cell { padding-top: 5px; }
+.goal-link { text-decoration: none; }
