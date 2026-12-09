@@ -18,7 +18,7 @@ const SETTING_NAMES = { GATE_PREPARE: 'Prepare', PREPARE_PER_HOUR: 'Per hour', P
 const KIND_WORDS = { reply: 'Reply', rsvp: 'Invite', submit: 'Submit', post: 'Post', fix: 'Fix', agent: 'Agent', other: 'Other' };
 
 export function initPrepared(ctx) {
-  const { api, post, icon, relTime, formatTime, showNotice } = ctx;
+  const { api, post, icon, kindIcon, relTime, formatTime, showNotice } = ctx;
   const esc = ctx.escapeHTML;
   const prep = {
     data: null, filter: 'all', panel: null, dry: null, dryBusy: '', editing: '', help: new Set(), busy: new Set(),
@@ -26,10 +26,13 @@ export function initPrepared(ctx) {
   };
 
   // ---- Marks ----------------------------------------------------------------------------------
-  const logoURL = domain => `${ctx.apiBase()}/connections/logo/${encodeURIComponent(domain)}`;
-  const logo = (domain, extra = '') => domain
-    ? `<img class="prep-logo${extra ? ` ${extra}` : ''}" src="${esc(logoURL(domain))}" alt="" loading="lazy">`
+  // Generic line icons chosen by what the source is; an organization with no kind of its own gets the people icon.
+  const logo = (domain, extra = '', name = '') => domain
+    ? `<span class="prep-logo${extra ? ` ${extra}` : ''}" aria-hidden="true">${icon(kindIcon(name, domain))}</span>`
     : `<span class="prep-logo is-none${extra ? ` ${extra}` : ''}" aria-hidden="true"></span>`;
+  const orgLogo = domain => domain
+    ? `<span class="prep-logo" aria-hidden="true">${icon('people')}</span>`
+    : `<span class="prep-logo is-none" aria-hidden="true"></span>`;
   const stamp = (spec, word = spec.word) => `<span class="prep-stamp is-${spec.tone}"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10"/><circle class="in" cx="12" cy="12" r="8"/><path d="${spec.mark}"/></svg><b>${esc(word)}</b></span>`;
   const outcomeStamp = outcome => stamp(OUTCOMES[outcome] || { word: outcome, tone: 'muted', mark: OUTCOMES.lapsed.mark });
   const ago = ts => (ts ? relTime(ts) : '–');
@@ -102,7 +105,7 @@ export function initPrepared(ctx) {
         ? `<button type="button" class="button button-secondary button-small prep-dry${busy ? ' is-busy' : ''}" data-prep-dry="${esc(f.source)}"${prep.dryBusy ? ' disabled' : ''}>${busy ? '<span class="prep-spin" aria-hidden="true"></span>' : ''}Dry run</button>`
         : `<a class="button button-secondary button-small" href="/console/connections" data-route="connections">Connect</a>`;
       return `<div class="prep-row prep-src${f.available ? '' : ' is-off'}" data-prep-source="${esc(f.source)}">
-        <span class="prep-mark">${logo(f.logo)}</span>
+        <span class="prep-mark">${logo(f.logo, '', f.source + ' ' + f.title)}</span>
         <span class="prep-name">${esc(f.title)}</span>
         <span class="prep-cell"><button type="button" class="prep-switch${f.on ? ' is-on' : ''}" role="switch" aria-checked="${f.on}" aria-label="${esc(f.title)}" data-prep-feed="${esc(f.source)}"${f.available && !prep.busy.has(f.source) ? '' : ' disabled'}><i></i><span>${f.on ? 'On' : 'Off'}</span></button></span>
         <span class="prep-cell">${esc(ago(f.last_poll))}</span>
@@ -139,8 +142,8 @@ export function initPrepared(ctx) {
     const shown = items.filter(i => prep.filter === 'all' || i.outcome === prep.filter);
     const open = prep.panel && prep.panel.type === 'row' ? prep.panel.id : null;
     const rows = shown.map(i => `<div class="prep-row prep-act${open === i.request_id ? ' is-open' : ''}" role="button" tabindex="0" data-prep-open="${i.request_id}" aria-label="${esc(i.about)}">
-        <span class="prep-mark">${logo(i.source_logo)}</span>
-        <span class="prep-mark">${logo(i.org_logo)}</span>
+        <span class="prep-mark">${logo(i.source_logo, '', (i.source || '') + ' ' + i.source_title)}</span>
+        <span class="prep-mark">${orgLogo(i.org_logo)}</span>
         <span class="prep-main"><b>${esc(i.who)}</b><span>${esc(i.about)}</span></span>
         <span class="prep-held${i.held ? '' : ' is-none'}">${i.held ? esc(i.held.words) : '–'}</span>
         <span class="prep-cell">${outcomeStamp(i.outcome)}</span>
@@ -157,7 +160,7 @@ export function initPrepared(ctx) {
     const card = document.getElementById('prep-down-card');
     if (!card || !prep.data) return;
     const rows = prep.data.downgrades.map(d => `<div class="prep-row prep-down">
-        <span class="prep-mark">${logo(d.source_logo)}</span>
+        <span class="prep-mark">${logo(d.source_logo, '', (d.source || '') + ' ' + d.source_title)}</span>
         <span class="prep-name">${esc(d.source_title)}</span>
         <span class="prep-held">${esc(KIND_WORDS[d.kind] || d.kind)}</span>
         <span class="prep-cell">${d.declined ? `Declined ${d.declined}` : ''}</span>
@@ -189,7 +192,7 @@ export function initPrepared(ctx) {
   const field = (name, value) => value ? `<div class="prep-kv"><span>${esc(name)}</span><b>${esc(value)}</b></div>` : '';
   function rowPanel(i) {
     const run = i.run || {};
-    return `<header class="prep-side-head">${logo(i.source_logo)}${logo(i.org_logo)}<div><h2>${esc(i.who)}</h2><span class="prep-sub">${esc(i.source_title)} · #${i.request_id}</span></div>${outcomeStamp(i.outcome)}<button type="button" class="prep-close" data-prep-close aria-label="Close"><span aria-hidden="true">&times;</span></button></header>
+    return `<header class="prep-side-head">${logo(i.source_logo, '', (i.source || '') + ' ' + i.source_title)}${orgLogo(i.org_logo)}<div><h2>${esc(i.who)}</h2><span class="prep-sub">${esc(i.source_title)} · #${i.request_id}</span></div>${outcomeStamp(i.outcome)}<button type="button" class="prep-close" data-prep-close aria-label="Close"><span aria-hidden="true">&times;</span></button></header>
       <div class="prep-side-scroll">
         <blockquote class="prep-quote">${esc(i.about)}</blockquote>
         ${i.held ? `<section class="prep-block"><h3>${esc(i.held.words)}</h3>${i.held.draft ? `<pre class="prep-draft">${esc(i.held.draft)}</pre>` : i.held.fields.map(([k, v]) => field(k, v)).join('')}</section>` : `<section class="prep-block"><h3>${esc(KIND_WORDS[i.kind] || i.kind)}</h3><p class="prep-plain">${esc(i.task)}</p></section>`}
@@ -205,7 +208,7 @@ export function initPrepared(ctx) {
   function dryPanel() {
     const dry = prep.dry;
     const meta = prep.data.feeds.find(f => f.source === dry.source) || { title: dry.source, logo: '' };
-    const head = `<header class="prep-side-head">${logo(meta.logo)}<div><h2>${esc(meta.title)}</h2><span class="prep-sub">Dry run</span></div><button type="button" class="prep-close" data-prep-close aria-label="Close"><span aria-hidden="true">&times;</span></button></header>`;
+    const head = `<header class="prep-side-head">${logo(meta.logo, '', dry.source + ' ' + meta.title)}<div><h2>${esc(meta.title)}</h2><span class="prep-sub">Dry run</span></div><button type="button" class="prep-close" data-prep-close aria-label="Close"><span aria-hidden="true">&times;</span></button></header>`;
     if (prep.dryBusy === dry.source) return `${head}<div class="prep-side-scroll"><div class="prep-progress" role="progressbar" aria-label="Dry run"><i></i></div></div>`;
     if (dry.error) return `${head}<div class="prep-side-scroll"><p class="prep-plain is-bad">${esc(dry.error)}</p></div>`;
     const rows = (dry.rows || []).map(r => `<section class="prep-block prep-dry-row">
@@ -294,17 +297,6 @@ export function initPrepared(ctx) {
     const form = event.target.closest && event.target.closest('[data-prep-save]');
     if (form && prep.editing && !form.contains(event.relatedTarget)) setTimeout(() => { if (prep.editing) { prep.editing = ''; renderSettings(); } }, 120);
   });
-  // A logo the service cannot supply leaves its place empty, never a broken image or a letter.
-  document.addEventListener('error', event => {
-    const img = event.target;
-    if (img instanceof HTMLImageElement && img.classList.contains('prep-logo')) {
-      const hole = document.createElement('span');
-      hole.className = img.className + ' is-none';
-      hole.setAttribute('aria-hidden', 'true');
-      img.replaceWith(hole);
-    }
-  }, true);
-
   // ---- The Overview diagram's External events node ----------------------------------------------------------
   function loopNode() {
     const feeds = prep.loopFeeds;
@@ -321,7 +313,7 @@ export function initPrepared(ctx) {
     return node.feeds.map((f, k) => {
       const lx = x + 16 + k * 29;
       const dim = !f.on || f.failures > 0 ? ' is-dim' : '';
-      return `<g class="ext-logo${dim}" pointer-events="none"><rect x="${lx}" y="${y + h - 34}" width="23" height="23" rx="7"/><image href="${esc(logoURL(f.logo))}" x="${lx + 3}" y="${y + h - 31}" width="17" height="17"><title>${esc(f.title)}</title></image></g>`;
+      return `<g class="ext-logo${dim}" pointer-events="none"><use href="#i-${esc(kindIcon(f.source, f.title, f.logo))}" x="${lx + 2}" y="${y + h - 33}" width="19" height="19"><title>${esc(f.title)}</title></use></g>`;
     }).join('');
   }
   // The diagram asks for the live source health once it draws; it redraws itself when that arrives.
