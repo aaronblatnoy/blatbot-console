@@ -13,8 +13,8 @@ const OUTCOMES = {
   failed: { word: 'Failed', tone: 'failed', mark: 'M12 7.8v5M12 15.8v.4' },
 };
 const VERDICTS = { act: { word: 'Act', tone: 'waiting', mark: OUTCOMES.pending.mark }, tell: { word: 'Tell', tone: 'running', mark: OUTCOMES.preparing.mark }, skip: { word: 'Skip', tone: 'muted', mark: OUTCOMES.lapsed.mark } };
-const SETTING_ORDER = ['GATE_PREPARE', 'GATE_LEARN', 'ASKS_CHANNEL', 'PREPARE_PER_HOUR', 'PREPARE_EXPIRE_HOURS', 'PREPARE_TIMEOUT_S', 'MEETING_LINKS', 'MEETING_LINK_LEAD_MIN'];
-const SETTING_NAMES = { GATE_PREPARE: 'Prepare', GATE_LEARN: 'Learn', ASKS_CHANNEL: 'Asks', PREPARE_PER_HOUR: 'Per hour', PREPARE_EXPIRE_HOURS: 'Expires', PREPARE_TIMEOUT_S: 'Draft time', MEETING_LINKS: 'Meeting links', MEETING_LINK_LEAD_MIN: 'Link lead' };
+const SETTING_ORDER = ['GATE_PREPARE', 'GATE_LEARN', 'UPDATES_CHANNEL', 'ASKS_CHANNEL', 'PREPARE_PER_HOUR', 'PREPARE_EXPIRE_HOURS', 'PREPARE_TIMEOUT_S', 'MEETING_LINKS', 'MEETING_LINK_LEAD_MIN'];
+const SETTING_NAMES = { GATE_PREPARE: 'Prepare', GATE_LEARN: 'Learn', UPDATES_CHANNEL: 'Updates', ASKS_CHANNEL: 'Asks', PREPARE_PER_HOUR: 'Per hour', PREPARE_EXPIRE_HOURS: 'Expires', PREPARE_TIMEOUT_S: 'Draft time', MEETING_LINKS: 'Meeting links', MEETING_LINK_LEAD_MIN: 'Link lead' };
 const KIND_WORDS = { reply: 'Reply', rsvp: 'Invite', submit: 'Submit', post: 'Post', fix: 'Fix', agent: 'Agent', other: 'Other' };
 
 export function initPrepared(ctx) {
@@ -57,7 +57,7 @@ export function initPrepared(ctx) {
     if (s.name === 'MEETING_LINK_LEAD_MIN') return `${v} min`;
     return String(v);
   }
-  const CHOICE_WORDS = { telegram: 'Telegram', imessage: 'iMessage' };
+  const CHOICE_WORDS = { telegram: 'Telegram', imessage: 'iMessage', same: 'Same' };
   // A two-way choice flips on a click of its value; a longer one steps to the next.
   function nextChoice(s) {
     const list = s.choices || [];
