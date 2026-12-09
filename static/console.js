@@ -3044,11 +3044,17 @@ function renderPages() {
       ${statCard({ label: 'Kept for', icon: 'timers', value: Math.round(data.days || 0), unit: Math.round(data.days || 0) === 1 ? 'day' : 'days' })}
     </div>
     ${pages.length ? `<div class="page-cards">${pages.map(page => `<a class="card page-card" href="${escapeHTML(page.url)}" target="_blank" rel="noopener noreferrer">
-        <div class="page-thumb" aria-hidden="true"><i></i><i></i><i></i><i></i></div>
+        <div class="page-thumb" aria-hidden="true">${page.token ? `<iframe src="${escapeHTML(API)}/pages/preview/${escapeHTML(page.token)}" sandbox loading="lazy" tabindex="-1" title=""></iframe>` : '<i></i><i></i><i></i><i></i>'}</div>
         <div class="page-card-body">${escapeHTML(page.title)}</div>
         <div class="page-card-foot"><span class="pill tone-accent">${icon('external')}Open</span><span class="pill">${escapeHTML(relTime(page.created_at))}</span><span class="pill">Expires ${escapeHTML(relTime(page.expires_at))}</span><span class="pill">${Math.max(1, Math.round((page.bytes || 0) / 1024))} KB</span></div>
       </a>`).join('')}</div>` : '<div class="card"><p class="empty-line">No pages sent yet.</p></div>'}`;
+  fitPageThumbs();
 }
+// A page preview is the page itself drawn at a desktop width and shrunk to the card's width.
+function fitPageThumbs() {
+  $$('#pages-content .page-thumb').forEach(thumb => { thumb.style.setProperty('--k', String((thumb.clientWidth || 300) / 1000)); });
+}
+window.addEventListener('resize', () => { if (state.activeView === 'pages') fitPageThumbs(); });
 
 // ---- Permissions: auto mode and deferral switches ----------------------------------------------
 function renderAutoMode() {
