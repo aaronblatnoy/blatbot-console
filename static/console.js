@@ -143,7 +143,7 @@ async function api(path, options = {}) {
 
 const post = (path, body) => api(path, { method: 'POST', body: JSON.stringify(body) });
 // The Proactive view and the Overview diagram's External events node live in prepared.js.
-const prepared = initPrepared({ api, post, escapeHTML, icon, relTime, formatTime, showNotice, state, apiBase: () => API });
+const prepared = initPrepared({ api, post, escapeHTML, icon, kindIcon, relTime, formatTime, showNotice, state, apiBase: () => API });
 
 function escapeHTML(value = '') {
   return String(value).replace(/[&<>'"]/g, char => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', "'": '&#39;', '"': '&quot;' })[char]);
@@ -393,9 +393,11 @@ async function refreshHome({ throwOnError = false } = {}) {
 // The loop diagram's counts come from several read-only endpoints; any that fail leave their node at its last value.
 async function refreshLoopData() {
   const get = path => api(path).catch(() => null);
-  const [health, followups, schedules, memory, summary, groups, directory, settings] = await Promise.all([
+  const [health, followups, schedules, memory, summary, groups, directory, settings, inboxData, outboxData] = await Promise.all([
     get('/health'), get('/followups'), get('/schedules'), get('/memory'), state.rolesSummary ? state.rolesSummary : get('/roles/summary'),
-    get('/groups'), get('/people/directory'), state.settings.length ? state.settings : get('/settings')]);
+    get('/groups'), get('/people/directory'), state.settings.length ? state.settings : get('/settings'), get('/inbox'), get('/outbox')]);
+  if (inboxData) state.inbox = inboxData;
+  if (outboxData) state.outbox = outboxData;
   if (health) state.health = health;
   if (followups) state.followups = followups;
   if (schedules) state.schedules = schedules.schedules || state.schedules;
@@ -2707,6 +2709,20 @@ function pl(n, one, many = `${one}s`) {
   return `${shown} ${value === 1 ? one : many}`;
 }
 function icon(name) { return `<svg class="ic" aria-hidden="true"><use href="#i-${escapeHTML(name)}"/></svg>`; }
+// Sources and connections are shown as generic line icons chosen by what they are, never as brand logos.
+const KIND_ICONS = [
+  [/mail|gmail|inbox/, 'mail'], [/calendar/, 'calendar'], [/coursework|brightspace|d2l|school/, 'school'],
+  [/chat|telegram|slack|instagram|linkedin|phone|sms|imessage|voice|whatsapp/, 'chat'], [/auth0|auth\b/, 'permissions'], [/granola|notes/, 'notes'],
+  [/brain|memory/, 'memory'], [/analytics|quickbooks|stripe|5500|pension|dol\b|corgiiq|chart|runpod/, 'chart'],
+  [/code|github|linear|sentry|hugging|context7|vercel|coolify|aws|amazon|cloudflare/, 'code'],
+  [/google|drive|dropbox|docs|notion|airtable|file/, 'files'], [/apollo|crm|bullpen|operators|people/, 'people'],
+  [/web|playwright|brave|search|website|tamid-admin|sjba|uscis|legal/, 'web'],
+];
+function kindIcon(...parts) {
+  const text = parts.filter(Boolean).join(' ').toLowerCase();
+  const hit = KIND_ICONS.find(([re]) => re.test(text));
+  return hit ? hit[1] : 'plug';
+}
 
 function hueFor(text) {
   let h = 0;
@@ -2811,33 +2827,51 @@ function loopModel() {
   const auto = settingValue('GATE_AUTO_MODE');
   const roles = state.rolesSummary?.roles?.length;
   const n = v => (v == null ? '–' : Number(v).toLocaleString());
+  // Red is only for something failing now: failures in the last day. With only all-time totals, the count is a neutral chip.
+  const dayAgo = Date.now() / 1000 - 86400;
+  const failedChip = (total, rows, timeOf) => {
+    if (!total) return [];
+    if (!rows) return [[`${total} failed`, '']];
+    const recent = rows.filter(r => r.status === 'failed' && timeOf(r) > dayAgo).length;
+    return recent ? [[`${recent} failed`, 'failed']] : [];
+  };
+  const inboxRows = state.inbox?.lanes ? state.inbox.lanes.flatMap(l => l.events || []) : null;
+  const outboxRows = state.outbox?.rows || null;
+  const inboxFailed = failedChip(inbox.failed, inboxRows, r => r.finished_at || r.created_at || 0);
+  const outboxFailed = failedChip(outbox.failed, outboxRows, r => r.sent_at || r.created_at || 0);
   return {
     external: prepared.loopNode(),
     timers: { title: 'Timers', icon: 'timers', route: 'timers', num: n(schedulesActive + followups), unit: 'set', chips: [[pl(followups, 'follow-up'), followups ? 'running' : ''], [pl(schedulesActive, 'schedule'), '']] },
-    inbox: { title: 'Event inbox', icon: 'inbox', route: 'inbox', num: n((inbox.pending || 0) + (inbox.running || 0)), unit: 'open', tone: inbox.failed ? 'bad' : '',
-      chips: [[`${n(inbox.done)} done`, 'done'], ...(inbox.failed ? [[`${inbox.failed} failed`, 'failed']] : [[`${inbox.pending || 0} waiting`, inbox.pending ? 'waiting' : '']])] },
+    inbox: { title: 'Event inbox', icon: 'inbox', route: 'inbox', num: n((inbox.pending || 0) + (inbox.running || 0)), unit: 'open',
+      chips: [[`${n(inbox.done)} done`, 'done'], ...(inboxFailed.length ? inboxFailed : [[`${inbox.pending || 0} waiting`, inbox.pending ? 'waiting' : '']])] },
     run: { title: 'Runs and sessions', icon: 'runs', route: 'runs', core: true, num: n(counts.running || 0), unit: 'running now',
       chips: [[`${counts.done_today || 0} done today`, 'done'], [`${counts.stuck || 0} stuck`, counts.stuck ? 'failed' : '']] },
     memory: { title: 'Memory', icon: 'memory', route: 'memory', num: n(msgTotal), unit: 'messages kept',
       chips: [[mem ? pl(mem.notes?.total || 0, 'note') : '– notes', ''], [mem?.graph?.enabled ? 'Graph on' : 'Graph off', mem?.graph?.enabled ? 'done' : '']] },
-    permissions: { title: 'Permissions', icon: 'permissions', route: waiting ? 'approvals' : 'permissions', num: n(waiting), unit: 'waiting on you', tone: waiting ? 'alert' : '',
+    permissions: { title: 'Permissions', icon: 'permissions', route: waiting ? 'approvals' : 'permissions', num: n(waiting), unit: 'waiting on you',
       chips: [[roles == null ? '– roles' : pl(roles, 'role'), ''], [auto ? `Auto mode ${auto.value ? 'on' : 'off'}` : 'Auto mode', auto?.value ? 'done' : '']] },
-    outbox: { title: 'Outbox', icon: 'outbox', route: 'outbox', num: n(outbox.sent), unit: 'sent', tone: outbox.failed ? 'bad' : '',
-      chips: [[`${(outbox.queued || 0) + (outbox.sending || 0)} queued`, (outbox.queued || outbox.sending) ? 'running' : ''], [`${outbox.held || 0} held`, outbox.held ? 'waiting' : ''], ...(outbox.failed ? [[`${outbox.failed} failed`, 'failed']] : [])] },
+    outbox: { title: 'Outbox', icon: 'outbox', route: 'outbox', num: n(outbox.sent), unit: 'sent',
+      chips: [[`${(outbox.queued || 0) + (outbox.sending || 0)} queued`, (outbox.queued || outbox.sending) ? 'running' : ''], [`${outbox.held || 0} held`, outbox.held ? 'waiting' : ''], ...outboxFailed] },
     people: { title: 'You and people', icon: 'people', route: 'people', num: n(state.people?.length || null), unit: state.people?.length === 1 ? 'person' : 'people', chips: [[pl(state.groups?.length || 0, 'group chat'), '']] },
   };
 }
 
 function loopNodeSVG(node, x, y, w, h) {
+  // Chips always sit inside the card: when they would not, zero-count neutral ones step aside, then the padding tightens.
+  const avail = w - 32;
+  const widthOf = (list, pad, gap) => list.reduce((sum, [t]) => sum + Math.round(t.length * 6.1 + pad), 0) + gap * Math.max(0, list.length - 1);
+  let list = node.chips, pad = 16, gap = 6;
+  if (widthOf(list, pad, gap) > avail) list = list.filter(([t, tone]) => tone || !/^0 /.test(t));
+  if (widthOf(list, pad, gap) > avail) { pad = 12; gap = 4; }
   const chipX = [];
   let cx = x + 16;
-  const chips = node.chips.map(([text, tone]) => {
-    const cw = Math.round(text.length * 6.1 + 16);
+  const chips = list.map(([text, tone]) => {
+    const cw = Math.round(text.length * 6.1 + pad);
     const out = `<g class="chip${tone ? ` tone-${tone}` : ''}"><rect x="${cx}" y="${y + h - 32}" width="${cw}" height="20" rx="10"/><text x="${cx + cw / 2}" y="${y + h - 18.5}" text-anchor="middle">${escapeHTML(text)}</text></g>`;
-    chipX.push(cx); cx += cw + 6;
+    chipX.push(cx); cx += cw + gap;
     return out;
   }).join('');
-  return `<a class="node${node.core ? ' is-core' : ''}${node.tone ? ` is-${node.tone}` : ''}" href="${VIEW_PATHS[node.route]}" data-route="${node.route}" aria-label="${escapeHTML(node.title)}: ${escapeHTML(node.num)} ${escapeHTML(node.unit)}">
+  return `<a class="node${node.core ? ' is-core' : ''}" href="${VIEW_PATHS[node.route]}" data-route="${node.route}" aria-label="${escapeHTML(node.title)}: ${escapeHTML(node.num)} ${escapeHTML(node.unit)}">
     <rect class="node-bg" x="${x}" y="${y}" width="${w}" height="${h}" rx="14"/>
     <rect class="node-icon-bg" x="${x + 14}" y="${y + 14}" width="30" height="30" rx="9"/>
     <use class="node-icon" href="#i-${node.icon}" x="${x + 20}" y="${y + 20}" width="18" height="18"/>
@@ -3077,11 +3111,7 @@ function renderAutoMode() {
 // name, a value or a control appears only after a click.
 
 function connLogo(c) {
-  const domain = String(c.logo || '').toLowerCase();
-  if (/^[a-z0-9-]+(\.[a-z0-9-]+)+$/.test(domain)) {
-    return `<img class="conn-logo" src="${API}/connections/logo/${escapeHTML(domain)}" alt="" loading="lazy">`;
-  }
-  return `<span class="conn-logo conn-stamp" aria-hidden="true">${icon('plug')}</span>`;
+  return `<span class="conn-logo conn-stamp" aria-hidden="true">${icon(kindIcon(c.name, c.key, c.title, c.logo))}</span>`;
 }
 
 const CONN_STATE = { connected: ['Connected', 'done'], pending: ['Waiting', 'pending'], failed: ['Not working', 'failed'], unavailable: ['Off', 'neutral'] };
@@ -3318,10 +3348,11 @@ async function loadBotSwitcher() {
 // organization's logo (or a stamp) and its name. The options and what works come from the API.
 const BOT_CHOICES = [['machine', 'Machine'], ['agent', 'Agent'], ['memory', 'Memory']];
 const NEW_BOT = {};
-function choiceMark(o) {
-  const domain = String(o?.logo || '').toLowerCase();
-  if (/^[a-z0-9-]+(\.[a-z0-9-]+)+$/.test(domain)) return `<img class="conn-logo" src="${HOME_API}/connections/logo/${escapeHTML(domain)}" alt="" loading="lazy">`;
-  return `<span class="conn-logo conn-stamp" aria-hidden="true">${icon(o?.stamp || 'memory')}</span>`;
+const CHOICE_FALLBACK = { machine: 'system', agent: 'dispatcher', memory: 'memory', key: 'permissions' };
+function choiceMark(o, kind = '') {
+  const found = kindIcon(o?.title, o?.name, o?.key, o?.logo);
+  const name = o?.stamp || (found !== 'plug' ? found : (CHOICE_FALLBACK[kind] || 'plug'));
+  return `<span class="conn-logo conn-stamp" aria-hidden="true">${icon(name)}</span>`;
 }
 function choiceGroup(kind, title, picked, slug = '') {
   // An option made for one bot (the team brain) is offered to that bot alone.
@@ -3336,7 +3367,7 @@ function choiceGroup(kind, title, picked, slug = '') {
     const unset = !o.available && kind === 'machine' && !locked;
     const off = (!o.available && !unset) || busy || (locked && !on);
     const attr = unset ? `data-bot-unset="${escapeHTML(o.key)}"` : `data-bot-choice="${escapeHTML(kind)}" data-value="${escapeHTML(o.key)}"${slug ? ` data-slug="${escapeHTML(slug)}"` : ''}`;
-    return `<button type="button" class="conn-tile bot-tile${on ? ' is-picked' : ''}${unset ? ' is-unset' : ''}" role="radio" aria-checked="${on}" ${attr}${off ? ' disabled' : ''}>${choiceMark(o)}<span>${escapeHTML(o.title)}</span></button>`;
+    return `<button type="button" class="conn-tile bot-tile${on ? ' is-picked' : ''}${unset ? ' is-unset' : ''}" role="radio" aria-checked="${on}" ${attr}${off ? ' disabled' : ''}>${choiceMark(o, kind)}<span>${escapeHTML(o.title)}</span></button>`;
   }).join('');
   const setup = kind === 'machine' ? machineSetup(opts) : '';
   return `<div class="bot-choice" role="radiogroup" aria-label="${escapeHTML(title)}"><h3 class="bot-choice-title">${escapeHTML(title)}</h3><div class="bot-choice-tiles">${tiles}</div>${setup}</div>`;
@@ -3363,7 +3394,7 @@ function builtinChoices(b) {
     ['memory', 'Memory', find('memory', b.memory) || { title: b.memory_title, stamp: 'memory' }],
   ];
   const open = openPick(b);
-  const tile = (kind, o) => `<button type="button" class="conn-tile bot-tile is-picked${open === kind ? ' is-open' : ''}" data-bot-pick="${kind}" data-slug="${escapeHTML(b.slug)}" aria-expanded="${open === kind}">${choiceMark(o)}<span>${escapeHTML(o.title)}</span></button>`;
+  const tile = (kind, o) => `<button type="button" class="conn-tile bot-tile is-picked${open === kind ? ' is-open' : ''}" data-bot-pick="${kind}" data-slug="${escapeHTML(b.slug)}" aria-expanded="${open === kind}">${choiceMark(o, kind)}<span>${escapeHTML(o.title)}</span></button>`;
   const model = b.model ? `<div class="bot-chips"><button type="button" class="bot-chip is-picked${open === 'model' ? ' is-open' : ''}" data-bot-pick="model" data-slug="${escapeHTML(b.slug)}" aria-expanded="${open === 'model'}">${escapeHTML(b.model)}</button></div>` : '';
   const row = `<div class="bot-choices bot-choices-row">${groups.map(([kind, t, o]) => `<div class="bot-choice"><h3 class="bot-choice-title">${t}</h3><div class="bot-choice-tiles">${tile(kind, o)}</div>${kind === 'agent' ? model : ''}</div>`).join('')}</div>`;
   const titles = { machine: 'Machine', agent: 'Agent', memory: 'Memory' };
@@ -3395,7 +3426,7 @@ function contactRows(b) {
         ? `<form class="bot-key" data-bot-secret="${escapeHTML(b.slug)}" data-name="${escapeHTML(f.name)}" autocomplete="off"><span></span><input type="password" name="value" placeholder="${escapeHTML(f.title)}" aria-label="${escapeHTML(f.title)}" required minlength="8" spellcheck="false" autocomplete="new-password"><button type="submit" class="button button-primary button-small">${icon('check')}Save</button></form>`
         : `<form class="bot-key" data-bot-value="${escapeHTML(b.slug)}" data-name="${escapeHTML(f.name)}" autocomplete="off"><span></span><input name="value" placeholder="${escapeHTML(f.title)}" aria-label="${escapeHTML(f.title)}" value="${escapeHTML(f.value || '')}" required spellcheck="false"><button type="submit" class="button button-primary button-small">${icon('check')}Save</button></form>`).join('')}
         ${r.where ? `<a class="button button-secondary button-small bot-where" href="${escapeHTML(r.where)}" target="_blank" rel="noopener">${icon('external')}${escapeHTML(new URL(r.where).hostname.replace(/^www\./, ''))}</a>` : ''}</div>` : '';
-    return `<div class="bot-contact${r.missing ? ' is-missing' : ''}${isOpen ? ' is-open' : ''}"${r.missing ? ` data-bot-contact="${escapeHTML(id)}" role="button" tabindex="0" aria-expanded="${isOpen}"` : ''}>${choiceMark({ logo: r.logo })}<span class="bot-contact-name">${escapeHTML(r.title)}</span><span class="bot-contact-value">${r.missing ? `<span class="state state-pending">Missing</span>` : escapeHTML(r.value)}</span></div>${fields}`;
+    return `<div class="bot-contact${r.missing ? ' is-missing' : ''}${isOpen ? ' is-open' : ''}"${r.missing ? ` data-bot-contact="${escapeHTML(id)}" role="button" tabindex="0" aria-expanded="${isOpen}"` : ''}>${choiceMark({ logo: r.logo, title: r.title, name: r.kind })}<span class="bot-contact-name">${escapeHTML(r.title)}</span><span class="bot-contact-value">${r.missing ? `<span class="state state-pending">Missing</span>` : escapeHTML(r.value)}</span></div>${fields}`;
   }).join('');
   return `<div class="bot-choice"><h3 class="bot-choice-title">Contact</h3><div class="bot-contacts">${body}</div></div>`;
 }
@@ -3406,7 +3437,7 @@ function connectionMarks(b) {
   const rows = (list || []).map(c => {
     const tools = (c.tools || []).length;
     const value = c.status && c.status !== 'connected' ? statePill(c.status) : (tools || '');
-    return `<div class="bot-contact bot-conn-row">${choiceMark({ logo: c.logo })}<span class="bot-contact-name">${escapeHTML(c.title || c.name)}</span><span class="bot-contact-value">${value}</span></div>`;
+    return `<div class="bot-contact bot-conn-row">${connLogo(c)}<span class="bot-contact-name">${escapeHTML(c.title || c.name)}</span><span class="bot-contact-value">${value}</span></div>`;
   }).join('');
   const add = `<button type="button" class="bot-contact bot-conn-add" data-bot-connections="${escapeHTML(b.slug)}"><span class="conn-logo conn-stamp" aria-hidden="true">${icon('plus')}</span><span class="bot-contact-name">Add</span><span class="bot-contact-value"></span></button>`;
   return `<div class="bot-choice"><h3 class="bot-choice-title">Connections</h3><div class="bot-contacts bot-conn-rows">${rows}${add}</div></div>`;
@@ -3445,7 +3476,7 @@ function keyFields(b) {
   if (!keys.length) return '';
   const rows = keys.map(k => {
     const missing = (b.missing || []).includes(k.name);
-    const mark = choiceMark({ logo: k.logo });
+    const mark = choiceMark({ logo: k.logo, title: k.title }, 'key');
     return missing
       ? `<form class="bot-key" data-bot-secret="${escapeHTML(b.slug)}" data-name="${escapeHTML(k.name)}" autocomplete="off">${mark}<input type="password" name="value" placeholder="${escapeHTML(k.title)}" aria-label="${escapeHTML(k.title)}" required minlength="8" spellcheck="false" autocomplete="new-password"><button type="submit" class="button button-primary button-small">${icon('check')}Save</button></form>`
       : `<div class="bot-key is-set">${mark}<span class="bot-key-name">${escapeHTML(k.title)}</span>${icon('check')}</div>`;
