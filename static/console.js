@@ -1,4 +1,5 @@
 import { initPrepared } from './prepared.js';
+import { initMemGraph } from './memgraph.js';
 
 // Config comes from config.js, served beside this page. Every request this client
 // makes, including the live event stream, goes through these two values.
@@ -144,6 +145,8 @@ async function api(path, options = {}) {
 const post = (path, body) => api(path, { method: 'POST', body: JSON.stringify(body) });
 // The Proactive view and the Overview diagram's External events node live in prepared.js.
 const prepared = initPrepared({ api, post, escapeHTML, icon, kindIcon, relTime, formatTime, showNotice, state, apiBase: () => API });
+// The memory graph inside the Memory view lives in memgraph.js.
+const memgraph = initMemGraph({ api, escapeHTML, icon, showNotice, state });
 
 function escapeHTML(value = '') {
   return String(value).replace(/[&<>'"]/g, char => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', "'": '&#39;', '"': '&quot;' })[char]);
@@ -277,7 +280,7 @@ async function loadView(view = state.activeView, { force = false } = {}) {
     if (view === 'runs') await refreshActivity(t);
     if (view === 'inbox' || view === 'outbox') await refreshMessages(t);
     if (view === 'timers') await Promise.all([refreshSchedules(t), refreshMessages(t)]);
-    if (view === 'memory') await refreshMemory(t);
+    if (view === 'memory') { memgraph.refresh(); await refreshMemory(t); }
     if (view === 'permissions') await Promise.all([refreshRoles(t), refreshSettings(t)]);
     if (view === 'scopes') await refreshScopesBreakdown(t);
     if (view === 'people') await refreshPeople(t);
@@ -2620,7 +2623,7 @@ $('#refresh-messages').addEventListener('click', () => refreshMessages());
 $('#refresh-inbox').addEventListener('click', () => refreshMessages());
 $('#refresh-overview').addEventListener('click', () => refreshHome());
 $('#refresh-approvals').addEventListener('click', () => refreshApprovals());
-$('#refresh-memory').addEventListener('click', () => refreshMemory());
+$('#refresh-memory').addEventListener('click', () => { memgraph.refresh({ throwOnError: true }); refreshMemory(); });
 $('#refresh-pages').addEventListener('click', () => refreshPages());
 $('#refresh-proactive')?.addEventListener('click', () => prepared.refresh());
 document.addEventListener('click', event => {

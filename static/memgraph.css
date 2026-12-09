@@ -1,0 +1,90 @@
+/* The memory graph inside the Memory view: a canvas card and a side panel that pushes the page over. */
+
+#memgraph-host { margin-bottom: var(--s4, 16px); min-width: 0; }
+.mg-layout { display: grid; grid-template-columns: minmax(0, 1fr) 0; column-gap: 0; align-items: start;
+  transition: grid-template-columns .3s var(--ease), column-gap .3s var(--ease); }
+.mg-layout.is-open { grid-template-columns: minmax(0, 1fr) 400px; column-gap: 20px; }
+.mg-card { min-width: 0; overflow: hidden; }
+
+/* ---- Header: name, the type chips, search, fit -------------------------------------------------- */
+.mg-card > .title-bar { gap: 10px; flex-wrap: wrap; }
+.mg-legend { display: flex; flex-wrap: wrap; gap: 2px; padding: 8px 12px; border-bottom: 1px solid var(--line-soft); }
+.mg-chip { display: inline-flex; align-items: center; gap: 7px; height: 30px; padding: 0 9px; border-radius: 8px; border: 1px solid transparent; background: transparent; color: var(--text-2); font: 600 12px var(--sans); }
+.mg-chip i { width: 9px; height: 9px; border-radius: 50%; flex: none; transition: opacity .15s var(--ease), transform .15s var(--ease); }
+.mg-chip:hover { background: rgba(255, 255, 255, .04); }
+.mg-chip[aria-pressed="false"] { color: var(--muted); }
+.mg-chip[aria-pressed="false"] i { opacity: .25; transform: scale(.7); }
+.mg-search { position: relative; display: inline-flex; align-items: center; flex: 1 1 200px; max-width: 280px; margin-left: auto; height: 32px; }
+.mg-search .ic { position: absolute; left: 10px; width: 15px; height: 15px; color: var(--muted); pointer-events: none; }
+.mg-search input { width: 100%; height: 32px; padding: 0 10px 0 33px; }
+.mg-tool { width: 32px; height: 32px; display: inline-grid; place-items: center; border-radius: 8px; border: 1px solid var(--line-soft); background: rgba(255, 255, 255, .03); color: var(--text-2); }
+.mg-tool:hover { background: var(--surface-2); color: var(--text); }
+.mg-tool .ic { width: 16px; height: 16px; }
+
+/* ---- Search hits: a strip that opens in the flow of the card -------------------------------------- */
+.mg-found { display: grid; grid-template-rows: 0fr; transition: grid-template-rows .26s var(--ease); border-bottom: 1px solid transparent; }
+.mg-found.is-open { grid-template-rows: 1fr; border-bottom-color: var(--line-soft); }
+.mg-found > div { overflow: hidden; min-height: 0; display: flex; flex-wrap: wrap; gap: 6px; padding: 0 16px; transition: padding .26s var(--ease); }
+.mg-found.is-open > div { padding: 10px 16px; }
+.mg-hit { display: inline-flex; align-items: center; gap: 8px; height: 30px; padding: 0 10px; border-radius: 8px; border: 1px solid var(--line-soft); background: rgba(255, 255, 255, .03); color: var(--text); max-width: 100%; }
+.mg-hit:hover { background: var(--surface-2); border-color: var(--line); }
+.mg-hit i { width: 9px; height: 9px; border-radius: 50%; flex: none; }
+.mg-hit b { font-weight: 600; font-size: 12.5px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.mg-hit span { color: var(--muted); font-size: 12px; font-variant-numeric: tabular-nums; }
+
+/* ---- The canvas ----------------------------------------------------------------------------------------- */
+.mg-stage { position: relative; height: clamp(420px, 64vh, 680px); background: radial-gradient(circle at 50% 45%, #111a3a 0%, var(--field) 70%); overflow: hidden; }
+.mg-stage canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; cursor: grab; outline: none; }
+.mg-stage canvas:active { cursor: grabbing; }
+.mg-state { position: absolute; inset: 0; display: none; place-items: center; pointer-events: none; }
+.mg-state.is-loading, .mg-state.is-off { display: grid; }
+.mg-off .ic { width: 44px; height: 44px; color: var(--surface-3); stroke-width: 1.2; }
+.mg-spin { width: 18px; height: 18px; border-radius: 50%; border: 2px solid var(--line); border-top-color: var(--accent-hi); animation: mg-turn .8s linear infinite; display: inline-block; }
+@keyframes mg-turn { to { transform: rotate(360deg); } }
+
+/* ---- The side panel: opens beside the page and pushes it over ------------------------------------------------- */
+.mg-side { min-width: 0; overflow: hidden; position: sticky; top: 20px; align-self: start; max-height: calc(100vh - 40px); visibility: hidden; transition: visibility 0s linear .3s; }
+.mg-layout.is-open .mg-side { visibility: visible; transition-delay: 0s; }
+.mg-side-inner { width: 400px; max-height: calc(100vh - 40px); display: flex; flex-direction: column; background: var(--surface); border: 1px solid var(--line-soft); border-radius: var(--r-panel); overflow: hidden; opacity: 0; transform: translateX(16px); transition: opacity .25s var(--ease), transform .3s var(--ease); }
+.mg-layout.is-open .mg-side-inner { opacity: 1; transform: none; }
+#mg-side-body { display: flex; flex-direction: column; min-height: 0; max-height: calc(100vh - 40px); }
+.mg-side-head { display: flex; align-items: center; gap: 12px; padding: 14px 16px; background: linear-gradient(180deg, #1a2350, #151d42); border-bottom: 1px solid var(--line-soft); }
+.mg-side-head > div { min-width: 0; flex: 1; display: grid; gap: 3px; }
+.mg-side-head h2 { margin: 0; font: 600 15px var(--brand); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.mg-dot { width: 14px; height: 14px; border-radius: 50%; flex: none; box-shadow: 0 0 0 3px rgba(255, 255, 255, .06); }
+.mg-kind { --tc: var(--muted); justify-self: start; font: 700 10.5px var(--sans); letter-spacing: .09em; text-transform: uppercase; color: var(--tc); }
+.mg-close { width: 30px; height: 30px; flex: none; border-radius: 8px; border: 0; background: rgba(255, 255, 255, .05); color: var(--text-2); font-size: 18px; line-height: 1; }
+.mg-close:hover { background: rgba(255, 255, 255, .1); color: var(--text); }
+.mg-side-scroll { overflow: auto; min-height: 0; padding: 4px 0 12px; }
+.mg-facts-wait, .mg-none { display: grid; place-items: center; padding: 28px 16px; color: var(--muted); }
+
+.mg-fact { display: grid; gap: 7px; padding: 12px 16px; }
+.mg-fact + .mg-fact { border-top: 1px solid var(--line-soft); }
+.mg-fact.is-ended { opacity: .62; }
+.mg-fact-top { display: flex; align-items: center; gap: 8px; min-width: 0; }
+.mg-rel { flex: none; height: 22px; display: inline-flex; align-items: center; padding: 0 8px; border-radius: 6px; background: rgba(143, 124, 255, .13); color: var(--accent-hi); font: 600 11px var(--sans); letter-spacing: .02em; white-space: nowrap; }
+.mg-arrow { color: var(--muted); flex: none; font-size: 13px; }
+.mg-other { display: inline-flex; align-items: center; gap: 7px; min-width: 0; height: 24px; padding: 0 8px 0 6px; border-radius: 7px; border: 1px solid transparent; background: none; color: var(--text); font: 600 12.5px var(--sans); }
+.mg-other:hover { background: var(--surface-2); border-color: var(--line); }
+.mg-other i { width: 8px; height: 8px; border-radius: 50%; flex: none; }
+.mg-other { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.mg-text { margin: 0; color: var(--text); font-size: 13px; line-height: 1.5; overflow-wrap: anywhere; }
+.mg-meta { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; color: var(--muted); font-size: 12px; font-variant-numeric: tabular-nums; }
+.mg-src { display: inline-flex; align-items: center; gap: 6px; }
+.mg-src .ic { width: 14px; height: 14px; color: var(--text-2); }
+.mg-date.is-end { color: var(--failed); }
+
+@media (max-width: 1100px) {
+  .mg-layout, .mg-layout.is-open { grid-template-columns: minmax(0, 1fr); column-gap: 0; }
+  .mg-side { position: static; max-height: 0; visibility: visible; transition: max-height .3s var(--ease), margin .3s var(--ease); }
+  .mg-layout.is-open .mg-side { max-height: 80vh; margin-top: 16px; }
+  .mg-side-inner { width: 100%; max-height: 80vh; }
+  #mg-side-body { max-height: 80vh; }
+}
+@media (max-width: 760px) {
+  .mg-search { max-width: none; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .mg-layout, .mg-side-inner, .mg-found, .mg-found > div { transition: none; }
+  .mg-spin { animation-duration: 3s; }
+}
