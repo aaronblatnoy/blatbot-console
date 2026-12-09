@@ -282,6 +282,11 @@ async function loadView(view = state.activeView, { force = false } = {}) {
     if (view === 'pages') await refreshPages(t);
     if (view === 'settings') await Promise.all([refreshSettings(t), refreshHealth(t)]);
     state.loaded[view] = true; state.invalidated[view] = false;
+    if (state.networkTries?.[view]) {
+      state.networkTries[view] = 0;
+      const notice = $('#notice');
+      if (notice?.classList.contains('is-error') && /^Could not load /.test(notice.textContent)) notice.hidden = true;
+    }
     setStarting(false);
     if (view === 'runs' && state.taskId) await openTask(state.taskId);
   } catch (error) {
@@ -292,16 +297,27 @@ async function loadView(view = state.activeView, { force = false } = {}) {
       return;
     }
     setStarting(false);
-    if (!(error instanceof ApiError) && !state.retriedNetwork?.[view]) {
-      // A dropped connection on first load: try once more before showing an error.
-      state.retriedNetwork = { ...(state.retriedNetwork || {}), [view]: true };
-      window.setTimeout(() => loadView(view, { force: true }), 1500);
+    if (!(error instanceof ApiError)) {
+      // A dropped connection (the bot restarting, a network blip): try again after a growing
+      // pause before showing an error, and keep trying quietly after it, so a view that failed
+      // while its bot was away fills in by itself once the bot answers.
+      const tries = state.networkTries?.[view] || 0;
+      state.networkTries = { ...(state.networkTries || {}), [view]: tries + 1 };
+      if (tries < NETWORK_PAUSES.length) {
+        window.setTimeout(() => { if (state.activeView === view) loadView(view, { force: true }); }, NETWORK_PAUSES[tries]);
+        return;
+      }
+      showNotice(`Could not load ${VIEW_TITLES[view] || view}: ${error.message}`, 'error', 0);
+      renderUnavailable();
+      window.setTimeout(() => { if (state.activeView === view && !state.loaded[view]) loadView(view, { force: true }); }, NETWORK_QUIET_RETRY);
       return;
     }
     showNotice(`Could not load ${VIEW_TITLES[view] || view}: ${error.message}`, 'error', 0);
     renderUnavailable();
   }
 }
+const NETWORK_PAUSES = [1500, 4000, 9000];
+const NETWORK_QUIET_RETRY = 15000;
 
 async function loadSnapshot({ quiet = false } = {}) {
   state.invalidated[state.activeView] = true;
