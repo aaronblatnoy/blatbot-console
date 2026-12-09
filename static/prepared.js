@@ -105,19 +105,25 @@ export function initPrepared(ctx) {
     }
   }
 
-  // ---- Sources: health, on/off, dry run -----------------------------------------------------------
-  function renderSources() {
-    const card = document.getElementById('prep-sources-card');
-    if (!card || !prep.data) return;
-    const rows = prep.data.feeds.map(f => {
-      const failing = f.failures > 0 || f.last_error;
-      const busy = prep.dryBusy === f.source;
-      const action = f.available
-        ? `<button type="button" class="button button-secondary button-small prep-dry${busy ? ' is-busy' : ''}" data-prep-dry="${esc(f.source)}"${prep.dryBusy ? ' disabled' : ''}>${busy ? '<span class="prep-spin" aria-hidden="true"></span>' : ''}Dry run</button>`
-        : `<a class="button button-secondary button-small" href="/console/connections" data-route="connections">Connect</a>`;
-      return `<div class="prep-row prep-src${f.available ? '' : ' is-off'}" data-prep-source="${esc(f.source)}">
-        <span class="prep-mark">${logo(f.logo, '', f.source + ' ' + f.title)}</span>
+  // ---- Sources: every watched source in its group, with its real state, a switch and a dry run ----------
+  const SOURCE_STATES = {
+    live: { word: 'Live', tone: 'done', mark: OUTCOMES.done.mark },
+    off: { word: 'Off', tone: 'muted', mark: OUTCOMES.lapsed.mark },
+    failing: { word: 'Failing', tone: 'failed', mark: OUTCOMES.failed.mark },
+    not_set_up: { word: 'Not set up', tone: 'muted', mark: 'M9 9.5v-2M15 9.5v-2M8 9.5h8v2.5a4 4 0 0 1-8 0zM12 16v2' },
+  };
+  const sourceState = f => f.status || (!f.available ? 'not_set_up' : !f.on ? 'off' : f.failures > 0 ? 'failing' : 'live');
+  const sourceIcon = f => f.icon || kindIcon(f.source, f.title, f.logo);
+  function sourceRow(f) {
+    const failing = f.failures > 0 || f.last_error;
+    const busy = prep.dryBusy === f.source;
+    const action = f.available
+      ? `<button type="button" class="button button-secondary button-small prep-dry${busy ? ' is-busy' : ''}" data-prep-dry="${esc(f.source)}"${prep.dryBusy ? ' disabled' : ''}>${busy ? '<span class="prep-spin" aria-hidden="true"></span>' : ''}Dry run</button>`
+      : `<a class="button button-secondary button-small" href="/console/connections" data-route="connections">Connect</a>`;
+    return `<div class="prep-row prep-src${f.available ? '' : ' is-off'}" data-prep-source="${esc(f.source)}">
+        <span class="prep-mark"><span class="prep-logo" aria-hidden="true">${icon(sourceIcon(f))}</span></span>
         <span class="prep-name">${esc(f.title)}</span>
+        <span class="prep-cell">${stamp(SOURCE_STATES[sourceState(f)] || SOURCE_STATES.off)}</span>
         <span class="prep-cell"><button type="button" class="prep-switch${f.on ? ' is-on' : ''}" role="switch" aria-checked="${f.on}" aria-label="${esc(f.title)}" data-prep-feed="${esc(f.source)}"${f.available && !prep.busy.has(f.source) ? '' : ' disabled'}><i></i><span>${f.on ? 'On' : 'Off'}</span></button></span>
         <span class="prep-cell">${esc(ago(f.last_poll))}</span>
         <span class="prep-cell">${esc(ago(f.last_new_at))}</span>
@@ -126,11 +132,29 @@ export function initPrepared(ctx) {
         <span class="prep-cell${failing ? ' is-bad' : ''}">${failing ? esc(f.last_error || 'Failing') : '–'}</span>
         <span class="prep-cell end">${action}</span>
       </div>`;
-    }).join('');
+  }
+  function renderSources() {
+    const card = document.getElementById('prep-sources-card');
+    if (!card || !prep.data) return;
+    const order = prep.data.groups || [];
+    const groups = new Map();
+    for (const f of prep.data.feeds) {
+      const g = f.group || 'Other';
+      if (!groups.has(g)) groups.set(g, []);
+      groups.get(g).push(f);
+    }
+    const names = [...groups.keys()].sort((a, b) => ((order.indexOf(a) + 1) || 99) - ((order.indexOf(b) + 1) || 99));
+    const blocks = names.map(g => `<div class="prep-row prep-src prep-group" role="heading" aria-level="3"><span class="prep-mark"></span><span class="prep-group-name">${esc(g)}</span></div>
+        ${groups.get(g).map(sourceRow).join('')}`).join('');
+    const not = prep.data.not_sources || [];
+    const open = prep.help.has('__not_sources');
+    const notBlock = not.length ? `<div class="prep-row prep-src prep-group"><span class="prep-mark"></span><button type="button" class="prep-group-name prep-set-name" data-prep-help="__not_sources" aria-expanded="${open}">Not watched<span class="prep-chev" aria-hidden="true"></span></button></div>
+        <div class="prep-fold prep-not${open ? ' is-open' : ''}"><div>${not.map(n => `<div class="prep-row prep-src prep-not-row"><span class="prep-mark"><span class="prep-logo is-dim" aria-hidden="true">${icon(kindIcon(n.connection))}</span></span><span class="prep-name">${esc(n.connection)}</span><span class="prep-cell prep-why">${esc(n.why)}</span></div>`).join('')}</div></div>` : '';
     card.innerHTML = `<header class="title-bar"><span class="tb-icon">${icon('plug')}</span><h2>Sources</h2></header>
       <div class="prep-table prep-src-table">
-        <div class="prep-row prep-head prep-src" aria-hidden="true"><span></span><span>Source</span><span>On</span><span>Polled</span><span>New item</span><span class="num">Seen</span><span class="num">Prepared</span><span>Error</span><span></span></div>
-        ${rows}
+        <div class="prep-row prep-head prep-src" aria-hidden="true"><span></span><span>Source</span><span>State</span><span>On</span><span>Polled</span><span>New item</span><span class="num">Seen</span><span class="num">Prepared</span><span>Error</span><span></span></div>
+        ${blocks}
+        ${notBlock}
       </div>`;
   }
   async function toggleFeed(source) {
@@ -332,7 +356,7 @@ export function initPrepared(ctx) {
     const feedBtn = t.closest('[data-prep-feed]');
     if (feedBtn) { toggleFeed(feedBtn.dataset.prepFeed); return; }
     const help = t.closest('[data-prep-help]');
-    if (help) { const n = help.dataset.prepHelp; if (prep.help.has(n)) prep.help.delete(n); else prep.help.add(n); renderSettings(); return; }
+    if (help) { const n = help.dataset.prepHelp; if (prep.help.has(n)) prep.help.delete(n); else prep.help.add(n); if (n === '__not_sources') renderSources(); else renderSettings(); return; }
     const edit = t.closest('[data-prep-edit]');
     if (edit) { prep.editing = edit.dataset.prepEdit; renderSettings(); return; }
     const dry = t.closest('[data-prep-dry]');
@@ -379,20 +403,25 @@ export function initPrepared(ctx) {
   // ---- The Overview diagram's External events node ----------------------------------------------------------
   function loopNode() {
     const feeds = prep.loopFeeds;
-    const usable = feeds ? feeds.filter(f => f.available) : [];
-    const live = usable.filter(f => f.on && !(f.failures > 0));
-    const failing = usable.filter(f => f.on && f.failures > 0);
+    const all = feeds || [];
+    const live = all.filter(f => sourceState(f) === 'live');
+    const failing = all.filter(f => sourceState(f) === 'failing');
+    const kinds = [];
+    for (const f of all.filter(f => f.available)) {
+      const ic = sourceIcon(f);
+      if (!kinds.some(k => sourceIcon(k) === ic) && kinds.length < 6) kinds.push(f);
+    }
     return {
       title: 'External events', icon: 'plug', route: 'proactive',
-      num: feeds ? String(live.length) : '–', unit: feeds ? `of ${usable.length} sources live` : 'sources live',
-      tone: failing.length ? 'bad' : '', chips: [], feeds: usable,
+      num: feeds ? String(live.length) : '–', unit: feeds ? `of ${all.length} sources live` : 'sources live',
+      tone: failing.length ? 'bad' : '', chips: [], feeds: kinds,
     };
   }
   function loopLogos(node, x, y, h) {
     return node.feeds.map((f, k) => {
       const lx = x + 16 + k * 29;
       const dim = !f.on || f.failures > 0 ? ' is-dim' : '';
-      return `<g class="ext-logo${dim}" pointer-events="none"><use href="#i-${esc(kindIcon(f.source, f.title, f.logo))}" x="${lx + 2}" y="${y + h - 33}" width="19" height="19"><title>${esc(f.title)}</title></use></g>`;
+      return `<g class="ext-logo${dim}" pointer-events="none"><use href="#i-${esc(sourceIcon(f))}" x="${lx + 2}" y="${y + h - 33}" width="19" height="19"><title>${esc(f.title)}</title></use></g>`;
     }).join('');
   }
   // The diagram asks for the live source health once it draws; it redraws itself when that arrives.
