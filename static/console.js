@@ -1,3 +1,5 @@
+import { initPrepared } from './prepared.js';
+
 // Config comes from config.js, served beside this page. Every request this client
 // makes, including the live event stream, goes through these two values.
 const CONFIG = window.CONSOLE_CONFIG || { apiBase: '/console/api', eventsUrl: '/console/events' };
@@ -82,11 +84,12 @@ const VIEW_PATHS = {
   bots: '/console/bots',
   pages: '/console/pages',
   settings: '/console/settings',
+  proactive: '/console/proactive',
 };
 // Pages that live under another menu item: the menu marks the parent as current.
 const NAV_PARENT = { scopes: 'permissions' };
 const VIEW_TITLES = { overview: 'Overview', approvals: 'Approvals', runs: 'Runs', inbox: 'Event inbox', timers: 'Timers', memory: 'Memory',
-  permissions: 'Permissions', scopes: 'Every permission', outbox: 'Outbox', people: 'People', groups: 'Group chats', connections: 'Connections', bots: 'Bots', pages: 'Pages', settings: 'Settings' };
+  permissions: 'Permissions', scopes: 'Every permission', outbox: 'Outbox', people: 'People', groups: 'Group chats', connections: 'Connections', bots: 'Bots', pages: 'Pages', settings: 'Settings', proactive: 'Proactive' };
 // Every older address keeps working: each one moves to its new home.
 const OLD_PATHS = {
   home: VIEW_PATHS.overview, requests: VIEW_PATHS.approvals, activity: VIEW_PATHS.runs, tasks: VIEW_PATHS.runs,
@@ -139,6 +142,8 @@ async function api(path, options = {}) {
 }
 
 const post = (path, body) => api(path, { method: 'POST', body: JSON.stringify(body) });
+// The Proactive view and the Overview diagram's External events node live in prepared.js.
+const prepared = initPrepared({ api, post, escapeHTML, icon, relTime, formatTime, showNotice, state, apiBase: () => API });
 
 function escapeHTML(value = '') {
   return String(value).replace(/[&<>'"]/g, char => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', "'": '&#39;', '"': '&quot;' })[char]);
@@ -280,6 +285,7 @@ async function loadView(view = state.activeView, { force = false } = {}) {
     if (view === 'connections') await refreshConnections(t);
     if (view === 'bots') { await refreshBots(t); watchBots(); }
     if (view === 'pages') await refreshPages(t);
+    if (view === 'proactive') await prepared.refresh(t);
     if (view === 'settings') await Promise.all([refreshSettings(t), refreshHealth(t)]);
     state.loaded[view] = true; state.invalidated[view] = false;
     if (state.networkTries?.[view]) {
@@ -2212,6 +2218,8 @@ function connectEvents() {
   source.addEventListener('people.changed', handlePeopleEvent);
   source.addEventListener('health.changed', () => { invalidateView('settings', refreshHealth); invalidateView('inbox', refreshMessages); invalidateView('outbox', refreshMessages); invalidateHome(); });
   source.addEventListener('settings.changed', () => { invalidateView('settings', refreshSettings); invalidateView('permissions', refreshSettings); });
+  source.addEventListener('request.state_changed', () => prepared.invalidate());
+  source.addEventListener('settings.changed', () => prepared.invalidate());
   source.addEventListener('schedules.changed', () => { invalidateHome(); invalidateView('timers', refreshSchedules); invalidateView('approvals', refreshApprovals); });
   source.onerror = async () => {
     source.close();
@@ -2612,6 +2620,7 @@ $('#refresh-overview').addEventListener('click', () => refreshHome());
 $('#refresh-approvals').addEventListener('click', () => refreshApprovals());
 $('#refresh-memory').addEventListener('click', () => refreshMemory());
 $('#refresh-pages').addEventListener('click', () => refreshPages());
+$('#refresh-proactive')?.addEventListener('click', () => prepared.refresh());
 document.addEventListener('click', event => {
   const seg = event.target.closest('[data-seg]');
   if (!seg) return;
