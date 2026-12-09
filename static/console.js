@@ -665,9 +665,10 @@ async function decide(requestId, decision, note) {
 
 async function refreshRoles({ throwOnError = false } = {}) {
   try {
-    const [summary, directory, knowledge] = await Promise.all([api('/roles/summary'), api('/people/directory'), api('/knowledge').catch(() => null)]);
+    const [summary, directory, knowledge, always] = await Promise.all([api('/roles/summary'), api('/people/directory'), api('/knowledge').catch(() => null), api('/always-rules').catch(() => null)]);
     state.rolesSummary = summary;
     state.knowledge = knowledge;
+    state.alwaysRules = always ? (always.rules || []) : null;
     state.people = directory.people || []; state.unassigned = directory.unlinked || []; state.contactKinds = directory.contact_kinds || [];
     renderRolesPage();
   } catch (error) {
@@ -1083,6 +1084,7 @@ function renderRolesPage() {
   host.innerHTML = ordered.length ? ordered.map(renderRoleRow).join('') : '<p class="empty-line">No roles yet.</p>';
   const rolesBadge = $('#roles-badge'); if (rolesBadge) rolesBadge.textContent = ordered.length;
   renderKnowledgeAccess();
+  renderAlwaysRules();
   renderAutoMode();
   bindWhoCanSearch();
   renderWhoCanResults();
@@ -1091,6 +1093,35 @@ function renderRolesPage() {
 function knowledgeRules(rules) {
   return `<div class="knowledge-rules">${(rules || []).map(r => `<div class="knowledge-rule"><span class="knowledge-rule-title">${escapeHTML(r.title)}</span><span class="knowledge-rule-text">${escapeHTML(r.text)}</span></div>`).join('')}</div>`;
 }
+
+// Steps Aaron said to always allow (the Always button on a card). Names and a remove control only.
+function renderAlwaysRules() {
+  const host = $('#always-rules');
+  if (!host) return;
+  host.setAttribute('aria-busy', 'false');
+  const rules = state.alwaysRules;
+  if (!rules) { host.innerHTML = '<li class="empty-line">Not loaded</li>'; return; }
+  if (!rules.length) { host.innerHTML = '<li class="empty-line">None</li>'; return; }
+  host.innerHTML = rules.map(r => `<li class="row always-rule" data-always-id="${Number(r.id)}">
+      <span class="tb-icon">${icon('check')}</span>
+      <div class="row-main"><span class="row-title">${escapeHTML(r.label)}</span></div>
+      <button type="button" class="button button-quiet button-small" data-always-remove="${Number(r.id)}" aria-label="Ask again for ${escapeHTML(r.label)}">${icon('close')}</button>
+    </li>`).join('');
+}
+
+document.addEventListener('click', async event => {
+  const button = event.target.closest('[data-always-remove]');
+  if (!button) return;
+  button.disabled = true;
+  try {
+    const out = await post('/always-rules/remove', { id: Number(button.dataset.alwaysRemove) });
+    state.alwaysRules = out.rules || [];
+    renderAlwaysRules();
+  } catch (error) {
+    button.disabled = false;
+    showNotice(error.message, 'error');
+  }
+});
 
 function renderKnowledgeAccess() {
   const host = $('#knowledge-access');

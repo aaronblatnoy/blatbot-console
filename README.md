@@ -18,7 +18,7 @@ One sidebar, three groups, and a list of the bots at the top. Choosing a bot poi
 | Inbox | `/console/inbox` | The lanes of the event inbox, per person or group | nothing |
 | Timers | `/console/timers` | Schedules with their last run and history, follow-ups, suggestions | pause, resume, edit, cancel |
 | Memory | `/console/memory` | What is kept: instructions, notes, past messages, task progress, who can read it; the long-term memory graph and Dreams (below) | undo or apply a dream's change, start a dream, dry run |
-| Permissions | `/console/permissions`, `/console/permissions/all` | Roles and grants, and every permission as a tree | role scopes, members, send and memory access |
+| Permissions | `/console/permissions`, `/console/permissions/all` | Roles and grants, the steps always allowed (from a card's Always button; each removable), and every permission as a tree | role scopes, members, send and memory access, `/console/api/always-rules` |
 | Outbox | `/console/outbox` | What was sent, queued, held or failed | nothing |
 | People | `/console/people` | Persons, their contacts and roles | create, rename, roles, move or remove a contact, merge |
 | Connections | `/console/connections` | The selected bot's connections, from its registry, with a catalog to add from | add, test, set a key, remove |

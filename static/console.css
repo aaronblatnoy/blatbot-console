@@ -135,6 +135,9 @@ main { margin-left: var(--rail-w); padding: 36px 48px 72px; }
 
 .panel { background: var(--surface); border: 1px solid var(--line-soft); border-radius: var(--r-panel); overflow: hidden; }
 .empty-line { padding: 16px 20px; color: var(--muted); }
+.always-rules { list-style: none; margin: 0; padding: 0; }
+.always-rule { display: flex; align-items: center; gap: 12px; padding: 10px 20px; }
+.always-rule .row-main { flex: 1; min-width: 0; }
 .empty-state { padding: 32px 20px; color: var(--muted); text-align: center; }
 
 /* ---- Buttons: primary, secondary, quiet ------------------------------------- */
