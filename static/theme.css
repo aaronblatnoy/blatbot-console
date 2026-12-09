@@ -548,3 +548,7 @@ body::after {
 .schedule-head .pill { margin-left: auto; }
 .schedule-head .pill + .state { margin-left: 8px; }
 .schedule-head { background: #171f46; border-bottom-color: rgba(4,7,20,.45); }
+
+/* Real previews of published pages: the page drawn at 1000px wide, scaled to the card. */
+.page-thumb { position: relative; height: 170px; padding: 0; overflow: hidden; }
+.page-thumb iframe { position: absolute; left: 0; top: 0; width: 1000px; height: 680px; border: 0; background: #fff; transform: scale(var(--k, .3)); transform-origin: 0 0; pointer-events: none; }
