@@ -3341,20 +3341,34 @@ function contactRows(b) {
   }).join('');
   return `<div class="bot-choice"><h3 class="bot-choice-title">Contact</h3><div class="bot-contacts">${body}</div></div>`;
 }
-// What the bot is connected to, from its own console API: logos and names, and the way to add one.
+// What the bot is connected to, from its own console API: the same list its Connections page
+// shows, one row each with the service's own logo, and the way to add one.
 function connectionMarks(b) {
   const list = (state.botConnections || {})[b.slug];
-  const marks = (list || []).map(c => `<span class="bot-conn">${choiceMark({ logo: c.logo })}<span>${escapeHTML(c.title || c.name)}</span></span>`).join('');
-  return `<div class="bot-choice"><h3 class="bot-choice-title">Connections</h3><div class="bot-conns">${marks}<button type="button" class="bot-conn bot-conn-add" data-bot-connections="${escapeHTML(b.slug)}">${icon('plus')}<span>Add</span></button></div></div>`;
+  const rows = (list || []).map(c => {
+    const tools = (c.tools || []).length;
+    const value = c.status && c.status !== 'connected' ? statePill(c.status) : (tools || '');
+    return `<div class="bot-contact bot-conn-row">${choiceMark({ logo: c.logo })}<span class="bot-contact-name">${escapeHTML(c.title || c.name)}</span><span class="bot-contact-value">${value}</span></div>`;
+  }).join('');
+  const add = `<button type="button" class="bot-contact bot-conn-add" data-bot-connections="${escapeHTML(b.slug)}"><span class="conn-logo conn-stamp" aria-hidden="true">${icon('plus')}</span><span class="bot-contact-name">Add</span><span class="bot-contact-value"></span></button>`;
+  return `<div class="bot-choice"><h3 class="bot-choice-title">Connections</h3><div class="bot-contacts bot-conn-rows">${rows}${add}</div></div>`;
 }
 async function loadBotConnections(b) {
   state.botConnections = state.botConnections || {};
+  state.botConnectionsTried = state.botConnectionsTried || {};
   if (state.botConnections[b.slug] || !b.api_base) return;
+  // A bot that did not answer is asked again later, never in a loop.
+  if (Date.now() - (state.botConnectionsTried[b.slug] || 0) < 15000) return;
+  state.botConnectionsTried[b.slug] = Date.now();
   try {
     const r = await fetch(`${b.api_base}/connections`, { headers: { Accept: 'application/json' } });
+    if (!r.ok) throw new Error(String(r.status));
     const d = await r.json();
-    state.botConnections[b.slug] = [...(d.added || []), ...(d.builtin || [])].filter(c => c.status === 'connected' || c.connected !== false);
-  } catch { state.botConnections[b.slug] = []; }
+    state.botConnections[b.slug] = [...(d.added || []), ...(d.builtin || [])];
+  } catch {
+    window.setTimeout(() => { if (state.activeView === 'bots' && state.openBots.has(b.slug)) loadBotConnections(b); }, 15500);
+    return;
+  }
   renderBots();
 }
 function agentOf(key) { return (((state.botOptions || {}).agent) || []).find(o => o.key === key) || null; }
