@@ -12,7 +12,7 @@ One sidebar, three groups, and a list of the bots at the top. Choosing a bot poi
 |---|---|---|---|
 | Overview | `/console/` | The loop drawn with live counts: timers, external events (how many of all the watched sources are live, with one icon per kind of source), event inbox, memory, runs, permissions, outbox, goals, people. A failure chip shows only for something that failed in the last 24 hours, and card borders are neutral | nothing; each node opens its view |
 | Approvals | `/console/approvals` | Everything waiting on a yes: deferred tool calls, access asks, schedules | approve, decline, edit |
-| Runs | `/console/runs` | Every task and run and how it ended, filtered by waiting, running, done, failed; a task opens its ledger in a side sheet (`/console/runs/<id>`) | nothing |
+| Runs | `/console/runs` | Every task and run and how it ended, filtered by waiting, running, done, failed; a run whose coding agent is in a tmux session shows the session name with a terminal mark (hover gives the attach command); a task opens its ledger in a side sheet (`/console/runs/<id>`) | nothing |
 | Proactive | `/console/proactive` | What the bot does on its own from the feeds it watches (see below) | feeds on and off, the prepare settings, learned notes |
 | Goals | `/console/goals` | Outcomes the bot keeps working toward (see below) | status, target, due date, cadence, the goal settings, a new goal |
 | Inbox | `/console/inbox` | The lanes of the event inbox, per person or group | nothing |

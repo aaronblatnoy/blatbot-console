@@ -1506,6 +1506,7 @@ function activityRows() {
     kind: 'run', id: request.id, status: REQUEST_STATUS[request.state] || 'open',
     title: clean(request.summary) || clean(request.original_message) || 'Run', where: cleanText(request.original_message).group,
     who: request.sender_name || request.sender || '', outcome: request.outcome, at: Number(request.updated_at || request.created_at) || 0, surface: request.surface,
+    tmux: request.tmux || '',
   }));
   return [...tasks, ...runs].sort((a, b) => b.at - a.at);
 }
@@ -1513,7 +1514,7 @@ function activityRowHTML(row) {
   const attrs = row.kind === 'task' ? `data-task-id="${escapeHTML(row.id)}"` : `data-request-detail="${escapeHTML(row.id)}"`;
   return `<button class="row activity-row" type="button" ${attrs}>
     <span class="state state-${ACTIVITY_STATUS_CLASS[row.status]}">${ACTIVITY_STATUS_WORD[row.status]}</span>
-    <span class="row-main"><span class="row-title">${escapeHTML(row.title)}</span><span class="row-meta">${row.surface ? channelMark(row.surface) : ''}<span class="badge">${row.kind === 'task' ? `Session T${escapeHTML(row.id)}` : `Run #${escapeHTML(row.id)}`}</span>${row.kind === 'task' && row.runs ? `<span class="pill">${row.runs} ${row.runs === 1 ? 'run' : 'runs'}</span>` : ''}${row.where ? `<span class="pill">${escapeHTML(row.where)}</span>` : ''}${row.outcome && row.outcome.kind !== 'none' && row.outcome.text ? outcomePill(row.outcome) : ''}</span></span>
+    <span class="row-main"><span class="row-title">${escapeHTML(row.title)}</span><span class="row-meta">${row.surface ? channelMark(row.surface) : ''}<span class="badge">${row.kind === 'task' ? `Session T${escapeHTML(row.id)}` : `Run #${escapeHTML(row.id)}`}</span>${row.kind === 'task' && row.runs ? `<span class="pill">${row.runs} ${row.runs === 1 ? 'run' : 'runs'}</span>` : ''}${row.where ? `<span class="pill">${escapeHTML(row.where)}</span>` : ''}${row.tmux ? `<span class="pill pill-tmux" title="tmux attach -t ${escapeHTML(row.tmux)}">${icon('terminal')}${escapeHTML(row.tmux)}</span>` : ''}${row.outcome && row.outcome.kind !== 'none' && row.outcome.text ? outcomePill(row.outcome) : ''}</span></span>
     <span class="row-who">${row.who ? `${avatar(row.who.split(',')[0])}<span>${escapeHTML(row.who)}</span>` : ''}</span>
     <time class="row-time" datetime="${escapeHTML(row.at ? new Date(row.at * 1000).toISOString() : '')}">${escapeHTML(formatTime(row.at))}</time>
   </button>`;
