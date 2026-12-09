@@ -42,6 +42,7 @@ is not how this frontend is run anymore.
 | Messages (`/console/messages`) | Incoming by person, follow-ups, outgoing |
 | Schedules (`/console/schedules`) | Schedules, their last run, actions and run history |
 | People (`/console/people`, `/people/roles`, `/people/groups`) | Tabs: People (contacts, roles, notes), Roles (who can do what), Group chats (reply mode) |
+| Proactive (`/console/proactive`) | What Blatbot does on its own from the feeds it watches: each prepared action with its source and sender logo, the one held write and its outcome; per-source health with a switch and a dry run; the prepare settings changeable in place. Its code is `static/prepared.js` and `static/prepared.css`; it reads `GET /console/api/prepared` |
 | Settings (`/console/settings`) | System status (tunnel, uptime, last restart, interrupted runs, recent errors), everyday settings, and a collapsed Advanced group; Advanced links to Every permission (`/console/scopes`) |
 
 Old addresses (`/console/requests`, `/tasks`, `/roles`, `/groups`, `/health`, `/scopes`, and the same names as `#hash` links) redirect to their new home.
