@@ -13,8 +13,8 @@ const OUTCOMES = {
   failed: { word: 'Failed', tone: 'failed', mark: 'M12 7.8v5M12 15.8v.4' },
 };
 const VERDICTS = { act: { word: 'Act', tone: 'waiting', mark: OUTCOMES.pending.mark }, tell: { word: 'Tell', tone: 'running', mark: OUTCOMES.preparing.mark }, skip: { word: 'Skip', tone: 'muted', mark: OUTCOMES.lapsed.mark } };
-const SETTING_ORDER = ['GATE_PREPARE', 'GATE_LEARN', 'PREPARE_PER_HOUR', 'PREPARE_EXPIRE_HOURS', 'PREPARE_TIMEOUT_S'];
-const SETTING_NAMES = { GATE_PREPARE: 'Prepare', GATE_LEARN: 'Learn', PREPARE_PER_HOUR: 'Per hour', PREPARE_EXPIRE_HOURS: 'Expires', PREPARE_TIMEOUT_S: 'Draft time' };
+const SETTING_ORDER = ['GATE_PREPARE', 'GATE_LEARN', 'ASKS_CHANNEL', 'PREPARE_PER_HOUR', 'PREPARE_EXPIRE_HOURS', 'PREPARE_TIMEOUT_S'];
+const SETTING_NAMES = { GATE_PREPARE: 'Prepare', GATE_LEARN: 'Learn', ASKS_CHANNEL: 'Asks', PREPARE_PER_HOUR: 'Per hour', PREPARE_EXPIRE_HOURS: 'Expires', PREPARE_TIMEOUT_S: 'Draft time' };
 const KIND_WORDS = { reply: 'Reply', rsvp: 'Invite', submit: 'Submit', post: 'Post', fix: 'Fix', agent: 'Agent', other: 'Other' };
 
 export function initPrepared(ctx) {
@@ -51,9 +51,17 @@ export function initPrepared(ctx) {
   function settingText(s) {
     const v = Number(s.value);
     if (s.kind === 'bool') return s.value ? 'On' : 'Off';
+    if (s.kind === 'choice') return CHOICE_WORDS[s.value] || String(s.value);
     if (s.name === 'PREPARE_EXPIRE_HOURS') return `${v} h`;
     if (s.name === 'PREPARE_TIMEOUT_S') return `${+(v / 60).toFixed(1)} min`;
     return String(v);
+  }
+  const CHOICE_WORDS = { telegram: 'Telegram', imessage: 'iMessage' };
+  // A two-way choice flips on a click of its value; a longer one steps to the next.
+  function nextChoice(s) {
+    const list = s.choices || [];
+    const at = list.indexOf(s.value);
+    return list.length ? list[(at + 1) % list.length] : s.value;
   }
   function settingEditor(s) {
     const minutes = s.name === 'PREPARE_TIMEOUT_S';
@@ -70,6 +78,8 @@ export function initPrepared(ctx) {
         const open = prep.help.has(s.name);
         const control = s.kind === 'bool'
           ? `<button type="button" class="prep-switch${s.value ? ' is-on' : ''}" role="switch" aria-checked="${!!s.value}" aria-label="${esc(SETTING_NAMES[s.name])}" data-prep-switch="${esc(s.name)}"${prep.busy.has(s.name) ? ' disabled' : ''}><i></i><span>${settingText(s)}</span></button>`
+          : s.kind === 'choice'
+            ? `<button type="button" class="prep-value prep-choice" data-prep-choice="${esc(s.name)}" aria-label="${esc(SETTING_NAMES[s.name])}: ${esc(settingText(s))}"${prep.busy.has(s.name) ? ' disabled' : ''}>${icon('chat')}<span>${esc(settingText(s))}</span></button>`
           : prep.editing === s.name ? settingEditor(s)
             : `<button type="button" class="prep-value" data-prep-edit="${esc(s.name)}" aria-label="${esc(SETTING_NAMES[s.name])}: ${esc(settingText(s))}">${esc(settingText(s))}</button>`;
         return `<div class="prep-set" data-prep-setting="${esc(s.name)}">
@@ -317,6 +327,8 @@ export function initPrepared(ctx) {
     const t = event.target;
     const switchBtn = t.closest('[data-prep-switch]');
     if (switchBtn) { const s = prep.data.settings.find(x => x.name === switchBtn.dataset.prepSwitch); saveSetting(s.name, !s.value); return; }
+    const choiceBtn = t.closest('[data-prep-choice]');
+    if (choiceBtn) { const s = prep.data.settings.find(x => x.name === choiceBtn.dataset.prepChoice); if (s) saveSetting(s.name, nextChoice(s)); return; }
     const feedBtn = t.closest('[data-prep-feed]');
     if (feedBtn) { toggleFeed(feedBtn.dataset.prepFeed); return; }
     const help = t.closest('[data-prep-help]');
