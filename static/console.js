@@ -1,5 +1,6 @@
 import { initPrepared } from './prepared.js';
 import { initMemGraph } from './memgraph.js';
+import { initGoals } from './goals.js';
 
 // Config comes from config.js, served beside this page. Every request this client
 // makes, including the live event stream, goes through these two values.
@@ -86,11 +87,12 @@ const VIEW_PATHS = {
   pages: '/console/pages',
   settings: '/console/settings',
   proactive: '/console/proactive',
+  goals: '/console/goals',
 };
 // Pages that live under another menu item: the menu marks the parent as current.
 const NAV_PARENT = { scopes: 'permissions' };
 const VIEW_TITLES = { overview: 'Overview', approvals: 'Approvals', runs: 'Runs', inbox: 'Event inbox', timers: 'Timers', memory: 'Memory',
-  permissions: 'Permissions', scopes: 'Every permission', outbox: 'Outbox', people: 'People', groups: 'Group chats', connections: 'Connections', bots: 'Bots', pages: 'Pages', settings: 'Settings', proactive: 'Proactive' };
+  permissions: 'Permissions', scopes: 'Every permission', outbox: 'Outbox', people: 'People', groups: 'Group chats', connections: 'Connections', bots: 'Bots', pages: 'Pages', settings: 'Settings', proactive: 'Proactive', goals: 'Goals' };
 // Every older address keeps working: each one moves to its new home.
 const OLD_PATHS = {
   home: VIEW_PATHS.overview, requests: VIEW_PATHS.approvals, activity: VIEW_PATHS.runs, tasks: VIEW_PATHS.runs,
@@ -147,6 +149,8 @@ const post = (path, body) => api(path, { method: 'POST', body: JSON.stringify(bo
 const prepared = initPrepared({ api, post, escapeHTML, icon, kindIcon, relTime, formatTime, showNotice, state, apiBase: () => API });
 // The memory graph inside the Memory view lives in memgraph.js.
 const memgraph = initMemGraph({ api, escapeHTML, icon, showNotice, state });
+// The Goals view and the Overview diagram's Goals node live in goals.js.
+const goalsView = initGoals({ api, post, escapeHTML, icon, relTime, formatTime, showNotice, state });
 
 function escapeHTML(value = '') {
   return String(value).replace(/[&<>'"]/g, char => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', "'": '&#39;', '"': '&quot;' })[char]);
@@ -289,6 +293,7 @@ async function loadView(view = state.activeView, { force = false } = {}) {
     if (view === 'bots') { await refreshBots(t); watchBots(); }
     if (view === 'pages') await refreshPages(t);
     if (view === 'proactive') await prepared.refresh(t);
+    if (view === 'goals') await goalsView.refresh(t);
     if (view === 'settings') await Promise.all([refreshSettings(t), refreshHealth(t)]);
     state.loaded[view] = true; state.invalidated[view] = false;
     if (state.networkTries?.[view]) {
@@ -2226,6 +2231,7 @@ function connectEvents() {
   source.addEventListener('settings.changed', () => { invalidateView('settings', refreshSettings); invalidateView('permissions', refreshSettings); });
   source.addEventListener('request.state_changed', () => prepared.invalidate());
   source.addEventListener('learned.changed', () => prepared.invalidate());
+  source.addEventListener('request.state_changed', () => goalsView.invalidate());
   source.addEventListener('settings.changed', () => prepared.invalidate());
   source.addEventListener('schedules.changed', () => { invalidateHome(); invalidateView('timers', refreshSchedules); invalidateView('approvals', refreshApprovals); });
   source.onerror = async () => {
@@ -2628,6 +2634,7 @@ $('#refresh-approvals').addEventListener('click', () => refreshApprovals());
 $('#refresh-memory').addEventListener('click', () => { memgraph.refresh({ throwOnError: true }); refreshMemory(); });
 $('#refresh-pages').addEventListener('click', () => refreshPages());
 $('#refresh-proactive')?.addEventListener('click', () => prepared.refresh());
+$('#refresh-goals')?.addEventListener('click', () => goalsView.refresh());
 document.addEventListener('click', event => {
   const seg = event.target.closest('[data-seg]');
   if (!seg) return;
@@ -2849,6 +2856,7 @@ function loopModel() {
   const outboxFailed = failedChip(outbox.failed, outboxRows, r => r.sent_at || r.created_at || 0);
   return {
     external: prepared.loopNode(),
+    goals: goalsView.loopNode(),
     timers: { title: 'Timers', icon: 'timers', route: 'timers', num: n(schedulesActive + followups), unit: 'set', chips: [[pl(followups, 'follow-up'), followups ? 'running' : ''], [pl(schedulesActive, 'schedule'), '']] },
     inbox: { title: 'Event inbox', icon: 'inbox', route: 'inbox', num: n((inbox.pending || 0) + (inbox.running || 0)), unit: 'open',
       chips: [[`${n(inbox.done)} done`, 'done'], ...(inboxFailed.length ? inboxFailed : [[`${inbox.pending || 0} waiting`, inbox.pending ? 'waiting' : '']])] },
@@ -2893,6 +2901,7 @@ function loopHTML() {
   const m = loopModel();
   // External events come from the Proactive view's feed health; the diagram redraws when it arrives.
   prepared.ensureLoop(() => { const slot = $('#loop-slot'); if (slot) slot.innerHTML = loopHTML(); });
+  goalsView.ensureLoop(() => { const slot = $('#loop-slot'); if (slot) slot.innerHTML = loopHTML(); });
   const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
   const edges = [
     ['e-timers', 'M244 102 C 300 102 290 200 344 200', ['Due timers'], 300, 174, true, 'end'],
@@ -2903,6 +2912,7 @@ function loopHTML() {
     ['e-memory', 'M792 118 V 160', ['Reads and writes back'], 804, 143, false, 'start'],
     ['e-perm', 'M792 320 V 362', ['Acts within'], 804, 345, false, 'start'],
     ['e-outbox', 'M916 240 H 1012', ['Sends, stays', 'quiet or defers'], 964, 216, true],
+    ['e-goals', 'M604 398 C 640 398 646 300 668 300', ['Heartbeat'], 610, 428, true, 'start'],
     ['e-deliver', 'M1118 304 V 486 Q 1118 504 1100 504 H 150 Q 132 504 132 486 V 440', ['Delivers outcomes'], 560, 496, true],
   ];
   const edgeSVG = edges.map(([id, d, label, lx, ly, hot, anchor = 'middle']) => `<path id="${id}" class="edge${hot ? ' is-hot' : ' is-quiet'}" d="${d}" marker-end="url(#arrow)"${id === 'e-memory' ? ' marker-start="url(#arrowStart)"' : ''}/>
@@ -2923,6 +2933,7 @@ function loopHTML() {
     ${loopNodeSVG(m.run, 668, 160, 248, 160)}
     ${loopNodeSVG(m.permissions, 668, 362, 248, 118)}
     ${loopNodeSVG(m.outbox, 1012, 176, 212, 128)}
+    ${loopNodeSVG(m.goals, 396, 338, 208, 120)}
   </svg>`;
   const step = (node, link = true) => `<a class="loop-step${node.core ? ' is-core' : ''}" href="${VIEW_PATHS[node.route]}" data-route="${node.route}">
       <span class="tb-icon">${icon(node.icon)}</span>
@@ -2930,7 +2941,7 @@ function loopHTML() {
       <span class="loop-step-num">${escapeHTML(node.num)}</span>
     </a>${link ? '<div class="loop-link" aria-hidden="true"></div>' : ''}`;
   const loopBack = `<a class="loop-back" href="${VIEW_PATHS.timers}" data-route="timers"><span class="loop-back-mark" aria-hidden="true">${icon('timers')}</span><span>Sets follow-ups and timers, which come back through the inbox</span></a>`;
-  const stack = `<div class="loop-stack">${step(m.external)}${step(m.timers)}${step(m.inbox)}${step(m.memory)}${step(m.run, false)}${loopBack}<div class="loop-link" aria-hidden="true"></div>${step(m.permissions)}${step(m.outbox)}${step(m.people, false)}</div>`;
+  const stack = `<div class="loop-stack">${step(m.external)}${step(m.timers)}${step(m.inbox)}${step(m.memory)}${step(m.goals)}${step(m.run, false)}${loopBack}<div class="loop-link" aria-hidden="true"></div>${step(m.permissions)}${step(m.outbox)}${step(m.people, false)}</div>`;
   return svg + stack;
 }
 
