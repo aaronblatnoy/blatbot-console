@@ -3288,14 +3288,17 @@ function choiceMark(o) {
   return `<span class="conn-logo conn-stamp" aria-hidden="true">${icon(o?.stamp || 'memory')}</span>`;
 }
 function choiceGroup(kind, title, picked, slug = '') {
-  const opts = (state.botOptions || {})[kind] || [];
+  // An option made for one bot (the team brain) is offered to that bot alone.
+  const opts = (((state.botOptions || {})[kind]) || []).filter(o => (o.only ? o.only === slug : true));
   if (!opts.length) return '';
   const busy = state.botBusy === `cfg:${slug}`;
+  // A built-in bot runs where it runs: its machine is shown, and only it is lit.
+  const locked = kind === 'machine' && Boolean((state.bots || []).find(x => x.slug === slug)?.builtin);
   const tiles = opts.map(o => {
     const on = o.key === picked;
     // A target that is not set up yet opens where it is set up; it is never a dead tile.
-    const unset = !o.available && kind === 'machine';
-    const off = (!o.available && !unset) || busy;
+    const unset = !o.available && kind === 'machine' && !locked;
+    const off = (!o.available && !unset) || busy || (locked && !on);
     const attr = unset ? `data-bot-unset="${escapeHTML(o.key)}"` : `data-bot-choice="${escapeHTML(kind)}" data-value="${escapeHTML(o.key)}"${slug ? ` data-slug="${escapeHTML(slug)}"` : ''}`;
     return `<button type="button" class="conn-tile bot-tile${on ? ' is-picked' : ''}${unset ? ' is-unset' : ''}" role="radio" aria-checked="${on}" ${attr}${off ? ' disabled' : ''}>${choiceMark(o)}<span>${escapeHTML(o.title)}</span></button>`;
   }).join('');
@@ -3314,15 +3317,34 @@ function machineSetup(opts) {
     <div class="bot-login"><code class="conn-where" data-bot-cmd>${escapeHTML(state.machineKey || '')}</code><button type="button" class="button button-secondary button-small" data-bot-copy="key">${icon('notes')}Copy</button></div>
     <button type="button" class="button button-primary button-small" data-machine-save>${icon('check')}Save</button></div>`;
 }
-function readonlyChoices(b) {
-  const tile = (o) => `<span class="conn-tile bot-tile is-picked is-static">${choiceMark(o)}<span>${escapeHTML(o.title)}</span></span>`;
+// A built-in bot's machine, agent and memory side by side, each its current value: a click on
+// a value opens its choices beneath, and a choice is applied at once.
+function builtinChoices(b) {
   const find = (kind, key) => (((state.botOptions || {})[kind]) || []).find(o => o.key === key);
   const groups = [
-    ['Machine', find('machine', b.machine) || { title: b.machine_title || b.machine, logo: '' }],
-    ['Agent', find('agent', b.agent) || { title: b.agent_title, logo: '' }],
-    ['Memory', find('memory', b.memory) || { title: b.memory_title, stamp: 'memory' }],
+    ['machine', 'Machine', find('machine', b.machine) || { title: b.machine_title || b.machine, logo: '' }],
+    ['agent', 'Agent', find('agent', b.agent) || { title: b.agent_title, logo: '' }],
+    ['memory', 'Memory', find('memory', b.memory) || { title: b.memory_title, stamp: 'memory' }],
   ];
-  return `<div class="bot-choices bot-choices-row">${groups.map(([t, o]) => `<div class="bot-choice"><h3 class="bot-choice-title">${escapeHTML(t)}</h3><div class="bot-choice-tiles">${tile(o)}</div>${t === 'Agent' && b.model ? `<div class="bot-chips"><span class="bot-chip is-picked">${escapeHTML(b.model)}</span></div>` : ''}</div>`).join('')}</div>`;
+  const open = openPick(b);
+  const tile = (kind, o) => `<button type="button" class="conn-tile bot-tile is-picked${open === kind ? ' is-open' : ''}" data-bot-pick="${kind}" data-slug="${escapeHTML(b.slug)}" aria-expanded="${open === kind}">${choiceMark(o)}<span>${escapeHTML(o.title)}</span></button>`;
+  const model = b.model ? `<div class="bot-chips"><button type="button" class="bot-chip is-picked${open === 'model' ? ' is-open' : ''}" data-bot-pick="model" data-slug="${escapeHTML(b.slug)}" aria-expanded="${open === 'model'}">${escapeHTML(b.model)}</button></div>` : '';
+  const row = `<div class="bot-choices bot-choices-row">${groups.map(([kind, t, o]) => `<div class="bot-choice"><h3 class="bot-choice-title">${t}</h3><div class="bot-choice-tiles">${tile(kind, o)}</div>${kind === 'agent' ? model : ''}</div>`).join('')}</div>`;
+  const titles = { machine: 'Machine', agent: 'Agent', memory: 'Memory' };
+  const picker = open === 'model' ? modelGroup(b.agent, b.model, b.slug) : open ? choiceGroup(open, titles[open], b[open], b.slug) : '';
+  return row + (picker ? `<div class="bot-picker">${picker}</div>` : '');
+}
+function openPick(b) {
+  const [slug, kind] = String(state.openPick || '').split(':');
+  return slug === b.slug ? kind : '';
+}
+// The owner as its name: a click opens the field where it is changed.
+function ownerBlock(b) {
+  if (!b.owner) return '';
+  const open = openPick(b) === 'owner';
+  const chip = `<button type="button" class="bot-chip is-picked${open ? ' is-open' : ''}" data-bot-pick="owner" data-slug="${escapeHTML(b.slug)}" aria-expanded="${open}">${escapeHTML(b.owner)}</button>`;
+  const form = open ? `<form class="bot-key bot-owner" data-bot-owner="${escapeHTML(b.slug)}" autocomplete="off"><span></span><input name="owner" value="${escapeHTML(b.owner)}" aria-label="Owner" required pattern="[A-Za-z][A-Za-z0-9 .'-]{1,39}" spellcheck="false"><button type="submit" class="button button-primary button-small">${icon('check')}Save</button></form>` : '';
+  return `<div class="bot-choice"><h3 class="bot-choice-title">Owner</h3><div class="bot-chips">${chip}</div>${form}</div>`;
 }
 // The bot's own contact identity: one row per channel, its logo, name and value. A missing one
 // opens, on a click, the fields where it is entered and a link to where it is made.
@@ -3405,7 +3427,7 @@ function renderNewBotChoices() {
 function botChoices(b) {
   loadBotConnections(b);
   const extra = `<div class="bot-choices">${contactRows(b)}${connectionMarks(b)}</div>`;
-  if (b.builtin) return readonlyChoices(b) + extra;
+  if (b.builtin) return builtinChoices(b) + extra;
   return `<div class="bot-choices">${BOT_CHOICES.map(([kind, title]) => choiceGroup(kind, title, b[kind], b.slug)
     + (kind === 'agent' ? modelGroup(b.agent, b.model, b.slug) + keyFields(b) : '')).join('')}</div>` + extra;
 }
@@ -3417,7 +3439,7 @@ function botRow(b) {
   const login = b.login_command
     ? `<div class="bot-login${b.signed_in ? ' is-done' : ''}"><code class="conn-where" data-bot-cmd>${escapeHTML(b.login_command)}</code><button type="button" class="button button-secondary button-small" data-bot-copy="${escapeHTML(b.slug)}">${icon(b.signed_in ? 'check' : 'notes')}${b.signed_in ? 'Signed in' : 'Copy'}</button></div>`
     : '';
-  const values = b.owner ? `<div class="bot-choice"><h3 class="bot-choice-title">Owner</h3><div class="bot-chips"><span class="bot-chip is-static">${escapeHTML(b.owner)}</span></div></div>` : '';
+  const values = ownerBlock(b);
   const remove = b.builtin ? '' : `<div class="conn-actions"><button type="button" class="button button-quiet button-small" data-bot-remove="${escapeHTML(b.slug)}" ${state.botBusy === b.slug ? 'disabled' : ''}>${icon('trash')}${confirm ? 'Remove?' : 'Remove'}</button></div>`;
   const detail = open ? `<div class="conn-detail">${login}${botChoices(b)}<div class="bot-choices">${values}</div>${remove}</div>` : '';
   return `<article class="card conn-row${open ? ' is-open' : ''}" data-bot="${escapeHTML(b.slug)}">
@@ -3431,7 +3453,7 @@ function renderBots() {
   host.innerHTML = (state.bots || []).map(botRow).join('');
 }
 
-async function refreshBots({ throwOnError = false } = {}) {
+async function refreshBots({ throwOnError = false, quiet = false } = {}) {
   try {
     const data = await homeApi('/instances');
     state.bots = data.instances || [];
@@ -3442,7 +3464,7 @@ async function refreshBots({ throwOnError = false } = {}) {
     renderBotSwitcher();
   } catch (error) {
     if (throwOnError) throw error;
-    showNotice(`Bots not refreshed: ${error.message}`, 'error');
+    if (!quiet) showNotice(`Bots not refreshed: ${error.message}`, 'error');
   }
 }
 
@@ -3458,9 +3480,10 @@ function toggleBotDrawer(force) {
 let botWatch = null;
 function watchBots() {
   window.clearTimeout(botWatch);
-  const waiting = (state.bots || []).some(b => !b.builtin && b.state !== 'ready');
+  const restarting = Date.now() < (state.botRestartUntil || 0);
+  const waiting = restarting || (state.bots || []).some(b => !b.builtin && b.state !== 'ready');
   if (!waiting || state.activeView !== 'bots') return;
-  botWatch = window.setTimeout(async () => { await refreshBots(); watchBots(); }, 4000);
+  botWatch = window.setTimeout(async () => { await refreshBots({ quiet: restarting }); watchBots(); }, restarting ? 3000 : 4000);
 }
 
 $('#refresh-bots')?.addEventListener('click', () => refreshBots());
@@ -3527,6 +3550,33 @@ document.addEventListener('submit', async event => {
   }
 });
 
+// One change to one bot, from its card. A built-in bot restarts a few seconds after the answer;
+// the card shows it starting and follows it until it answers again.
+async function configureBot(slug, change) {
+  state.botBusy = `cfg:${slug}`; state.openPick = ''; renderBots();
+  try {
+    const result = await homePost('/instances/configure', { slug, ...change });
+    state.bots = result.instances || state.bots;
+    if (result.configured?.restarting) {
+      state.botRestartUntil = Date.now() + 60000;
+      const row = state.bots.find(x => x.slug === slug);
+      if (row) row.state = 'starting';
+    }
+  } catch (error) {
+    showNotice(error.message, 'error', 8000);
+  } finally {
+    state.botBusy = ''; renderBots(); renderBotSwitcher(); watchBots();
+  }
+}
+
+document.addEventListener('submit', async event => {
+  const form = event.target.closest('[data-bot-owner]');
+  if (!form) return;
+  event.preventDefault();
+  const owner = String(new FormData(form).get('owner') || '').trim();
+  if (owner) await configureBot(form.dataset.botOwner, { owner });
+});
+
 loadBotSwitcher();
 
 document.addEventListener('click', async event => {
@@ -3568,15 +3618,14 @@ document.addEventListener('click', async event => {
     if (!slug) { NEW_BOT[kind] = value; if (kind === 'agent') delete NEW_BOT.model; renderNewBotChoices(); return; }
     const b = (state.bots || []).find(x => x.slug === slug);
     if (!b || b[kind] === value) return;
-    state.botBusy = `cfg:${slug}`; renderBots();
-    try {
-      const result = await homePost('/instances/configure', { slug, [kind]: value });
-      state.bots = result.instances || state.bots;
-    } catch (error) {
-      showNotice(error.message, 'error', 8000);
-    } finally {
-      state.botBusy = ''; renderBots(); watchBots();
-    }
+    await configureBot(slug, { [kind]: value });
+    return;
+  }
+  const pick = event.target.closest('[data-bot-pick]');
+  if (pick) {
+    const key = `${pick.dataset.slug}:${pick.dataset.botPick}`;
+    state.openPick = state.openPick === key ? '' : key;
+    renderBots();
     return;
   }
   const copy = event.target.closest('[data-bot-copy]');
