@@ -2812,6 +2812,7 @@ function loopModel() {
   const roles = state.rolesSummary?.roles?.length;
   const n = v => (v == null ? '–' : Number(v).toLocaleString());
   return {
+    external: prepared.loopNode(),
     timers: { title: 'Timers', icon: 'timers', route: 'timers', num: n(schedulesActive + followups), unit: 'set', chips: [[pl(followups, 'follow-up'), followups ? 'running' : ''], [pl(schedulesActive, 'schedule'), '']] },
     inbox: { title: 'Event inbox', icon: 'inbox', route: 'inbox', num: n((inbox.pending || 0) + (inbox.running || 0)), unit: 'open', tone: inbox.failed ? 'bad' : '',
       chips: [[`${n(inbox.done)} done`, 'done'], ...(inbox.failed ? [[`${inbox.failed} failed`, 'failed']] : [[`${inbox.pending || 0} waiting`, inbox.pending ? 'waiting' : '']])] },
@@ -2848,10 +2849,13 @@ function loopNodeSVG(node, x, y, w, h) {
 
 function loopHTML() {
   const m = loopModel();
+  // External events come from the Proactive view's feed health; the diagram redraws when it arrives.
+  prepared.ensureLoop(() => { const slot = $('#loop-slot'); if (slot) slot.innerHTML = loopHTML(); });
   const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
   const edges = [
-    ['e-timers', 'M244 102 C 300 102 290 220 344 220', ['Due timers'], 286, 182, true, 'end'],
-    ['e-people', 'M244 378 C 300 378 290 262 344 262', ['Replies arrive', 'as events'], 288, 284, true, 'end'],
+    ['e-timers', 'M244 102 C 300 102 290 200 344 200', ['Due timers'], 300, 174, true, 'end'],
+    ['e-external', 'M244 240 H 344', [], 294, 232, true],
+    ['e-people', 'M244 378 C 300 378 290 282 344 282', ['Replies arrive', 'as events'], 306, 380, true, 'start'],
     ['e-inbox', 'M568 240 H 668', ['Starts a run'], 618, 230, true],
     ['e-settimer', 'M668 184 H 628 Q 612 184 612 168 V 70 Q 612 54 596 54 H 244', ['Sets follow-ups', 'and timers'], 428, 30, true],
     ['e-memory', 'M792 118 V 160', ['Reads and writes back'], 804, 143, false, 'start'],
@@ -2870,6 +2874,7 @@ function loopHTML() {
     </defs>
     ${edgeSVG}
     ${loopNodeSVG(m.timers, 20, 40, 224, 124)}
+    ${loopNodeSVG(m.external, 20, 178, 224, 124)}${prepared.loopLogos(m.external, 20, 178, 124)}
     ${loopNodeSVG(m.people, 20, 316, 224, 124)}
     ${loopNodeSVG(m.inbox, 344, 176, 224, 128)}
     ${loopNodeSVG(m.memory, 668, 0, 248, 118)}
@@ -2883,7 +2888,7 @@ function loopHTML() {
       <span class="loop-step-num">${escapeHTML(node.num)}</span>
     </a>${link ? '<div class="loop-link" aria-hidden="true"></div>' : ''}`;
   const loopBack = `<a class="loop-back" href="${VIEW_PATHS.timers}" data-route="timers"><span class="loop-back-mark" aria-hidden="true">${icon('timers')}</span><span>Sets follow-ups and timers, which come back through the inbox</span></a>`;
-  const stack = `<div class="loop-stack">${step(m.timers)}${step(m.inbox)}${step(m.memory)}${step(m.run, false)}${loopBack}<div class="loop-link" aria-hidden="true"></div>${step(m.permissions)}${step(m.outbox)}${step(m.people, false)}</div>`;
+  const stack = `<div class="loop-stack">${step(m.external)}${step(m.timers)}${step(m.inbox)}${step(m.memory)}${step(m.run, false)}${loopBack}<div class="loop-link" aria-hidden="true"></div>${step(m.permissions)}${step(m.outbox)}${step(m.people, false)}</div>`;
   return svg + stack;
 }
 
