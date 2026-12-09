@@ -17,7 +17,7 @@ One sidebar, three groups, and a list of the bots at the top. Choosing a bot poi
 | Goals | `/console/goals` | Outcomes the bot keeps working toward (see below) | status, target, due date, cadence, the goal settings, a new goal |
 | Inbox | `/console/inbox` | The lanes of the event inbox, per person or group | nothing |
 | Timers | `/console/timers` | Schedules with their last run and history, follow-ups, suggestions | pause, resume, edit, cancel |
-| Memory | `/console/memory` | What is kept: instructions, notes, past messages, task progress, who can read it; and the long-term memory graph (below) | nothing |
+| Memory | `/console/memory` | What is kept: instructions, notes, past messages, task progress, who can read it; the long-term memory graph and Dreams (below) | undo or apply a dream's change, start a dream, dry run |
 | Permissions | `/console/permissions`, `/console/permissions/all` | Roles and grants, and every permission as a tree | role scopes, members, send and memory access |
 | Outbox | `/console/outbox` | What was sent, queued, held or failed | nothing |
 | People | `/console/people` | Persons, their contacts and roles | create, rename, roles, move or remove a contact, merge |
@@ -34,6 +34,8 @@ Older addresses (`/console/requests`, `/tasks`, `/roles`, `/schedules`, `/health
 **Goals.** Rows share columns with their heading: the goal, a meter against its target, its status, the next step, when it was last checked and when it is due. A click opens a side panel that pushes the page over, with the outcome, the metric's history, the checklist, the log and the linked asks and runs. A Heartbeat card shows when the goals were last looked at. It reads `GET /console/api/goals`. The code is `static/goals.js` and `static/goals.css`.
 
 **Memory graph.** Inside Memory, the bot's long-term memory is drawn as entities (sized by how many facts they hold, coloured by kind) and the dated facts between them. Search jumps to an entity, a click opens its facts and where each was learned in a side panel, a double click brings in its neighbours, and the canvas zooms and pans. The force layout is written in the file, so nothing is loaded from outside. It reads `/console/api/memory/graph`, `/graph/search` and `/graph/facts`. The code is `static/memgraph.js` and `static/memgraph.css`.
+
+**Dreams.** Under the graph, one row per night the bot reviewed its own traces and tidied its memory: the night, how many requests and facts it read, and its changes as chips by kind (retired facts, corrected facts, lessons, goal checklists, proposed merges; a dashed chip waits for a click). A row opens a side panel that pushes the card over, with each change's before and after, its evidence (request and message ids) and Undo, or Apply for a proposal. Dream now starts one; Dry run shows what one would do and changes nothing. It reads `/console/api/dreams` and `/dreams/changes` and posts to `/dreams/undo`, `/apply`, `/dismiss`, `/start` and `/dry`. The code is `static/dreams.js` and `static/dreams.css`.
 
 **Bot cards.** Click the machine, agent, model, memory or owner of a card to change it; the bot restarts a few seconds later and the card follows. A built-in bot's machine is shown but not moved. A missing contact line or key opens where it is entered, and the connection rows come from that bot's own `/connections` API.
 

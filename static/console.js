@@ -2,6 +2,7 @@ import { initPrepared } from './prepared.js';
 import { initMemGraph } from './memgraph.js';
 import { initGoals } from './goals.js';
 import { initTerminal } from './terminal.js?v=terminal20261209b';
+import { initDreams } from './dreams.js';
 
 // Config comes from config.js, served beside this page. Every request this client
 // makes, including the live event stream, goes through these two values.
@@ -161,6 +162,8 @@ const terminal = initTerminal({
 const memgraph = initMemGraph({ api, escapeHTML, icon, showNotice, state });
 // The Goals view and the Overview diagram's Goals node live in goals.js.
 const goalsView = initGoals({ api, post, escapeHTML, icon, relTime, formatTime, showNotice, state });
+// The Dreams card under the graph (the nightly memory review) lives in dreams.js.
+const dreams = initDreams({ api, post, escapeHTML, icon, showNotice });
 
 function escapeHTML(value = '') {
   return String(value).replace(/[&<>'"]/g, char => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', "'": '&#39;', '"': '&quot;' })[char]);
@@ -294,7 +297,7 @@ async function loadView(view = state.activeView, { force = false } = {}) {
     if (view === 'runs') await refreshActivity(t);
     if (view === 'inbox' || view === 'outbox') await refreshMessages(t);
     if (view === 'timers') await Promise.all([refreshSchedules(t), refreshMessages(t)]);
-    if (view === 'memory') { memgraph.refresh(); await refreshMemory(t); }
+    if (view === 'memory') { memgraph.refresh(); dreams.refresh(); await refreshMemory(t); }
     if (view === 'permissions') await Promise.all([refreshRoles(t), refreshSettings(t)]);
     if (view === 'scopes') await refreshScopesBreakdown(t);
     if (view === 'people') await refreshPeople(t);
@@ -2641,7 +2644,7 @@ $('#refresh-messages').addEventListener('click', () => refreshMessages());
 $('#refresh-inbox').addEventListener('click', () => refreshMessages());
 $('#refresh-overview').addEventListener('click', () => refreshHome());
 $('#refresh-approvals').addEventListener('click', () => refreshApprovals());
-$('#refresh-memory').addEventListener('click', () => { memgraph.refresh({ throwOnError: true }); refreshMemory(); });
+$('#refresh-memory').addEventListener('click', () => { memgraph.refresh({ throwOnError: true }); dreams.refresh({ throwOnError: true }); refreshMemory(); });
 $('#refresh-pages').addEventListener('click', () => refreshPages());
 $('#refresh-proactive')?.addEventListener('click', () => prepared.refresh());
 $('#refresh-goals')?.addEventListener('click', () => goalsView.refresh());
