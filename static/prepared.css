@@ -25,6 +25,7 @@
 .prep-row + .prep-row { border-top: 1px solid var(--line-soft); }
 .prep-act { grid-template-columns: 28px 28px minmax(0, 2.1fr) minmax(0, 1.5fr) 124px 62px; min-width: 640px; }
 .prep-src { grid-template-columns: 28px minmax(0, 1.3fr) 78px 84px 84px 52px 78px minmax(0, 1fr) 110px; min-width: 820px; }
+.prep-learn { grid-template-columns: 28px minmax(0, 2.4fr) minmax(0, 1.2fr) 52px 84px 36px; min-width: 640px; }
 .prep-down { grid-template-columns: 28px minmax(0, 1.3fr) minmax(0, 1fr) 110px 110px; min-width: 520px; }
 .prep-head { padding-top: 9px; padding-bottom: 9px; color: var(--muted); font: 600 11.5px var(--sans); }
 .prep-head .end, .prep-cell.end { justify-self: end; text-align: right; }
@@ -130,3 +131,20 @@
   .prep-layout, .prep-side-inner, .prep-fold, .prep-chev { transition: none; }
   .prep-progress i, .prep-spin { animation-duration: 3s; }
 }
+
+/* ---- Learned: notes as rows, the words changed in place, a mark to remove ---------------------------------------- */
+.learn-cell { min-width: 0; display: flex; }
+.learn-note { min-width: 0; max-width: 100%; height: 30px; padding: 0 10px; margin-left: -10px; border-radius: 8px; border: 1px solid transparent; background: transparent; color: var(--text); font: 500 13px var(--sans); text-align: left; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; cursor: text; }
+.learn-note:hover { border-color: var(--line); background: var(--surface-2); }
+.learn-edit, .learn-add .learn-cell { flex: 1; min-width: 0; }
+.learn-edit input, .learn-add input[type="text"] { width: 100%; height: 30px; padding: 0 10px; font: 500 13px var(--sans); }
+.learn-add select { max-width: 100%; height: 30px; font: 500 12.5px var(--sans); }
+.learn-x { width: 30px; height: 30px; display: inline-grid; place-items: center; border: 0; border-radius: 8px; background: transparent; color: var(--muted); }
+.learn-x .ic { width: 16px; height: 16px; }
+.learn-x:hover { background: rgba(255, 255, 255, .06); color: var(--failed); }
+.learn-x.is-ok:hover { color: var(--done); }
+.learn-x:disabled, .learn-note:disabled { opacity: .5; cursor: default; }
+.learn-used { display: grid; gap: 6px; }
+.learn-chip { display: flex; align-items: center; gap: 8px; min-width: 0; color: var(--text-2); font-size: 12.5px; }
+.learn-chip .ic { width: 15px; height: 15px; flex: none; color: var(--accent-hi); }
+.learn-chip b { font-weight: 500; overflow-wrap: anywhere; }

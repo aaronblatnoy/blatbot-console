@@ -13,8 +13,8 @@ const OUTCOMES = {
   failed: { word: 'Failed', tone: 'failed', mark: 'M12 7.8v5M12 15.8v.4' },
 };
 const VERDICTS = { act: { word: 'Act', tone: 'waiting', mark: OUTCOMES.pending.mark }, tell: { word: 'Tell', tone: 'running', mark: OUTCOMES.preparing.mark }, skip: { word: 'Skip', tone: 'muted', mark: OUTCOMES.lapsed.mark } };
-const SETTING_ORDER = ['GATE_PREPARE', 'PREPARE_PER_HOUR', 'PREPARE_EXPIRE_HOURS', 'PREPARE_TIMEOUT_S'];
-const SETTING_NAMES = { GATE_PREPARE: 'Prepare', PREPARE_PER_HOUR: 'Per hour', PREPARE_EXPIRE_HOURS: 'Expires', PREPARE_TIMEOUT_S: 'Draft time' };
+const SETTING_ORDER = ['GATE_PREPARE', 'GATE_LEARN', 'PREPARE_PER_HOUR', 'PREPARE_EXPIRE_HOURS', 'PREPARE_TIMEOUT_S'];
+const SETTING_NAMES = { GATE_PREPARE: 'Prepare', GATE_LEARN: 'Learn', PREPARE_PER_HOUR: 'Per hour', PREPARE_EXPIRE_HOURS: 'Expires', PREPARE_TIMEOUT_S: 'Draft time' };
 const KIND_WORDS = { reply: 'Reply', rsvp: 'Invite', submit: 'Submit', post: 'Post', fix: 'Fix', agent: 'Agent', other: 'Other' };
 
 export function initPrepared(ctx) {
@@ -23,6 +23,7 @@ export function initPrepared(ctx) {
   const prep = {
     data: null, filter: 'all', panel: null, dry: null, dryBusy: '', editing: '', help: new Set(), busy: new Set(),
     loopAt: 0, loopBusy: false, loopFeeds: null, loopDay: null,
+    learn: null, learnEditing: 0, learnAdding: false, learnBusy: new Set(),
   };
 
   // ---- Marks ----------------------------------------------------------------------------------
@@ -42,7 +43,7 @@ export function initPrepared(ctx) {
     const host = document.getElementById('proactive-content');
     if (!host || host.dataset.ready) return host;
     host.dataset.ready = '1';
-    host.innerHTML = '<section class="card" id="prep-settings-card"></section><section class="card" id="prep-sources-card"></section><section class="card" id="prep-list-card"></section><section class="card" id="prep-down-card"></section>';
+    host.innerHTML = '<section class="card" id="prep-settings-card"></section><section class="card" id="prep-sources-card"></section><section class="card" id="prep-list-card"></section><section class="card" id="prep-learn-card"></section><section class="card" id="prep-down-card"></section>';
     return host;
   }
 
@@ -170,6 +171,56 @@ export function initPrepared(ctx) {
       <div class="prep-table">${rows || '<div class="prep-empty">–</div>'}</div>`;
   }
 
+  // ---- Learned: the notes his corrections taught, changed or removed by clicking ---------------------------------
+  const scopeMark = n => {
+    if (n.scope_kind === 'person') return { ic: 'people', name: n.scope_name };
+    if (n.scope_kind === 'motion') return { ic: kindIcon(n.scope_source, n.scope_source_title), name: `${n.scope_source_title || n.scope_source} · ${KIND_WORDS[n.scope_job] || n.scope_job}` };
+    return { ic: 'user', name: 'Voice' };
+  };
+  const learnScopes = () => [{ value: 'voice', name: 'Voice' }].concat(((prep.data && prep.data.feeds) || []).filter(f => f.available).map(f => ({ value: `motion:${f.source}:reply`, name: `${f.title} · Reply` })));
+  function renderLearned() {
+    const card = document.getElementById('prep-learn-card');
+    if (!card) return;
+    if (!prep.learn) { card.hidden = true; return; }
+    card.hidden = false;
+    const rows = prep.learn.notes.map(n => {
+      const m = scopeMark(n);
+      const busy = prep.learnBusy.has(n.id);
+      const text = prep.learnEditing === n.id
+        ? `<form class="learn-edit" data-learn-save="${n.id}"><input type="text" name="t" value="${esc(n.text)}" maxlength="220" aria-label="Note" required></form>`
+        : `<button type="button" class="learn-note" data-learn-edit="${n.id}" aria-label="${esc(n.text)}"${busy ? ' disabled' : ''}>${esc(n.text)}</button>`;
+      return `<div class="prep-row prep-learn" data-learn="${n.id}">
+        <span class="prep-mark"><span class="prep-logo" aria-hidden="true">${icon(m.ic)}</span></span>
+        <span class="learn-cell">${text}</span>
+        <span class="prep-cell">${esc(m.name)}</span>
+        <span class="prep-cell num">${esc(n.used_count)}</span>
+        <span class="prep-cell">${esc(ago(n.last_used_at))}</span>
+        <span class="prep-cell end"><button type="button" class="learn-x" data-learn-retire="${n.id}" aria-label="Remove"${busy ? ' disabled' : ''}>${icon('trash')}</button></span>
+      </div>`;
+    }).join('');
+    const adding = prep.learnAdding
+      ? `<form class="prep-row prep-learn learn-add" data-learn-add>
+          <span class="prep-mark"><span class="prep-logo" aria-hidden="true">${icon('plus')}</span></span>
+          <span class="learn-cell"><input type="text" name="t" maxlength="220" aria-label="Note" required></span>
+          <span class="prep-cell"><select name="s" aria-label="Scope">${learnScopes().map(o => `<option value="${esc(o.value)}">${esc(o.name)}</option>`).join('')}</select></span>
+          <span class="prep-cell"></span><span class="prep-cell"></span>
+          <span class="prep-cell end"><button type="submit" class="learn-x is-ok" aria-label="Add">${icon('check')}</button></span>
+        </form>` : '';
+    card.innerHTML = `<header class="title-bar"><span class="tb-icon">${icon('notes')}</span><h2>Learned</h2><div class="prep-chips"><button type="button" class="button button-secondary button-small" data-learn-new>${icon('plus')}Add</button></div></header>
+      <div class="prep-table">
+        <div class="prep-row prep-head prep-learn" aria-hidden="true"><span></span><span>Note</span><span>Scope</span><span class="num">Used</span><span>Last</span><span></span></div>
+        ${adding}${rows || (adding ? '' : '<div class="prep-empty">–</div>')}
+      </div>`;
+    const input = card.querySelector('.learn-edit input, .learn-add input');
+    if (input) { input.focus(); input.select && input.select(); }
+  }
+  async function learnCall(path, body, id) {
+    if (id) { prep.learnBusy.add(id); renderLearned(); }
+    try { await post(path, body); prep.learn = await api('/learned'); }
+    catch (error) { showNotice(`Note not saved: ${error.message}`, 'error', 8000); }
+    finally { if (id) prep.learnBusy.delete(id); renderLearned(); }
+  }
+
   // ---- The side panel: pushes the page over, never floats ---------------------------------------------
   function sideParts() {
     return { layout: document.getElementById('prep-layout'), body: document.getElementById('prep-side-body'), side: document.getElementById('prep-side') };
@@ -199,6 +250,7 @@ export function initPrepared(ctx) {
         <section class="prep-block prep-times">${field('Prepared', formatTime(i.created_at))}${field('Decided', i.decided_at ? formatTime(i.decided_at) : '')}</section>
         <section class="prep-block"><h3>Run</h3>
           <div class="prep-tools">${(run.tools || []).map(t => `<span class="tag">${esc(t)}</span>`).join('')}</div>
+          ${(run.learned || []).length ? `<div class="learn-used">${run.learned.map(l => `<span class="learn-chip">${icon(scopeMark({ scope_kind: l.scope_kind, scope_name: '', scope_source: '', scope_job: '' }).ic)}<b>${esc(l.text)}</b></span>`).join('')}</div>` : ''}
           ${run.error ? `<p class="prep-plain is-bad">${esc(run.error)}</p>` : ''}
           ${run.summary ? `<details class="prep-notes"><summary>Run notes</summary><p class="prep-plain">${esc(run.summary)}</p></details>` : ''}
           ${i.task_id ? `<a class="button button-secondary button-small" href="/console/runs/${i.task_id}" data-route="runs">${icon('runs')}Runs</a>` : ''}
@@ -214,6 +266,7 @@ export function initPrepared(ctx) {
     const rows = (dry.rows || []).map(r => `<section class="prep-block prep-dry-row">
         <div class="prep-dry-head">${stamp(VERDICTS[r.verdict] || VERDICTS.skip)}<span class="tag">${esc(KIND_WORDS[r.kind] || r.kind)}</span><b>${esc(r.who || '')}</b></div>
         <blockquote class="prep-quote">${esc(r.about || r.task || '')}</blockquote>
+        ${(r.learned || []).length ? `<div class="learn-used">${r.learned.map(l => `<span class="learn-chip">${icon(scopeMark({ scope_kind: l.scope_kind, scope_name: '', scope_source: '', scope_job: '' }).ic)}<b>${esc(l.text)}</b></span>`).join('')}</div>` : ''}
         ${r.held ? `<h3>${esc(heldWordsOf(r.held))}</h3>` : ''}
         ${r.ask ? `<pre class="prep-draft">${esc(r.ask)}</pre>` : (r.run && r.run.said ? `<details class="prep-notes"><summary>Run notes</summary><p class="prep-plain">${esc(r.run.said)}</p></details>` : '')}
       </section>`).join('');
@@ -244,12 +297,13 @@ export function initPrepared(ctx) {
     const host = frame();
     if (!host) return;
     host.setAttribute('aria-busy', 'false');
-    renderSettings(); renderSources(); renderList(); renderDowngrades();
+    renderSettings(); renderSources(); renderList(); renderLearned(); renderDowngrades();
     if (prep.panel && prep.panel.type === 'row') renderPanel();
   }
   async function refresh({ throwOnError = false } = {}) {
     try {
-      prep.data = await api('/prepared?limit=100');
+      const [data, learn] = await Promise.all([api('/prepared?limit=100'), api('/learned').catch(() => null)]);
+      prep.data = data; prep.learn = learn;
       prep.loopFeeds = prep.data.feeds; prep.loopDay = prep.data.last_day; prep.loopAt = Date.now();
       render();
     } catch (error) {
@@ -275,17 +329,28 @@ export function initPrepared(ctx) {
     if (filter) { prep.filter = filter.dataset.prepFilter; renderList(); return; }
     const row = t.closest('[data-prep-open]');
     if (row) { const id = Number(row.dataset.prepOpen); if (prep.panel && prep.panel.type === 'row' && prep.panel.id === id) closePanel(); else openPanel({ type: 'row', id }); return; }
-    if (t.closest('[data-prep-close]')) closePanel();
+    if (t.closest('[data-prep-close]')) { closePanel(); return; }
+    const learnNew = t.closest('[data-learn-new]');
+    if (learnNew) { prep.learnAdding = !prep.learnAdding; prep.learnEditing = 0; renderLearned(); return; }
+    const learnEdit = t.closest('[data-learn-edit]');
+    if (learnEdit) { prep.learnEditing = Number(learnEdit.dataset.learnEdit); prep.learnAdding = false; renderLearned(); return; }
+    const learnX = t.closest('[data-learn-retire]');
+    if (learnX) { learnCall('/learned/retire', { id: Number(learnX.dataset.learnRetire) }, Number(learnX.dataset.learnRetire)); }
   });
   document.addEventListener('keydown', event => {
     const row = event.target.closest && event.target.closest('[data-prep-open]');
     if (row && (event.key === 'Enter' || event.key === ' ')) { event.preventDefault(); row.click(); return; }
+    if (event.key === 'Escape' && (prep.learnEditing || prep.learnAdding)) { prep.learnEditing = 0; prep.learnAdding = false; renderLearned(); return; }
     if (event.key === 'Escape') {
       if (prep.editing) { prep.editing = ''; renderSettings(); }
       else if (prep.panel && ctx.state.activeView === 'proactive') closePanel();
     }
   });
   document.addEventListener('submit', event => {
+    const learnSave = event.target.closest('[data-learn-save]');
+    if (learnSave) { event.preventDefault(); const id = Number(learnSave.dataset.learnSave); prep.learnEditing = 0; learnCall('/learned/edit', { id, text: learnSave.elements.t.value }, id); return; }
+    const learnAdd = event.target.closest('[data-learn-add]');
+    if (learnAdd) { event.preventDefault(); prep.learnAdding = false; learnCall('/learned', { text: learnAdd.elements.t.value, scope: learnAdd.elements.s.value, source: 'seed' }); return; }
     const form = event.target.closest('[data-prep-save]');
     if (!form) return;
     event.preventDefault();
@@ -294,6 +359,8 @@ export function initPrepared(ctx) {
     saveSetting(name, Math.round(Number(form.elements.v.value) * f * 100) / 100);
   });
   document.addEventListener('focusout', event => {
+    const lform = event.target.closest && event.target.closest('.learn-edit');
+    if (lform && prep.learnEditing && !lform.contains(event.relatedTarget)) setTimeout(() => { if (prep.learnEditing) { prep.learnEditing = 0; renderLearned(); } }, 120);
     const form = event.target.closest && event.target.closest('[data-prep-save]');
     if (form && prep.editing && !form.contains(event.relatedTarget)) setTimeout(() => { if (prep.editing) { prep.editing = ''; renderSettings(); } }, 120);
   });
