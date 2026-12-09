@@ -2225,6 +2225,7 @@ function connectEvents() {
   source.addEventListener('health.changed', () => { invalidateView('settings', refreshHealth); invalidateView('inbox', refreshMessages); invalidateView('outbox', refreshMessages); invalidateHome(); });
   source.addEventListener('settings.changed', () => { invalidateView('settings', refreshSettings); invalidateView('permissions', refreshSettings); });
   source.addEventListener('request.state_changed', () => prepared.invalidate());
+  source.addEventListener('learned.changed', () => prepared.invalidate());
   source.addEventListener('settings.changed', () => prepared.invalidate());
   source.addEventListener('schedules.changed', () => { invalidateHome(); invalidateView('timers', refreshSchedules); invalidateView('approvals', refreshApprovals); });
   source.onerror = async () => {
