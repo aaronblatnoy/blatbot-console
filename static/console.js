@@ -299,8 +299,9 @@ async function loadView(view = state.activeView, { force = false } = {}) {
     setStarting(false);
     if (view === 'runs' && state.taskId) await openTask(state.taskId);
   } catch (error) {
-    if (error.status === 503) {
-      setStarting(true, error.message || 'The console will retry when the API is ready.');
+    if ([502, 503, 504].includes(error.status)) {
+      // 502 and 504 are the proxy answering while the bot restarts: wait and retry, like 503.
+      setStarting(true, (error.status === 503 && error.message) || 'The console will retry when the API is ready.');
       renderUnavailable();
       window.setTimeout(() => loadSnapshot({ quiet: true }), 4000);
       return;
@@ -2653,6 +2654,9 @@ document.querySelectorAll('.brand-avatar').forEach(img => {
   img.addEventListener('error', () => { img.hidden = true; img.closest('.brand-avatar-link')?.classList.add('no-photo'); }, { once: true });
   img.src = `${API}/avatar`;
 });
+// The tab icon is Blatbot's own picture. The page's own link covers the address that serves the API
+// itself; this covers the address where the API lives on another port.
+document.querySelectorAll('#favicon, #touch-icon').forEach(link => { link.href = `${HOME_API}/avatar`; });
 document.querySelectorAll('.wordmark, #nav-g-extra').forEach(el => { el.textContent = BOT_TITLE; });
 // The tab icon is the same picture; the brand mark stays only if the picture fails to load.
 
