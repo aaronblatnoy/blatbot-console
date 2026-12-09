@@ -13,8 +13,8 @@ const OUTCOMES = {
   failed: { word: 'Failed', tone: 'failed', mark: 'M12 7.8v5M12 15.8v.4' },
 };
 const VERDICTS = { act: { word: 'Act', tone: 'waiting', mark: OUTCOMES.pending.mark }, tell: { word: 'Tell', tone: 'running', mark: OUTCOMES.preparing.mark }, skip: { word: 'Skip', tone: 'muted', mark: OUTCOMES.lapsed.mark } };
-const SETTING_ORDER = ['GATE_PREPARE', 'GATE_LEARN', 'ASKS_CHANNEL', 'PREPARE_PER_HOUR', 'PREPARE_EXPIRE_HOURS', 'PREPARE_TIMEOUT_S'];
-const SETTING_NAMES = { GATE_PREPARE: 'Prepare', GATE_LEARN: 'Learn', ASKS_CHANNEL: 'Asks', PREPARE_PER_HOUR: 'Per hour', PREPARE_EXPIRE_HOURS: 'Expires', PREPARE_TIMEOUT_S: 'Draft time' };
+const SETTING_ORDER = ['GATE_PREPARE', 'GATE_LEARN', 'ASKS_CHANNEL', 'PREPARE_PER_HOUR', 'PREPARE_EXPIRE_HOURS', 'PREPARE_TIMEOUT_S', 'MEETING_LINKS', 'MEETING_LINK_LEAD_MIN'];
+const SETTING_NAMES = { GATE_PREPARE: 'Prepare', GATE_LEARN: 'Learn', ASKS_CHANNEL: 'Asks', PREPARE_PER_HOUR: 'Per hour', PREPARE_EXPIRE_HOURS: 'Expires', PREPARE_TIMEOUT_S: 'Draft time', MEETING_LINKS: 'Meeting links', MEETING_LINK_LEAD_MIN: 'Link lead' };
 const KIND_WORDS = { reply: 'Reply', rsvp: 'Invite', submit: 'Submit', post: 'Post', fix: 'Fix', agent: 'Agent', other: 'Other' };
 
 export function initPrepared(ctx) {
@@ -54,6 +54,7 @@ export function initPrepared(ctx) {
     if (s.kind === 'choice') return CHOICE_WORDS[s.value] || String(s.value);
     if (s.name === 'PREPARE_EXPIRE_HOURS') return `${v} h`;
     if (s.name === 'PREPARE_TIMEOUT_S') return `${+(v / 60).toFixed(1)} min`;
+    if (s.name === 'MEETING_LINK_LEAD_MIN') return `${v} min`;
     return String(v);
   }
   const CHOICE_WORDS = { telegram: 'Telegram', imessage: 'iMessage' };
@@ -66,7 +67,7 @@ export function initPrepared(ctx) {
   function settingEditor(s) {
     const minutes = s.name === 'PREPARE_TIMEOUT_S';
     const f = minutes ? 60 : 1;
-    const unit = minutes ? 'min' : s.name === 'PREPARE_EXPIRE_HOURS' ? 'h' : '';
+    const unit = minutes || s.name === 'MEETING_LINK_LEAD_MIN' ? 'min' : s.name === 'PREPARE_EXPIRE_HOURS' ? 'h' : '';
     return `<form class="prep-edit" data-prep-save="${esc(s.name)}"><input type="number" name="v" value="${esc(+(Number(s.value) / f).toFixed(2))}" min="${esc((s.min ?? 0) / f)}" max="${esc((s.max ?? 1e6) / f)}" step="${esc((s.step ?? 1) / f)}" aria-label="${esc(SETTING_NAMES[s.name])}" required>${unit ? `<span class="prep-unit">${unit}</span>` : ''}</form>`;
   }
   function renderSettings() {
