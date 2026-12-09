@@ -1,6 +1,7 @@
 import { initPrepared } from './prepared.js';
 import { initMemGraph } from './memgraph.js';
 import { initGoals } from './goals.js';
+import { initTerminal } from './terminal.js?v=terminal20261209';
 
 // Config comes from config.js, served beside this page. Every request this client
 // makes, including the live event stream, goes through these two values.
@@ -147,6 +148,15 @@ async function api(path, options = {}) {
 const post = (path, body) => api(path, { method: 'POST', body: JSON.stringify(body) });
 // The Proactive view and the Overview diagram's External events node live in prepared.js.
 const prepared = initPrepared({ api, post, escapeHTML, icon, kindIcon, relTime, formatTime, showNotice, state, apiBase: () => API });
+// The runner terminal on a bot card (terminal.js): a live shell in the bot's own environment.
+const terminal = initTerminal({
+  escapeHTML, icon, homeBase: HOME_API, state, configureBot,
+  onChanged: (slug, changes) => {
+    // Read back from the terminal: a change restarts the bot a moment later; follow it.
+    if (!changes || changes.some(c => c.restart)) { state.botRestartUntil = Date.now() + 60000; watchBots(); }
+    refreshBots({ quiet: true });
+  },
+});
 // The memory graph inside the Memory view lives in memgraph.js.
 const memgraph = initMemGraph({ api, escapeHTML, icon, showNotice, state });
 // The Goals view and the Overview diagram's Goals node live in goals.js.
@@ -3413,12 +3423,13 @@ function builtinChoices(b) {
     ['memory', 'Memory', find('memory', b.memory) || { title: b.memory_title, stamp: 'memory' }],
   ];
   const open = openPick(b);
-  const tile = (kind, o) => `<button type="button" class="conn-tile bot-tile is-picked${open === kind ? ' is-open' : ''}" data-bot-pick="${kind}" data-slug="${escapeHTML(b.slug)}" aria-expanded="${open === kind}">${choiceMark(o, kind)}<span>${escapeHTML(o.title)}</span></button>`;
+  const lit = kind => open === kind || (kind === 'agent' && terminal.isOpen(b.slug));
+  const tile = (kind, o) => `<button type="button" class="conn-tile bot-tile is-picked${lit(kind) ? ' is-open' : ''}" data-bot-pick="${kind}" data-slug="${escapeHTML(b.slug)}" aria-expanded="${lit(kind)}">${choiceMark(o, kind)}<span>${escapeHTML(o.title)}</span></button>`;
   const model = b.model ? `<div class="bot-chips"><button type="button" class="bot-chip is-picked${open === 'model' ? ' is-open' : ''}" data-bot-pick="model" data-slug="${escapeHTML(b.slug)}" aria-expanded="${open === 'model'}">${escapeHTML(b.model)}</button></div>` : '';
   const row = `<div class="bot-choices bot-choices-row">${groups.map(([kind, t, o]) => `<div class="bot-choice"><h3 class="bot-choice-title">${t}</h3><div class="bot-choice-tiles">${tile(kind, o)}</div>${kind === 'agent' ? model : ''}</div>`).join('')}</div>`;
   const titles = { machine: 'Machine', agent: 'Agent', memory: 'Memory' };
   const picker = open === 'model' ? modelGroup(b.agent, b.model, b.slug) : open ? choiceGroup(open, titles[open], b[open], b.slug) : '';
-  return row + (picker ? `<div class="bot-picker">${picker}</div>` : '');
+  return row + terminal.slot(b) + (picker ? `<div class="bot-picker">${picker}</div>` : '');
 }
 function openPick(b) {
   const [slug, kind] = String(state.openPick || '').split(':');
@@ -3537,6 +3548,7 @@ function renderBots() {
   if (!host) return;
   host.setAttribute('aria-busy', 'false');
   host.innerHTML = (state.bots || []).map(botRow).join('');
+  terminal.mount();
 }
 
 async function refreshBots({ throwOnError = false, quiet = false } = {}) {
@@ -3709,6 +3721,14 @@ document.addEventListener('click', async event => {
   }
   const pick = event.target.closest('[data-bot-pick]');
   if (pick) {
+    // The Agent tile opens the bot's runner terminal, where its agent is set up.
+    const tb = pick.dataset.botPick === 'agent' && (state.bots || []).find(x => x.slug === pick.dataset.slug);
+    if (tb && tb.terminal) {
+      state.openPick = '';
+      if (terminal.isOpen(tb.slug)) terminal.close(); else { renderBots(); terminal.open(tb); }
+      renderBots();
+      return;
+    }
     const key = `${pick.dataset.slug}:${pick.dataset.botPick}`;
     state.openPick = state.openPick === key ? '' : key;
     renderBots();
