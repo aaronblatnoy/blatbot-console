@@ -189,7 +189,13 @@ function sentencesUpTo(row, budget) {
 export function splitRunOn(line) {
   const text = String(line ?? '').trim();
   if (text.length < 60 || /^-{3}|^\[/.test(text)) return null;
-  const parts = s => s.replace(/[.;]\s*$/, '').split(/,\s+(?:and\s+|or\s+)?|;\s+|\s+and\s+(?=[^,]*$)/).map(p => p.trim()).filter(Boolean);
+  // A comma inside brackets belongs to its item ("the MCP interface (deploy failing, not live)"): only top-level breaks split.
+  const parts = s => {
+    const src = s.replace(/[.;]\s*$/, '');
+    let depth = 0; let masked = '';
+    for (const ch of src) { if ('([{'.includes(ch)) depth += 1; else if (')]}'.includes(ch)) depth = Math.max(0, depth - 1); masked += depth && (ch === ',' || ch === ';') ? '\u0001' : ch; }
+    return masked.split(/,\s+(?:and\s+|or\s+)?|;\s+|\s+and\s+(?=[^,]*$)/).map(p => p.replace(/\u0001/g, m => ',').trim()).filter(Boolean);
+  };
   const short = items => items.every(p => p.split(/\s+/).length <= 12 && !/[.!?]\s/.test(p));
   const colon = text.match(/^([^:]{3,120}):\s+(.+)$/);
   if (colon) {

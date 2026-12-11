@@ -710,3 +710,15 @@ body.is-density-anim .thread { transition: padding-top var(--dens); }
 /* A message held for the usage limit: one small mark beside it, no words. */
 .msg-held { display: inline-flex; align-items: center; align-self: flex-end; margin-right: 4px; color: var(--waiting); }
 .msg-held .ic { width: 14px; height: 14px; stroke-width: 2; }
+
+/* ---- who said it (2026-12-11) ------------------------------------------------------------------------
+   Only the owner's words are right-hand bubbles. Anyone else in a group sits on the bot's side, a quieter
+   bubble under their name; a day line separates days; an ask waiting on a yes is one amber line. */
+.msg-in.is-other, .msg-in.is-other .msg-body-in, .msg-in.is-other .msg-chan { align-items: flex-start; align-self: stretch; }
+.msg-in.is-other .msg-chan { align-self: flex-start; }
+.msg-in.is-other .bubble { border-radius: 18px 18px 18px 6px; background: rgba(29, 39, 82, .55); box-shadow: inset 0 0 0 1px var(--p-hair-2); }
+.msg-in.is-other .msg-held, .msg-in.is-other .msg-trouble { align-self: flex-start; }
+.msg-from .ic { width: 13px; height: 13px; stroke-width: 1.7; }
+.day-sep { margin: 18px 0 4px; }
+.day-sep span { font-size: 11.5px; letter-spacing: .02em; color: #6f79a3; }
+.msg-run.is-ask .run-title { color: var(--d-text); }
