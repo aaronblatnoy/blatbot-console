@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { stripIds, showText, showTitle, foldAt, wholeSentences, isInternalInstruction } from '../static/clean.js';
+import { stripIds, showText, showTitle, foldAt, wholeSentences, dropClippedTail, isInternalInstruction } from '../static/clean.js';
 
 const CARD = 'Draft a reply from my Messages to Judea and Samaria Podcast (chat Judea and Samaria Podcast, chat id 5e1c942bcec54d9bbb16bd10ffcfd9b3). They want: who records. Read the chat first, then hold the text for my yes.';
 
@@ -69,4 +69,10 @@ test('a clipped preview keeps whole sentences only', () => {
   assert.equal(wholeSentences('First done. Second is here. Third was cut mid wo', true), 'First done. Second is here.');
   assert.equal(wholeSentences('no boundary here at all and then cut mid wo', true), 'no boundary here at all and then cut mid');
   assert.equal(wholeSentences('Whole text.', false), 'Whole text.');
+});
+
+test('text the sender clipped ends at its last whole sentence', () => {
+  assert.equal(dropClippedTail("Done with A. I checked the call list and this week's is…"), 'Done with A.');
+  assert.equal(dropClippedTail('Fine as it is.'), 'Fine as it is.');
+  assert.equal(dropClippedTail('one long clause with no stop and then…'), 'one long clause with no stop and then');
 });
