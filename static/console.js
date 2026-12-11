@@ -484,7 +484,6 @@ function homeSection(id, title, count, body, { link = '', linkLabel = '', tone =
     <header class="title-bar">
       <span class="tb-icon${tone ? ` tone-${tone}` : ''}">${icon(iconName)}</span>
       <h2 id="home-${id}-title">${escapeHTML(title)}</h2>
-      <span class="badge${tone && count ? ` tone-${tone}` : ''}"${id === 'waiting' ? ' id="home-waiting-count"' : ''}>${escapeHTML(count)}</span>
       ${link ? `<div class="tb-actions"><a class="button button-secondary button-small" href="${VIEW_PATHS[link]}" data-route="${link}">${escapeHTML(linkLabel)}</a></div>` : ''}
     </header>
     ${body}
@@ -499,7 +498,7 @@ function homeWaitingBlock() {
     const ask = request.outcome?.ask?.question ? request.outcome.ask.question.replace(/^Asked you:\s*/, '') : '';
     return `<div class="row approval-row" data-request-id="${escapeHTML(request.id)}">
       <div class="row-lead">${avatar(who)}<div class="row-main"><span class="row-title">${escapeHTML(clean(request.summary) || message.text || 'No summary')}</span>
-        <span class="row-meta">${channelMark(request.surface)}<span class="badge tone-waiting">#${escapeHTML(request.id)}</span><span class="pill">${escapeHTML(who)}</span>${message.group ? `<span class="pill">${escapeHTML(message.group)}</span>` : ''}${ask ? `<span class="outcome-pill outcome-asked">${icon('approvals')}<span>${escapeHTML(ask)}</span></span>` : ''}</span></div></div>
+        <span class="row-meta">${channelMark(request.surface)}<span class="pill">${escapeHTML(who)}</span>${message.group ? `<span class="pill">${escapeHTML(message.group)}</span>` : ''}${ask ? `<span class="outcome-pill outcome-asked">${icon('approvals')}<span>${escapeHTML(ask)}</span></span>` : ''}</span></div></div>
       <div class="row-actions"><button class="button button-primary button-small" type="button" data-decision="yes">Approve</button><button class="button button-secondary button-small" type="button" data-decision="no">Decline</button></div>
     </div>`;
   };
@@ -649,7 +648,7 @@ function requestCard(request, index) {
         <div class="request-who-text">
           <div class="sender">${escapeHTML(request.sender_name || request.sender || 'Unknown sender')}</div>
           <div class="surface">${channelMark(request.surface)}<span>${escapeHTML(where || 'Unknown surface')}</span></div>
-          <div class="request-id"><span class="badge tone-waiting">#${escapeHTML(request.id)}</span><span class="pill">${escapeHTML(relativeAge(request.created_at))}</span></div>
+          <div class="request-id"><span class="pill">${escapeHTML(relativeAge(request.created_at))}</span></div>
         </div>
       </div>
       <div class="request-body">
@@ -1378,7 +1377,7 @@ function inboxLaneHTML(lane) {
   const isGroup = String(lane.lane || '').startsWith('tg:-');
   return `<article class="lane-card${busy ? ' is-busy' : ''}">
     <header class="lane-head"><span class="who-line">${avatar(lane.label, isGroup ? 'group' : '')}<strong>${escapeHTML(lane.label)}</strong></span>
-      <span class="lane-counts">${busy ? `<span class="pill tone-running">${busy} open</span>` : ''}${lane.counts.failed ? `<span class="pill tone-failed">${lane.counts.failed} failed</span>` : ''}<span class="badge">${events.length}</span></span></header>
+      <span class="lane-counts">${busy ? `<span class="pill tone-running">${busy} open</span>` : ''}${lane.counts.failed ? `<span class="pill tone-failed">${lane.counts.failed} failed</span>` : ''}</span></header>
     <ul class="msg-list">${events.slice(0, 4).map(row).join('')}</ul>
     ${events.length > 4 ? `<details class="lane-more"><summary><span class="pill tone-accent">Show ${events.length - 4} more</span></summary><ul class="msg-list">${events.slice(4).map(row).join('')}</ul></details>` : ''}
   </article>`;
@@ -1405,7 +1404,7 @@ function timerCounts() {
 function followupRowHTML(row) {
   return `<li class="msg-row">
     ${statePill(row.status)}
-    <span class="msg-main"><span class="msg-meta">${avatar(row.for)}<strong>${escapeHTML(row.for)}</strong>${row.task_id ? `<span class="badge">T${escapeHTML(row.task_id)}</span>` : ''}</span><span class="msg-text">${escapeHTML(row.note || 'Check back')}</span>${row.result ? `<span class="msg-meta">${escapeHTML(row.result)}</span>` : ''}</span>
+    <span class="msg-main"><span class="msg-meta">${avatar(row.for)}<strong>${escapeHTML(row.for)}</strong></span><span class="msg-text">${escapeHTML(row.note || 'Check back')}</span>${row.result ? `<span class="msg-meta">${escapeHTML(row.result)}</span>` : ''}</span>
     <time title="${escapeHTML(formatTime(row.due_at))}">${escapeHTML(row.status === 'pending' ? relTime(row.due_at) : relTime(row.fired_at || row.due_at))}</time>
   </li>`;
 }
@@ -1425,7 +1424,6 @@ function renderInbox() {
   all.forEach(event => { kindCounts[event.kind] = (kindCounts[event.kind] || 0) + 1; });
   const kinds = INBOX_KINDS.filter(([value]) => value === 'all' || kindCounts[value]);
   const open = (counts.pending || 0) + (counts.running || 0);
-  $('#inbox-badge').textContent = open; $('#inbox-badge').className = `badge${open ? ' tone-running' : ''}`;
   const lanesHTML = lanes.map(inboxLaneHTML).filter(Boolean);
   host.innerHTML = `<div class="stat-cards">
       ${statCard({ label: 'Waiting', icon: 'inbox', value: counts.pending || 0, tone: counts.pending ? 'waiting' : '' })}
@@ -1435,7 +1433,7 @@ function renderInbox() {
       ${statCard({ label: 'Events per hour', icon: 'chart', chart: sparkBars(hourBuckets(all.map(e => e.created_at), 24), 'flow'), axis: ['24h ago', 'Now'] })}
     </div>
     <section class="card">
-      <header class="title-bar"><span class="tb-icon">${icon('user')}</span><h2>Lanes by person</h2><span class="badge">${lanes.length}</span>
+      <header class="title-bar"><span class="tb-icon">${icon('user')}</span><h2>Lanes by person</h2>
         <div class="tb-actions">${segmentedHTML('Source', kinds, state.inboxKind, kindCounts)}${segmentedHTML('Status', INBOX_STATUSES, state.inboxStatus)}</div></header>
       ${lanesHTML.length ? `<div class="lane-grid card-body">${lanesHTML.join('')}</div>` : `<p class="empty-line">${lanes.length ? 'No events match these filters.' : 'Nothing has come in yet.'}</p>`}
     </section>`;
@@ -1452,7 +1450,6 @@ function renderOutbox() {
   const trouble = (counts.failed || 0) + (counts.held || 0);
   const moving = (counts.queued || 0) + (counts.sending || 0);
   const dispatcher = trouble ? ['Needs you', 'failed'] : moving ? ['Sending', 'running'] : ['Idle', 'done'];
-  $('#outbox-badge').textContent = counts.sent || 0;
   const cell = (label, value, tone) => `<div class="dispatch-cell"><span class="stat-card-label">${escapeHTML(label)}</span><span class="stat-card-value"${value && tone ? ` style="color:var(--${tone})"` : ''}>${escapeHTML(value || 0)}</span></div>`;
   const days = dayBuckets(rows.filter(r => r.status === 'sent').map(r => r.sent_at || r.created_at), 14);
   host.innerHTML = `<section class="card">
@@ -1466,7 +1463,7 @@ function renderOutbox() {
       ${statCard({ label: 'Approval asks', icon: 'approvals', value: rows.filter(r => r.kind === 'approval').length, unit: 'recent', tone: 'waiting' })}
     </div>
     <section class="card">
-      <header class="title-bar"><span class="tb-icon">${icon('outbox')}</span><h2>Outcomes delivered</h2><span class="badge">${shown.length}</span>
+      <header class="title-bar"><span class="tb-icon">${icon('outbox')}</span><h2>Outcomes delivered</h2>
         <div class="tb-actions">${segmentedHTML('Outbox status', [['all', 'All'], ['queued', 'Queued'], ['sending', 'Sending'], ['held', 'Held'], ['failed', 'Failed'], ['sent', 'Sent']], state.outboxStatus, { all: rows.length, ...countBy(rows, 'status') })}</div></header>
       ${shown.length ? `<ul class="msg-list">${shown.slice(0, 40).map(outboxRowHTML).join('')}</ul>` : '<p class="empty-line">Nothing here.</p>'}
     </section>`;
@@ -1476,7 +1473,7 @@ function suggestionRowHTML(row) {
   const refs = (row.refs || []).join(', ');
   return `<li class="msg-row">
     ${statePill(row.status)}
-    <span class="msg-main"><span class="msg-meta"><span class="badge">#${escapeHTML(row.id)}</span>${row.why ? `<span>${escapeHTML(row.why)}</span>` : ''}</span><span class="msg-text">${escapeHTML(row.text)}</span>${refs ? `<span class="msg-meta">${escapeHTML(refs)}</span>` : ''}</span>
+    <span class="msg-main"><span class="msg-meta">${row.why ? `<span>${escapeHTML(row.why)}</span>` : ''}</span><span class="msg-text">${escapeHTML(row.text)}</span>${refs ? `<span class="msg-meta">${escapeHTML(refs)}</span>` : ''}</span>
     <time title="${escapeHTML(formatTime(row.created_at))}">${escapeHTML(relTime(row.decided_at || row.created_at))}</time>
   </li>`;
 }
@@ -1581,7 +1578,7 @@ function activityRowHTML(row) {
   const attrs = row.kind === 'task' ? `data-task-id="${escapeHTML(row.id)}"` : `data-request-detail="${escapeHTML(row.id)}"`;
   return `<button class="row activity-row" type="button" ${attrs}>
     <span class="state state-${ACTIVITY_STATUS_CLASS[row.status]}">${ACTIVITY_STATUS_WORD[row.status]}</span>
-    <span class="row-main"><span class="row-title">${escapeHTML(row.title)}</span><span class="row-meta">${row.surface ? channelMark(row.surface) : ''}<span class="badge">${row.kind === 'task' ? `Session T${escapeHTML(row.id)}` : `Run #${escapeHTML(row.id)}`}</span>${row.kind === 'task' && row.runs ? `<span class="pill">${row.runs} ${row.runs === 1 ? 'run' : 'runs'}</span>` : ''}${row.where ? `<span class="pill">${escapeHTML(row.where)}</span>` : ''}${row.tmux ? `<span class="pill pill-tmux" title="tmux attach -t ${escapeHTML(row.tmux)}">${icon('terminal')}${escapeHTML(row.tmux)}</span>` : ''}${row.outcome && row.outcome.kind !== 'none' && row.outcome.text ? outcomePill(row.outcome) : ''}</span></span>
+    <span class="row-main"><span class="row-title">${escapeHTML(row.title)}</span><span class="row-meta">${row.surface ? channelMark(row.surface) : ''}${row.kind === 'task' && row.runs ? `<span class="pill">${row.runs} ${row.runs === 1 ? 'run' : 'runs'}</span>` : ''}${row.where ? `<span class="pill">${escapeHTML(row.where)}</span>` : ''}${row.tmux ? `<span class="pill pill-tmux" title="tmux attach -t ${escapeHTML(row.tmux)}">${icon('terminal')}${escapeHTML(row.tmux)}</span>` : ''}${row.outcome && row.outcome.kind !== 'none' && row.outcome.text ? outcomePill(row.outcome) : ''}</span></span>
     <span class="row-who">${row.who ? `${avatar(row.who.split(',')[0])}<span>${escapeHTML(row.who)}</span>` : ''}</span>
     <time class="row-time" datetime="${escapeHTML(row.at ? new Date(row.at * 1000).toISOString() : '')}">${escapeHTML(formatTime(row.at))}</time>
   </button>`;
@@ -1636,7 +1633,6 @@ function renderLedger(task) {
       <header class="ledger-meta">
         <span class="pill ledger-kind ledger-kind-${escapeHTML(event.kind || 'note')}">${escapeHTML(stateWord(event.kind || 'note'))}</span>
         <time datetime="${escapeHTML(when)}">${escapeHTML(formatTime(event.created_at))}</time>
-        ${event.request_id ? `<span class="badge">#${escapeHTML(event.request_id)}</span>` : ''}
       </header>
       <div class="ledger-text">${escapeHTML(cleanText(event.text).group ? `${cleanText(event.text).group}: ${clean(event.text)}` : (event.text || ''))}</div>
     </article>`;
@@ -1645,7 +1641,6 @@ function renderLedger(task) {
 
 async function openTask(taskId) {
   const dialog = $('#task-dialog');
-  $('#ledger-id').textContent = `T${taskId}`;
   if (!dialog.open) dialog.showModal();
   const cached = state.taskLedgers.get(taskId);
   if (cached) {
@@ -2232,12 +2227,12 @@ function renderSettings() {
   };
   const GROUP_ICONS = { Speaking: 'groups', Safety: 'approvals', Memory: 'memory', Pages: 'pages', Schedules: 'schedule', Engine: 'runs', Models: 'runs' };
   const groupHTML = (prefix, entries) => entries.map(([group, settings], groupIndex) => `<section class="card settings-group" aria-labelledby="${prefix}-${groupIndex}">
-    <header class="title-bar"><span class="tb-icon">${icon(GROUP_ICONS[group] || 'settings')}</span><h2 id="${prefix}-${groupIndex}">${escapeHTML(group)}</h2><span class="badge">${settings.length}</span></header>
+    <header class="title-bar"><span class="tb-icon">${icon(GROUP_ICONS[group] || 'settings')}</span><h2 id="${prefix}-${groupIndex}">${escapeHTML(group)}</h2></header>
     <div class="settings-panel">${settings.map(rowHTML).join('')}</div>
   </section>`).join('');
   const split = advanced => [...groups.entries()].map(([group, settings]) => [group, settings.filter(setting => ADVANCED_SETTINGS.has(setting.name) === advanced)]).filter(([, settings]) => settings.length);
   host.innerHTML = groupHTML('settings-group', split(false))
-    + `<details class="advanced-settings card"${state.advancedOpen ? ' open' : ''}><summary class="title-bar"><span class="tb-icon">${icon('auto')}</span><h2>Advanced</h2><span class="badge">${state.settings.filter(st => ADVANCED_SETTINGS.has(st.name)).length}</span></summary><div class="advanced-body">
+    + `<details class="advanced-settings card"${state.advancedOpen ? ' open' : ''}><summary class="title-bar"><span class="tb-icon">${icon('auto')}</span><h2>Advanced</h2></summary><div class="advanced-body">
       ${groupHTML('settings-advanced', split(true))}
       <p class="advanced-link"><a class="button button-secondary button-small" href="${VIEW_PATHS.scopes}" data-route="scopes">Every permission</a></p>
     </div></details>`;
@@ -2376,6 +2371,13 @@ function applyRoute({ replaceUnknown = false } = {}) {
     else link.removeAttribute('aria-current');
   });
   duet.onRoute();
+  // On a phone the console's sections are one sideways strip: keep the current one in sight.
+  const currentLink = $('.main-nav a[aria-current="page"]');
+  const strip = currentLink?.closest('.main-nav');
+  if (currentLink && strip && strip.scrollWidth > strip.clientWidth + 1) {
+    const box = currentLink.getBoundingClientRect(), stripBox = strip.getBoundingClientRect();
+    strip.scrollTo({ left: strip.scrollLeft + box.left - stripBox.left - (stripBox.width - box.width) / 2, behavior: 'smooth' });
+  }
   $$('.tabs [data-route]').forEach(tab => tab.setAttribute('aria-selected', String(tab.dataset.route === route.view)));
   document.title = `${VIEW_TITLES[route.view] || 'Console'} · ${BOT_TITLE}`;
   const taskDialog = $('#task-dialog');
@@ -2843,27 +2845,21 @@ function kindIcon(...parts) {
   return hit ? hit[1] : 'plug';
 }
 
-function hueFor(text) {
-  let h = 0;
-  for (const ch of String(text || '')) h = (h * 31 + ch.codePointAt(0)) % 360;
-  return h;
-}
-function initials(name) {
-  const words = String(name || '?').replace(/[^\p{L}\p{N}\s&]/gu, ' ').split(/\s+/).filter(w => w && w !== '&');
-  return ((words[0]?.[0] || '?') + (words.length > 1 ? words[words.length - 1][0] : '')).toUpperCase();
-}
+// A person is drawn as a neutral person mark and a group as a neutral group mark: never initials.
 function avatar(name, size = '') {
-  return `<span class="avatar${size ? ` ${size}` : ''}" style="--h:${hueFor(name)}" aria-hidden="true">${escapeHTML(initials(name))}</span>`;
+  const group = String(size).split(' ').includes('group');
+  return `<span class="avatar${size ? ` ${size}` : ''}" aria-hidden="true">${icon(group ? 'groups' : 'user')}</span>`;
 }
 function channelMark(surface) {
   const key = String(surface || '').toLowerCase();
   if (!key) return '';
   const marks = {
-    telegram: ['telegram', 'Telegram', '<path fill="#fff" d="M5.2 11.6l12.4-4.8c.6-.2 1.1.1.9 1L16.4 18c-.2.7-.6.9-1.2.6l-3.2-2.4-1.6 1.5c-.2.2-.3.3-.7.3l.2-3.3 6-5.4c.3-.2-.1-.4-.4-.2l-7.4 4.7-3.2-1c-.7-.2-.7-.7.3-1.2z"/>'],
-    imessage: ['imessage', 'iMessage', '<path fill="#fff" d="M12 5c-4.4 0-8 2.9-8 6.5 0 2 1.1 3.8 2.9 5L6 19.5l3.3-1.7c.9.2 1.8.4 2.7.4 4.4 0 8-2.9 8-6.6S16.4 5 12 5z"/>'],
-    sms: ['sms', 'Text message', '<path fill="#fff" d="M5 6h14a1 1 0 0 1 1 1v9a1 1 0 0 1-1 1H10l-4 3v-3H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1z"/><path stroke="#26b851" stroke-width="1.6" stroke-linecap="round" d="M8 10h8M8 13h5"/>'],
-    email: ['email', 'Email', '<rect x="4" y="6" width="16" height="12" rx="2" fill="#fff"/><path d="M4.5 7l7.5 6 7.5-6" fill="none" stroke="#5267e8" stroke-width="1.6"/>'],
-    phone: ['phone', 'Phone', '<path fill="#fff" d="M7.5 4.5h2.6l1.3 3.6-1.8 1.1a9.5 9.5 0 0 0 5.2 5.2l1.1-1.8 3.6 1.3v2.6a1.8 1.8 0 0 1-1.8 1.8A14 14 0 0 1 5.7 6.3a1.8 1.8 0 0 1 1.8-1.8z"/>'],
+    // Generic line glyphs in one neutral tile: no service's logo or brand colour.
+    telegram: ['telegram', 'Telegram', '<path d="M5 6.5h14a1 1 0 0 1 1 1v8a1 1 0 0 1-1 1h-8l-4 3v-3H5a1 1 0 0 1-1-1v-8a1 1 0 0 1 1-1z"/>'],
+    imessage: ['imessage', 'iMessage', '<path d="M12 5.5c-4.4 0-8 2.8-8 6.3 0 1.9 1 3.6 2.7 4.8L6 19.5l3.4-1.6c.8.2 1.7.3 2.6.3 4.4 0 8-2.8 8-6.4S16.4 5.5 12 5.5z"/>'],
+    sms: ['sms', 'Text message', '<path d="M5 6h14a1 1 0 0 1 1 1v9a1 1 0 0 1-1 1H10l-4 3v-3H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1z"/><path d="M8 10h8M8 13h5"/>'],
+    email: ['email', 'Email', '<rect x="4" y="6" width="16" height="12" rx="2"/><path d="M4.5 7l7.5 6 7.5-6"/>'],
+    phone: ['phone', 'Phone', '<path d="M7.5 4.5h2.6l1.3 3.6-1.8 1.1a9.5 9.5 0 0 0 5.2 5.2l1.1-1.8 3.6 1.3v2.6a1.8 1.8 0 0 1-1.8 1.8A14 14 0 0 1 5.7 6.3a1.8 1.8 0 0 1 1.8-1.8z"/>'],
   };
   const alias = { text: 'sms', voice: 'phone', 'text message': 'sms', mail: 'email' };
   const mark = marks[alias[key] || key];
@@ -2871,7 +2867,7 @@ function channelMark(surface) {
     const other = { schedule: 'schedule', timer: 'timers', web: 'pages', console: 'settings', a2a: 'runs', webhook: 'inbox' }[key] || 'groups';
     return `<span class="chan chan-other" title="${escapeHTML(surfaceWord(surface))}" aria-label="${escapeHTML(surfaceWord(surface))}">${icon(other)}</span>`;
   }
-  return `<span class="chan chan-${mark[0]}" title="${mark[1]}" aria-label="${mark[1]}"><svg viewBox="0 0 24 24">${mark[2]}</svg></span>`;
+  return `<span class="chan chan-${mark[0]}" title="${mark[1]}" aria-label="${mark[1]}"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true">${mark[2]}</svg></span>`;
 }
 function outcomePill(outcome) {
   if (!outcome || !outcome.text || outcome.kind === 'none') return '';
@@ -2879,7 +2875,7 @@ function outcomePill(outcome) {
   return `<span class="outcome-pill outcome-${escapeHTML(outcome.kind)}" title="${escapeHTML(outcome.text)}">${icon(icons[outcome.kind] || 'runs')}<span>${escapeHTML(outcome.text)}</span></span>`;
 }
 function subBar(title, iconName, count) {
-  return `<div class="sub-bar"><span class="tb-icon">${icon(iconName)}</span><h3>${escapeHTML(title)}</h3>${count == null ? '' : `<span class="badge">${escapeHTML(count)}</span>`}</div>`;
+  return `<div class="sub-bar"><span class="tb-icon">${icon(iconName)}</span><h3>${escapeHTML(title)}</h3></div>`;
 }
 function countBy(rows, key) {
   return rows.reduce((acc, row) => { const k = row[key]; acc[k] = (acc[k] || 0) + 1; return acc; }, {});
@@ -3081,11 +3077,11 @@ function renderApprovals() {
       ${statCard({ label: 'Schedules waiting', icon: 'schedule', value: held.length, tone: held.length ? 'waiting' : '' })}
     </div>
     <section class="card">
-      <header class="title-bar"><span class="tb-icon tone-waiting">${icon('approvals')}</span><h2>Waiting on you</h2><span class="badge${waiting.length ? ' tone-waiting' : ''}">${waiting.length}</span></header>
+      <header class="title-bar"><span class="tb-icon tone-waiting">${icon('approvals')}</span><h2>Waiting on you</h2></header>
       <div id="waiting-list" class="waiting-list">${waiting.length ? waiting.map((request, index) => requestCard(request, index)).join('') : `<div class="approval-empty"><span class="tb-icon">${icon('done')}</span><span>Nothing is waiting on you.</span></div>`}</div>
     </section>
     ${held.length ? `<section class="card">
-      <header class="title-bar"><span class="tb-icon tone-waiting">${icon('schedule')}</span><h2>Schedules waiting for your yes</h2><span class="badge tone-waiting">${held.length}</span></header>
+      <header class="title-bar"><span class="tb-icon tone-waiting">${icon('schedule')}</span><h2>Schedules waiting for your yes</h2></header>
       <div class="row-list">${held.map(sch => `<div class="row" data-schedule-id="${escapeHTML(sch.id)}"><div class="row-main"><span class="row-title">${escapeHTML(sch.title)}</span><span class="row-meta"><span class="pill">${escapeHTML(sentenceCase(sch.cadence_text))}</span><span class="pill tone-waiting">${escapeHTML(sch.state_label)}</span></span></div><div class="row-actions">${scheduleActionButtons(sch)}</div></div>`).join('')}</div>
     </section>` : ''}`;
   drafts.forEach(draft => {
@@ -3138,14 +3134,14 @@ function renderMemory() {
     </div>
     <div class="memory-grid">
       <section class="card">
-        <header class="title-bar"><span class="tb-icon">${icon('instructions')}</span><h2>User instructions</h2><span class="badge">${paragraphs.length}</span></header>
+        <header class="title-bar"><span class="tb-icon">${icon('instructions')}</span><h2>User instructions</h2></header>
         ${paragraphs.length ? `<div class="instruction-list">${paragraphs.slice(0, 6).map(t => `<p class="instruction"><span>${escapeHTML(t)}</span></p>`).join('')}</div>
           ${paragraphs.length > 6 ? `<details class="lane-more"><summary><span class="pill tone-accent">Show ${paragraphs.length - 6} more</span></summary><div class="instruction-list" style="counter-reset: ins 6">${paragraphs.slice(6).map(t => `<p class="instruction"><span>${escapeHTML(t)}</span></p>`).join('')}</div></details>` : ''}`
           : '<p class="empty-line">No standing instructions.</p>'}
       </section>
       <div class="stack">
         <section class="card">
-          <header class="title-bar"><span class="tb-icon">${icon('notes')}</span><h2>User notes</h2><span class="badge">${m.notes?.total || 0}</span></header>
+          <header class="title-bar"><span class="tb-icon">${icon('notes')}</span><h2>User notes</h2></header>
           ${m.notes?.available ? barList((m.notes.sections || []).map(s => [s.name, s.count])) : '<p class="empty-line">No vault on this server.</p>'}
           ${(m.notes?.recent || []).length ? `${subBar('Recently changed', 'notes', m.notes.recent.length)}<ul class="row-list">${m.notes.recent.map(n => `<li class="row"><div class="row-main"><span class="row-title">${escapeHTML(n.title)}</span></div><span class="row-meta"><span class="pill">${escapeHTML(n.section)}</span><span class="pill">${escapeHTML(relTime(n.updated_at))}</span></span></li>`).join('')}</ul>` : ''}
         </section>
@@ -3155,7 +3151,7 @@ function renderMemory() {
         </section>
       </div>
       <section class="card">
-        <header class="title-bar"><span class="tb-icon">${icon('archive')}</span><h2>Past messages</h2><span class="badge">${msgTotal.toLocaleString()}</span></header>
+        <header class="title-bar"><span class="tb-icon">${icon('archive')}</span><h2>Past messages</h2></header>
         ${barList(msgs, 'flow')}
         ${subBar('Reported back', 'reported', m.reported?.total || 0)}
         ${reported.length ? barList(reported) : '<p class="empty-line">Nothing reported yet.</p>'}
@@ -3168,7 +3164,7 @@ function renderMemory() {
         </li>`).join('')}</ul>
       </section>` : ''}
       <section class="card">
-        <header class="title-bar"><span class="tb-icon">${icon('tasks')}</span><h2>Task progress</h2><span class="badge">${taskTotal}</span></header>
+        <header class="title-bar"><span class="tb-icon">${icon('tasks')}</span><h2>Task progress</h2></header>
         ${barList(tasks)}
         ${subBar('Latest', 'tasks', (m.tasks?.latest || []).length)}
         <div class="row-list">${(m.tasks?.latest || []).map(t => `<button type="button" class="row" data-task-id="${escapeHTML(t.id)}">${statePill(t.state)}<span class="row-main"><span class="row-title">${escapeHTML(clean(t.title) || 'Untitled task')}</span></span><span class="row-time">${escapeHTML(relTime(t.updated_at))}</span></button>`).join('')}</div>
@@ -3193,7 +3189,6 @@ function renderPages() {
   host.setAttribute('aria-busy', 'false');
   const data = state.pages || { pages: [] };
   const pages = data.pages || [];
-  $('#pages-badge').textContent = pages.length;
   const audience = (CHOICE_WORDS.GATE_HTML_PAGES_AUDIENCE || {})[data.audience] || sentenceCase(data.audience || '');
   host.innerHTML = `<div class="stat-cards">
       ${statCard({ label: 'Live pages', icon: 'pages', value: pages.length })}

@@ -8,8 +8,8 @@
   <title>Blatbot console</title>
   <link rel="icon" id="favicon" type="image/jpeg" href="/console/api/avatar">
   <link rel="apple-touch-icon" id="touch-icon" href="/console/api/avatar">
-  <link rel="stylesheet" href="/static/console.css?v=bots20261211a">
-  <link rel="stylesheet" href="/static/theme.css?v=duet20261210a">
+  <link rel="stylesheet" href="/static/console.css?v=qa20261211a">
+  <link rel="stylesheet" href="/static/theme.css?v=qa20261211a">
   <link rel="stylesheet" href="/static/prepared.css?v=duet20261210a">
   <link rel="stylesheet" href="/static/memgraph.css?v=duet20261210a">
   <link rel="stylesheet" href="/static/dreams.css?v=duet20261210a">
@@ -225,7 +225,6 @@
         <button class="side-icon chan-side-toggle" type="button" data-side-open aria-label="Show sidebar"><svg class="ic"><use href="#i-panel"/></svg></button>
         <span class="pb-icon tone-waiting"><svg class="ic"><use href="#i-approvals"/></svg></span>
         <h1 id="approvals-title">Approvals</h1>
-        <span id="approvals-count" class="badge">0</span>
         <div class="pb-actions"><button id="refresh-approvals" class="button button-secondary" type="button"><svg class="ic"><use href="#i-refresh"/></svg>Refresh</button></div>
       </header>
       <div id="approvals-content" class="stack" aria-live="polite" aria-busy="true"></div>
@@ -235,7 +234,6 @@
       <header class="page-bar">
         <span class="pb-icon"><svg class="ic"><use href="#i-runs"/></svg></span>
         <h1 id="runs-title">Runs</h1>
-        <span class="badge" data-activity-count="all">0</span>
         <div class="pb-actions"><button id="refresh-activity" class="button button-secondary" type="button"><svg class="ic"><use href="#i-refresh"/></svg>Refresh</button></div>
       </header>
       <div id="runs-stats" class="stat-cards"></div>
@@ -261,7 +259,6 @@
       <header class="page-bar">
         <span class="pb-icon"><svg class="ic"><use href="#i-inbox"/></svg></span>
         <h1 id="inbox-title">Event inbox</h1>
-        <span id="inbox-badge" class="badge">0</span>
         <div class="pb-actions"><button id="refresh-inbox" class="button button-secondary" type="button"><svg class="ic"><use href="#i-refresh"/></svg>Refresh</button></div>
       </header>
       <div id="inbox-content" class="stack" aria-live="polite" aria-busy="true"></div>
@@ -271,7 +268,6 @@
       <header class="page-bar">
         <span class="pb-icon"><svg class="ic"><use href="#i-timers"/></svg></span>
         <h1 id="timers-title">Timers</h1>
-        <span id="timers-badge" class="badge">0</span>
         <div class="pb-actions"><button id="add-schedule" class="button button-primary" type="button"><svg class="ic"><use href="#i-plus"/></svg>New schedule</button></div>
       </header>
       <div class="stack">
@@ -279,7 +275,6 @@
           <header class="title-bar">
             <span class="tb-icon"><svg class="ic"><use href="#i-followup"/></svg></span>
             <h2>Follow-ups</h2>
-            <span id="followups-badge" class="badge">0</span>
           </header>
           <div id="followups-content" aria-live="polite"></div>
           <div id="followup-schedules" class="schedule-list followup-schedules" aria-live="polite"></div>
@@ -288,7 +283,6 @@
           <header class="title-bar">
             <span class="tb-icon"><svg class="ic"><use href="#i-followup"/></svg></span>
             <h2>Suggestions</h2>
-            <span id="suggestions-badge" class="badge">0</span>
           </header>
           <div id="suggestions-content" aria-live="polite"></div>
         </div>
@@ -296,7 +290,6 @@
           <header class="title-bar">
             <span class="tb-icon"><svg class="ic"><use href="#i-schedule"/></svg></span>
             <h2>Schedules</h2>
-            <span id="schedules-badge" class="badge">0</span>
           </header>
           <div id="schedules-list" class="schedule-list" aria-live="polite" aria-busy="true"></div>
         </div>
@@ -307,7 +300,6 @@
       <header class="page-bar">
         <span class="pb-icon"><svg class="ic"><use href="#i-outbox"/></svg></span>
         <h1 id="outbox-title">Outbox</h1>
-        <span id="outbox-badge" class="badge">0</span>
         <div class="pb-actions"><button id="refresh-messages" class="button button-secondary" type="button"><svg class="ic"><use href="#i-refresh"/></svg>Refresh</button></div>
       </header>
       <div id="outbox-content" class="stack" aria-live="polite" aria-busy="true"></div>
@@ -345,7 +337,6 @@
         <header class="title-bar">
           <span class="tb-icon"><svg class="ic"><use href="#i-roles"/></svg></span>
           <h2>Roles</h2>
-          <span id="roles-badge" class="badge">0</span>
           <div class="tb-actions">
             <form id="new-role-form" class="new-role-form" autocomplete="off">
               <input name="name" class="new-role-name" placeholder="New role name" aria-label="New role name" required>
@@ -366,7 +357,6 @@
         <header class="title-bar">
           <span class="tb-icon"><svg class="ic"><use href="#i-notes"/></svg></span>
           <h2>Notes and memory</h2>
-          <span id="knowledge-badge" class="badge">0</span>
         </header>
         <div id="knowledge-access" class="knowledge-access" aria-busy="true"></div>
       </div>
@@ -385,7 +375,6 @@
         <header class="title-bar">
           <span class="tb-icon"><svg class="ic"><use href="#i-list"/></svg></span>
           <h2>Every permission</h2>
-          <span id="scopes-badge" class="badge">0</span>
         </header>
         <div id="scopes-breakdown" class="scopes-panel" aria-live="polite" aria-busy="true"></div>
       </div>
@@ -395,7 +384,6 @@
       <header class="page-bar">
         <span class="pb-icon"><svg class="ic"><use href="#i-people"/></svg></span>
         <h1 id="people-title">People</h1>
-        <span id="people-badge" class="badge">0</span>
         <div class="pb-actions">
           <label class="search-field">
             <span class="visually-hidden">Search people</span>
@@ -429,7 +417,6 @@
       <header class="page-bar">
         <span class="pb-icon"><svg class="ic"><use href="#i-groups"/></svg></span>
         <h1 id="groups-title">Group chats</h1>
-        <span id="groups-badge" class="badge">0</span>
         <div class="pb-actions"><button id="refresh-groups" class="button button-secondary" type="button"><svg class="ic"><use href="#i-refresh"/></svg>Refresh</button></div>
       </header>
       <div id="groups-list" class="group-cards" aria-live="polite" aria-busy="true"></div>
@@ -488,7 +475,6 @@
       <header class="page-bar">
         <span class="pb-icon"><svg class="ic"><use href="#i-pages"/></svg></span>
         <h1 id="pages-title">Pages</h1>
-        <span id="pages-badge" class="badge">0</span>
         <div class="pb-actions"><button id="refresh-pages" class="button button-secondary" type="button"><svg class="ic"><use href="#i-refresh"/></svg>Refresh</button></div>
       </header>
       <div id="pages-content" class="stack" aria-live="polite" aria-busy="true"></div>
@@ -514,7 +500,6 @@
     <div class="dialog-head">
       <span class="tb-icon"><svg class="ic"><use href="#i-tasks"/></svg></span>
       <div class="dialog-titles">
-        <span id="ledger-id" class="badge"></span>
         <h2 id="ledger-title">Session</h2>
       </div>
       <button class="close-button" type="button" data-close-dialog="task-dialog" aria-label="Close session">Close</button>
@@ -589,6 +574,6 @@
     </fieldset>
   </template>
 
-  <script type="module" src="/static/console.js?v=premium20261211a"></script>
+  <script type="module" src="/static/console.js?v=qa20261211a"></script>
 </body>
 </html>

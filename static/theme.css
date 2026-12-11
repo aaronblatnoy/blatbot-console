@@ -552,3 +552,38 @@ body::after {
 /* Real previews of published pages: the page drawn at 1000px wide, scaled to the card. */
 .page-thumb { position: relative; height: 170px; padding: 0; overflow: hidden; }
 .page-thumb iframe { position: absolute; left: 0; top: 0; width: 1000px; height: 680px; border: 0; background: #fff; transform: scale(var(--k, .3)); transform-origin: 0 0; pointer-events: none; }
+
+/* ---- Finish pass (QA 2026-12-10) ---------------------------------------------------
+   One gap between stacked blocks, values that line up across tiles and rows, neutral
+   person and channel marks, dots instead of counts on menu items. */
+.stack > .stat-cards { margin-bottom: 0; }
+.section > .card + .card, .section > .stat-cards + .card, .section > .stat-cards + .who-can-results { margin-top: var(--s6); }
+#memgraph-host:not(:empty), #dreams-host:not(:empty) { margin-bottom: var(--s6); }
+.stat-card { align-content: start; }
+.seg-count { color: #a3abcf; }
+
+/* A person or a group is a neutral mark; nobody is drawn as their initials. */
+.avatar { background: linear-gradient(160deg, #283265, #1b2350); color: #b7c0ea; font-size: 0;
+  box-shadow: 0 0 0 2px var(--surface), inset 0 0 0 1px rgba(150,160,215,.16); }
+.avatar .ic { width: 58%; height: 58%; stroke-width: 1.8; }
+.avatar.group { border-radius: 9px; }
+
+/* Channel marks: one neutral tile and a generic glyph, never a service's logo or colours. */
+.chan, .chan.chan-telegram, .chan.chan-imessage, .chan.chan-sms, .chan.chan-email, .chan.chan-phone, .chan.chan-other {
+  background: #222b5a; color: #c3cbee; border-radius: 6px; box-shadow: inset 0 0 0 1px rgba(150,160,215,.16); }
+.chan .ic, .chan svg { width: 13px; height: 13px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+
+/* Menu items carry a dot when something is waiting, never a number. */
+.main-nav .nav-count { width: 8px; min-width: 8px; height: 8px; padding: 0; border-radius: 50%; font-size: 0; line-height: 0; overflow: hidden;
+  background: var(--waiting); box-shadow: 0 0 0 3px rgba(255,181,71,.16); }
+.main-nav .nav-count-live { background: var(--running); box-shadow: 0 0 0 3px rgba(122,168,255,.16); }
+.main-nav .nav-count-alert { background: var(--failed); box-shadow: 0 0 0 3px rgba(255,107,107,.16); }
+
+/* Status pills in a row's first column share one width, so the text beside them starts on one line. */
+.row > .state:first-child, .msg-row > .state:first-child { min-width: 78px; justify-content: center; }
+.home-block .row-time, #memory .row-time { min-width: 96px; }
+
+/* Controls: the accent on sliders and no browser spinners on number fields. */
+input[type="range"] { accent-color: var(--accent); }
+input[type="number"] { -moz-appearance: textfield; appearance: textfield; }
+input[type="number"]::-webkit-inner-spin-button, input[type="number"]::-webkit-outer-spin-button { -webkit-appearance: none; margin: 0; }
