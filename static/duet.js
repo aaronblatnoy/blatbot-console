@@ -100,6 +100,13 @@ export function initDuet(deps) {
           state: r.shown_as === 'ask' ? 'pending' : 'neutral', title: lineTitle(body), text: body.replace(/[\uE000-\uF8FF]/g, '').trim(), ask: r.shown_as === 'ask' });
         continue;
       }
+      // A run's failure told in the tool's raw words is one plain line; the raw words open from it.
+      if (r.failed_line) {
+        const raw = bodyOf('out', r, r.preview || '').replace(/\s*\(tmux [^)]*\)/gi, '');
+        out.push({ id: `out-${r.id}`, dir: 'run', chan: keyOf(r.to), at: Number(r.sent_at || r.created_at) || 0,
+          state: 'failed', title: r.failed_line, text: showText(raw).trim(), ask: false });
+        continue;
+      }
       out.push({ id: `out-${r.id}`, dir: 'out', chan: keyOf(r.to), at: Number(r.sent_at || r.created_at) || 0,
         text: bodyOf('out', r, r.preview || ''), surface: r.surface || '', kind: r.kind === 'reply' ? '' : (r.kind_label || ''), status: r.status, error: r.error || '' });
     }
