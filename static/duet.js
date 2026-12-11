@@ -9,7 +9,7 @@
 // reply is read back into the thread like every other message. A new session starts a code change
 // (POST /code/change), whose merge comes back as an ordinary ask.
 
-import { showText, showTitle, foldLead, splitRunOn, sessionName, splitRouting, splitQuote, stripMedia, wholeSentences, dropClippedTail, splitInlineBullets } from './clean.js?v=qa3a';
+import { showText, showTitle, foldLead, splitRunOn, sessionName, splitRouting, splitQuote, stripMedia, wholeSentences, dropClippedTail, splitInlineBullets } from './clean.js?v=who1';
 
 // No blobs at rest: a message past about four lines or 280 characters shows its lead and structure;
 // the rest opens from one control (clean.js foldLead).
@@ -81,13 +81,25 @@ export function initDuet(deps) {
       const chan = keyOf(lane.label);
       for (const e of lane.events || []) {
         if (e.kind !== 'message') continue;
-        const { from, text, quote, photos, refs } = unwrap(bodyOf('in', e, e.preview));
+        const u = unwrap(bodyOf('in', e, e.preview));
+        const { text, photos, refs } = u;
         if (!showText(text) && !photos) continue;
-        out.push({ id: `in-${e.id}`, dir: 'in', chan, at: Number(e.created_at) || 0, from, quote, photos, refs, held: !!e.held,
+        // Who said it comes from the API (the sender a group message's routing note names); a message from
+        // anyone but the owner sits on the bot's side with their name, never as the owner's own bubble.
+        const own = e.own !== false;
+        const from = own ? '' : (e.from || u.from || '');
+        const quote = e.quote || u.quote;
+        out.push({ id: `in-${e.id}`, dir: 'in', own, chan, at: Number(e.created_at) || 0, from, quote, photos, refs, held: !!e.held,
           text, surface: e.surface || '', kind: e.kind_label || '', status: e.status, error: e.error || '' });
       }
     }
     for (const r of D.outbox?.rows || []) {
+      if (r.shown_as === 'ask' || r.shown_as === 'quiet') {
+        const body = bodyOf('out', r, r.preview || '');
+        out.push({ id: `out-${r.id}`, dir: 'run', chan: keyOf(r.to), at: Number(r.sent_at || r.created_at) || 0,
+          state: r.shown_as === 'ask' ? 'pending' : 'neutral', title: lineTitle(body), text: body, ask: r.shown_as === 'ask' });
+        continue;
+      }
       out.push({ id: `out-${r.id}`, dir: 'out', chan: keyOf(r.to), at: Number(r.sent_at || r.created_at) || 0,
         text: bodyOf('out', r, r.preview || ''), surface: r.surface || '', kind: r.kind === 'reply' ? '' : (r.kind_label || ''), status: r.status, error: r.error || '' });
     }
@@ -107,6 +119,13 @@ export function initDuet(deps) {
     if (!header) return { from: '', text: media.text, quote, photos: media.photos, refs: media.refs };
     const who = (header.match(/from:\s*([^|\]]+?)\s*(?:\||$)/i) || header.match(/from=(\S+)/i) || [])[1] || '';
     return { from: named(who) ? who.trim() : '', text: media.text, quote, photos: media.photos, refs: media.refs };
+  }
+  // The one line an ask or a quiet note is drawn as: its first line with words, never markup.
+  function lineTitle(text) {
+    const lines = String(text || '').split('\n').map(l => l.replace(/<[^>]+>/g, '').replace(/[`*_]/g, '').trim()).filter(Boolean);
+    const first = lines[0] || '';
+    // A draft's first line is often only who it goes to; its subject follows.
+    return lines[1] && first.length < 48 && !/[.!?]$/.test(first) ? `${first} · ${lines[1]}` : first;
   }
   function groupFor(name) { return (D.groups || []).find(g => keyOf(g.title) === name) || null; }
 
@@ -489,7 +508,7 @@ export function initDuet(deps) {
     if (m.dir === 'run') {
       const words = { done: 'Done', failed: 'Failed', pending: 'Waiting', running: 'Running', neutral: 'Run' }[m.state] || 'Run';
       const body = m.text ? `<div class="run-body"><div class="run-body-in">${esc(m.text)}</div></div>` : '';
-      return `<div class="msg msg-run${m.text ? '' : ' is-flat'}" title="${esc(when)}"><button class="run-sum" type="button" data-run-open aria-expanded="false"${m.text ? '' : ' tabindex="-1"'}><span class="sess-dot dot-${m.state}" role="img" aria-label="${words}"></span><span class="run-title">${esc(m.title)}</span><time>${esc(m.at ? shortTime(m.at) : '')}</time>${m.text ? `<span class="run-more">${icon('expand')}</span>` : ''}</button>${body}</div>`;
+      return `<div class="msg msg-run${m.ask ? ' is-ask' : ''}${m.text ? '' : ' is-flat'}" title="${esc(when)}"><button class="run-sum" type="button" data-run-open aria-expanded="false"${m.text ? '' : ' tabindex="-1"'}><span class="sess-dot dot-${m.state}" role="img" aria-label="${words}"></span><span class="run-title">${esc(m.title)}</span><time>${esc(m.at ? shortTime(m.at) : '')}</time>${m.text ? `<span class="run-more">${icon('expand')}</span>` : ''}</button>${body}</div>`;
     }
     // One line per message in the compact view: who, when, and the first line; the message opens from it.
     const open = m.pending || m.sent ? ' is-open' : '';
@@ -497,7 +516,7 @@ export function initDuet(deps) {
     if (m.dir === 'in') {
       const quote = m.quote ? `<span class="msg-quote">${esc(quoteLead(m.quote))}</span>` : '';
       const photo = m.photos ? photosHTML(m) : '';
-      return `<div class="msg msg-in${open}" title="${esc(when)}"${m.sentId ? ` data-sent-id="${esc(m.sentId)}"` : ''}>${chan}${sum}<div class="msg-body"><div class="msg-body-in">${m.from && named(m.from) ? `<span class="msg-from">${esc(m.from)}</span>` : ''}<div class="bubble">${quote}${photo}${showText(m.text) ? renderFolded(m.text) : ''}</div>${m.sent ? sentMark(m.sent) : ''}${m.held ? `<span class="msg-held" role="img" aria-label="Held" title="Held">${icon('timers')}</span>` : ''}${trouble}</div></div></div>`;
+      return `<div class="msg msg-in${m.own === false ? ' is-other' : ''}${open}" title="${esc(when)}"${m.sentId ? ` data-sent-id="${esc(m.sentId)}"` : ''}>${chan}${sum}<div class="msg-body"><div class="msg-body-in">${m.from && named(m.from) ? `<span class="msg-from">${icon('user')}${esc(m.from)}</span>` : ''}<div class="bubble">${quote}${photo}${showText(m.text) ? renderFolded(m.text) : ''}</div>${m.sent ? sentMark(m.sent) : ''}${m.held ? `<span class="msg-held" role="img" aria-label="Held" title="Held">${icon('timers')}</span>` : ''}${trouble}</div></div></div>`;
     }
     return `<div class="msg msg-out${open}${m.stacked ? ' is-stack' : ''}" title="${esc(when)}">${chan}${sum}<div class="msg-body"><div class="msg-body-in"><article class="card-msg${m.pending ? ' is-pending' : ''}">
       ${m.pending ? '<span class="typing"><i></i><i></i><i></i></span>' : renderFolded(m.text)}
@@ -564,7 +583,7 @@ export function initDuet(deps) {
     return list.map(m => {
       let head = '';
       const d = m.at ? dayWord(m.at) : '';
-      if (d && d !== day) { day = d; lastChan = ''; }
+      if (d && d !== day) { day = d; lastChan = ''; head = `<div class="day-sep"><span>${esc(d)}</span></div>`; }
       const showChan = opts.showChan && m.chan !== lastChan;
       lastChan = m.chan;
       return head + msgHTML(m, { showChan });
