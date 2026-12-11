@@ -526,3 +526,44 @@ body[data-side="main"] #approvals .request-ask.is-open { font-size: 13.5px; }
 .msg-retry { width: 26px; height: 26px; color: var(--failed); }
 @keyframes msg-spin { to { transform: rotate(360deg); } }
 @media (prefers-reduced-motion: reduce) { .msg-state.is-pending { animation: none; } }
+
+/* ---- density: comfortable cards or one line per message --------------------------------------------
+   Every message is a summary line (who, when, first line) and a body. Comfortable shows the body and hides the
+   line; compact shows the line and folds the body (a grid row going from 1fr to 0fr, so nothing re-wraps while
+   it moves) until the line is clicked. Opacity, grid rows and padding only. */
+.msg-body { display: grid; grid-template-rows: 1fr; transition: grid-template-rows .24s var(--p-ease), opacity .2s var(--p-ease); }
+.msg-body-in { min-height: 0; display: flex; flex-direction: column; gap: 6px; }
+.msg-in .msg-body-in { align-items: flex-end; }
+.msg-out .msg-body-in { align-items: stretch; }
+.msg-sum { display: flex; align-items: center; gap: 10px; width: 100%; max-height: 0; min-height: 0; padding: 0 10px; overflow: hidden; opacity: 0; pointer-events: none;
+  border: 0; border-radius: 8px; background: transparent; color: var(--d-text-2); font: inherit; font-size: 13.5px; text-align: left; cursor: pointer;
+  transition: max-height .24s var(--p-ease), opacity .2s var(--p-ease), background-color .15s var(--p-ease); }
+.msg-sum:hover { background: rgba(29, 39, 82, .55); color: var(--d-text); }
+.msg-who { display: inline-flex; align-items: center; justify-content: center; width: 22px; height: 22px; flex: none; border-radius: 50%; overflow: hidden; background: var(--surface-3); color: var(--d-muted); }
+.msg-who .ic { width: 14px; height: 14px; stroke-width: 1.7; }
+.msg-av { width: 22px; height: 22px; object-fit: cover; }
+.msg-sum time { flex: none; width: 4.6em; color: var(--d-faint); font-size: 12px; }
+.msg-first { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.msg.is-open .msg-first { color: var(--d-muted); }
+.density-btn { margin-left: auto; }
+.chan-bar-meta .density-btn { margin-left: 0; }
+
+body[data-density="compact"] .thread-inner { gap: 2px; }
+body[data-density="compact"] .msg { gap: 0; }
+body[data-density="compact"] .msg-sum { max-height: 34px; min-height: 34px; opacity: 1; pointer-events: auto; }
+body[data-density="compact"] .msg-body { grid-template-rows: 0fr; opacity: 0; }
+body[data-density="compact"] .msg.is-open .msg-body { grid-template-rows: 1fr; opacity: 1; }
+body[data-density="compact"] .msg-body-in { padding-top: 0; }
+body[data-density="compact"] .msg.is-open .msg-body-in { padding: 4px 0 10px 32px; }
+body[data-density="compact"] .msg-in { align-items: stretch; }
+body[data-density="compact"] .msg-in .msg-body-in { align-items: flex-start; }
+body[data-density="compact"] .msg-chan { margin-top: 8px; font-size: 11.5px; }
+body[data-density="compact"] .card-msg { padding: 10px 16px 8px; font-size: 14px; line-height: 1.5; border-radius: 14px; max-width: none; }
+body[data-density="compact"] .bubble { padding: 8px 14px; font-size: 14px; line-height: 1.5; border-radius: 14px; max-width: min(100%, 640px); }
+body[data-density="compact"] .msg-sys { font-size: 12px; padding: 2px 8px; }
+body[data-density="compact"] .thread { padding-top: 10px; }
+@media (max-width: 760px) {
+  body[data-density="compact"] .msg-sum time { width: 4.2em; }
+  body[data-density="compact"] .msg.is-open .msg-body-in { padding-left: 12px; }
+}
+@media (prefers-reduced-motion: reduce) { .msg-body, .msg-sum { transition: none; } }

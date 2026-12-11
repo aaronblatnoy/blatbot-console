@@ -45,6 +45,8 @@ def main():
             page.locator('.person-row', has=page.locator('.person-name', has_text=name)).click()
             expect(page.locator('#person-form input[name=display]')).to_have_value(name)
         def check(number, title, fn):
+            only = __import__('os').environ.get('E2E_ONLY')
+            if only and str(number) not in only.split(','): return
             try:
                 fn()
                 results.append(True)
@@ -52,6 +54,7 @@ def main():
             except Exception as e:
                 results.append(False)
                 print(f'FAIL {number}. {title}: {e}', flush=True)
+                if __import__('os').environ.get('E2E_VERBOSE'): __import__('traceback').print_exc()
                 page.screenshot(path=str(SHOTS / f'failure-{number}.png'), full_page=True)
         def save():
             page.locator('#person-form button[type=submit]').click()
@@ -660,6 +663,61 @@ def main():
             assert page.locator('#everything-thread .msg-state.is-failed').count() == 0
             page.unroute('**/console/api/owner/message')
         check(27, 'A message that could not be delivered shows a failed mark with a retry; retrying sends it once', failed_then_retry)
+
+        def density():
+            for width, height in ((1400, 900), (390, 844)):
+                page.set_viewport_size({'width': width, 'height': height})
+                open_shell('/console/w/Northwind')
+                page.evaluate("localStorage.removeItem('console.density')")
+                page.reload(); page.wait_for_selector('#ws-thread .msg')
+                if width < 500: pass
+                btn = page.locator('#workstream [data-density]')
+                expect(btn).to_have_attribute('aria-pressed', 'false')
+                assert page.evaluate('document.body.dataset.density') == 'comfortable'
+                assert (btn.inner_text() or '').strip() == '', 'the density control carries no caption'
+                comfy = page.evaluate("[...document.querySelectorAll('#ws-thread .msg:not(.msg-sys)')].reduce((n, m) => n + m.getBoundingClientRect().height, 0)")
+                page.screenshot(path=str(SHOTS / f'comfortable-{width}.png'))
+                btn.click()
+                page.wait_for_function("document.body.dataset.density === 'compact'")
+                page.wait_for_timeout(450)
+                expect(btn).to_have_attribute('aria-pressed', 'true')
+                rows = page.evaluate("[...document.querySelectorAll('#ws-thread .msg:not(.msg-sys):not(.is-open)')].map(m => m.getBoundingClientRect().height)")
+                assert rows and max(rows) <= 64, rows       # a line is 34px; a run's chat mark above it adds a little
+                sums = page.evaluate("[...document.querySelectorAll('#ws-thread .msg:not(.msg-sys) .msg-sum')].map(e => e.getBoundingClientRect().height)")
+                assert sums and max(sums) <= 36, sums
+                tight = sum(rows)
+                assert tight < comfy * 0.6, (tight, comfy)
+                first = page.locator('#ws-thread .msg:not(.msg-sys) .msg-first').first
+                expect(first).to_be_visible(); assert first.inner_text().strip(), 'a compact line shows the first line'
+                expect(page.locator('#ws-thread .msg:not(.msg-sys) .msg-sum time').first).to_be_visible()
+                expect(page.locator('#ws-thread .msg:not(.msg-sys) .msg-who').first).to_be_visible()
+                assert page.evaluate('document.scrollingElement.scrollWidth <= innerWidth + 1'), 'no sideways scroll in compact'
+                page.screenshot(path=str(SHOTS / f'compact-{width}.png'))
+                # a line opens on a click and folds again
+                line = page.locator('#ws-thread .msg:not(.msg-sys) .msg-sum').first
+                before = page.locator('#ws-thread .msg:not(.msg-sys)').first.bounding_box()['height']
+                line.click(); page.wait_for_timeout(450)
+                assert page.locator('#ws-thread .msg:not(.msg-sys)').first.bounding_box()['height'] > before + 12
+                line.click(); page.wait_for_timeout(450)
+                assert abs(page.locator('#ws-thread .msg:not(.msg-sys)').first.bounding_box()['height'] - before) <= 2
+                # remembered, and on every thread view
+                page.reload(); page.wait_for_selector('#ws-thread .msg')
+                assert page.evaluate('document.body.dataset.density') == 'compact'
+                sid = api('/workstreams/thread?name=Northwind')['sessions'][0]['id']
+                page.goto(FRONTEND + f'/console/s/{sid}'); page.wait_for_selector('#session-thread .msg')
+                assert page.evaluate('document.body.dataset.density') == 'compact'
+                expect(page.locator('#session-thread .msg-sum').first).to_be_visible()
+                expect(page.locator('#session [data-density]')).to_have_attribute('aria-pressed', 'true')
+                # and back to comfortable
+                page.locator('#session [data-density]').click()
+                page.wait_for_function("document.body.dataset.density === 'comfortable'")
+                assert page.evaluate("localStorage.getItem('console.density')") == 'comfortable'
+                page.wait_for_timeout(450)
+                again = page.evaluate("[...document.querySelectorAll('#session-thread .msg-sum')].every(e => e.getBoundingClientRect().height === 0)")
+                assert again, 'comfortable hides the compact lines'
+            page.evaluate("localStorage.removeItem('console.density')")
+            page.set_viewport_size({'width': 1400, 'height': 900})
+        check(28, 'The density switch turns every thread between comfortable cards and one-line messages, is remembered, and holds at 1400 and 390', density)
         browser.close()
     print(f'{sum(results)}/{len(results)} checks passed')
     return 0 if all(results) else 1
