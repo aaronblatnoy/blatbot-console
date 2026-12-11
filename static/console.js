@@ -3,7 +3,7 @@ import { initMemGraph } from './memgraph.js';
 import { initGoals } from './goals.js?v=qa2words1';
 import { initTerminal } from './terminal.js?v=qa2speed1';
 import { initDreams } from './dreams.js';
-import { initDuet } from './duet.js?v=qa2marks3';
+import { initDuet } from './duet.js?v=qa3a';
 import { showText, foldAt, wholeSentences, dropClippedTail } from './clean.js';
 
 // Config comes from config.js, served beside this page. Every request this client
@@ -189,7 +189,7 @@ const memgraph = initMemGraph({ api, escapeHTML, icon, showNotice, state });
 const goalsView = initGoals({ api, post, escapeHTML, icon, relTime, formatTime, showNotice, state });
 // The Dreams card under the graph (the nightly memory review) lives in dreams.js.
 const dreams = initDreams({ api, post, escapeHTML, icon, showNotice });
-const duet = initDuet({ botTitle: BOT_TITLE, api, post, escapeHTML, icon, avatar: (...a) => avatar(...a), channelMark: (...a) => channelMark(...a), formatTime, showNotice, state, navigate: (...a) => navigate(...a), surfaceWord: (...a) => surfaceWord(...a) });
+const duet = initDuet({ botTitle: BOT_TITLE, apiBase: () => API, api, post, escapeHTML, icon, avatar: (...a) => avatar(...a), channelMark: (...a) => channelMark(...a), formatTime, showNotice, state, navigate: (...a) => navigate(...a), surfaceWord: (...a) => surfaceWord(...a) });
 
 function escapeHTML(value = '') {
   return String(value).replace(/[&<>'"]/g, char => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', "'": '&#39;', '"': '&quot;' })[char]);

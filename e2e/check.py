@@ -917,6 +917,131 @@ def main():
             assert page.evaluate('window.scrollX') == 0 and page.evaluate('document.scrollingElement.scrollLeft') == 0
             page.set_viewport_size({'width': 1400, 'height': 900})
         check(37, 'At 390 the pushed page never scrolls sideways, and the owner at the foot is a mark at once', marks_and_push)
+
+        # ---- QA pass 3 (2026-12-11) -------------------------------------------------------------------------------
+        def photos_and_data():
+            open_shell('/console/w/Lab'); page.wait_for_selector('#ws-thread .photo-thumb')
+            page.wait_for_selector('#ws-thread .photo-thumb.has-img'); page.wait_for_selector('#ws-thread .photo-thumb.is-locked')
+            body = page.locator('#ws-thread').inner_text()
+            for word in ('whatsapp', '.png', 'image/png', 'ph-', 'Attachments received'):
+                assert word not in body, (word, body[:400])
+            thumbs = page.locator('#ws-thread .photo-thumb')
+            assert thumbs.count() == 2
+            ok = page.locator('#ws-thread .photo-thumb.has-img').first
+            assert ok.evaluate('b => b.querySelector("img").naturalWidth') > 0, 'the kept photo is drawn'
+            small = ok.bounding_box(); assert small['width'] <= 80 and ok.evaluate('b => getComputedStyle(b).borderRadius') != '0px'
+            lock = page.locator('#ws-thread .photo-thumb.is-locked')
+            assert lock.locator('img').count() == 0 and lock.locator('svg').count() == 1, 'a chat that may concern patient data shows a lock, never the file'
+            ok.click(); page.wait_for_timeout(450)
+            assert ok.bounding_box()['width'] > 250, 'it opens larger in place'
+            page.screenshot(path=str(SHOTS / 'photo-thumb-1400.png'))
+            ok.click(); page.wait_for_timeout(450)
+            assert ok.bounding_box()['width'] <= 80
+            # machine output is a closed JSON mark, fenced or not; real code stays a code block
+            marks = page.locator('#ws-thread .data-fold')
+            assert marks.count() == 2, marks.count()
+            assert '"node_id"' not in body and 'node_id' not in body, 'the JSON is folded'
+            assert not marks.first.locator('pre').is_visible()
+            marks.first.locator('summary').click(); expect(marks.first.locator('pre')).to_be_visible()
+            assert 'node_id' in marks.first.locator('pre').inner_text()
+            card = page.locator('#ws-thread .msg-out', has=page.locator('.data-fold')).first
+            if card.locator('[data-fold-toggle]').count(): card.locator('[data-fold-toggle]').click(); page.wait_for_timeout(300)
+            expect(card.locator('.code-block pre', has_text='def add')).to_be_visible()
+            assert '    return a + b' in card.locator('.code-block pre').inner_text(), 'code keeps its indentation'
+            assert page.locator('#ws-thread .data-fold', has_text='def add').count() == 0
+        check(38, 'A photo someone sent is a rounded thumbnail that opens larger in place (a lock for a chat that may concern patient data, never a file name); fenced or loose JSON is a closed JSON mark and real code stays a code block', photos_and_data)
+
+        def waiting_lines():
+            open_shell('/console/w/Lab'); page.wait_for_selector('#ws-thread .msg-sys.is-waiting')
+            lines = page.locator('#ws-thread .msg-sys.is-waiting')
+            assert lines.count() == 1, lines.count()
+            expect(lines.first.locator('.msg-sys-text')).to_have_text('Your yes to send to Priya Nair')
+            stamps = page.evaluate("""() => [...document.querySelectorAll('#ws-thread .msg-sys')].filter(l => l.querySelector('.msg-stamp') && !l.querySelector('.msg-sys-text')).length""")
+            assert stamps == 0, 'a waiting stamp never stands without words beside it'
+        check(39, 'A waiting line says what it waits on in a few plain words, or it is not drawn', waiting_lines)
+
+        def runs_only():
+            sid = next(t['id'] for t in api('/tasks') if t['title'] == 'Nightly review')
+            page.goto(FRONTEND + f'/console/s/{sid}'); page.wait_for_selector('#session-thread .msg-run')
+            assert page.locator('#session-thread .thread-empty').count() == 0
+            runs = page.locator('#session-thread .msg-run')
+            assert runs.count() == 3, runs.count()
+            for i in range(3):
+                assert runs.nth(i).locator('.sess-dot').count() == 1 and runs.nth(i).locator('.run-title').inner_text().strip() and runs.nth(i).locator('time').inner_text().strip()
+            states = page.evaluate("[...document.querySelectorAll('#session-thread .msg-run .sess-dot')].map(d => [...d.classList].find(c => c.startsWith('dot-')))")
+            assert states == ['dot-done', 'dot-failed', 'dot-done'], states
+            first = runs.first
+            assert first.locator('.run-body').count() == 1
+            first.locator('.run-sum').click(); page.wait_for_timeout(350)
+            expect(first.locator('.run-body-in')).to_be_visible()
+            assert first.locator('.run-body-in').inner_text().strip()
+            page.screenshot(path=str(SHOTS / 'session-runs-only-1400.png'))
+            first.locator('.run-sum').click(); page.wait_for_timeout(350)
+            assert not first.locator('.run-body-in').is_visible()
+        check(40, 'A session with runs and no messages shows its runs as the thread: a state mark, a clean title and a time, each opening to its result', runs_only)
+
+        def density_motion():
+            open_shell('/console/w/Northwind'); page.wait_for_selector('#ws-thread .msg')
+            page.evaluate("localStorage.removeItem('console.density')"); page.reload(); page.wait_for_selector('#ws-thread .msg')
+            assert page.evaluate('document.body.dataset.density') == 'comfortable'
+            probe = """async () => {
+              const btn = document.querySelector('#workstream [data-density]');
+              const inner = document.querySelector('#ws-thread .thread-inner');
+              const host = document.querySelector('#ws-thread');
+              const msgs = [...inner.querySelectorAll(':scope > .msg')];
+              const room = host.scrollHeight - host.clientHeight;
+              if (room > 120) host.scrollTop = room * 0.35;      // neither at the top nor the bottom: the message in view must hold
+              await new Promise(r => requestAnimationFrame(r));
+              const anchor = msgs.find(m => m.getBoundingClientRect().bottom > host.getBoundingClientRect().top + 4);
+              const off0 = anchor.getBoundingClientRect().top - host.getBoundingClientRect().top;
+              const samples = [], t0 = performance.now(); btn.click();
+              await new Promise(done => { (function tick() { samples.push([performance.now() - t0, inner.getBoundingClientRect().height]);
+                if (performance.now() - t0 < 800) requestAnimationFrame(tick); else done(); })(); });
+              return { samples, pinned: room <= 120 || host.scrollTop <= 1 || host.scrollTop >= host.scrollHeight - host.clientHeight - 1, drift: anchor.getBoundingClientRect().top - host.getBoundingClientRect().top - off0, anim: document.body.classList.contains('is-density-anim') };
+            }"""
+            run = page.evaluate(probe)
+            h = [x[1] for x in run['samples']]
+            start, end = h[0], h[-1]
+            assert end < start - 100, (start, end)
+            middle = [v for v in h if end + 8 < v < start - 8]
+            assert len(middle) >= 4, f'the rows ease their height, not jump: {len(middle)} in-between frames'
+            assert all(b <= a + 1 for a, b in zip(h, h[1:])), 'the height only ever shrinks while it eases'
+            settled = next(t for t, v in run['samples'] if v <= end + 2)
+            assert 200 <= settled <= 520, f'about 300 ms, not instant or slow: settled at {settled:.0f} ms'
+            assert not run['anim'], 'the motion class is gone once it is done'
+            assert abs(run['drift']) <= 40 or run['pinned'], f'the message in view stayed in view: drift {run["drift"]}'
+            page.wait_for_timeout(200)
+            page.screenshot(path=str(SHOTS / 'compact-after-motion.png'))
+            # and back, then with reduced motion: no easing at all
+            back = page.evaluate(probe)
+            assert max(x[1] for x in back['samples']) <= back['samples'][-1][1] + 1 and len([v for v in (x[1] for x in back['samples']) if start * 0.2 < v < back['samples'][-1][1] - 8]) >= 4
+            page.emulate_media(reduced_motion='reduce')
+            try:
+                instant = page.evaluate(probe)
+                hh = [x[1] for x in instant['samples']]
+                assert len([v for v in hh if min(hh) + 8 < v < max(hh) - 8]) <= 1, 'reduced motion switches at once'
+            finally:
+                page.emulate_media(reduced_motion='no-preference')
+                page.evaluate("localStorage.removeItem('console.density')")
+        check(41, 'The density switch eases rows, type and spacing together in about 300 ms, keeps the message in view, and switches at once under reduced motion', density_motion)
+
+        def held_mark():
+            def hold_first(route):
+                resp = route.fetch(); body = resp.json()
+                for lane in body.get('lanes', []):
+                    for e in lane.get('events', []):
+                        if e.get('kind') == 'message': e['held'] = True; return route.fulfill(response=resp, json=body)
+                route.fulfill(response=resp, json=body)
+            page.route('**/console/api/inbox*', hold_first)
+            try:
+                open_shell('/console/'); page.wait_for_selector('#everything-thread .thread-inner')
+                page.wait_for_selector('#everything-thread .msg-held')
+                mark = page.locator('#everything-thread .msg-held').first
+                assert mark.inner_text().strip() == '' and mark.get_attribute('aria-label') == 'Held', 'a mark, no words'
+            finally:
+                page.unroute('**/console/api/inbox*')
+        check(42, 'A message held for the usage limit carries a small held mark and no words', held_mark)
+
         browser.close()
     print(f'{sum(results)}/{len(results)} checks passed')
     return 0 if all(results) else 1

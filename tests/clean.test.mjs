@@ -161,3 +161,17 @@ test('a reply shows its own words with a one-line quote of what it answers; phot
   assert.equal(m.photos, 1);
   assert.ok(!m.text.includes('/home/'), m.text);
 });
+
+test('a photo handle is kept, a stored file name and type never show', () => {
+  const m = stripMedia('where is this? [photo ph-0123456789ab] and [attachment]\n- /x/whatsapp- -0.jpg (image/jpeg)\nthanks');
+  assert.deepEqual(m.refs, ['ph-0123456789ab']);
+  assert.equal(m.photos, 3);
+  assert.ok(!/jpg|image\/jpeg|whatsapp/.test(m.text), m.text);
+  assert.equal(m.text.includes('where is this?'), true);
+});
+
+test('code in a fence keeps its indentation while the prose around it is tidied', () => {
+  const out = stripIds('Here   it is:\n```python\ndef add(a, b):\n    return a + b\n```\nand  done');
+  assert.ok(out.includes('    return a + b'), out);
+  assert.ok(out.startsWith('Here it is:'), out);
+});
