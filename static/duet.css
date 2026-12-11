@@ -267,3 +267,10 @@ body[data-side="main"] .pill-tmux { border: 0; }
 .composer .composer-repo, .composer .composer-repo:focus { background: transparent; border: 0; border-bottom: 1px solid var(--d-line); border-radius: 0; box-shadow: none; outline: none; height: auto; padding: 4px 0 8px; }
 .composer textarea, .composer textarea:focus { background: transparent; border: 0; box-shadow: none; }
 .side-search input:focus-visible { outline: none; }
+
+/* A long message folds at a sentence end; the rest opens from one control. */
+.fold-btn { display: inline-flex; margin-top: 6px; }
+.fold-btn .ic { transition: transform .2s var(--ease); }
+.fold-btn.is-open .ic { transform: rotate(180deg); }
+.fold-rest { margin-top: 10px; }
+.fold-rest[hidden] { display: none; }
