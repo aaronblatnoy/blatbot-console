@@ -16,7 +16,7 @@
   <link rel="stylesheet" href="/static/goals.css?v=duet20261210a">
   <link rel="stylesheet" href="/static/vendor/xterm-5.5.0/xterm.css?v=duet20261210a">
   <link rel="stylesheet" href="/static/terminal.css?v=duet20261210a">
-  <link rel="stylesheet" href="/static/duet.css?v=duet20261210a">
+  <link rel="stylesheet" href="/static/duet.css?v=duet20261210c">
   <script src="/static/config.js"></script>
   <script src="/static/vendor/xterm-5.5.0/xterm.js"></script>
   <script src="/static/vendor/xterm-5.5.0/addon-fit.js"></script>
@@ -99,7 +99,7 @@
     <a class="side-title" href="/console/" data-route="everything" data-bot-title>Blatbot</a>
     <nav class="side-nav" aria-label="Main">
       <a href="/console/" data-route="everything"><svg class="ic"><use href="#i-layers"/></svg><span class="nav-text">Everything</span></a>
-      <a href="/console/approvals" data-route="approvals"><svg class="ic"><use href="#i-tasks"/></svg><span class="nav-text">Approvals</span><span id="duet-waiting-count" class="nav-count" hidden></span></a>
+      <a href="/console/approvals" data-route="approvals"><svg class="ic"><use href="#i-tasks"/></svg><span class="nav-text">Approvals</span><span id="duet-waiting-count" class="side-dot" hidden></span></a>
       <a href="/console/goals" data-route="goals"><svg class="ic"><use href="#i-goal"/></svg><span class="nav-text">Goals</span></a>
     </nav>
     <div class="side-scroll">
@@ -117,14 +117,13 @@
         <h2 class="side-head-title">Sessions</h2>
         <div class="side-head-actions">
           <a class="side-icon" href="/console/s/new" data-route="session" aria-label="New session"><svg class="ic"><use href="#i-plus"/></svg></a>
-          <a class="side-link" href="/console/runs" data-route="runs">Show all<span id="duet-running-count" class="nav-count nav-count-live" hidden></span></a>
+          <a class="side-link" href="/console/runs" data-route="runs">Show all</a>
         </div>
       </div>
       <nav id="side-sessions" class="side-list" aria-label="Sessions"></nav>
     </div>
     <div class="side-foot">
       <span class="side-user"><span id="side-user-avatar" class="avatar" aria-hidden="true"></span><span id="side-user-name" class="side-user-name"></span></span>
-      <a class="side-icon" href="/console/settings" data-route="settings" aria-label="System status"><span id="duet-stream-dot" class="stream-dot is-connecting"></span></a>
       <a class="side-icon" href="/console/overview" data-route="overview" aria-label="Settings"><svg class="ic"><use href="#i-gear"/></svg></a>
     </div>
   </aside>
@@ -582,6 +581,6 @@
     </fieldset>
   </template>
 
-  <script type="module" src="/static/console.js?v=duet20261210b"></script>
+  <script type="module" src="/static/console.js?v=duet20261210c"></script>
 </body>
 </html>
