@@ -101,3 +101,63 @@ test('a card with real line breaks keeps them', () => {
 test('without markers a leading reply symbol still starts its own line', () => {
   assert.equal(showText('Body here. ↩ Reply one'), 'Body here.\n↩ Reply one');
 });
+
+import { foldLead, splitRunOn, sessionName } from '../static/clean.js';
+
+test('a long message folds to its lead, on a whole sentence, never mid-sentence', () => {
+  const para = 'First sentence is here and it runs a while. ' + 'Another sentence follows with more words in it. '.repeat(12);
+  const { head, rest } = foldLead(para);
+  assert.ok(head.length <= 280, head.length);
+  assert.ok(/[.!?]$/.test(head), head);
+  assert.ok(rest.length > 0);
+  assert.equal(`${head} ${rest}`.replace(/\s+/g, ' ').trim(), para.replace(/\s+/g, ' ').trim());
+});
+
+test('a short message is not folded; a bulleted one keeps its first lines whole', () => {
+  assert.deepEqual(foldLead('Done. The PR is merged.'), { head: 'Done. The PR is merged.', rest: '' });
+  const card = 'Where things stand:\n- one\n- two\n- three\n- four\n- five\n- six';
+  const { head, rest } = foldLead(card);
+  assert.ok(head.startsWith('Where things stand:\n- one'));
+  assert.ok(head.split('\n').length <= 4);
+  assert.ok(rest.startsWith('- '));
+});
+
+test('a run-on list becomes a lead and a list', () => {
+  const s = 'I would read your Telegram chats, send from your Telegram account, look up Corgi Command, look up a person in the directory, read your Corgi email, look back';
+  const out = splitRunOn(s);
+  assert.ok(out && out.items.length >= 5, JSON.stringify(out));
+  assert.equal(out.lead, 'I would');
+  const c = splitRunOn('Three things are left: the pricing page, the press note and the support rota.');
+  assert.deepEqual(c, { lead: 'Three things are left:', items: ['the pricing page', 'the press note', 'the support rota'] });
+  assert.equal(splitRunOn('A plain sentence, with one comma, stays a sentence because it is prose.'), null);
+});
+
+test('a session name drops bot mentions and quoted reply headers', () => {
+  assert.equal(sessionName('@bh_blatbot create brain.migreat.us viewer'), 'create brain.migreat.us viewer');
+  assert.equal(sessionName('--- THE MESSAGE THIS REPLIES TO: Blatbot, Sun 21:00 --- Next one is tomorrow'), 'Next one is tomorrow');
+});
+
+test('a bare short lead line takes the first sentence of what follows', () => {
+  const msg = 'You\nI would read your Telegram chats and send from your Telegram account. I would look up Corgi Command and a person in its directory, read your Corgi email, calendar and Drive, send Corgi email and edit Corgi Drive, and look back over everything that happened this week in every chat.';
+  const { head, rest } = foldLead(msg);
+  assert.ok(head.startsWith('You\nI would read'), head);
+  assert.ok(/[.!?]$/.test(head), head);
+  assert.ok(rest.length > 0);
+});
+
+import { splitRouting } from '../static/clean.js';
+test('a group message loses its routing header and the reply policy meant for the run', () => {
+  const raw = "[inkbox:group_whatsapp conversation_id=abc from=+15550001111 group='Club' participants=+1,+2 reply_mode=conversation_id | contact_id=x contact_phones=['+15550001111']]\nGroup WhatsApp response policy: you receive every message in this group so you can track context.\nReply only when the latest message clearly addresses this Inkbox agent.\nTreat ordinary group chatter as context only.\nIf no visible reply is warranted, return exactly [SILENT].\n@blatbot create a login for Dana";
+  const out = splitRouting(raw);
+  assert.equal(out.body, '@blatbot create a login for Dana');
+  assert.ok(out.header.includes("from=+15550001111"));
+});
+
+import { splitQuote, stripMedia } from '../static/clean.js';
+test('a reply shows its own words with a one-line quote of what it answers; photos are marks', () => {
+  const raw = '--- THE MESSAGE THIS REPLIES TO: Blatbot (@bh_blatbot, a bot), Thu 07:02 ---\nFull MCP accessibility for migreat\n\nWhat is the deployed URL?\n--- END OF THE REPLIED-TO MESSAGE; the request below is about it ---\nmcp.migreat.us';
+  assert.deepEqual(splitQuote(raw), { quote: 'Full MCP accessibility for migreat', body: 'mcp.migreat.us' });
+  const m = stripMedia('look [photo, image file: /home/x/y.jpg\nautomatic description (a small local model):\n(unavailable)\n] here');
+  assert.equal(m.photos, 1);
+  assert.ok(!m.text.includes('/home/'), m.text);
+});

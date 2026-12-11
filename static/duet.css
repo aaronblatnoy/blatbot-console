@@ -385,3 +385,140 @@ body[data-side="main"] #approvals .title-bar .badge, body[data-side="main"] #app
 .newbot-body { flex: 1; overflow-y: auto; padding: 8px 22px 32px; }
 .newbot-card { max-width: 640px; margin: 0 auto; }
 @media (max-width: 760px) { .newbot-body { padding: 8px 12px 24px; } }
+
+/* =====================================================================================================
+   Premium finish (Aaron, 2026-12-10: "make it feel more premium"). Same Duet layout, same Blatbot tokens;
+   the finish comes from layered indigo surfaces with hairlines, one raised composer with the only glow,
+   a deliberate type scale and motion that answers what the person did.
+   ===================================================================================================== */
+:root {
+  --p-hair: rgba(171, 157, 255, .085);
+  --p-hair-2: rgba(171, 157, 255, .14);
+  --p-raise: 0 1px 0 rgba(255, 255, 255, .035) inset, 0 1px 2px rgba(2, 4, 14, .45), 0 10px 28px -14px rgba(2, 4, 14, .8);
+  --p-raise-2: 0 1px 0 rgba(255, 255, 255, .05) inset, 0 2px 6px rgba(2, 4, 14, .4), 0 24px 48px -22px rgba(2, 4, 14, .95);
+  --p-ease: cubic-bezier(.2, .7, .2, 1);
+  --p-measure: 68ch;
+}
+
+/* ---- surfaces: the sidebar is the deeper layer, the page the lighter one, a hairline between ---- */
+body[data-side="main"] .side { background: linear-gradient(180deg, #0c1229 0%, var(--d-side) 38%); box-shadow: inset -1px 0 0 var(--p-hair); }
+body[data-side="main"] main { background: var(--d-main); }
+.chan-bar { position: relative; z-index: 3; height: 60px; padding: 0 26px; background: color-mix(in srgb, var(--d-main) 88%, transparent); backdrop-filter: saturate(1.2) blur(10px); -webkit-backdrop-filter: saturate(1.2) blur(10px); box-shadow: 0 1px 0 var(--p-hair); }
+.chan-bar h1 { font-family: var(--d-title); font-size: 17px; font-weight: 600; letter-spacing: -.015em; color: var(--d-text); }
+.chan-bar-mark .ic { width: 18px; height: 18px; color: var(--d-muted); }
+
+/* ---- the bot switcher ---------------------------------------------------------------------------- */
+.bot-switch { padding: 12px 12px 10px; }
+.bot-switch-btn { min-height: 56px; gap: 12px; padding: 8px 10px 8px 8px; border-radius: 14px; }
+.bot-switch-btn .brand-avatar { width: 36px; height: 36px; box-shadow: 0 0 0 2px var(--d-side), 0 0 0 3px rgba(143, 124, 255, .45); }
+.bot-switch-btn .wordmark { font-size: 18px; letter-spacing: -.02em; }
+.bot-menu { border-color: var(--p-hair-2); box-shadow: var(--p-raise-2); background: linear-gradient(180deg, #151c3b, #10162e); }
+
+/* ---- the main rows ------------------------------------------------------------------------------- */
+.side-nav { padding: 2px 10px 6px; gap: 2px; }
+.side-nav a, .side-list a { min-height: 36px; padding: 0 10px; gap: 12px; border-radius: 10px; font-size: 14px; letter-spacing: -.003em;
+  transition: background-color .18s var(--p-ease), color .18s var(--p-ease), box-shadow .18s var(--p-ease); }
+.side-nav a:hover, .side-list a:hover { background: rgba(29, 39, 82, .55); }
+.side-nav a[aria-current="page"], .side-list a[aria-current="page"] { background: var(--d-active); color: var(--d-text); box-shadow: inset 0 0 0 1px var(--p-hair-2), 0 6px 16px -10px rgba(2, 4, 14, .9); }
+.side-nav a .ic { width: 18px; height: 18px; }
+.side-mark { width: 22px; }
+
+/* section headings: Space Grotesk, quiet, sentence case */
+.side-scroll > .side-head { padding: 16px 10px 6px 20px; margin-top: 6px; background: linear-gradient(180deg, var(--d-side) 78%, color-mix(in srgb, var(--d-side) 0%, transparent)); }
+.side-scroll > .side-head-last { background: var(--d-side); box-shadow: 0 -10px 14px -6px var(--d-side); }
+.side-head-title { font-family: var(--d-title); font-size: 12.5px; font-weight: 600; letter-spacing: .01em; color: #7c86b0; }
+
+/* state marks that read at a glance: waiting has a warm halo, running breathes, quiet is a ring */
+.sess-dot { width: 8px; height: 8px; flex: none; }
+.sess-dot.dot-pending { background: var(--waiting); box-shadow: 0 0 0 3px rgba(255, 181, 71, .16), 0 0 10px rgba(255, 181, 71, .35); }
+.sess-dot.dot-running { background: var(--running); box-shadow: 0 0 0 3px rgba(122, 168, 255, .18); animation: breathe 2.4s ease-in-out infinite; }
+.sess-dot.dot-neutral { background: #4b557f; }
+.ws-dot.dot-neutral { background: transparent; box-shadow: inset 0 0 0 1.5px #5b6592; }
+@keyframes breathe { 50% { box-shadow: 0 0 0 5px rgba(122, 168, 255, .06); } }
+
+/* the foot */
+.side-foot { padding: 12px 12px 14px 16px; box-shadow: 0 -1px 0 var(--p-hair); }
+.side-user .avatar { width: 28px; height: 28px; box-shadow: 0 0 0 1px var(--p-hair-2); }
+
+/* ---- thread: a deliberate measure and rhythm --------------------------------------------------- */
+.thread { padding: 18px 26px 28px; }
+.thread-inner { max-width: 760px; gap: 20px; }
+.card-msg {
+  max-width: var(--p-measure); padding: 16px 22px 14px; border-radius: 18px; background: linear-gradient(180deg, #121937, var(--d-card));
+  box-shadow: var(--p-raise), inset 0 0 0 1px var(--p-hair); font-size: 15px; line-height: 1.62; letter-spacing: -.002em;
+}
+.bubble { padding: 10px 16px; border-radius: 18px 18px 6px 18px; background: linear-gradient(180deg, #232e60, var(--surface-3)); box-shadow: inset 0 0 0 1px var(--p-hair-2), 0 8px 20px -14px rgba(2, 4, 14, .9); font-size: 15px; line-height: 1.55; }
+.card-msg li + li { margin-top: 4px; }
+.card-msg ul, .card-msg ol { padding-left: 22px; }
+.msg-chan { font-size: 12px; letter-spacing: .005em; color: #6f79a3; }
+.msg-from { font-size: 12px; color: #6f79a3; }
+.msg-sys { font-size: 12.5px; color: #7d87b0; }
+.msg-sys-text { max-width: 56ch; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.fold-btn { margin-top: 4px; width: 28px; height: 28px; border-radius: 50%; background: rgba(29, 39, 82, .6); }
+.fold-btn:hover { background: var(--d-hover); }
+.thread, .msg, time, .tnum { font-variant-numeric: tabular-nums; }
+
+/* new messages and view changes ease in; nothing re-wraps mid-animation (opacity and transform only) */
+.chat-view:not([hidden]) { animation: view-in .22s var(--p-ease); }
+.msg.is-new { animation: msg-in .32s var(--p-ease) both; }
+@keyframes view-in { from { opacity: 0; } to { opacity: 1; } }
+@keyframes msg-in { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
+
+/* ---- the composer: the centrepiece ------------------------------------------------------------- */
+.composer { padding: 8px 26px 22px; background: linear-gradient(180deg, color-mix(in srgb, var(--d-main) 0%, transparent), var(--d-main) 40%); }
+.composer-box {
+  max-width: 800px; gap: 6px; padding: 14px 12px 10px 18px; border-radius: 22px; border: 1px solid var(--p-hair-2);
+  background: linear-gradient(180deg, #161e40, #10162e); box-shadow: var(--p-raise-2);
+  transition: border-color .2s var(--p-ease), box-shadow .2s var(--p-ease), transform .2s var(--p-ease);
+}
+.composer-box:focus-within { border-color: rgba(143, 124, 255, .55); box-shadow: var(--p-raise-2), 0 0 0 4px rgba(143, 124, 255, .12); }
+.composer textarea { font-size: 15.5px; line-height: 1.55; min-height: 26px; }
+.composer textarea::placeholder { color: #5e6894; }
+.send-btn { width: 36px; height: 36px; border-radius: 12px; background: var(--d-accent); color: #0b0f24; box-shadow: var(--glow);
+  transition: background-color .15s var(--p-ease), box-shadow .2s var(--p-ease), opacity .2s var(--p-ease), transform .12s var(--p-ease); }
+.send-btn:hover { background: var(--d-accent-hi); }
+.send-btn:active { transform: scale(.94); }
+.composer:not(.has-text) .send-btn { opacity: .38; box-shadow: none; }
+.send-btn:disabled { opacity: .38; box-shadow: none; }
+.composer-icon { width: 34px; height: 34px; border-radius: 11px; }
+.send-btn:focus-visible, .composer-icon:focus-visible, .side-icon:focus-visible, .side-nav a:focus-visible, .side-list a:focus-visible, .bot-switch-btn:focus-visible, .ws-move:focus-visible, .ws-sess a:focus-visible {
+  outline: 2px solid var(--d-accent-hi); outline-offset: 2px;
+}
+
+/* ---- workstream header and its sessions -------------------------------------------------------- */
+.ws-sessions { padding: 12px 26px 0; }
+.ws-sess-row { flex-wrap: nowrap; overflow: hidden; max-width: 760px; gap: 8px; margin-bottom: 4px; -webkit-mask-image: linear-gradient(90deg, #000 88%, transparent); mask-image: linear-gradient(90deg, #000 88%, transparent); }
+.ws-sess-row.is-all { flex-wrap: wrap; -webkit-mask-image: none; mask-image: none; }
+.ws-sess { flex: none; max-width: 240px; border-color: var(--p-hair-2); background: linear-gradient(180deg, #131a39, #10162e); box-shadow: 0 6px 14px -10px rgba(2, 4, 14, .9); }
+.ws-sess a { height: 32px; font-size: 13px; }
+.ws-sess-more { flex: none; }
+.ws-chip { border-color: var(--p-hair-2); }
+
+/* ---- phone ------------------------------------------------------------------------------------- */
+@media (max-width: 760px) {
+  .chan-bar { height: 54px; padding: 0 14px; }
+  .thread { padding: 12px 14px 18px; }
+  .composer { padding: 6px 12px 12px; }
+  .composer-box { padding: 12px 10px 8px 14px; border-radius: 20px; }
+  .card-msg { padding: 14px 16px 12px; font-size: 15px; }
+  .ws-sessions { padding: 10px 14px 0; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .chat-view:not([hidden]), .msg.is-new, .sess-dot.dot-running, .bot-menu { animation: none; }
+  .composer-box, .send-btn, .side-nav a, .side-list a { transition: none; }
+}
+.bot-switch-btn.no-photo::before { width: 36px; height: 36px; background: radial-gradient(circle at 35% 30%, #2a3570, var(--surface-3)); box-shadow: 0 0 0 2px var(--d-side), 0 0 0 3px rgba(143, 124, 255, .45); }
+/* the thread fades in under the header and the session row instead of cutting off hard */
+.thread { -webkit-mask-image: linear-gradient(180deg, transparent 0, #000 22px); mask-image: linear-gradient(180deg, transparent 0, #000 22px); }
+.ws-sessions + .thread { padding-top: 14px; }
+.card-msg .fold-btn { margin: 6px 0 -2px -4px; }
+/* a reply's one-line quote of what it answers, and a photo as a mark */
+.msg-quote { display: block; max-width: 44ch; margin: 0 0 6px; padding-left: 10px; border-left: 2px solid rgba(171, 157, 255, .45); color: var(--d-text-2); font-size: 13px; line-height: 1.4; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; opacity: .85; }
+.msg-photo { display: inline-flex; align-items: center; justify-content: center; width: 34px; height: 28px; margin: 2px 0 4px; border-radius: 8px; background: rgba(9, 13, 29, .35); color: var(--d-text-2); }
+.msg-photo .ic { width: 17px; height: 17px; stroke-width: 1.6; }
+/* Approvals in the shell: the ask's own wording opens from its mark; at rest the
+   card is the summary, the person, the ask mark and the decision controls; the mark opens the wording. */
+body[data-side="main"] #approvals .request-ask { font-size: 0; }
+body[data-side="main"] #approvals .request-ask .pill { font-size: 12px; }
+body[data-side="main"] #approvals .request-ask .pill { cursor: pointer; }
+body[data-side="main"] #approvals .request-ask.is-open { font-size: 13.5px; }
