@@ -833,3 +833,4 @@ kbd { display: inline-flex; min-width: 22px; height: 22px; padding: 0 6px; align
 .nav-bot-avatar { width: 18px; height: 18px; flex: none; border-radius: 50%; object-fit: cover; }
 .nav-bot-avatar.is-mark { display: inline-flex; align-items: center; justify-content: center; }
 .nav-bot-avatar.is-mark .ic { width: 18px; height: 18px; }
+.contact-mark { margin-left: 6px; vertical-align: -2px; color: var(--muted, currentColor); opacity: .7; }

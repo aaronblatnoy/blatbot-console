@@ -723,13 +723,15 @@ function personRoleChips(p) {
   return `<div class="person-role-chips">${chips || '<span class="muted">No roles.</span>'}${addControl}</div>`;
 }
 const personName = p => p?.display || '(unnamed)';
+// A small generic contact card beside a name that came from Apple Contacts; no text.
+const contactMark = p => p?.display_source === 'apple' ? '<svg class="contact-mark" role="img" aria-label="Contact" viewBox="0 0 16 16" width="14" height="14"><rect x="1.5" y="3" width="13" height="10" rx="2" fill="none" stroke="currentColor" stroke-width="1.2"/><circle cx="6" cy="7" r="1.6" fill="currentColor"/><path d="M3.6 11c.4-1.4 1.4-2 2.4-2s2 .6 2.4 2M10 6.6h2.6M10 9h2.6" fill="none" stroke="currentColor" stroke-width="1.1" stroke-linecap="round"/></svg>' : '';
 const contactsOf = p => (p?.contacts || []).filter(c => c.kind !== 'name');
 const contactKind = kind => (state.contactKinds || []).find(k => k.kind === kind) || {kind, label: kind, hint: ''};
 function kindOptions(kind) { return (state.contactKinds || []).filter(k => k.kind !== 'name' && (k.addable || k.kind === kind)).map(k => `<option value="${escapeHTML(k.kind)}" ${k.kind === kind ? 'selected' : ''}>${escapeHTML(k.label)}</option>`).join(''); }
 function personOptions(exclude) { return state.people.filter(p => p.id !== exclude).map(p => `<option value="${escapeHTML(p.id)}">${escapeHTML(personName(p))}</option>`).join(''); }
 function filteredPeople() {
   const term = state.search.trim().toLowerCase();
-  return state.people.filter(p => [p.display, p.role, ...(p.effective_scopes || []), ...(p.scopes || []), ...(p.contacts || []).flatMap(c => [c.value, c.raw_value])].some(v => String(v || '').toLowerCase().includes(term)));
+  return state.people.filter(p => [p.display, p.role, p.contact_name, ...(p.alt_names || []), ...(p.effective_scopes || []), ...(p.contacts || []).flatMap(c => [c.value, c.raw_value])].some(v => String(v || '').toLowerCase().includes(term)));
 }
 function renderPeople() {
   state.people.sort((a,b) => personName(a).localeCompare(personName(b)));
@@ -737,7 +739,7 @@ function renderPeople() {
   const people = filteredPeople();
   $('#people-count').textContent = state.search ? `${people.length} of ${state.people.length}` : `${state.people.length}`;
   const peopleBadge = $('#people-badge'); if (peopleBadge) peopleBadge.textContent = state.people.length;
-  $('#people-list').innerHTML = people.length ? people.map(p => `<button type="button" class="person-row${p.id === state.selectedPerson ? ' is-selected' : ''}" role="option" aria-selected="${p.id === state.selectedPerson}" data-person-key="${escapeHTML(p.id)}">${avatar(personName(p))}<span class="person-name">${escapeHTML(personName(p))}</span><span class="person-role">${escapeHTML(heldRoles(p.role).map(roleLabel).join(', ') || 'No role')}</span><span class="person-impact">${contactsOf(p).length} contact${contactsOf(p).length === 1 ? '' : 's'}</span></button>`).join('') : `<div class="empty-state">${state.people.length ? 'No people match this search.' : 'No people yet'}</div>`;
+  $('#people-list').innerHTML = people.length ? people.map(p => `<button type="button" class="person-row${p.id === state.selectedPerson ? ' is-selected' : ''}" role="option" aria-selected="${p.id === state.selectedPerson}" data-person-key="${escapeHTML(p.id)}">${avatar(personName(p))}<span class="person-name">${escapeHTML(personName(p))}${contactMark(p)}</span><span class="person-role">${escapeHTML(heldRoles(p.role).map(roleLabel).join(', ') || 'No role')}</span><span class="person-impact">${contactsOf(p).length} contact${contactsOf(p).length === 1 ? '' : 's'}</span></button>`).join('') : `<div class="empty-state">${state.people.length ? 'No people match this search.' : 'No people yet'}</div>`;
   const selected = state.people.find(p => p.id === state.selectedPerson);
   const unassigned = state.unassigned.filter(c => c.kind !== 'name');
   $('#unassigned-count').textContent = unassigned.length;
@@ -758,7 +760,7 @@ function renderPersonEditor() {
   state.personDirty = false;
   if (!p) { $('#person-editor').innerHTML = '<div class="empty-state">Select a person</div>'; return; }
   const contacts = contactsOf(p);
-  $('#person-editor').innerHTML = `<div class="editor-head title-bar"><button type="button" class="button button-quiet button-small" data-person-back>All people</button>${avatar(personName(p), 'lg')}<h2>${escapeHTML(personName(p))}</h2><span class="chan-row">${[...new Set(contacts.map(c => c.kind))].map(kind => channelMark(kind)).join('')}</span></div><p id="person-external-change" hidden>Changed elsewhere. <button type="button" class="button button-secondary button-small" data-reload-person>Reload</button></p>
+  $('#person-editor').innerHTML = `<div class="editor-head title-bar"><button type="button" class="button button-quiet button-small" data-person-back>All people</button>${avatar(personName(p), 'lg')}<h2>${escapeHTML(personName(p))}${contactMark(p)}</h2><span class="chan-row">${[...new Set(contacts.map(c => c.kind))].map(kind => channelMark(kind)).join('')}</span></div><p id="person-external-change" hidden>Changed elsewhere. <button type="button" class="button button-secondary button-small" data-reload-person>Reload</button></p>
     <form id="person-form"><label class="field">Name<input name="display" value="${escapeHTML(p.display || '')}"></label><label class="field">Note<textarea name="note" rows="3">${escapeHTML(p.note || '')}</textarea></label><div class="person-save-actions"><button class="button button-primary" type="submit" disabled>Save</button><button class="button button-quiet" type="button" data-discard-person disabled>Discard</button><span id="person-dirty-label" class="row-meta" hidden>Unsaved changes</span></div></form>
     ${personMet(p)}${subBar('Contacts', 'user', contacts.length)}<div id="person-contacts">${contacts.length ? contacts.map(c => `<div class="person-contact" data-contact-id="${escapeHTML(c.id)}"><select aria-label="Contact type" data-contact-kind>${kindOptions(c.kind)}</select><input aria-label="Contact value" data-contact-value value="${escapeHTML(c.raw_value || c.value)}" placeholder="${escapeHTML(contactKind(c.kind).hint)}"><button class="button button-quiet button-small" type="button" data-remove-contact>Remove</button><div class="contact-status" role="status"></div></div>`).join('') : '<p class="empty-line">No contacts.</p>'}</div>
     <form id="contact-add-form" class="person-contact"><select aria-label="New contact type" name="kind">${kindOptions()}</select><input name="value" aria-label="New contact value" required placeholder="${escapeHTML((state.contactKinds || []).find(k => k.addable)?.hint || '')}"><button class="button button-secondary button-small" type="submit">Add</button><div class="contact-status" role="status"></div></form>
