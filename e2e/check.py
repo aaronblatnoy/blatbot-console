@@ -840,6 +840,38 @@ def main():
             # the header name is drawn from the address at once
             page.goto(FRONTEND + '/console/w/Northwind'); assert page.locator('#ws-title').inner_text() == 'Northwind'
         check(34, 'A deep link draws its header and sidebar first and its thread within a couple of seconds', fast_deep_link)
+
+        def load_order():
+            asked = []
+            page.on('request', lambda r: asked.append(r.url))
+            page.goto(FRONTEND + '/console/w/Northwind'); page.wait_for_selector('#ws-thread .msg'); page.wait_for_selector('#side-workstreams a[data-ws-key]')
+            page.wait_for_timeout(800)
+            apis = [u.split('/console/api', 1)[1] for u in asked if '/console/api/' in u]
+            first = next(i for i, u in enumerate(apis) if u.startswith('/workstreams/thread'))
+            assert not any(u.startswith(('/inbox', '/outbox', '/messages/text')) for u in apis), apis
+            assert all(not u.startswith(('/tasks', '/groups', '/instances', '/requests')) for u in apis[:first]), apis
+            assert not any('xterm.js' in u for u in asked), [u for u in asked if 'xterm.js' in u]
+            asked.clear(); page.goto(FRONTEND + '/console/'); page.wait_for_selector('#everything-thread .thread-inner, #everything-thread .thread-empty'); page.wait_for_timeout(500)
+            lists = [u.split('/console/api', 1)[1] for u in asked if '/console/api/inbox' in u or '/console/api/outbox' in u]
+            assert lists and all('limit=1000' not in u for u in lists), lists
+            assert page.locator('#everything-thread .thread-inner > .msg').count() <= 80
+            # a versioned asset is kept by the browser; the page itself is revalidated
+            import subprocess, socket, time as _t, urllib.request, urllib.error
+            sock = socket.socket(); sock.bind(('127.0.0.1', 0)); port = sock.getsockname()[1]; sock.close()
+            srv = subprocess.Popen([sys.executable, str(Path(__file__).resolve().parent.parent / 'serve.py'), str(port)])
+            try:
+                base = f'http://127.0.0.1:{port}'
+                for _ in range(50):
+                    try: urllib.request.urlopen(base + '/console/'); break
+                    except Exception: _t.sleep(0.1)
+                css = urllib.request.urlopen(urllib.request.Request(base + '/static/duet.css?v=x', headers={'Accept-Encoding': 'gzip'}))
+                assert 'immutable' in css.headers['Cache-Control'] and css.headers['Content-Encoding'] == 'gzip', dict(css.headers)
+                html = urllib.request.urlopen(base + '/console/w/Northwind')
+                etag = html.headers['ETag']; assert etag and html.headers['Cache-Control'] == 'no-cache', dict(html.headers)
+                try: urllib.request.urlopen(urllib.request.Request(base + '/console/', headers={'If-None-Match': etag})); raise AssertionError('no 304')
+                except urllib.error.HTTPError as e: assert e.code == 304, e.code
+            finally: srv.terminate(); srv.wait()
+        check(35, 'A deep link asks for its own thread first and never the heavy lists it does not draw; Everything asks only the rows it draws; assets are cached', load_order)
         browser.close()
     print(f'{sum(results)}/{len(results)} checks passed')
     return 0 if all(results) else 1

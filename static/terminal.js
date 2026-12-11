@@ -168,10 +168,22 @@ export function initTerminal({ escapeHTML, icon, homeBase, state, onChanged, con
     sendSize();
   }
 
+  // xterm.js (about 290 KB) is fetched the first time a terminal opens, never on page load.
+  let xtermLoad = null;
+  function loadXterm() {
+    if (window.Terminal && window.FitAddon && window.WebLinksAddon) return Promise.resolve();
+    const base = new URL('./vendor/xterm-5.5.0/', import.meta.url);
+    const one = name => new Promise((resolve, reject) => {
+      const s = Object.assign(document.createElement('script'), { src: new URL(name, base).href, async: false });
+      s.onload = resolve; s.onerror = reject; document.head.append(s);
+    });
+    xtermLoad ||= Promise.all(['xterm.js', 'addon-fit.js', 'addon-web-links.js'].map(one)).catch(e => { xtermLoad = null; throw e; });
+    return xtermLoad;
+  }
   function open(b) {
     if (T.slug === b.slug) return;
+    if (!window.Terminal) { loadXterm().then(() => open(b)).catch(() => {}); return; }
     if (T.slug) close({ quiet: true });
-    if (!window.Terminal) return;
     T.slug = b.slug; T.bot = b;
     const el = document.createElement('section');
     el.className = 'term-panel';

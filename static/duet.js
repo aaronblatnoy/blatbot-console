@@ -20,20 +20,26 @@ export function initDuet(deps) {
   const $ = (s, r = document) => r.querySelector(s);
   const $$ = (s, r = document) => [...r.querySelectorAll(s)];
   const D = { inbox: null, outbox: null, tasks: null, groups: null, requests: null, loadedAt: 0, dirty: true,
-    full: { in: new Map(), out: new Map() }, sort: 'recent', query: '', sent: [], pollTimer: 0, sessionTask: null, sessionId: '', timer: 0, shown: 160, workstreams: null, wsThread: null, wsName: '', wsAllSessions: false };
+    full: { in: new Map(), out: new Map() }, sort: 'recent', query: '', sent: [], pollTimer: 0, sessionTask: null, sessionId: '', timer: 0, shown: 60, workstreams: null, wsThread: null, wsName: '', wsAllSessions: false };
   const CHAT_VIEWS = new Set(['everything', 'channel', 'workstream', 'session']);
   const esc = escapeHTML;
 
   // ---- data ----------------------------------------------------------------------------------
+  // The gateway answers one request at a time, so the order asked is the order answered: what the first
+  // view draws is asked first (the sidebar's two small lists), the heavy message lists after, and only as many
+  // rows as a thread draws (LIST_ROWS); older rows are asked for when the thread is scrolled back to them.
+  const LIST_ROWS = 400;
   async function load(force = false) {
     if (!force && !D.dirty && D.inbox) return;
-    const [inbox, outbox, tasks, groups, requests, workstreams] = await Promise.all([
-      api('/inbox?limit=1000'), api('/outbox?limit=1000'), api('/tasks'), api('/groups').catch(() => null),
-      api('/requests?state=running').catch(() => []), api('/workstreams').catch(() => ({ workstreams: [] })),
+    const side = loadSide().then(() => renderSide()).catch(() => {});
+    const rows = Math.min(1000, Math.max(LIST_ROWS, D.shown * 2));
+    const [inbox, outbox, groups, requests] = await Promise.all([
+      api(`/inbox?limit=${rows}`), api(`/outbox?limit=${rows}`), api('/groups').catch(() => null),
+      api('/requests?state=running').catch(() => []),
     ]);
     await loadWhole(inbox, outbox);
-    Object.assign(D, { inbox, outbox, tasks: Array.isArray(tasks) ? tasks : [], groups: groups?.groups || [], requests: requests || [],
-      workstreams: Array.isArray(workstreams?.workstreams) ? workstreams.workstreams : [], dirty: false, loadedAt: Date.now() });
+    await side;
+    Object.assign(D, { inbox, outbox, groups: groups?.groups || [], requests: requests || [], dirty: false, loadedAt: Date.now() });
     state.inbox = inbox; state.outbox = outbox;
   }
 
@@ -41,8 +47,10 @@ export function initDuet(deps) {
   // endpoint, once per message. A message the server withholds stays on its preview.
   async function loadWhole(inbox, outbox) {
     const need = { in: [], out: [] };
-    for (const lane of inbox?.lanes || []) for (const e of lane.events || []) if (e.kind === 'message' && e.chars > PREVIEW_CHARS && !D.full.in.has(e.id)) need.in.push(e.id);
-    for (const r of outbox?.rows || []) if (r.chars > PREVIEW_CHARS && !D.full.out.has(r.id)) need.out.push(r.id);
+    // Only the newest rows a thread draws need their whole text now.
+    const newest = (list, at) => list.sort((a, b) => (Number(at(b)) || 0) - (Number(at(a)) || 0)).slice(0, D.shown + 40);
+    for (const e of newest((inbox?.lanes || []).flatMap(l => l.events || []), e => e.created_at)) if (e.kind === 'message' && e.chars > PREVIEW_CHARS && !D.full.in.has(e.id)) need.in.push(e.id);
+    for (const r of newest([...(outbox?.rows || [])], r => r.sent_at || r.created_at)) if (r.chars > PREVIEW_CHARS && !D.full.out.has(r.id)) need.out.push(r.id);
     const jobs = [];
     for (let i = 0; i < Math.max(need.in.length, need.out.length); i += 200) {
       const a = need.in.slice(i, i + 200), b = need.out.slice(i, i + 200);
@@ -596,7 +604,13 @@ export function initDuet(deps) {
       host.setAttribute('aria-busy', 'true');
       delete host.dataset.drawn;
     }
-    const task = !fetch && D.sessionTask && D.sessionId === String(id) ? D.sessionTask : await api(`/tasks/${encodeURIComponent(id)}`);
+    let task;
+    if (!fetch && D.sessionTask && D.sessionId === String(id)) task = D.sessionTask;
+    else {
+      const [t, running] = await Promise.all([api(`/tasks/${encodeURIComponent(id)}`), api('/requests?state=running').catch(() => null)]);
+      task = t; if (Array.isArray(running)) D.requests = running;
+    }
+    if (String(state.sessionId) !== String(id)) return;
     D.sessionTask = task; D.sessionId = String(id);
     $('#session-title').textContent = sideName(task);
     const tmux = (D.requests || []).find(r => (task.runs || []).some(x => String(x.id) === String(r.id)) && r.tmux)?.tmux;
@@ -749,6 +763,25 @@ export function initDuet(deps) {
     if (state.activeView === 'session' && state.sessionId !== 'new' && D.sessionTask) renderSession({ fetch: false }).catch(() => {});
   }
 
+  // Older messages join the thread when it is scrolled back near its top; the reading position holds.
+  let olderBusy = false;
+  async function showOlder(host) {
+    if (olderBusy || !host.querySelector('[data-thread-more]')) return;
+    olderBusy = true;
+    const fromBottom = host.scrollHeight - host.scrollTop;
+    D.shown += 100;
+    try {
+      if ((state.activeView === 'everything' || state.activeView === 'channel') && D.shown * 2 > LIST_ROWS) await load(true);
+      redraw();
+      await new Promise(r => requestAnimationFrame(r));
+      host.scrollTop = host.scrollHeight - fromBottom;
+    } catch { /* the button still shows them */ } finally { olderBusy = false; }
+  }
+  document.addEventListener('scroll', event => {
+    const host = event.target;
+    if (host instanceof Element && host.matches('#everything-thread, #ws-thread, #session-thread, #channel-thread') && host.scrollTop < 160) showOlder(host);
+  }, true);
+
   // ---- events -------------------------------------------------------------------------------------
   document.addEventListener('submit', event => {
     const form = event.target.closest('form.composer');
@@ -872,7 +905,7 @@ export function initDuet(deps) {
       try { await navigator.clipboard.writeText(text.trim()); copy.classList.add('is-copied'); setTimeout(() => copy.classList.remove('is-copied'), 1200); } catch { /* clipboard off */ }
       return;
     }
-    if (t.closest('[data-thread-more]')) { D.shown += 200; redraw(); }
+    if (t.closest('[data-thread-more]')) { const host = t.closest('#everything-thread, #ws-thread, #session-thread, #channel-thread'); if (host) showOlder(host); else { D.shown += 100; redraw(); } }
     if (t.closest('[data-sessions-more]')) { D.allSessions = !D.allSessions; renderSide(); return; }
     if (t.closest('[data-workstreams-more]')) { D.allWs = !D.allWs; renderSide(); return; }
     if (t.closest('[data-channels-more]')) { event.preventDefault(); D.allChannels = !D.allChannels; renderSide(); }
@@ -898,15 +931,14 @@ export function initDuet(deps) {
   async function refresh(view, { throwOnError = false } = {}) {
     try {
       if (view === 'workstream' || view === 'session') {
-        // These views read their own thread; the inbox and outbox (the heavy lists) fill in behind them.
-        await loadSide(); renderSide();
-        const heavy = load(true).then(() => { renderSide(); }).catch(() => {});
-        if (view === 'workstream') await renderWorkstream(); else await renderSession();
-        await heavy;
+        // These views read their own thread first (asked before anything else), then the sidebar's lists.
+        // They never wait on the inbox and outbox, which only Everything draws.
+        const thread = view === 'workstream' ? renderWorkstream() : renderSession();
+        const side = loadSide().then(() => renderSide());
+        await Promise.all([thread, side]);
         return;
       }
       await load(true);
-      writeSideCache();
       renderSide();
       if (view === 'everything') renderEverything();
       if (view === 'channel') renderChannel();
@@ -923,7 +955,8 @@ export function initDuet(deps) {
     D.timer = setTimeout(async () => {
       const typing = document.activeElement?.closest?.('form.composer');
       try {
-        await load(true);
+        if (state.activeView === 'everything' || state.activeView === 'channel') await load(true);
+        else await loadSide();
         renderSide();
         if (!typing && CHAT_VIEWS.has(state.activeView)) {
           if (state.activeView === 'session') { if (state.sessionId !== 'new') await renderSession(); }
@@ -936,7 +969,7 @@ export function initDuet(deps) {
   function onRoute() {
     $('#channel-menu') && ($('#channel-menu').hidden = true);
     $('#channel-more')?.setAttribute('aria-expanded', 'false');
-    D.shown = 160;
+    D.shown = 60;
     const ch = $('#channel-thread'); if (ch) delete ch.dataset.drawn;
     const ev = $('#everything-thread'); if (ev) delete ev.dataset.drawn;
     closeMove();
@@ -959,7 +992,8 @@ export function initDuet(deps) {
   async function boot() {
     const cached = readSideCache();
     if (cached && !D.workstreams) { D.workstreams = cached.workstreams || []; D.tasks = cached.tasks || []; renderSide(); }
-    try { await load(true); renderSide(); } catch { /* the sidebar fills on the next event */ }
+    if (CHAT_VIEWS.has(state.activeView)) return; // its refresh asks for the sidebar with its own content
+    try { await loadSide(); renderSide(); } catch { /* the sidebar fills on the next event */ }
   }
   function setUser(name) {
     const n = String(name || '').trim();
