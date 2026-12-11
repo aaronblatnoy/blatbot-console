@@ -22,7 +22,7 @@ import time
 from pathlib import Path
 from typing import Any, Dict, Iterable, List
 
-BACKEND_REPO = Path(os.environ.get("E2E_BACKEND_REPO", str(Path.home() / "blatbot/worktrees/people-page")))
+BACKEND_REPO = Path(os.environ.get("E2E_BACKEND_REPO", str(Path.home() / "blatbot/app")))
 sys.path.insert(0, str(BACKEND_REPO))
 
 from aiohttp import web  # noqa: E402

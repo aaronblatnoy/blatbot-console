@@ -126,7 +126,7 @@ The `Dockerfile` builds a container image with only the Python standard library:
 
 ## End-to-end checks
 
-`bash e2e/run.sh` starts the real backend routes against a throwaway SQLite store seeded with made-up people and a fake directory client, serves this checkout, and runs headless Playwright checks. It never sends a message. The Python defaults to `~/scratch/pw-venv/bin/python` (`E2E_PYTHON` overrides it) and needs `playwright`, `aiohttp`, `pyyaml` and `python-dotenv`. `E2E_BACKEND_REPO` names the backend working copy; `E2E_BACKEND_PORT` and `E2E_FRONTEND_PORT` (18794 and 18795) set the ports, and the machine needs a Tailscale address. These checks were written against the earlier People, Roles, Schedules, Group chats and Home pages; the newer views are not covered by them.
+`bash e2e/run.sh` starts the real backend routes against a throwaway SQLite store seeded with made-up people and a fake directory client, serves this checkout, and runs headless Playwright checks. It never sends a message. The Python defaults to `~/scratch/pw-venv/bin/python` (`E2E_PYTHON` overrides it) and needs `playwright`, `aiohttp`, `pyyaml` and `python-dotenv`. `E2E_BACKEND_REPO` names the backend working copy (default `~/blatbot/app`); `E2E_BACKEND_PORT` and `E2E_FRONTEND_PORT` (18794 and 18795) set the ports, and the machine needs a Tailscale address. The 13 checks drive the People page (list, editor, contacts, unassigned, merge, roles as chips, 400 px), the Permissions page (role member counts, rename, delete), the old Roles and Scopes addresses redirecting, and a console-error sweep over nine pages; the chat shell and the other newer views are not covered by them.
 
 ## Rules this frontend follows
 

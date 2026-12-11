@@ -14,6 +14,7 @@ def main():
         browser = pw.chromium.launch(headless=True)
         context = browser.new_context(viewport={'width': 1400, 'height': 900})
         page = context.new_page()
+        page.set_default_timeout(6000); context.set_default_timeout(6000); expect.set_options(timeout=6000)
         page.on('dialog', lambda d: d.accept())
         errors = []
         page.on('pageerror', lambda e: errors.append(str(e)))
@@ -30,8 +31,17 @@ def main():
         def open_people():
             page.goto(FRONTEND + '/console/people')
             page.wait_for_selector('#people-list .person-row')
-            page.wait_for_function("document.querySelector('#stream-label').textContent === 'live'")
+            page.wait_for_function("document.querySelector('#stream-label').textContent.trim().toLowerCase() === 'live'")
+        def show_unassigned():
+            page.locator('[data-list-mode=unassigned]').click()
+            expect(page.locator('#unassigned-list')).to_be_visible()
+        def show_people_list():
+            back = page.locator('[data-person-back]')
+            if back.is_visible(): back.click()
+            page.locator('[data-list-mode=people]').click()
+            expect(page.locator('#people-records')).to_be_visible()
         def select(name):
+            if not page.locator('#people-list').is_visible(): show_people_list()
             page.locator('.person-row', has=page.locator('.person-name', has_text=name)).click()
             expect(page.locator('#person-form input[name=display]')).to_have_value(name)
         def check(number, title, fn):
@@ -54,8 +64,9 @@ def main():
             expect(page.locator('.person-row', has_text='Sam Parker')).to_contain_text('2 contacts')
             assert page.locator('#person-contacts .person-contact').count() == 2
             page.screenshot(path=str(SHOTS / 'people-desktop.png'))
-            page.locator('#unassigned-block').evaluate('(e) => e.open = true')
+            show_unassigned()
             page.screenshot(path=str(SHOTS / 'people-unassigned.png'))
+            show_people_list()
         check(1, 'One person row, two contact fields and contact count', one)
 
         def two():
@@ -74,15 +85,16 @@ def main():
 
         def three():
             select('Sam Updated')
-            page.locator('#person-form input[value=ops]').check(); save()
-            expect(page.locator('.person-access')).to_contain_text('email_send')
-            sam = person('Sam Updated')
+            page.locator('[data-add-person-role]').select_option('ops')
+            expect(page.locator('.person-role-chip', has_text='Ops')).to_be_visible()
+            assert 'email_send' in person('Sam Updated')['effective_scopes']
             roles = api('/roles'); ops = next(r for r in roles if r['name'] == 'ops')
             assert any(m.get('person') == 'Sam Updated' for m in ops['members'])
-            page.goto(FRONTEND + '/console/roles')
-            expect(page.locator('[data-role-name=ops] .role-members h4')).to_have_text(f"Members ({len(ops['members'])})")
+            page.goto(FRONTEND + '/console/permissions')
+            count = len(ops['members'])
+            expect(page.locator('[data-role-name=ops] .role-member-count')).to_have_text(f"{count} member" + ('' if count == 1 else 's'))
             open_people(); select('Sam Updated')
-        check(3, 'Role save updates effective scopes and Roles member count', three)
+        check(3, 'Adding a role updates effective scopes and the Permissions member count', three)
 
         def four():
             row = page.locator('.person-contact', has=page.locator('input[data-contact-value][value="sam@example.com"]'))
@@ -101,11 +113,12 @@ def main():
         check(4, 'Contact Enter persists; clash names owner without deleting', four)
 
         def five():
-            page.locator('#unassigned-block').evaluate('(e) => e.open = true')
             page.locator('#person-form textarea[name=note]').fill('Draft while assigning')
+            show_unassigned()
             before = int(page.locator('#unassigned-count').inner_text())
             row = page.locator('.unassigned-row', has_text='unassigned@example.com')
             row.locator('[data-assign]').click()
+            show_people_list()
             expect(page.locator('#person-contacts')).to_contain_text('Remove')
             expect(page.locator('#person-contacts input[value="unassigned@example.com"]')).to_be_visible()
             expect(page.locator('#unassigned-count')).to_have_text(str(before-1))
@@ -118,7 +131,7 @@ def main():
             api('/people/contact/add',{'person_id':p['id'],'kind':'email','value':'delete@example.com'})
             open_people(); select('Delete Sample'); page.locator('[data-delete-person]').click()
             expect(page.locator('.person-row',has_text='Delete Sample')).to_have_count(0)
-            page.locator('#unassigned-block').evaluate('(e) => e.open = true')
+            show_unassigned()
             expect(page.locator('#unassigned-list')).to_contain_text('delete@example.com')
         check(6, 'Delete person leaves contacts unassigned', six)
 
@@ -150,6 +163,9 @@ def main():
 
         def nine():
             page.set_viewport_size({'width':400,'height':900}); select('Sam Updated')
+            expect(page.locator('#person-form')).to_be_visible()
+            expect(page.locator('#people-list')).to_be_hidden()
+            page.locator('[data-person-back]').click()
             page.locator('[data-list-mode=people]').click()
             expect(page.locator('#people-records')).to_be_visible()
             page.screenshot(path=str(SHOTS / 'people-mobile.png'),full_page=True)
@@ -162,38 +178,43 @@ def main():
         check(9, '400px: both list positions reachable, no clipping or horizontal scroll', nine)
 
         def ten():
-            page.goto(FRONTEND + '/console/permissions'); expect(page.locator('#people-title')).to_be_visible()
-            page.wait_for_selector('.person-row'); assert page.locator('#permissions').count() == 0
-        check(10, 'Legacy permissions URL opens People', ten)
+            for old, new in [('roles', '/console/permissions'), ('permissions', '/console/permissions'), ('scopes', '/console/permissions/all'), ('people/roles', '/console/permissions')]:
+                page.goto(FRONTEND + '/console/' + old)
+                page.wait_for_function('(p) => location.pathname === p', arg=new)
+            page.goto(FRONTEND + '/console/scopes'); expect(page.locator('#scopes-title')).to_be_visible()
+            page.goto(FRONTEND + '/console/roles'); expect(page.locator('#permissions-title')).to_be_visible()
+            page.wait_for_selector('[data-role-name]'); assert page.locator('#people-title').is_hidden()
+        check(10, 'Legacy roles and scopes URLs open Permissions', ten)
 
         def eleven():
             before = api('/roles'); old = next(r for r in before if r['name'] == 'read-only')
-            page.goto(FRONTEND + '/console/roles'); page.locator('[data-role-name="read-only"] [data-edit-role]').click()
-            page.locator('.role-editor input[name=name]').fill('reader')
+            page.goto(FRONTEND + '/console/permissions'); page.locator('[data-role-name="read-only"] [data-toggle-role]').click()
+            page.locator('[data-role-name="read-only"] .role-name-input').fill('reader')
             page.screenshot(path=str(SHOTS / 'roles-edit.png'),full_page=True)
-            page.locator('.role-editor button[type=submit]').click()
+            page.locator('[data-role-name="read-only"] .role-name-input').press('Enter')
             expect(page.locator('[data-role-name=reader]')).to_be_visible()
             new = next(r for r in api('/roles') if r['name'] == 'reader')
             assert {m['key'] for m in new['members']} == {m['key'] for m in old['members']}
-            page.locator('[data-role-name=reader] [data-delete-role]').click()
+            page.locator('[data-role-name=reader] [data-delete-role-preview]').click()
+            page.locator('[data-role-name=reader] [data-confirm-delete-role]').click()
             expect(page.locator('[data-role-name=reader]')).to_have_count(0)
             assert all('reader' not in p['role'].split(', ') for p in directory()['people'])
         check(11, 'Role rename keeps members; deletion removes role from people', eleven)
 
         def twelve():
             errors.clear()
-            for name,path in [('Home',''),('Requests','requests'),('People','people'),('Roles','roles'),('Scopes','scopes'),('Tasks','tasks'),('Schedules','schedules'),('Health','health'),('Settings','settings')]:
+            for name,path in [('Everything',''),('Overview','overview'),('Approvals','approvals'),('Runs','runs'),('Timers','timers'),('People','people'),('Permissions','permissions'),('Every permission','permissions/all'),('Settings','settings')]:
                 page.goto(FRONTEND + '/console/' + path)
-                page.wait_for_function("""() => document.querySelector('#main [data-view]:not([hidden])')?.textContent.trim().length > 30""")
+                page.wait_for_function("""() => (v => v && (v.textContent.trim().length > 30 || v.querySelector('form.composer')))(document.querySelector('#main [data-view]:not([hidden])'))""")
                 page.wait_for_timeout(300)
             assert not errors, errors
-        check(12, 'No console errors on all nine pages', twelve)
+        check(12, 'No console errors on the nine pages', twelve)
         def extras():
             open_people(); select('Dana Ruiz')
             direct = person('Dana Ruiz')['scopes']
             page.locator('#person-form textarea[name=note]').fill('Keep direct grants')
             save()
-            expect(page.locator('.person-access')).to_contain_text('plus 1 direct grants')
+            expect(page.locator('.person-role-chips')).to_contain_text('No roles')
             assert person('Dana Ruiz')['scopes'] == direct
             select('Sam Updated')
             page.locator('#contact-add-form input').fill('alex@example.com')
@@ -217,7 +238,7 @@ def main():
             page.locator('#contact-move-form select[name=contact_id]').select_option(person('Created Sample')['contacts'][0]['id'])
             page.locator('#contact-move-form button').click()
             expect(page.locator('#person-contacts')).to_contain_text('No contacts.')
-            page.locator('#unassigned-block').evaluate('(e) => e.open = true')
+            show_unassigned()
             row = page.locator('.unassigned-row',has_text='created@example.com')
             row.locator('[data-new-contact-person]').click()
             expect(page.locator('#person-form input[name=display]')).to_have_value('created@example.com')
