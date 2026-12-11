@@ -5,7 +5,7 @@
 // (POST /run/dry): it is answered, and nothing is recorded or sent. A new session starts a code
 // change (POST /code/change), whose merge comes back as an ordinary ask.
 
-import { showText, showTitle, foldAt, wholeSentences, dropClippedTail } from './clean.js';
+import { showText, showTitle, foldAt, wholeSentences, dropClippedTail, splitInlineBullets } from './clean.js';
 
 const FOLD_AT = 900;      // longer messages fold behind an expand control, at the end of a sentence
 const PREVIEW_CHARS = 240; // the API's short preview; a message longer than this has its whole text fetched
@@ -193,6 +193,12 @@ export function initDuet(deps) {
       const parts = line.split(/\s(?=\d{1,2}\.\s)/);
       if (parts.length >= 3 && parts.slice(1).every(p => /^\d{1,2}\.\s/.test(p))) {
         out.push(`<p>${inline(parts[0])}</p><ol>${parts.slice(1).map(p => `<li>${inline(p.replace(/^\d{1,2}\.\s/, ''))}</li>`).join('')}</ol>`);
+        continue;
+      }
+      const bl = splitInlineBullets(line);
+      if (bl) {
+        if (bl.lead) out.push(`<p>${inline(bl.lead)}</p>`);
+        out.push(`<ul>${bl.items.map(i => `<li>${inline(i)}</li>`).join('')}</ul>`);
         continue;
       }
       out.push(`<p>${inline(line)}</p>`);

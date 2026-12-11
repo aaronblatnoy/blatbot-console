@@ -3,7 +3,7 @@ import { initMemGraph } from './memgraph.js';
 import { initGoals } from './goals.js';
 import { initTerminal } from './terminal.js?v=terminal20261209b';
 import { initDreams } from './dreams.js';
-import { initDuet } from './duet.js?v=duet20261210c';
+import { initDuet } from './duet.js?v=brand20261210b';
 
 // Config comes from config.js, served beside this page. Every request this client
 // makes, including the live event stream, goes through these two values.

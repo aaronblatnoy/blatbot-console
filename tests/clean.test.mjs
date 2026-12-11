@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { stripIds, showText, showTitle, foldAt, wholeSentences, dropClippedTail, isInternalInstruction } from '../static/clean.js';
+import { stripIds, showText, showTitle, foldAt, wholeSentences, dropClippedTail, isInternalInstruction, splitInlineBullets } from '../static/clean.js';
 
 const CARD = 'Draft a reply from my Messages to Judea and Samaria Podcast (chat Judea and Samaria Podcast, chat id 5e1c942bcec54d9bbb16bd10ffcfd9b3). They want: who records. Read the chat first, then hold the text for my yes.';
 
@@ -75,4 +75,15 @@ test('text the sender clipped ends at its last whole sentence', () => {
   assert.equal(dropClippedTail("Done with A. I checked the call list and this week's is…"), 'Done with A.');
   assert.equal(dropClippedTail('Fine as it is.'), 'Fine as it is.');
   assert.equal(dropClippedTail('one long clause with no stop and then…'), 'one long clause with no stop and then');
+});
+
+test('private-use marker characters never reach the screen', () => {
+  assert.equal(showText('\ue003\u2699\ufe0f Host \u00b7 admin show access\ue004 I would show it. \ue009\ue005\u21a9 Install \ue006'), '\u2699\ufe0f Host \u00b7 admin show access I would show it. \u21a9 Install');
+});
+
+test('a flattened bullet run becomes a lead and its items', () => {
+  const r = splitInlineBullets('Chrome is installed. \u2022 Version: 1 \u2022 Launcher: x \u2022 Done by y');
+  assert.equal(r.lead, 'Chrome is installed.');
+  assert.deepEqual(r.items, ['Version: 1', 'Launcher: x', 'Done by y']);
+  assert.equal(splitInlineBullets('One \u2022 only'), null);
 });
