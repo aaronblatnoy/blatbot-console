@@ -872,6 +872,40 @@ def main():
                 except urllib.error.HTTPError as e: assert e.code == 304, e.code
             finally: srv.terminate(); srv.wait()
         check(35, 'A deep link asks for its own thread first and never the heavy lists it does not draw; Everything asks only the rows it draws; assets are cached', load_order)
+
+        def words_whole():
+            # made-up thread: a bot mention, a withheld message, a JSON dump, a repo path, long one-line names
+            def fake(route):
+                resp = route.fetch(); body = resp.json()
+                at = 1797000000
+                body['items'] = (body.get('items') or [])[:3] + [
+                    {'session': 1, 'dir': 'in', 'at': at, 'chat': 'Harbor Club', 'text': '@acme_helperbot continue with the plan for the harbour newsletter please'},
+                    {'session': 1, 'dir': 'out', 'at': at + 1, 'chat': '', 'text': '[withheld]'},
+                    {'session': 1, 'dir': 'out', 'at': at + 2, 'chat': '', 'text': '{\n  "success": true,\n  "count": 3,\n  "data": [1, 2, 3]\n}'},
+                    {'session': 1, 'dir': 'sys', 'at': at + 3, 'kind': 'Failed', 'text': 'The change belongs in northwind-labs/harbour-newsletter-frontend-service, not here.'},
+                    {'session': 1, 'dir': 'in', 'at': at + 4, 'chat': '', 'text': 'continue'},
+                ]
+                route.fulfill(response=resp, json=body)
+            page.route('**/console/api/workstreams/thread*', fake)
+            for w in (1400, 390):
+                page.set_viewport_size({'width': w, 'height': 900 if w == 1400 else 844})
+                open_shell('/console/w/Harbor%20Club'); page.wait_for_selector('#ws-thread .msg-withheld'); page.wait_for_timeout(300)
+                body = page.locator('#ws-thread').inner_text()
+                assert '@acme_helperbot' not in body and 'continue with the plan' in body, body[-400:]
+                assert '[withheld]' not in body and page.locator('#ws-thread .card-msg .msg-withheld').count() == 1
+                assert page.locator('#ws-thread .code-block .code-lang', has_text='JSON').count() == 1
+                assert 'northwind-labs/harbour-newsletter-frontend-service' in body, body[-300:]
+                short = page.locator('#ws-thread .bubble', has_text='continue').last
+                assert short.bounding_box()['height'] < 60, short.bounding_box()   # one line, never split mid-word
+                page.evaluate("localStorage.setItem('console.density','compact')"); page.reload(); page.wait_for_selector('#ws-thread .msg-first'); page.wait_for_timeout(300)
+                cut = page.evaluate("""() => [...document.querySelectorAll('.msg-first, .side .nav-text, .ws-sess-name, .chan-bar h1')].filter(e => e.offsetParent)
+                    .map(e => [e.textContent, e.scrollWidth > e.clientWidth + 1, getComputedStyle(e).textOverflow])""")
+                for text, over, tov in cut:
+                    assert not over and tov != 'ellipsis' and not text.rstrip().endswith(('…', '..')), (text, over, tov)
+                page.evaluate("localStorage.removeItem('console.density')")
+            page.unroute('**/console/api/workstreams/thread*')
+            page.set_viewport_size({'width': 1400, 'height': 900})
+        check(36, 'Names and lines end on whole words, never dots; bot mentions, withheld markers and data dumps never show as text; repository paths are not masked', words_whole)
         browser.close()
     print(f'{sum(results)}/{len(results)} checks passed')
     return 0 if all(results) else 1

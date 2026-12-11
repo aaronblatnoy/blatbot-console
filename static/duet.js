@@ -28,7 +28,7 @@ export function initDuet(deps) {
   // The gateway answers one request at a time, so the order asked is the order answered: what the first
   // view draws is asked first (the sidebar's two small lists), the heavy message lists after, and only as many
   // rows as a thread draws (LIST_ROWS); older rows are asked for when the thread is scrolled back to them.
-  const LIST_ROWS = 400;
+  const LIST_ROWS = 200;
   async function load(force = false) {
     if (!force && !D.dirty && D.inbox) return;
     const side = loadSide().then(() => renderSide()).catch(() => {});
@@ -96,8 +96,11 @@ export function initDuet(deps) {
 
   // A group message arrives wrapped in the gateway's routing header ("[telegram group: ... | from: X | ...]",
   // "[inkbox:group_whatsapp conversation_id=... from=...]"). Only the sender's name and the words are shown.
+  // A mention of the bot itself ("@bh_blatbot") is how the message reached it, not part of what was said.
+  const BOT_MENTION = /(^|\s)@\w*bot\b[,:]?/gi;
   function unwrap(raw) {
-    const { header, body } = splitRouting(raw);
+    const { header, body: said } = splitRouting(raw);
+    const body = said.replace(BOT_MENTION, '$1').replace(/^[ \t]+/gm, '');
     const q = splitQuote(body);
     const media = stripMedia(q.body);
     const quote = stripMedia(q.quote).text;
@@ -132,6 +135,7 @@ export function initDuet(deps) {
 
   // ---- sidebar ----------------------------------------------------------------------------------
   function renderSide() {
+    fitSoon();
     const wsHost = $('#side-workstreams');
     const firstPos = new Map();
     if (wsHost) wsHost.querySelectorAll('a[data-ws-key]').forEach(a => firstPos.set(a.dataset.wsKey, a.getBoundingClientRect().top));
@@ -172,6 +176,28 @@ export function initDuet(deps) {
     }
   }
 
+  // A one-line name or line that does not fit ends on a whole word, never on dots or half a word; the whole
+  // text stays in its title. Runs after each draw and on resize.
+  const FIT_SEL = '.side .nav-text, .msg-first, .ws-sess-name, .chan-bar h1:not([contenteditable="true"]), .msg-quote';
+  function fitWords(root = document) {
+    for (const el of root.querySelectorAll(FIT_SEL)) {
+      if (el.children.length || !el.offsetParent) continue;
+      if (el.dataset.full === undefined || el.textContent !== el.dataset.shown) el.dataset.full = el.textContent;
+      const text = el.dataset.full;
+      el.textContent = text;
+      if (el.scrollWidth <= el.clientWidth + 1) { el.dataset.shown = text; el.classList.remove('is-cut'); continue; }
+      const words = text.split(/\s+/);
+      let lo = 1, hi = words.length - 1;
+      while (lo < hi) { const mid = Math.ceil((lo + hi) / 2); el.textContent = words.slice(0, mid).join(' '); if (el.scrollWidth <= el.clientWidth + 1) lo = mid; else hi = mid - 1; }
+      let cut = words.slice(0, lo).join(' ').replace(/[\s,;:–—-]+$/, '');
+      el.textContent = cut; el.dataset.shown = cut; el.classList.add('is-cut');
+      if (!el.title) el.title = text;
+    }
+  }
+  let fitTimer = 0;
+  function fitSoon() { cancelAnimationFrame(fitTimer); fitTimer = requestAnimationFrame(() => fitWords()); }
+  new ResizeObserver(fitSoon).observe(document.body);
+
   // Workstreams and Sessions share the middle of the sidebar: Workstreams shows only as many rows as leave
   // Sessions three, the most recently active first, and the rest sit behind its own Show all.
   const SIDE_ROW = 38;
@@ -205,9 +231,15 @@ export function initDuet(deps) {
     return String(text ?? '')
       .replace(SECRET_RE, (m, word, sep, value) => (/(?:is|are|=|:|-)/.test(sep) || /[0-9!@#$%^&*_+=-]/.test(value)) ? `${word} ••••` : m)
       .replace(/\b(?:sk|pk|ghp|gho|xox[abp]|AKIA)[-_A-Za-z0-9]{12,}\b/g, '••••')
-      .replace(/\b[A-Za-z0-9_+/=-]{32,}\b/g, '••••');
+      .replace(/\b[A-Za-z0-9_+/=-]{32,}\b/g, m => (/^[\w.-]+\/[\w.-]+$/.test(m) && !/\d{6}/.test(m)) || !/\d/.test(m) ? m : '••••');
   }
-  function cleanTitle(text) { return maskSecrets(sessionName(text)); }
+  // A session's name is its task, not the whole sentence that started it: it ends before a "which ...",
+  // "because ..." or "so that ..." clause.
+  function cleanTitle(text) {
+    const name = maskSecrets(sessionName(text));
+    const m = name.match(/^(.{6,}?)\s+(?:which|because|so that|since|in order to)\b/i);
+    return m && m[1].split(/\s+/).length >= 2 ? m[1].replace(/[,;:\s]+$/, '') : name;
+  }
   function sideName(t) { const n = cleanTitle(t.title); return n && !/^untitled/i.test(n) ? n : (cleanTitle(t.summary || '') || 'Session'); }
   // Whole words only: a name that must be short is cut back to its last whole word.
   function wordCut(text, max) {
@@ -285,7 +317,12 @@ export function initDuet(deps) {
     return out.join('');
   }
   // Long messages show up to a sentence or paragraph end; the rest sits behind an expand control.
+  const WITHHELD = /^\s*\[withheld\]\s*$/i;
+  function withheldMark() { return `<span class="msg-withheld" role="img" aria-label="Withheld">${icon('permissions')}</span>`; }
+  function looksLikeData(text) { const t = String(text || '').trim(); return /^[[{]/.test(t) && /"[\w ]+"\s*:/.test(t) && t.length > 40; }
   function renderFolded(text) {
+    if (WITHHELD.test(text)) return withheldMark();
+    if (looksLikeData(text)) return codeBlock('JSON', String(text).trim());
     // A run-on list becomes its lead and items first, so the fold counts the lines it really draws.
     const shaped = showText(text).split('\n').map(line => {
       const ro = splitRunOn(line);
@@ -361,7 +398,7 @@ export function initDuet(deps) {
     }
     // One line per message in the compact view: who, when, and the first line; the message opens from it.
     const open = m.pending || m.sent ? ' is-open' : '';
-    const sum = `<button class="msg-sum" type="button" data-msg-open aria-expanded="${open ? 'true' : 'false'}">${whoMark(m)}<time>${esc(shortTime(m.at))}</time><span class="msg-first">${esc(firstLine(m))}</span></button>`;
+    const sum = `<button class="msg-sum" type="button" data-msg-open aria-expanded="${open ? 'true' : 'false'}">${whoMark(m)}<time>${esc(shortTime(m.at))}</time><span class="msg-first">${esc(firstLine(m))}</span>${WITHHELD.test(m.text) ? withheldMark() : looksLikeData(m.text) ? `<span class="msg-withheld" role="img" aria-label="Data">${icon('code')}</span>` : ''}</button>`;
     if (m.dir === 'in') {
       const quote = m.quote ? `<span class="msg-quote">${esc(showTitle(m.quote))}</span>` : '';
       const photo = m.photos ? `<span class="msg-photo" role="img" aria-label="Photo">${icon('image')}</span>` : '';
@@ -383,7 +420,8 @@ export function initDuet(deps) {
   }
   // The first line of a message, plain: no markup, no list marks, no quote.
   function firstLine(m) {
-    if (m.pending) return '';
+    if (m.pending || WITHHELD.test(m.text)) return '';
+    if (looksLikeData(m.text)) return '';
     const text = showText(m.text) || '';
     const line = text.split('\n').map(l => l.replace(/<[^>]+>/g, '').replace(/^[\s>*•\-]+|^\d+[.)]\s+/g, '').replace(/[`*_]/g, '').trim()).find(Boolean) || '';
     return m.photos && !line ? '' : line;
@@ -425,6 +463,7 @@ export function initDuet(deps) {
     seen.set(host, new Set(shown.map(m => m.id)));
     host.setAttribute('aria-busy', 'false');
     host.dataset.drawn = '1';
+    fitSoon();
     if (atBottom) requestAnimationFrame(() => { host.scrollTop = host.scrollHeight; });
   }
 
@@ -486,6 +525,7 @@ export function initDuet(deps) {
     const all = data?.sessions || [];
     const cap = 6;
     const list = D.wsAllSessions ? all : all.slice(0, cap);
+    fitSoon();
     host.innerHTML = list.length ? `<div class="ws-sess-row${D.wsAllSessions ? ' is-all' : ''}">${list.map(sessChip).join('')}${all.length > cap ? `<button class="ws-sess-more" type="button" data-ws-sessions-more aria-expanded="${D.wsAllSessions}" aria-label="${D.wsAllSessions ? 'Fewer sessions' : 'Every session'}">${icon(D.wsAllSessions ? 'close' : 'more')}</button>` : ''}</div>` : '';
   }
   async function renderWorkstream({ fetch = true } = {}) {
@@ -517,6 +557,7 @@ export function initDuet(deps) {
   function startRename() {
     const h = $('#ws-title');
     if (h.isContentEditable) return;
+    if (h.dataset.full) h.textContent = h.dataset.full;
     h.contentEditable = 'true';
     h.dataset.before = h.textContent;
     h.focus();
@@ -590,7 +631,9 @@ export function initDuet(deps) {
           <textarea name="text" rows="1" aria-label="Change" placeholder="Change" required></textarea>
           <div class="composer-row"><span class="composer-spacer"></span><button class="send-btn" type="submit" aria-label="Start">${icon('send')}</button></div></div>`;
       }
-      const repos = lastRepos();
+      // The last repositories typed here, then those of recent code-change sessions.
+      const seen = (D.tasks || []).map(t => String(t.title || '').match(/\bCode change in ([\w.-]+\/[\w.-]+)/i)?.[1]).filter(Boolean);
+      const repos = [...new Set([...lastRepos(), ...seen])].slice(0, 5);
       $('[data-repo-chips]', form).innerHTML = repos.map(r => `<button type="button" class="scope-chip repo-chip" data-repo-pick="${esc(r)}">${esc(r)}</button>`).join('');
       $('[name="repo"]', form).focus();
       return;
