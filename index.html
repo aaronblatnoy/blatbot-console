@@ -8,14 +8,15 @@
   <title>Blatbot console</title>
   <link rel="icon" id="favicon" type="image/jpeg" href="/console/api/avatar">
   <link rel="apple-touch-icon" id="touch-icon" href="/console/api/avatar">
-  <link rel="stylesheet" href="/static/console.css?v=sources20261209a">
-  <link rel="stylesheet" href="/static/theme.css?v=sources20261209a">
-  <link rel="stylesheet" href="/static/prepared.css?v=sources20261209a">
-  <link rel="stylesheet" href="/static/memgraph.css?v=sources20261209a">
-  <link rel="stylesheet" href="/static/dreams.css?v=sources20261209a">
-  <link rel="stylesheet" href="/static/goals.css?v=sources20261209a">
-  <link rel="stylesheet" href="/static/vendor/xterm-5.5.0/xterm.css?v=sources20261209a">
-  <link rel="stylesheet" href="/static/terminal.css?v=sources20261209a">
+  <link rel="stylesheet" href="/static/console.css?v=duet20261210a">
+  <link rel="stylesheet" href="/static/theme.css?v=duet20261210a">
+  <link rel="stylesheet" href="/static/prepared.css?v=duet20261210a">
+  <link rel="stylesheet" href="/static/memgraph.css?v=duet20261210a">
+  <link rel="stylesheet" href="/static/dreams.css?v=duet20261210a">
+  <link rel="stylesheet" href="/static/goals.css?v=duet20261210a">
+  <link rel="stylesheet" href="/static/vendor/xterm-5.5.0/xterm.css?v=duet20261210a">
+  <link rel="stylesheet" href="/static/terminal.css?v=duet20261210a">
+  <link rel="stylesheet" href="/static/duet.css?v=duet20261210a">
   <script src="/static/config.js"></script>
   <script src="/static/vendor/xterm-5.5.0/xterm.js"></script>
   <script src="/static/vendor/xterm-5.5.0/addon-fit.js"></script>
@@ -77,14 +78,60 @@
       <symbol id="i-goal" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5"/><circle cx="12" cy="12" r="1.2"/></symbol>
       <symbol id="i-trash" viewBox="0 0 24 24"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13"/></symbol>
       <symbol id="i-keyboard" viewBox="0 0 24 24"><rect x="2" y="6" width="20" height="12" rx="2"/><path d="M6 10h.01M10 10h.01M14 10h.01M18 10h.01M7 14h10"/></symbol>
+      <symbol id="i-panel" viewBox="0 0 24 24"><rect x="3" y="4.5" width="18" height="15" rx="2.5"/><path d="M9 4.5v15"/></symbol>
+      <symbol id="i-layers" viewBox="0 0 24 24"><path d="M12 3l9 5-9 5-9-5z"/><path d="M3 13l9 5 9-5"/></symbol>
+      <symbol id="i-sort" viewBox="0 0 24 24"><path d="M4 7h16M7 12h10M10 17h4"/></symbol>
+      <symbol id="i-gear" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></symbol>
+      <symbol id="i-copy" viewBox="0 0 24 24"><rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 8V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h2"/></symbol>
+      <symbol id="i-expand" viewBox="0 0 24 24"><path d="M14 4h6v6M10 20H4v-6M20 4l-7 7M4 20l7-7"/></symbol>
+      <symbol id="i-mic" viewBox="0 0 24 24"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></symbol>
+      <symbol id="i-send" viewBox="0 0 24 24"><path d="M12 19V5M6 11l6-6 6 6"/></symbol>
+      <symbol id="i-more" viewBox="0 0 24 24"><path d="M5 12h.01M12 12h.01M19 12h.01"/></symbol>
     </defs>
   </svg>
 
   <a class="skip-link" href="#main">Skip to console</a>
 
+  <aside id="side" class="side" aria-label="Blatbot">
+    <div class="side-top">
+      <button class="side-icon" type="button" data-side-collapse aria-label="Hide sidebar"><svg class="ic"><use href="#i-panel"/></svg></button>
+    </div>
+    <a class="side-title" href="/console/" data-route="everything" data-bot-title>Blatbot</a>
+    <nav class="side-nav" aria-label="Main">
+      <a href="/console/" data-route="everything"><svg class="ic"><use href="#i-layers"/></svg><span class="nav-text">Everything</span></a>
+      <a href="/console/approvals" data-route="approvals"><svg class="ic"><use href="#i-tasks"/></svg><span class="nav-text">Approvals</span><span id="duet-waiting-count" class="nav-count" hidden></span></a>
+      <a href="/console/goals" data-route="goals"><svg class="ic"><use href="#i-goal"/></svg><span class="nav-text">Goals</span></a>
+    </nav>
+    <div class="side-scroll">
+      <div class="side-head">
+        <h2 class="side-head-title">Channels</h2>
+        <div class="side-head-actions">
+          <button class="side-icon" type="button" data-channel-search-toggle aria-label="Search channels" aria-expanded="false"><svg class="ic"><use href="#i-search"/></svg></button>
+          <a class="side-icon" href="/console/connections" data-route="connections" aria-label="Add a connection"><svg class="ic"><use href="#i-plus"/></svg></a>
+          <button class="side-icon" type="button" data-channel-sort aria-pressed="false" aria-label="Sort channels by name"><svg class="ic"><use href="#i-sort"/></svg></button>
+        </div>
+      </div>
+      <div class="side-search" data-channel-search hidden><input id="channel-search" type="search" aria-label="Search channels" autocomplete="off"></div>
+      <nav id="side-channels" class="side-list" aria-label="Channels"></nav>
+      <div class="side-head">
+        <h2 class="side-head-title">Sessions</h2>
+        <div class="side-head-actions">
+          <a class="side-icon" href="/console/s/new" data-route="session" aria-label="New session"><svg class="ic"><use href="#i-plus"/></svg></a>
+          <a class="side-link" href="/console/runs" data-route="runs">Show all<span id="duet-running-count" class="nav-count nav-count-live" hidden></span></a>
+        </div>
+      </div>
+      <nav id="side-sessions" class="side-list" aria-label="Sessions"></nav>
+    </div>
+    <div class="side-foot">
+      <span class="side-user"><span id="side-user-avatar" class="avatar" aria-hidden="true"></span><span id="side-user-name" class="side-user-name"></span></span>
+      <a class="side-icon" href="/console/settings" data-route="settings" aria-label="System status"><span id="duet-stream-dot" class="stream-dot is-connecting"></span></a>
+      <a class="side-icon" href="/console/overview" data-route="overview" aria-label="Settings"><svg class="ic"><use href="#i-gear"/></svg></a>
+    </div>
+  </aside>
+
   <header class="topbar">
     <div class="identity">
-      <a class="brand-avatar-link" href="/console/" data-route="overview" aria-label="Blatbot overview"><img class="brand-avatar" alt="" width="64" height="64"><span class="wordmark">Blatbot</span></a>
+      <a class="brand-avatar-link" href="/console/" data-route="everything" aria-label="Blatbot"><img class="brand-avatar" alt="" width="64" height="64"><span class="wordmark">Blatbot</span></a>
     </div>
     <nav class="main-nav" aria-label="Console sections">
       <div class="nav-group nav-bots" role="group" aria-labelledby="nav-g-bots">
@@ -93,7 +140,7 @@
       </div>
       <div class="nav-group" role="group" aria-labelledby="nav-g-loop">
         <span class="nav-group-label" id="nav-g-loop">Agent loop</span>
-        <a href="/console/" data-route="overview" aria-current="page"><svg class="ic"><use href="#i-overview"/></svg><span class="nav-text">Overview</span></a>
+        <a href="/console/overview" data-route="overview"><svg class="ic"><use href="#i-overview"/></svg><span class="nav-text">Overview</span></a>
         <a href="/console/approvals" data-route="approvals"><svg class="ic"><use href="#i-approvals"/></svg><span class="nav-text">Approvals</span><span id="nav-waiting-count" class="nav-count" hidden></span></a>
         <a href="/console/runs" data-route="runs"><svg class="ic"><use href="#i-runs"/></svg><span class="nav-text">Runs</span><span id="nav-running-count" class="nav-count nav-count-live" hidden></span></a>
         <a href="/console/proactive" data-route="proactive"><svg class="ic"><use href="#i-auto"/></svg><span class="nav-text">Proactive</span></a>
@@ -134,7 +181,23 @@
   <div id="notice" class="notice" role="status" aria-live="polite" hidden></div>
 
   <main id="main">
-    <section id="overview" class="section" data-view="overview" aria-labelledby="overview-title">
+    <section id="everything" class="section chat-view" data-view="everything" aria-labelledby="everything-title" hidden>
+      <header class="chan-bar"><button class="side-icon chan-side-toggle" type="button" data-side-open aria-label="Show sidebar"><svg class="ic"><use href="#i-panel"/></svg></button><span class="chan-bar-mark"><svg class="ic"><use href="#i-layers"/></svg></span><h1 id="everything-title">Everything</h1></header>
+      <div id="everything-thread" class="thread" aria-live="polite" aria-busy="true"></div>
+      <form class="composer" data-composer="everything" autocomplete="off"></form>
+    </section>
+    <section id="channel" class="section chat-view" data-view="channel" aria-labelledby="channel-title" hidden>
+      <header class="chan-bar"><button class="side-icon chan-side-toggle" type="button" data-side-open aria-label="Show sidebar"><svg class="ic"><use href="#i-panel"/></svg></button><span id="channel-mark" class="chan-bar-mark"></span><h1 id="channel-title">Channel</h1><button id="channel-more" class="side-icon" type="button" aria-expanded="false" aria-controls="channel-menu" aria-label="Channel options"><svg class="ic"><use href="#i-more"/></svg></button></header>
+      <div id="channel-menu" class="chan-menu" hidden></div>
+      <div id="channel-thread" class="thread" aria-live="polite" aria-busy="true"></div>
+      <form class="composer" data-composer="channel" autocomplete="off"></form>
+    </section>
+    <section id="session" class="section chat-view" data-view="session" aria-labelledby="session-title" hidden>
+      <header class="chan-bar"><button class="side-icon chan-side-toggle" type="button" data-side-open aria-label="Show sidebar"><svg class="ic"><use href="#i-panel"/></svg></button><span class="chan-bar-mark"><svg class="ic"><use href="#i-terminal"/></svg></span><h1 id="session-title">Session</h1><span id="session-meta" class="chan-bar-meta"></span></header>
+      <div id="session-thread" class="thread" aria-live="polite" aria-busy="true"></div>
+      <form class="composer composer-session" data-composer="session" autocomplete="off" hidden></form>
+    </section>
+    <section id="overview" class="section" data-view="overview" hidden aria-labelledby="overview-title">
       <header class="page-bar">
         <span class="pb-icon"><svg class="ic"><use href="#i-overview"/></svg></span>
         <h1 id="overview-title">Overview</h1>
@@ -519,6 +582,6 @@
     </fieldset>
   </template>
 
-  <script type="module" src="/static/console.js?v=sources20261209a"></script>
+  <script type="module" src="/static/console.js?v=duet20261210a"></script>
 </body>
 </html>
