@@ -10,7 +10,7 @@ set -euo pipefail
 
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 VENV="${E2E_PYTHON:-$HOME/scratch/pw-venv/bin/python}"
-export E2E_BACKEND_REPO="${E2E_BACKEND_REPO:-$HOME/blatbot/worktrees/people-page}"
+export E2E_BACKEND_REPO="${E2E_BACKEND_REPO:-$HOME/blatbot/app}"
 
 BACKEND_PORT="${E2E_BACKEND_PORT:-18794}"
 FRONTEND_PORT="${E2E_FRONTEND_PORT:-18795}"

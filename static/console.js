@@ -791,7 +791,7 @@ function handlePeopleEvent(event) {
 async function savePerson(form) {
   if(!state.personDirty || form.dataset.saving) return;
   const id = state.selectedPerson, data = new FormData(form);
-  const body = {id,display:data.get('display'),note:data.get('note'),scopes:state.people.find(p => p.id === id)?.scopes || state.editorPerson.scopes || []};
+  const body = {id,display:data.get('display'),note:data.get('note')};  // roles carry permissions: the gateway refuses scopes on a person, and leaves a legacy direct grant untouched when none are sent
   form.dataset.saving = '1'; setFormBusy($('#person-editor'),true);
   try {
     const result = await peoplePost('/people/update',body,e => e.id === id && e.action === 'updated');
