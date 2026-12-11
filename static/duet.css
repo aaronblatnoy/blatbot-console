@@ -695,7 +695,7 @@ body.is-density-anim .thread { transition: padding-top var(--dens); }
   color: var(--d-text-2); font: inherit; font-size: 14px; text-align: left; cursor: pointer; transition: background-color .15s var(--p-ease); }
 .run-sum:hover { background: rgba(29, 39, 82, .55); color: var(--d-text); }
 .run-sum .sess-dot { flex: none; }
-.run-title { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.run-title { flex: 1; min-width: 0; overflow: hidden; white-space: nowrap; }   /* fitWords ends it on a whole word, never dots */
 .run-sum time { flex: none; width: 5.2em; color: var(--d-faint); font-size: 12px; white-space: nowrap; text-align: right; }
 .run-more { display: inline-flex; flex: none; width: 16px; color: var(--d-faint); transition: transform .24s var(--p-ease); }
 .run-more .ic { width: 14px; height: 14px; }

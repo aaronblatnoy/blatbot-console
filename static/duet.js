@@ -178,7 +178,7 @@ export function initDuet(deps) {
 
   // A one-line name or line that does not fit ends on a whole word, never on dots or half a word; the whole
   // text stays in its title. Runs after each draw and on resize.
-  const FIT_SEL = '.side .nav-text, .msg-first, .ws-sess-name, .chan-bar h1:not([contenteditable="true"]), .msg-quote';
+  const FIT_SEL = '.side .nav-text, .msg-first, .ws-sess-name, .chan-bar h1:not([contenteditable="true"]), .msg-quote, .run-title';
   function fitWords(root = document) {
     for (const el of root.querySelectorAll(FIT_SEL)) {
       if (el.children.length || !el.offsetParent) continue;
