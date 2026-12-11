@@ -542,7 +542,7 @@ body[data-side="main"] #approvals .request-ask.is-open { font-size: 13.5px; }
 .msg-who { display: inline-flex; align-items: center; justify-content: center; width: 22px; height: 22px; flex: none; border-radius: 50%; overflow: hidden; background: var(--surface-3); color: var(--d-muted); }
 .msg-who .ic { width: 14px; height: 14px; stroke-width: 1.7; }
 .msg-av { width: 22px; height: 22px; object-fit: cover; }
-.msg-sum time { flex: none; width: 4.6em; color: var(--d-faint); font-size: 12px; }
+.msg-sum time { flex: none; width: 5.2em; white-space: nowrap; color: var(--d-faint); font-size: 12px; }
 .msg-first { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .msg.is-open .msg-first { color: var(--d-muted); }
 .density-btn { margin-left: auto; }
@@ -567,3 +567,57 @@ body[data-density="compact"] .thread { padding-top: 10px; }
   body[data-density="compact"] .msg.is-open .msg-body-in { padding-left: 12px; }
 }
 @media (prefers-reduced-motion: reduce) { .msg-body, .msg-sum { transition: none; } }
+
+/* ====================================================================================================
+   QA pass (2026-12-11): one column, readable captions, tidy status lines, a menu that pushes
+   ==================================================================================================== */
+/* title, thread, session chips and composer share one left edge (the column) */
+:root { --col: 760px; }
+.chan-bar { padding-left: max(26px, calc((100% - var(--col)) / 2)); padding-right: max(26px, calc((100% - var(--col)) / 2)); }
+.thread-inner, .composer-box, .ws-sess-row { max-width: var(--col); }
+.ws-sessions { padding-left: 26px; padding-right: 26px; }
+@media (max-width: 760px) {
+  .chan-bar { padding-left: 14px; padding-right: 14px; }
+}
+/* captions over messages: AA contrast on the thread background */
+.msg-chan, .msg-from { color: #8c95bd; }
+.msg-sys { color: #98a1c7; }
+/* the expand control sits at the card's top-right corner and shows on hover or focus, so a short card keeps a tight height */
+.card-msg .fold-btn { position: absolute; top: 8px; right: 8px; margin: 0; width: 26px; height: 26px; opacity: 0; transition: opacity .15s var(--p-ease), background-color .15s var(--p-ease); }
+.card-msg:hover .fold-btn, .card-msg .fold-btn:focus-visible, .card-msg .fold-btn.is-open { opacity: 1; }
+@media (hover: none) { .card-msg .fold-btn { opacity: .75; } }
+.card-msg:has(.fold-btn) { padding-right: 40px; }
+/* the session chips scroll sideways with a soft fade at the edge; names end on whole words */
+.ws-sess-row { overflow-x: auto; scrollbar-width: none; }
+.ws-sess-row::-webkit-scrollbar { display: none; }
+.ws-sess-row.is-all { overflow-x: visible; }
+.ws-sess { max-width: 280px; }
+/* a run's status line: a mark and one plain sentence */
+.msg-sys { gap: 10px; }
+.msg-sys .msg-stamp { flex: none; }
+.msg-sys-text { max-width: 60ch; -webkit-line-clamp: 1; }
+.stamp-neutral { background: rgba(135, 144, 181, .14); color: var(--d-text-2); }
+/* consecutive status lines of the bot's own stand as one */
+.msg.is-stack .card-msg { box-shadow: var(--p-raise), 0 6px 0 -3px rgba(171, 157, 255, .07), 0 11px 0 -6px rgba(171, 157, 255, .04), inset 0 0 0 1px var(--p-hair); }
+/* the new session: no empty thread, the composer raised to the middle */
+#session.is-new .thread { display: none; }
+#session.is-new .composer-session { flex: 1; display: flex; align-items: center; justify-content: center; padding-bottom: 12vh; background: none; }
+#session.is-new .composer-session .composer-box { width: 100%; }
+.repo-chips { display: flex; flex-wrap: wrap; gap: 6px; }
+.repo-chips:empty { display: none; }
+.repo-chip { font-family: ui-monospace, "SF Mono", Menlo, Consolas, monospace; font-size: 12px; }
+.scope-chip { height: 28px; padding: 0 11px; border-radius: 999px; border: 1px solid var(--d-line); background: transparent; color: var(--d-text-2); }
+.scope-chip:hover { color: var(--d-text); border-color: var(--d-accent); }
+
+/* the bot menu opens in the flow and pushes the rows below it down; it never covers them */
+.bot-menu { position: static; margin: 4px 0 0; overflow: hidden; border-radius: 14px; box-shadow: var(--p-raise-2); }
+.bot-menu:not([hidden]) { animation: bot-push .22s var(--p-ease); }
+@keyframes bot-push { from { max-height: 0; opacity: 0; } to { max-height: 380px; opacity: 1; } }
+.bot-menu-foot { padding: 6px 10px 2px; }
+.bot-add { width: 28px; height: 28px; border-radius: 50%; }
+.bot-row-mark.is-placeholder { background: transparent; border: 1.5px dashed #5b6592; position: relative; }
+.bot-row-mark.is-placeholder::after { content: ""; position: absolute; width: 6px; height: 6px; border-radius: 50%; background: #4b557f; }
+.bot-row-mark.is-placeholder .ic { display: none; }
+@media (prefers-reduced-motion: reduce) { .bot-menu:not([hidden]) { animation: none; } }
+
+.bot-row.is-offline .bot-row-mark.is-placeholder { opacity: .9; filter: none; }
