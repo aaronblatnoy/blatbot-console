@@ -133,7 +133,11 @@ export function initDuet(deps) {
     if (sess) {
       const tasks = D.tasks || [];
       const live = tasks.filter(t => ['running', 'waiting_aaron', 'open'].includes(t.state) || (t.runs || []).some(r => r.state === 'running' || r.state === 'pending'));
-      const shown = (live.length ? live : tasks).slice().sort((a, b) => (b.updated_at || 0) - (a.updated_at || 0)).slice(0, 8);
+      const byNew = (list) => list.slice().sort((a, b) => (b.updated_at || 0) - (a.updated_at || 0));
+      const shown = D.allSessions ? byNew(tasks) : byNew(live.length ? live : tasks).slice(0, 8);
+      if (!D.allSessions && state.activeView === 'session' && state.sessionId !== 'new' && !shown.some(t => String(t.id) === String(state.sessionId))) { const cur = tasks.find(t => String(t.id) === String(state.sessionId)); if (cur) shown.push(cur); }
+      const more = $('[data-sessions-more]');
+      if (more) { more.textContent = D.allSessions ? 'Show fewer' : 'Show all'; more.setAttribute('aria-expanded', String(!!D.allSessions)); more.hidden = !D.allSessions && tasks.length <= shown.length; }
       sess.innerHTML = shown.map(t => {
         const st = taskState(t);
         return `<a href="/console/s/${encodeURIComponent(t.id)}" data-route="session" data-session-id="${esc(t.id)}"${state.activeView === 'session' && String(state.sessionId) === String(t.id) ? ' aria-current="page"' : ''} title="${esc(cleanTitle(t.title))}">
@@ -314,8 +318,7 @@ export function initDuet(deps) {
     const known = MODES.some(([v]) => v === g.response_mode);
     const modes = known ? MODES : [...MODES, [g.response_mode, g.response_mode]];
     host.innerHTML = `<div class="chan-menu-row"><span class="chan-menu-label">${icon('groups')}${esc(String(g.member_count || (g.members || []).length || 0))}</span>
-      <div class="seg" role="group">${modes.map(([v, label]) => `<button type="button" class="seg-btn" data-group-mode="${esc(v)}" data-chat="${esc(g.chat_id)}" aria-pressed="${v === g.response_mode}">${esc(label)}</button>`).join('')}</div>
-      <a class="button button-secondary button-small" href="/console/groups" data-route="groups">${icon('settings')}</a></div>`;
+      <div class="seg" role="group">${modes.map(([v, label]) => `<button type="button" class="seg-btn" data-group-mode="${esc(v)}" data-chat="${esc(g.chat_id)}" aria-pressed="${v === g.response_mode}">${esc(label)}</button>`).join('')}</div></div>`;
   }
 
   async function renderSession() {
@@ -349,7 +352,7 @@ export function initDuet(deps) {
     $('#session-title').textContent = cleanTitle(task.title) || 'Session';
     const tmux = (D.requests || []).find(r => (task.runs || []).some(x => String(x.id) === String(r.id)) && r.tmux)?.tmux;
     const st = taskState(task);
-    $('#session-meta').innerHTML = `<span class="sess-dot dot-${st}" aria-label="${esc({ pending: 'Waiting', running: 'Running', failed: 'Failed', done: 'Done', neutral: 'Open' }[st])}"></span>${tmux ? `<button class="side-icon" type="button" data-copy-text="tmux attach -t ${esc(tmux)}" aria-label="Copy the attach command">${icon('terminal')}</button>` : ''}<a class="side-icon" href="/console/runs/${encodeURIComponent(task.id)}" data-route="runs" aria-label="Ledger">${icon('list')}</a>`;
+    $('#session-meta').innerHTML = `<span class="sess-dot dot-${st}" aria-label="${esc({ pending: 'Waiting', running: 'Running', failed: 'Failed', done: 'Done', neutral: 'Open' }[st])}"></span>${tmux ? `<button class="side-icon" type="button" data-copy-text="tmux attach -t ${esc(tmux)}" aria-label="Copy the attach command">${icon('terminal')}</button>` : ''}`;
     const list = (task.events || []).filter(e => e.kind === 'inbound' || e.kind === 'outbound').map((e, i) => {
       const kind = String(e.kind || '');
       let text = String(e.text || '');
@@ -408,7 +411,7 @@ export function initDuet(deps) {
         area.value = ''; $('[name="repo"]', form).value = '';
         D.dirty = true; await load(true); renderSide();
         const task = (D.tasks || []).find(t => (t.runs || []).some(r => String(r.id) === String(res.request)));
-        navigate(task ? `/console/s/${encodeURIComponent(task.id)}` : '/console/runs');
+        if (task) navigate(`/console/s/${encodeURIComponent(task.id)}`);
       } catch (error) { showNotice(error.message, 'error', 8000); } finally { btn.disabled = false; }
       return;
     }
@@ -469,7 +472,7 @@ export function initDuet(deps) {
     }
     if (t.closest('#side a[href]') && matchMedia('(max-width: 760px)').matches) document.body.classList.remove('side-open');
     const back = t.closest('[data-side-back]');
-    if (back) { event.preventDefault(); navigate(state.lastMainPath || '/console/'); return; }
+    if (back) { event.preventDefault(); navigate(state.lastMainPath || '/console/', { shell: true }); return; }
     const searchToggle = t.closest('[data-channel-search-toggle]');
     if (searchToggle) {
       const box = $('[data-channel-search]');
@@ -536,6 +539,7 @@ export function initDuet(deps) {
       return;
     }
     if (t.closest('[data-thread-more]')) { D.shown += 200; redraw(); }
+    if (t.closest('[data-sessions-more]')) { D.allSessions = !D.allSessions; renderSide(); return; }
     if (t.closest('[data-channels-more]')) { event.preventDefault(); D.allChannels = !D.allChannels; renderSide(); }
   });
 

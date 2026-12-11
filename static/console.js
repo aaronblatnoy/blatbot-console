@@ -1,9 +1,9 @@
 import { initPrepared } from './prepared.js';
 import { initMemGraph } from './memgraph.js';
-import { initGoals } from './goals.js';
+import { initGoals } from './goals.js?v=shell20261210a';
 import { initTerminal } from './terminal.js?v=terminal20261209b';
 import { initDreams } from './dreams.js';
-import { initDuet } from './duet.js?v=brand20261210b';
+import { initDuet } from './duet.js?v=shell20261210a';
 
 // Config comes from config.js, served beside this page. Every request this client
 // makes, including the live event stream, goes through these two values.
@@ -101,6 +101,10 @@ const VIEW_TITLES = { everything: 'Everything', channel: 'Channel', session: 'Se
   permissions: 'Permissions', scopes: 'Every permission', outbox: 'Outbox', people: 'People', groups: 'Group chats', connections: 'Connections', bots: 'Bots', pages: 'Pages', settings: 'Settings', proactive: 'Proactive', goals: 'Goals' };
 // The chat views sit in the new sidebar; every other view is the console as it was, with its own sidebar.
 const CHAT_VIEWS = new Set(['everything', 'channel', 'session']);
+// Approvals and Goals also open inside the chat shell (its sidebar stays); the same pages open
+// in the console as it was when they are reached from its own sidebar (history state mode 'console').
+const SHELL_PAGES = new Set(['approvals', 'goals']);
+const SHELL_ROUTES = new Set([...CHAT_VIEWS, ...SHELL_PAGES]);
 // Every older address keeps working: each one moves to its new home.
 const OLD_PATHS = {
   home: VIEW_PATHS.overview, requests: VIEW_PATHS.approvals, activity: VIEW_PATHS.runs, tasks: VIEW_PATHS.runs,
@@ -2339,13 +2343,15 @@ function applyRoute({ replaceUnknown = false } = {}) {
   const hashTarget = oldHashTarget();
   if (hashTarget) history.replaceState(null, '', hashTarget);
   const route = routeFromPath();
-  if (route.redirect) history.replaceState(null, '', route.redirect);
+  if (route.redirect) history.replaceState(history.state, '', route.redirect);
   else if (route.unknown && replaceUnknown) history.replaceState(null, '', VIEW_PATHS.everything);
   state.activeView = route.view;
   state.taskId = route.taskId;
   state.channelKey = route.channelKey || '';
   state.sessionId = route.sessionId || '';
-  document.body.dataset.side = CHAT_VIEWS.has(route.view) ? 'main' : 'settings';
+  const inShell = CHAT_VIEWS.has(route.view) || (SHELL_PAGES.has(route.view) && history.state?.mode !== 'console');
+  document.body.dataset.side = inShell ? 'main' : 'settings';
+  if (inShell) state.lastMainPath = location.pathname;
   $$('[data-view]').forEach(section => { section.hidden = section.dataset.view !== route.view; });
   const menuView = NAV_PARENT[route.view] || route.view;
   $$('nav [data-route]:not([data-channel-key]):not([data-session-id])').forEach(link => {
@@ -2362,8 +2368,9 @@ function applyRoute({ replaceUnknown = false } = {}) {
   loadView(route.view);
 }
 
-function navigate(path, { replace = false } = {}) {
-  history[replace ? 'replaceState' : 'pushState'](null, '', path);
+function navigate(path, { replace = false, shell = false } = {}) {
+  const mode = !shell && document.body.dataset.side === 'settings' ? 'console' : 'shell';
+  history[replace ? 'replaceState' : 'pushState']({ mode }, '', path);
   applyRoute();
   const heading = $(`[data-view="${state.activeView}"] h1`);
   if (heading && !$('dialog[open]')) {
@@ -2408,6 +2415,9 @@ document.addEventListener('click', event => {
   const routeLink = event.target.closest('a[data-route]');
   if (routeLink && !event.metaKey && !event.ctrlKey && !event.shiftKey && !event.altKey) {
     event.preventDefault();
+    // In the chat shell only the gear leaves for the console as it was.
+    if (routeLink.closest('.topbar .identity')) { navigate(state.lastMainPath || VIEW_PATHS.everything, { shell: true }); return; }
+    if (document.body.dataset.side === 'main' && !SHELL_ROUTES.has(routeLink.dataset.route) && !routeLink.closest('.side-foot')) return;
     navigate(routeLink.pathname || new URL(routeLink.getAttribute('href'), location.href).pathname);
     return;
   }

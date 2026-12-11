@@ -271,3 +271,28 @@ body[data-side="main"] .pill-tmux { border: 0; }
 .side-title .wordmark { font-family: var(--d-title); font-size: 17px; font-weight: 600; letter-spacing: -.01em; color: var(--d-text); }
 .chan-bar h1, .side-head-title, .day-sep span { font-family: var(--d-title); }
 .chan-bar h1 { font-size: 16px; font-weight: 600; letter-spacing: -.01em; }
+
+/* ---- Approvals and Goals inside the chat shell ----------------------------------------------
+   The same sections the console shows under Settings; here they sit in the chat shell's main area,
+   under its own sidebar, in the shell's header and surface. The console's own copy is untouched. */
+.side-link[hidden] { display: none; }
+button.side-link { border: 0; background: transparent; font: inherit; cursor: pointer; }
+body:not([data-side="main"]) .page-bar .chan-side-toggle { display: none !important; }
+body[data-side="main"] #approvals, body[data-side="main"] #goals { max-width: none; padding: 0 22px 40px; min-height: 100vh; }
+body[data-side="main"] #approvals .page-bar, body[data-side="main"] #goals .page-bar {
+  height: 56px; margin: 0 -22px 14px; padding: 0 22px; gap: 10px; border: 0; border-radius: 0; background: transparent; box-shadow: none;
+}
+body[data-side="main"] #approvals .page-bar h1, body[data-side="main"] #goals .page-bar h1 { font-family: var(--d-title); font-size: 16px; font-weight: 600; letter-spacing: -.01em; }
+body[data-side="main"] #approvals .pb-icon, body[data-side="main"] #goals .pb-icon { width: auto; height: auto; background: none; box-shadow: none; border-radius: 0; color: var(--d-muted); }
+body[data-side="main"] #approvals .pb-icon .ic, body[data-side="main"] #goals .pb-icon .ic { width: 19px; height: 19px; stroke-width: 1.6; }
+body[data-side="main"] #approvals-count { display: none; }
+@media (max-width: 760px) {
+  body[data-side="main"] #approvals, body[data-side="main"] #goals { padding: 0 12px 28px; }
+  body[data-side="main"] #approvals .page-bar, body[data-side="main"] #goals .page-bar { height: 52px; margin: 0 -12px 10px; padding: 0 12px; }
+}
+body[data-side="main"] #approvals .title-bar .badge, body[data-side="main"] #approvals .request-id .badge { display: none; }
+
+/* The console's own sidebar opens with the way back to the chat: an arrow beside Blatbot's picture. */
+.topbar .back-link { display: flex; align-items: center; gap: 8px; }
+.topbar .back-arrow { width: 20px; height: 20px; flex: none; stroke-width: 2; color: var(--accent-hi); }
+.topbar .back-link:hover .back-arrow { color: var(--text); }
