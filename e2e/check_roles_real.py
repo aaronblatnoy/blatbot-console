@@ -58,7 +58,8 @@ def main():
             page.screenshot(path=str(SHOTS / "roles-desktop.png"), full_page=True)
             rows = page.locator(".role-row")
             expect(rows).to_have_count(4)  # commander (locked) + assistant + organizer + archivist
-            body_text = page.locator("#roles-list").inner_text()
+            # A role's plain-English sentence sits behind its row's expand, so read the text, not what shows at rest.
+            body_text = page.locator("#roles-list").text_content()
             for raw in RAW_SCOPE_NAMES:
                 assert raw not in body_text, f"raw scope name {raw!r} leaked into Roles page text"
             assert "READ" not in body_text and "WRITE" not in body_text
