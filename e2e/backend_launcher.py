@@ -159,6 +159,25 @@ def _seed(store: Store) -> None:
 
     store.set_setting("GATE_CONFIRM_SENDS", "true")
 
+    # Workstreams (gate/workstreams.py): two made-up lines of work, each with sessions and a thread
+    # whose messages came through two different chats. Skipped against a backend without them.
+    try:
+        from inkbox_claude.gate import workstreams as ws
+    except ImportError:
+        ws = None
+    if ws is not None and ws.ensure(store):
+        ws.set_task(store, task_id, "Northwind", "rule")
+        store.task_event(task_id, "inbound", "The Northwind welcome emails keep bouncing from their shared inbox.", chat_id="seed-chat-1")
+        store.task_event(task_id, "outbound", "To Priya Nair on Telegram: Their shared inbox is full; I asked their admin to clear it.", chat_id="seed-chat-1")
+        launch = store.create_task("Plan the Northwind launch checklist")
+        ws.set_task(store, launch["id"], "Northwind", "rule")
+        store.task_event(launch["id"], "inbound", "What is left before the Northwind launch on Friday?", chat_id="seed-chat-2")
+        store.task_event(launch["id"], "done", "Plan the Northwind launch checklist -> Three things are left: the pricing page, the press note and the support rota.", chat_id="seed-chat-2")
+        club = store.create_task("Draft the Harbor Club welcome note")
+        ws.set_task(store, club["id"], "Harbor Club", "rule")
+        store.task_event(club["id"], "inbound", "[telegram group: Harbor Club Board | from: Priya Nair | your reply goes to the whole group] Can you draft the welcome note for new members?", chat_id="seed-chat-1")
+        store.task_event(club["id"], "outbound", "To Priya Nair on Telegram: The welcome note is drafted: three short paragraphs, the dates first.", chat_id="seed-chat-1")
+
     # Commander seed: the owner's two made-up verified handles, and the one person
     # who holds them, so the Roles/People pages can show the locked-state UI.
     store.set_approver_handles(telegram_id="7000000001", phone="5559990000")
@@ -170,6 +189,9 @@ def _seed(store: Store) -> None:
 
 async def run(host: str, port: int, allowed_origins: str, db_path: str) -> None:
     os.environ["CONSOLE_ALLOWED_ORIGINS"] = allowed_origins
+    # Workstreams are seeded by hand below; no rules file and no model call in the e2e backend.
+    os.environ.setdefault("WORKSTREAM_MODEL", "0")
+    os.environ.setdefault("WORKSTREAM_RULES", "/nonexistent/workstreams.yaml")
     store = Store(db_path)
     _seed(store)
     gateway = FakeGateway(store)

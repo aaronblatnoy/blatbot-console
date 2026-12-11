@@ -303,9 +303,9 @@ def main():
             # the new-session view and a session's header have nothing that leaves
             page.goto(FRONTEND + '/console/s/new'); page.wait_for_selector('[data-composer=session]')
             assert page.locator('#session a[data-route]').count() == 0
-            assert page.locator('#session a[href^="/console/"]').count() == 0
+            assert page.locator('#session a[href^="/console/"]:not([href^="/console/w/"])').count() == 0
             page.locator('#side-sessions a').first.click(); page.wait_for_timeout(300)
-            assert page.locator('#session a[href^="/console/"]').count() == 0
+            assert page.locator('#session a[href^="/console/"]:not([href^="/console/w/"])').count() == 0
             side_is_shell()
             # direct addresses: these two open in the shell, the rest open the console as it was
             for route in ('approvals', 'goals'):
@@ -377,6 +377,112 @@ def main():
                 assert page.evaluate('document.body.dataset.side') == 'main'
                 expect(page.locator('#side')).to_be_visible()
         check(16, 'Approvals and Goals opened from the console rail stay in the console on reload, Back and a copied link', mode_kept)
+
+        # ---- workstreams (the sidebar sorts work by line of work, never by chat) ----------------
+        def side_names():
+            return [a.inner_text().strip() for a in page.locator('#side-workstreams a[data-ws-key]').all()]
+        def open_shell(path='/console/'):
+            page.goto(FRONTEND + path); page.wait_for_selector('#side-workstreams a[data-ws-key]')
+
+        def ws_listed():
+            page.set_viewport_size({'width': 1400, 'height': 900})
+            open_shell()
+            names = side_names()
+            assert 'Northwind' in names and 'Harbor Club' in names, names
+            for a in page.locator('#side-workstreams a[data-ws-key]').all():
+                assert a.locator('.ws-dot').count() == 1
+            expect(page.locator('#side .side-head-title', has_text='Workstreams')).to_be_visible()
+            listed = [w['name'] for w in api('/workstreams')['workstreams']]
+            assert names == listed, (names, listed)
+        check(17, 'The sidebar lists workstreams from the API, most recently active first, each with a state mark', ws_listed)
+
+        def no_channels():
+            open_shell()
+            assert page.locator('#side-channels').count() == 0
+            assert page.locator('#side .side-head-title', has_text='Channels').count() == 0
+            assert page.locator('#side a[href^="/console/c/"]').count() == 0
+            page.wait_for_selector('#everything-thread .thread-inner, #everything-thread .thread-empty')
+            assert page.locator('#everything a[href^="/console/c/"]').count() == 0
+            # an old channel address still opens
+            page.goto(FRONTEND + '/console/c/Priya%20Nair'); expect(page.locator('#channel')).to_be_visible()
+        check(18, 'No Channels section and nothing in the shell links to a channel; old channel links still open', no_channels)
+
+        def ws_thread():
+            open_shell()
+            page.locator('#side-workstreams a[data-ws-key="Northwind"]').click()
+            expect(page.locator('#workstream')).to_be_visible()
+            assert page.evaluate('location.pathname') == '/console/w/Northwind'
+            expect(page.locator('#ws-title')).to_have_text('Northwind')
+            expect(page.locator('#side-workstreams a[data-ws-key="Northwind"]')).to_have_attribute('aria-current', 'page')
+            expect(page.locator('#ws-thread')).to_contain_text('shared inbox is full')
+            expect(page.locator('#ws-thread')).to_contain_text('Three things are left')
+            assert page.locator('#ws-sessions .ws-sess').count() == 2
+            assert page.locator('#ws-thread .msg-chan').count() >= 1
+            assert page.locator('#ws-thread a.msg-chan, #ws-thread a[href^="/console/c/"]').count() == 0
+            body = page.locator('#ws-thread').inner_text()
+            assert 'seed-chat' not in body and 'scopes:' not in body
+            expect(page.locator('[data-composer=workstream] textarea')).to_be_visible()
+            page.screenshot(path=str(SHOTS / 'ws-thread.png'))
+        check(19, 'Opening a workstream shows its one thread, its sessions and the composer, chats only as marks', ws_thread)
+
+        def ws_rename():
+            open_shell('/console/w/Northwind'); expect(page.locator('#ws-title')).to_have_text('Northwind')
+            page.locator('#ws-title').click()
+            page.keyboard.press('Control+A'); page.keyboard.type('Northwind Labs'); page.keyboard.press('Enter')
+            page.wait_for_function("location.pathname === '/console/w/Northwind%20Labs'")
+            expect(page.locator('#ws-title')).to_have_text('Northwind Labs')
+            expect(page.locator('#side-workstreams a[data-ws-key="Northwind Labs"]')).to_be_visible()
+            assert 'Northwind Labs' in [w['name'] for w in api('/workstreams')['workstreams']]
+            # Escape leaves the name as it was
+            page.locator('#ws-title').click(); page.keyboard.press('Control+A'); page.keyboard.type('Nope'); page.keyboard.press('Escape')
+            expect(page.locator('#ws-title')).to_have_text('Northwind Labs')
+            api('/workstreams/rename', {'name': 'Northwind Labs', 'to': 'Northwind'})
+        check(20, 'A workstream is renamed inline on its header name', ws_rename)
+
+        def ws_move():
+            open_shell('/console/w/Harbor%20Club'); expect(page.locator('#ws-sessions .ws-sess')).to_have_count(1)
+            sid = page.locator('#ws-sessions [data-move-session]').first.get_attribute('data-move-session')
+            page.locator('#ws-sessions .ws-sess').first.hover()
+            page.locator('#ws-sessions [data-move-session]').first.click()
+            expect(page.locator('.move-menu')).to_be_visible()
+            page.locator('.move-menu [data-move-to="Northwind"]').click()
+            expect(page.locator('#ws-sessions .ws-sess')).to_have_count(0)
+            assert int(sid) in [s['id'] for s in api('/workstreams/thread?name=Northwind')['sessions']]
+            # and from a session's own header, back again
+            page.goto(FRONTEND + f'/console/s/{sid}'); page.wait_for_selector('#session-meta [data-move-session]')
+            page.locator('#session-meta [data-move-session]').click()
+            page.locator('.move-menu [data-move-to="Harbor Club"]').click()
+            page.wait_for_function("document.querySelector('#session-meta .ws-chip')?.textContent.includes('Harbor Club')")
+            assert int(sid) in [s['id'] for s in api('/workstreams/thread?name=Harbor Club')['sessions']]
+        check(21, 'A session is moved to another workstream from its row and from its own header', ws_move)
+
+        def ws_scroll():
+            def many(route):
+                resp = route.fetch(); body = resp.json()
+                body['workstreams'] = body['workstreams'] + [{'name': f'Line {i}', 'state': 'quiet', 'last_at': 1, 'waiting': [], 'sessions': 1, 'open': 0} for i in range(40)]
+                route.fulfill(response=resp, json=body)
+            page.route('**/console/api/workstreams', many)
+            for width, height in ((1400, 900), (390, 844)):
+                page.set_viewport_size({'width': width, 'height': height})
+                open_shell()
+                if width < 500: page.locator('#everything [data-side-open]').click(); page.wait_for_timeout(350)
+                page.locator('#side .side-scroll').evaluate('el => el.scrollTop = el.scrollHeight')
+                page.wait_for_timeout(100)
+                box = page.locator('#side .side-scroll').bounding_box()
+                sess = page.locator('[data-sec-head=sessions]').bounding_box()
+                assert box['y'] - 1 <= sess['y'] and sess['y'] + sess['height'] <= box['y'] + box['height'] + 1, (sess, box)
+                page.locator('#side .side-scroll').evaluate('el => el.scrollTop = 400')
+                page.wait_for_timeout(100)
+                ws_head = page.locator('[data-sec-head=workstreams]').bounding_box()
+                sess = page.locator('[data-sec-head=sessions]').bounding_box()
+                assert abs(ws_head['y'] - box['y']) <= 1, (ws_head, box)
+                assert sess['y'] + sess['height'] <= box['y'] + box['height'] + 1, (sess, box)
+                expect(page.locator('#side .side-nav a[data-route=everything]')).to_be_in_viewport()
+                expect(page.locator('#side .side-foot a[aria-label=Settings]')).to_be_in_viewport()
+                page.screenshot(path=str(SHOTS / f'ws-scroll-{width}.png'))
+            page.unroute('**/console/api/workstreams')
+            page.set_viewport_size({'width': 1400, 'height': 900})
+        check(22, 'With a long list only the middle scrolls and both section headings stay in reach, 1400 and 390', ws_scroll)
         browser.close()
     print(f'{sum(results)}/{len(results)} checks passed')
     return 0 if all(results) else 1

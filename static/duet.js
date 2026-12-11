@@ -1,5 +1,7 @@
-// The chat side of the console: the sidebar's Channels and Sessions, Everything (every message
-// in and out, newest at the bottom), one channel's thread, and a session's ledger as a thread.
+// The chat side of the console: the sidebar's Workstreams and Sessions, Everything (every message
+// in and out, newest at the bottom), one workstream's thread (every session, message, ask and answer
+// of one line of work, across whichever chat it came through), and a session's ledger as a thread.
+// An old channel address (/console/c/<name>) still opens that chat's thread; nothing links to it.
 // Every message, name and count comes from the API (inbox, outbox, tasks, groups); nothing here
 // decides what a message means. The composer runs a message through the bot's dry-run path
 // (POST /run/dry): it is answered, and nothing is recorded or sent. A new session starts a code
@@ -15,19 +17,20 @@ export function initDuet(deps) {
   const $ = (s, r = document) => r.querySelector(s);
   const $$ = (s, r = document) => [...r.querySelectorAll(s)];
   const D = { inbox: null, outbox: null, tasks: null, groups: null, requests: null, scopes: null, loadedAt: 0, dirty: true,
-    full: { in: new Map(), out: new Map() }, sort: 'recent', query: '', dry: new Map(), pickScopes: new Map(), sessionTask: null, sessionId: '', timer: 0, shown: 160 };
-  const CHAT_VIEWS = new Set(['everything', 'channel', 'session']);
+    full: { in: new Map(), out: new Map() }, sort: 'recent', query: '', dry: new Map(), pickScopes: new Map(), sessionTask: null, sessionId: '', timer: 0, shown: 160, workstreams: null, wsThread: null, wsName: '', wsAllSessions: false };
+  const CHAT_VIEWS = new Set(['everything', 'channel', 'workstream', 'session']);
   const esc = escapeHTML;
 
   // ---- data ----------------------------------------------------------------------------------
   async function load(force = false) {
     if (!force && !D.dirty && D.inbox) return;
-    const [inbox, outbox, tasks, groups, requests] = await Promise.all([
+    const [inbox, outbox, tasks, groups, requests, workstreams] = await Promise.all([
       api('/inbox?limit=1000'), api('/outbox?limit=1000'), api('/tasks'), api('/groups').catch(() => null),
-      api('/requests?state=running').catch(() => []),
+      api('/requests?state=running').catch(() => []), api('/workstreams').catch(() => ({ workstreams: [] })),
     ]);
     await loadWhole(inbox, outbox);
-    Object.assign(D, { inbox, outbox, tasks: Array.isArray(tasks) ? tasks : [], groups: groups?.groups || [], requests: requests || [], dirty: false, loadedAt: Date.now() });
+    Object.assign(D, { inbox, outbox, tasks: Array.isArray(tasks) ? tasks : [], groups: groups?.groups || [], requests: requests || [],
+      workstreams: Array.isArray(workstreams?.workstreams) ? workstreams.workstreams : [], dirty: false, loadedAt: Date.now() });
     state.inbox = inbox; state.outbox = outbox;
   }
 
@@ -116,18 +119,11 @@ export function initDuet(deps) {
 
   // ---- sidebar ----------------------------------------------------------------------------------
   function renderSide() {
-    const host = $('#side-channels');
-    if (host) {
-      const q = D.query.trim().toLowerCase();
-      const all = channels().filter(c => !q || c.name.toLowerCase().includes(q));
-      const cap = q || D.allChannels ? all.length : 10;
-      const list = all.slice(0, cap);
-      if (state.activeView === 'channel' && !list.some(c => c.name === state.channelKey)) { const cur = all.find(c => c.name === state.channelKey); if (cur) list.push(cur); }
-      const rest = all.length - list.length;
-      host.innerHTML = list.map(c => `<a href="/console/c/${encodeURIComponent(c.name)}" data-route="channel" data-channel-key="${esc(c.name)}"${state.activeView === 'channel' && state.channelKey === c.name ? ' aria-current="page"' : ''} title="${esc(c.name)}">
-        ${chanMark(c)}<span class="nav-text">${esc(c.name)}</span></a>`).join('')
-        + (rest > 0 || (D.allChannels && !q && all.length > 10) ? `<a href="#" class="side-more" data-channels-more aria-expanded="${!!D.allChannels}"><span class="nav-text">${D.allChannels ? 'Show fewer' : 'Show all'}</span></a>` : '')
-        || (D.inbox ? `<span class="side-empty">${icon('chat')}</span>` : '');
+    const wsHost = $('#side-workstreams');
+    if (wsHost && D.workstreams) {
+      wsHost.innerHTML = D.workstreams.map(w => `<a href="/console/w/${encodeURIComponent(w.name)}" data-route="workstream" data-ws-key="${esc(w.name)}"${state.activeView === 'workstream' && state.workstreamKey === w.name ? ' aria-current="page"' : ''} title="${esc(w.name)}">
+        <span class="side-mark">${wsMark(w.state)}</span><span class="nav-text">${esc(w.name)}</span></a>`).join('')
+        || `<span class="side-empty">${icon('layers')}</span>`;
     }
     const sess = $('#side-sessions');
     if (sess) {
@@ -145,6 +141,13 @@ export function initDuet(deps) {
       }).join('') || (D.tasks ? `<span class="side-empty">${icon('terminal')}</span>` : '');
     }
   }
+
+  const WS_WORD = { waiting: 'Waiting on you', running: 'Running', quiet: 'Quiet' };
+  function wsMark(st) {
+    const cls = st === 'waiting' ? 'pending' : st === 'running' ? 'running' : 'neutral';
+    return `<span class="sess-dot ws-dot dot-${cls}" role="img" aria-label="${esc(WS_WORD[st] || 'Quiet')}"></span>`;
+  }
+  const SKELETON = '<div class="thread-skel" aria-hidden="true"><i></i><i class="r"></i><i></i><i class="r w"></i></div>';
 
   function taskState(t) {
     const runs = t.runs || [];
@@ -249,11 +252,11 @@ export function initDuet(deps) {
   }
   function msgHTML(m, { showChan = false } = {}) {
     const when = m.at ? `${formatTime(m.at)}${m.surface ? ` · ${surfaceWord(m.surface)}` : ''}` : '';
-    const chan = showChan && m.chan && !m.dry && named(m.chan) ? `<a class="msg-chan" href="/console/c/${encodeURIComponent(m.chan)}" data-route="channel">${esc(m.chan)}</a>` : '';
+    const chan = showChan && m.chan && !m.dry && named(m.chan) ? `<span class="msg-chan">${icon('chat')}${esc(m.chan)}</span>` : '';
     const dry = m.dry ? `<span class="msg-dry" title="Dry run" aria-label="Dry run">${icon('runs')}</span>` : '';
     const trouble = m.error || m.status === 'failed' || m.status === 'held' ? `<span class="msg-trouble" title="${esc(m.error || STATUS_STAMP[m.status]?.[0] || '')}"></span>` : '';
     if (m.dir === 'sys') {
-      return `<div class="msg msg-sys" title="${esc(when)}">${chan}<span class="msg-sys-kind">${esc(m.kind)}</span><span class="msg-sys-text">${esc(showTitle(m.text))}</span>${stamp(m.status)}</div>`;
+      return `<div class="msg msg-sys${m.status === 'pending' ? ' is-waiting' : ''}" title="${esc(when)}">${chan}<span class="msg-sys-kind">${esc(m.kind)}</span><span class="msg-sys-text">${esc(showTitle(m.text))}</span>${stamp(m.status)}</div>`;
     }
     if (m.dir === 'in') {
       return `<div class="msg msg-in" title="${esc(when)}">${chan}${m.from && named(m.from) ? `<span class="msg-from">${esc(m.from)}</span>` : ''}<div class="bubble">${renderFolded(m.text)}</div>${dry}${trouble}</div>`;
@@ -321,6 +324,108 @@ export function initDuet(deps) {
       <div class="seg" role="group">${modes.map(([v, label]) => `<button type="button" class="seg-btn" data-group-mode="${esc(v)}" data-chat="${esc(g.chat_id)}" aria-pressed="${v === g.response_mode}">${esc(label)}</button>`).join('')}</div></div>`;
   }
 
+  // ---- one workstream ------------------------------------------------------------------------------
+  // Its thread is the API's: each session's messages in and out, its asks and their answers, in time
+  // order. The chat a message came through is a small mark on it, not a place to go.
+  function wsItems(data) {
+    return (data?.items || []).map((i, n) => {
+      if (i.dir === 'in') { const u = unwrap(i.text); return { id: `w${n}`, dir: 'in', chan: showTitle(i.chat || ''), at: i.at, from: u.from, text: u.text }; }
+      if (i.dir === 'out') return { id: `w${n}`, dir: 'out', chan: showTitle(i.chat || ''), at: i.at, text: i.text, surface: i.surface || '' };
+      return { id: `w${n}`, dir: 'sys', chan: '', at: i.at, kind: i.waiting ? '' : (i.kind || ''), text: i.text === '[withheld]' ? '' : i.text, status: i.waiting ? 'pending' : '' };
+    });
+  }
+  function sessChip(s) {
+    const st = { waiting: 'pending', running: 'running' }[s.mark] || taskState(s);
+    return `<span class="ws-sess"><a href="/console/s/${encodeURIComponent(s.id)}" data-route="session" title="${esc(s.title)}"><span class="sess-dot dot-${st}"></span><span class="ws-sess-name">${esc(cleanTitle(s.title) || 'Session')}</span></a><button class="ws-move" type="button" data-move-session="${esc(s.id)}" aria-haspopup="menu" aria-expanded="false" aria-label="Move to another workstream">${icon('merge')}</button></span>`;
+  }
+  function renderWsSessions(data) {
+    const host = $('#ws-sessions');
+    const all = data?.sessions || [];
+    const cap = 6;
+    const list = D.wsAllSessions ? all : all.slice(0, cap);
+    host.innerHTML = list.length ? `<div class="ws-sess-row">${list.map(sessChip).join('')}${all.length > cap ? `<button class="ws-sess-more" type="button" data-ws-sessions-more aria-expanded="${D.wsAllSessions}" aria-label="${D.wsAllSessions ? 'Fewer sessions' : 'Every session'}">${icon(D.wsAllSessions ? 'close' : 'more')}</button>` : ''}</div>` : '';
+  }
+  async function renderWorkstream({ fetch = true } = {}) {
+    const name = state.workstreamKey;
+    const host = $('#ws-thread');
+    if (D.wsName !== name) {
+      D.wsThread = null; D.wsAllSessions = false;
+      host.innerHTML = SKELETON; host.setAttribute('aria-busy', 'true'); delete host.dataset.drawn;
+      $('#ws-sessions').innerHTML = '';
+      $('#ws-menu').hidden = true;
+    }
+    $('#ws-title').textContent = name;
+    document.title = `${name} · ${document.title.split(' · ').pop()}`;
+    composer('workstream', name);
+    if (fetch || !D.wsThread) {
+      let data;
+      try { data = await api(`/workstreams/thread?name=${encodeURIComponent(name)}`); }
+      catch (error) { if (state.workstreamKey === name) { host.innerHTML = `<div class="thread-empty">${icon('layers')}</div>`; host.setAttribute('aria-busy', 'false'); } throw error; }
+      if (state.workstreamKey !== name) return;
+      D.wsThread = data; D.wsName = name;
+    }
+    const data = D.wsThread;
+    if (document.activeElement !== $('#ws-title')) $('#ws-title').textContent = data.name;
+    $('#ws-mark').innerHTML = wsMark(data.state);
+    renderWsSessions(data);
+    drawThread(host, [...wsItems(data), ...dryFor(`ws:${name}`)].sort((a, b) => a.at - b.at), { showChan: true, emptyIcon: 'layers' });
+  }
+
+  function startRename() {
+    const h = $('#ws-title');
+    if (h.isContentEditable) return;
+    h.contentEditable = 'true';
+    h.dataset.before = h.textContent;
+    h.focus();
+    const range = document.createRange(); range.selectNodeContents(h);
+    const sel = getSelection(); sel.removeAllRanges(); sel.addRange(range);
+  }
+  async function finishRename(save) {
+    const h = $('#ws-title');
+    if (!h.isContentEditable) return;
+    h.contentEditable = 'false';
+    const before = h.dataset.before || '';
+    const to = h.textContent.replace(/\s+/g, ' ').trim();
+    if (!save || !to || to === before) { h.textContent = before; return; }
+    try {
+      const res = await post('/workstreams/rename', { name: before, to });
+      if (res?.error) throw new Error(res.error);
+      D.wsName = res.name; state.workstreamKey = res.name;
+      D.dirty = true; await load(true); renderSide();
+      navigate(`/console/w/${encodeURIComponent(res.name)}`, { replace: true });
+    } catch (error) { h.textContent = before; showNotice(error.message, 'error', 8000); }
+  }
+
+  let moveMenu = null;
+  function closeMove() { if (moveMenu) { moveMenu.btn.setAttribute('aria-expanded', 'false'); moveMenu.el.remove(); moveMenu = null; } }
+  function openMove(btn) {
+    closeMove();
+    const here = btn.dataset.fromWs || D.wsThread?.name || '';
+    const names = (D.workstreams || []).map(w => w.name).filter(n => n !== here);
+    const el = document.createElement('div');
+    el.className = 'move-menu'; el.setAttribute('role', 'menu');
+    el.innerHTML = names.map(n => `<button type="button" role="menuitem" data-move-to="${esc(n)}">${esc(n)}</button>`).join('');
+    document.body.appendChild(el);
+    const r = btn.getBoundingClientRect();
+    const w = 220;
+    el.style.left = `${Math.max(8, Math.min(innerWidth - w - 8, r.left))}px`;
+    el.style.top = `${Math.min(innerHeight - 12 - Math.min(320, names.length * 34 + 12), r.bottom + 6)}px`;
+    btn.setAttribute('aria-expanded', 'true');
+    moveMenu = { el, btn, session: btn.dataset.moveSession };
+    el.querySelector('button')?.focus();
+  }
+  async function doMove(to) {
+    const m = moveMenu; closeMove();
+    if (!m) return;
+    try {
+      const res = await post('/workstreams/move', { session: Number(m.session), to });
+      if (res?.error) throw new Error(res.error);
+      D.dirty = true; await load(true); renderSide();
+      if (state.activeView === 'workstream') await renderWorkstream();
+      if (state.activeView === 'session') await renderSession();
+    } catch (error) { showNotice(error.message, 'error', 8000); }
+  }
+
   async function renderSession() {
     const id = state.sessionId;
     const host = $('#session-thread');
@@ -352,7 +457,8 @@ export function initDuet(deps) {
     $('#session-title').textContent = cleanTitle(task.title) || 'Session';
     const tmux = (D.requests || []).find(r => (task.runs || []).some(x => String(x.id) === String(r.id)) && r.tmux)?.tmux;
     const st = taskState(task);
-    $('#session-meta').innerHTML = `<span class="sess-dot dot-${st}" aria-label="${esc({ pending: 'Waiting', running: 'Running', failed: 'Failed', done: 'Done', neutral: 'Open' }[st])}"></span>${tmux ? `<button class="side-icon" type="button" data-copy-text="tmux attach -t ${esc(tmux)}" aria-label="Copy the attach command">${icon('terminal')}</button>` : ''}`;
+    const wsName = (D.tasks || []).find(x => String(x.id) === String(task.id))?.workstream || '';
+    $('#session-meta').innerHTML = `${wsName ? `<a class="ws-chip" href="/console/w/${encodeURIComponent(wsName)}" data-route="workstream">${icon('layers')}<span>${esc(wsName)}</span></a><button class="side-icon" type="button" data-move-session="${esc(task.id)}" data-from-ws="${esc(wsName)}" aria-haspopup="menu" aria-expanded="false" aria-label="Move to another workstream">${icon('merge')}</button>` : ''}<span class="sess-dot dot-${st}" aria-label="${esc({ pending: 'Waiting', running: 'Running', failed: 'Failed', done: 'Done', neutral: 'Open' }[st])}"></span>${tmux ? `<button class="side-icon" type="button" data-copy-text="tmux attach -t ${esc(tmux)}" aria-label="Copy the attach command">${icon('terminal')}</button>` : ''}`;
     const list = (task.events || []).filter(e => e.kind === 'inbound' || e.kind === 'outbound').map((e, i) => {
       const kind = String(e.kind || '');
       let text = String(e.text || '');
@@ -391,7 +497,7 @@ export function initDuet(deps) {
     if (!D.scopes) {
       try { D.scopes = await api('/scopes'); } catch { D.scopes = []; }
     }
-    const key = form.dataset.composer === 'channel' ? state.channelKey : '*';
+    const key = form.dataset.composer === 'channel' ? state.channelKey : form.dataset.composer === 'workstream' ? `ws:${state.workstreamKey}` : '*';
     const picked = D.pickScopes.get(key) || new Set();
     const list = (Array.isArray(D.scopes) ? D.scopes : D.scopes?.scopes || []).map(s => (typeof s === 'string' ? { name: s } : s)).filter(s => s.name);
     host.innerHTML = list.map(s => `<button type="button" class="scope-chip" data-scope-name="${esc(s.name)}" aria-pressed="${picked.has(s.name)}" title="${esc(s.description || '')}">${esc(s.label || s.name)}</button>`).join('');
@@ -415,7 +521,7 @@ export function initDuet(deps) {
       } catch (error) { showNotice(error.message, 'error', 8000); } finally { btn.disabled = false; }
       return;
     }
-    const key = name === 'channel' ? state.channelKey : '*';
+    const key = name === 'channel' ? state.channelKey : name === 'workstream' ? `ws:${state.workstreamKey}` : '*';
     const chan = name === 'channel' ? state.channelKey : 'Blatbot';
     const list = dryFor(key);
     const now = Date.now() / 1000;
@@ -426,7 +532,8 @@ export function initDuet(deps) {
     area.value = ''; autosize(area);
     redraw();
     try {
-      const res = await post('/run/dry', { prompt: text, scopes });
+      const prompt = name === 'workstream' ? `[Workstream: ${state.workstreamKey}]\n${text}` : text;
+      const res = await post('/run/dry', { prompt, scopes, workstream: name === 'workstream' ? state.workstreamKey : undefined });
       reply.pending = false;
       reply.text = res.said || res.run?.error || '';
       reply.error = res.run && res.run.ok === false ? (res.run.error || 'Did not finish') : '';
@@ -444,6 +551,7 @@ export function initDuet(deps) {
     renderSide();
     if (state.activeView === 'everything') renderEverything();
     if (state.activeView === 'channel') renderChannel();
+    if (state.activeView === 'workstream') renderWorkstream({ fetch: false }).catch(() => {});
   }
 
   // ---- events -------------------------------------------------------------------------------------
@@ -454,6 +562,12 @@ export function initDuet(deps) {
     send(form);
   });
   document.addEventListener('keydown', event => {
+    if (event.target.id === 'ws-title' && event.target.isContentEditable) {
+      if (event.key === 'Enter') { event.preventDefault(); finishRename(true); }
+      if (event.key === 'Escape') { event.preventDefault(); finishRename(false); }
+      return;
+    }
+    if (event.key === 'Escape' && moveMenu) { const b = moveMenu.btn; closeMove(); b.focus(); return; }
     const area = event.target.closest?.('form.composer textarea');
     if (area && event.key === 'Enter' && !event.shiftKey && !event.isComposing) { event.preventDefault(); area.form.requestSubmit(); }
   });
@@ -462,8 +576,31 @@ export function initDuet(deps) {
     if (area) autosize(area);
     if (event.target.id === 'channel-search') { D.query = event.target.value; renderSide(); }
   });
+  document.addEventListener('focusout', event => { if (event.target.id === 'ws-title') finishRename(true); });
   document.addEventListener('click', async event => {
     const t = event.target;
+    const moveTo = t.closest('[data-move-to]');
+    if (moveTo) { doMove(moveTo.dataset.moveTo); return; }
+    const moveBtn = t.closest('[data-move-session]');
+    if (moveBtn) { event.preventDefault(); if (moveMenu && moveMenu.btn === moveBtn) closeMove(); else openMove(moveBtn); return; }
+    if (moveMenu && !t.closest('.move-menu')) closeMove();
+    if (t.closest('[data-ws-rename]') && !$('#ws-title').isContentEditable) { startRename(); return; }
+    if (t.closest('[data-ws-rename-start]')) { $('#ws-menu').hidden = true; $('#ws-more').setAttribute('aria-expanded', 'false'); startRename(); return; }
+    if (t.closest('#ws-more')) {
+      const menu = $('#ws-menu'); menu.hidden = !menu.hidden;
+      $('#ws-more').setAttribute('aria-expanded', String(!menu.hidden));
+      return;
+    }
+    if (t.closest('[data-ws-archive]')) {
+      const name = state.workstreamKey;
+      try {
+        const res = await post('/workstreams/archive', { name });
+        if (res?.error) throw new Error(res.error);
+        D.dirty = true; await load(true); renderSide(); navigate('/console/');
+      } catch (error) { showNotice(error.message, 'error', 8000); }
+      return;
+    }
+    if (t.closest('[data-ws-sessions-more]')) { D.wsAllSessions = !D.wsAllSessions; renderWsSessions(D.wsThread); return; }
     if (t.closest('[data-side-collapse]')) { document.body.classList.add('side-closed'); document.body.classList.remove('side-open'); return; }
     if (t.closest('[data-side-open]')) {
       if (matchMedia('(max-width: 760px)').matches) document.body.classList.toggle('side-open');
@@ -511,7 +648,7 @@ export function initDuet(deps) {
     const chip = t.closest('[data-scope-name]');
     if (chip) {
       const form = chip.closest('form');
-      const key = form.dataset.composer === 'channel' ? state.channelKey : '*';
+      const key = form.dataset.composer === 'channel' ? state.channelKey : form.dataset.composer === 'workstream' ? `ws:${state.workstreamKey}` : '*';
       const set = D.pickScopes.get(key) || new Set();
       if (set.has(chip.dataset.scopeName)) set.delete(chip.dataset.scopeName); else set.add(chip.dataset.scopeName);
       D.pickScopes.set(key, set);
@@ -566,6 +703,7 @@ export function initDuet(deps) {
       renderSide();
       if (view === 'everything') renderEverything();
       if (view === 'channel') renderChannel();
+      if (view === 'workstream') await renderWorkstream();
       if (view === 'session') await renderSession();
     } catch (error) {
       if (throwOnError) throw error;
@@ -582,6 +720,7 @@ export function initDuet(deps) {
         renderSide();
         if (!typing && CHAT_VIEWS.has(state.activeView)) {
           if (state.activeView === 'session') { if (state.sessionId !== 'new') await renderSession(); }
+          else if (state.activeView === 'workstream') { renderSide(); await renderWorkstream(); }
           else redraw();
         }
       } catch { /* the next event tries again */ }
@@ -593,8 +732,10 @@ export function initDuet(deps) {
     D.shown = 160;
     const ch = $('#channel-thread'); if (ch) delete ch.dataset.drawn;
     const ev = $('#everything-thread'); if (ev) delete ev.dataset.drawn;
-    $$('#side-channels [data-channel-key]').forEach(a => {
-      if (state.activeView === 'channel' && a.dataset.channelKey === state.channelKey) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current');
+    closeMove();
+    const wt = $('#ws-thread'); if (wt) delete wt.dataset.drawn;
+    $$('#side-workstreams [data-ws-key]').forEach(a => {
+      if (state.activeView === 'workstream' && a.dataset.wsKey === state.workstreamKey) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current');
     });
     $$('#side-sessions [data-session-id]').forEach(a => {
       if (state.activeView === 'session' && a.dataset.sessionId === String(state.sessionId)) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current');
