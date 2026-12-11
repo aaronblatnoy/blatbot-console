@@ -3,9 +3,11 @@
 // of one line of work, across whichever chat it came through), and a session's ledger as a thread.
 // An old channel address (/console/c/<name>) still opens that chat's thread; nothing links to it.
 // Every message, name and count comes from the API (inbox, outbox, tasks, groups); nothing here
-// decides what a message means. The composer runs a message through the bot's dry-run path
-// (POST /run/dry): it is answered, and nothing is recorded or sent. A new session starts a code
-// change (POST /code/change), whose merge comes back as an ordinary ask.
+// decides what a message means. The composer sends what is typed as Aaron's own message to the chosen
+// bot (POST /owner/message), through the same inbox as his Telegram messages; where it was typed is its
+// context (a workstream's view starts the work there, a session's view continues that session). Its
+// reply is read back into the thread like every other message. A new session starts a code change
+// (POST /code/change), whose merge comes back as an ordinary ask.
 
 import { showText, showTitle, foldLead, splitRunOn, sessionName, splitRouting, splitQuote, stripMedia, wholeSentences, dropClippedTail, splitInlineBullets } from './clean.js?v=premium20261211a';
 
@@ -17,8 +19,8 @@ export function initDuet(deps) {
   const { botTitle = 'Blatbot', api, post, escapeHTML, icon, avatar, channelMark, formatTime, showNotice, state, navigate, surfaceWord } = deps;
   const $ = (s, r = document) => r.querySelector(s);
   const $$ = (s, r = document) => [...r.querySelectorAll(s)];
-  const D = { inbox: null, outbox: null, tasks: null, groups: null, requests: null, scopes: null, loadedAt: 0, dirty: true,
-    full: { in: new Map(), out: new Map() }, sort: 'recent', query: '', dry: new Map(), pickScopes: new Map(), sessionTask: null, sessionId: '', timer: 0, shown: 160, workstreams: null, wsThread: null, wsName: '', wsAllSessions: false };
+  const D = { inbox: null, outbox: null, tasks: null, groups: null, requests: null, loadedAt: 0, dirty: true,
+    full: { in: new Map(), out: new Map() }, sort: 'recent', query: '', sent: [], pollTimer: 0, sessionTask: null, sessionId: '', timer: 0, shown: 160, workstreams: null, wsThread: null, wsName: '', wsAllSessions: false };
   const CHAT_VIEWS = new Set(['everything', 'channel', 'workstream', 'session']);
   const esc = escapeHTML;
 
@@ -278,8 +280,8 @@ export function initDuet(deps) {
   }
   function msgHTML(m, { showChan = false } = {}) {
     const when = m.at ? `${formatTime(m.at)}${m.surface ? ` · ${surfaceWord(m.surface)}` : ''}` : '';
-    const chan = showChan && m.chan && !m.dry && named(m.chan) ? `<span class="msg-chan">${icon('chat')}${esc(m.chan)}</span>` : '';
-    const dry = m.dry ? `<span class="msg-dry" title="Dry run" aria-label="Dry run">${icon('runs')}</span>` : '';
+    const chan = showChan && m.chan && named(m.chan) ? `<span class="msg-chan">${icon('chat')}${esc(m.chan)}</span>` : '';
+    const dry = '';
     const trouble = m.error || m.status === 'failed' || m.status === 'held' ? `<span class="msg-trouble" title="${esc(m.error || STATUS_STAMP[m.status]?.[0] || '')}"></span>` : '';
     if (m.dir === 'sys') {
       return `<div class="msg msg-sys${m.status === 'pending' ? ' is-waiting' : ''}" title="${esc(when)}">${chan}<span class="msg-sys-kind">${esc(m.kind)}</span><span class="msg-sys-text">${esc(showTitle(m.text))}</span>${stamp(m.status)}</div>`;
@@ -287,7 +289,7 @@ export function initDuet(deps) {
     if (m.dir === 'in') {
       const quote = m.quote ? `<span class="msg-quote">${esc(showTitle(m.quote))}</span>` : '';
       const photo = m.photos ? `<span class="msg-photo" role="img" aria-label="Photo">${icon('image')}</span>` : '';
-      return `<div class="msg msg-in" title="${esc(when)}">${chan}${m.from && named(m.from) ? `<span class="msg-from">${esc(m.from)}</span>` : ''}<div class="bubble">${quote}${photo}${showText(m.text) ? renderFolded(m.text) : ''}</div>${dry}${trouble}</div>`;
+      return `<div class="msg msg-in" title="${esc(when)}"${m.sentId ? ` data-sent-id="${esc(m.sentId)}"` : ''}>${chan}${m.from && named(m.from) ? `<span class="msg-from">${esc(m.from)}</span>` : ''}<div class="bubble">${quote}${photo}${showText(m.text) ? renderFolded(m.text) : ''}</div>${m.sent ? sentMark(m.sent) : ''}${trouble}</div>`;
     }
     return `<div class="msg msg-out" title="${esc(when)}">${chan}<article class="card-msg${m.pending ? ' is-pending' : ''}">
       ${m.pending ? '<span class="typing"><i></i><i></i><i></i></span>' : renderFolded(m.text)}
@@ -322,18 +324,16 @@ export function initDuet(deps) {
     if (atBottom) requestAnimationFrame(() => { host.scrollTop = host.scrollHeight; });
   }
 
-  function dryFor(key) { if (!D.dry.has(key)) D.dry.set(key, []); return D.dry.get(key); }
-
   function renderEverything() {
     const host = $('#everything-thread');
     if (!host) return;
-    drawThread(host, [...messages(), ...dryFor('*')].sort((a, b) => a.at - b.at), { showChan: true });
+    drawThread(host, withSent(messages(), '*'), { showChan: true });
     composer('everything', botTitle);
   }
 
   function renderChannel() {
     const name = state.channelKey;
-    const list = [...messages().filter(m => m.chan === name), ...dryFor(name)].sort((a, b) => a.at - b.at);
+    const list = withSent(messages().filter(m => m.chan === name), '*');
     const c = channels().find(x => x.name === name) || { name, surface: '' };
     $('#channel-title').textContent = name;
     $('#channel-mark').innerHTML = c.group ? icon('groups') : icon('user');
@@ -401,7 +401,7 @@ export function initDuet(deps) {
     if (document.activeElement !== $('#ws-title')) $('#ws-title').textContent = data.name;
     $('#ws-mark').innerHTML = wsMark(data.state);
     renderWsSessions(data);
-    drawThread(host, [...wsItems(data), ...dryFor(`ws:${name}`)].sort((a, b) => a.at - b.at), { showChan: true, emptyIcon: 'layers' });
+    drawThread(host, withSent(wsItems(data), `ws:${name}`), { showChan: true, emptyIcon: 'layers' });
   }
 
   function startRename() {
@@ -459,11 +459,13 @@ export function initDuet(deps) {
     } catch (error) { showNotice(error.message, 'error', 8000); }
   }
 
-  async function renderSession() {
+  async function renderSession({ fetch = true } = {}) {
     const id = state.sessionId;
     const host = $('#session-thread');
     const form = $('[data-composer="session"]');
+    const msgForm = $('[data-composer="sessionmsg"]');
     if (id === 'new') {
+      msgForm.hidden = true;
       $('#session-title').textContent = 'New session';
       $('#session-meta').innerHTML = '';
       host.innerHTML = `<div class="thread-empty">${icon('code')}</div>`;
@@ -480,12 +482,14 @@ export function initDuet(deps) {
       return;
     }
     form.hidden = true;
+    msgForm.hidden = false;
+    composer('sessionmsg', '');
     if (D.sessionId !== String(id) || !D.sessionTask) {
       host.innerHTML = '';
       host.setAttribute('aria-busy', 'true');
       delete host.dataset.drawn;
     }
-    const task = await api(`/tasks/${encodeURIComponent(id)}`);
+    const task = !fetch && D.sessionTask && D.sessionId === String(id) ? D.sessionTask : await api(`/tasks/${encodeURIComponent(id)}`);
     D.sessionTask = task; D.sessionId = String(id);
     $('#session-title').textContent = cleanTitle(task.title) || 'Session';
     const tmux = (D.requests || []).find(r => (task.runs || []).some(x => String(x.id) === String(r.id)) && r.tmux)?.tmux;
@@ -507,7 +511,7 @@ export function initDuet(deps) {
       }
       return { id: `e${i}`, dir: 'sys', chan: '', at: e.created_at, text: cleanTitle(text), kind: sentence(kind) };
     });
-    drawThread(host, list, { emptyIcon: 'terminal' });
+    drawThread(host, withSent(list, `s:${id}`), { emptyIcon: 'terminal' });
   }
   function sentence(kind) { const t = kind.replace(/_/g, ' '); return t ? t[0].toUpperCase() + t.slice(1) : ''; }
 
@@ -518,27 +522,15 @@ export function initDuet(deps) {
     if (!form.dataset.built) {
       form.dataset.built = '1';
       const speech = 'webkitSpeechRecognition' in window || 'SpeechRecognition' in window;
-      form.innerHTML = `<div class="composer-scopes" data-scope-pick hidden></div><div class="composer-box">
+      form.innerHTML = `<div class="composer-box">
         <textarea name="text" rows="1" aria-label="Message"></textarea>
         <div class="composer-row">
-          <button class="composer-icon" type="button" data-scope-toggle aria-expanded="false" aria-label="Capabilities">${icon('plus')}</button>
           <span class="composer-spacer"></span>
           ${speech ? `<button class="composer-icon" type="button" data-mic aria-label="Dictate">${icon('mic')}</button>` : ''}
           <button class="send-btn" type="submit" aria-label="Send">${icon('send')}</button>
         </div></div>`;
     }
     $('textarea', form).placeholder = placeholder;
-  }
-
-  async function renderScopePick(form) {
-    const host = $('[data-scope-pick]', form);
-    if (!D.scopes) {
-      try { D.scopes = await api('/scopes'); } catch { D.scopes = []; }
-    }
-    const key = form.dataset.composer === 'channel' ? state.channelKey : form.dataset.composer === 'workstream' ? `ws:${state.workstreamKey}` : '*';
-    const picked = D.pickScopes.get(key) || new Set();
-    const list = (Array.isArray(D.scopes) ? D.scopes : D.scopes?.scopes || []).map(s => (typeof s === 'string' ? { name: s } : s)).filter(s => s.name);
-    host.innerHTML = list.map(s => `<button type="button" class="scope-chip" data-scope-name="${esc(s.name)}" aria-pressed="${picked.has(s.name)}" title="${esc(s.description || '')}">${esc(s.label || s.name)}</button>`).join('');
   }
 
   async function send(form) {
@@ -559,28 +551,79 @@ export function initDuet(deps) {
       } catch (error) { showNotice(error.message, 'error', 8000); } finally { btn.disabled = false; }
       return;
     }
-    const key = name === 'channel' ? state.channelKey : name === 'workstream' ? `ws:${state.workstreamKey}` : '*';
-    const chan = name === 'channel' ? state.channelKey : 'Blatbot';
-    const list = dryFor(key);
-    const now = Date.now() / 1000;
-    const scopes = [...(D.pickScopes.get(key) || [])];
-    list.push({ id: `dry-in-${now}`, dir: 'in', chan, at: now, text, dry: true });
-    const reply = { id: `dry-out-${now}`, dir: 'out', chan, at: now + 0.001, text: '', pending: true, dry: true };
-    list.push(reply);
     area.value = ''; autosize(area);
+    const ctx = name === 'workstream' ? { key: `ws:${state.workstreamKey}`, workstream: state.workstreamKey }
+      : name === 'sessionmsg' ? { key: `s:${state.sessionId}`, task: state.sessionId } : { key: '*' };
+    deliver({ text, ...ctx });
+  }
+
+  // ---- what was typed: pending, sent, running, answered, failed ---------------------------------------
+  // The message shows at once as pending; the server takes it into the same inbox as his Telegram messages
+  // (sent); the bot's reply is read back with everything else. Until it lands a typing mark stands where the
+  // reply will be; a delivery that fails shows a failed mark with a retry control. A sent message drops out of
+  // this list as soon as the thread itself holds it and its reply (or after 20 minutes).
+  const SENT_HOLD_S = 20 * 60;
+  const same = (a, b) => String(a || '').replace(/\s+/g, ' ').trim() === String(b || '').replace(/\s+/g, ' ').trim();
+  function newClientId() { return (crypto.randomUUID ? crypto.randomUUID() : `${Date.now()}-${Math.random().toString(16).slice(2)}`).replace(/[^a-z0-9-]/gi, ''); }
+  async function deliver(item) {
+    const entry = { cid: newClientId(), text: item.text, key: item.key, workstream: item.workstream, task: item.task, at: Date.now() / 1000, state: 'pending', event: null, error: '' };
+    D.sent.push(entry);
     redraw();
     try {
-      const prompt = name === 'workstream' ? `[Workstream: ${state.workstreamKey}]\n${text}` : text;
-      const res = await post('/run/dry', { prompt, scopes, workstream: name === 'workstream' ? state.workstreamKey : undefined });
-      reply.pending = false;
-      reply.text = res.said || res.run?.error || '';
-      reply.error = res.run && res.run.ok === false ? (res.run.error || 'Did not finish') : '';
-      reply.tools = Array.isArray(res.run?.tool_calls) ? res.run.tool_calls.length : (Number(res.run?.tool_calls) || 0);
-      reply.seconds = res.seconds;
-    } catch (error) {
-      reply.pending = false; reply.text = ''; reply.error = error.message;
-    }
+      const res = await post('/owner/message', { text: entry.text, client_id: entry.cid, workstream: entry.workstream, task: entry.task });
+      if (!res || res.ok === false) throw new Error(res?.error || 'Not sent');
+      entry.state = 'sent'; entry.event = res.event || null;
+      watchSent();
+    } catch (error) { entry.state = 'failed'; entry.error = error.message; }
     redraw();
+  }
+  function retrySent(cid) {
+    const old = D.sent.find(e => e.cid === cid);
+    if (!old) return;
+    D.sent = D.sent.filter(e => e !== old);
+    deliver({ text: old.text, key: old.key, workstream: old.workstream, task: old.task });
+  }
+  // Read the inbox event of each sent message: the server's own word on whether the turn failed.
+  function syncSent() {
+    const events = new Map();
+    for (const lane of D.inbox?.lanes || []) for (const e of lane.events || []) events.set(e.id, e);
+    for (const e of D.sent) {
+      const ev = e.event && events.get(e.event);
+      if (ev && ev.status === 'failed' && e.state !== 'failed') { e.state = 'failed'; e.error = ev.error || ''; }
+    }
+  }
+  // Merge the typed messages that the server's list does not yet hold into a thread's list.
+  function withSent(list, key) {
+    syncSent();
+    const now = Date.now() / 1000;
+    const out = list.slice();
+    for (const e of D.sent.filter(x => x.key === key)) {
+      const held = list.some(m => m.dir === 'in' && same(m.text, e.text) && m.at >= e.at - 60);
+      const answered = list.some(m => m.dir === 'out' && m.at > e.at && (key !== '*' || /console/i.test(m.surface || '') || m.chan === 'Aaron'));
+      if (held && (answered || e.state === 'failed')) { e.done = true; }
+      if (!held || e.state === 'failed') out.push({ id: `sent-${e.cid}`, dir: 'in', chan: key === '*' ? 'Aaron' : '', at: e.at, text: e.text, sent: e.state, sentId: e.cid });
+      if (!answered && e.state !== 'failed' && e.state !== 'pending' && now - e.at < SENT_HOLD_S) out.push({ id: `wait-${e.cid}`, dir: 'out', chan: key === '*' ? 'Aaron' : '', at: Math.max(e.at, now - 0.001) + 0.001, text: '', pending: true });
+    }
+    D.sent = D.sent.filter(e => !e.done && Date.now() / 1000 - e.at < SENT_HOLD_S * 3);
+    return out.sort((a, b) => a.at - b.at);
+  }
+  function sentMark(state) {
+    if (state === 'failed') return `<span class="msg-state is-failed"><span class="msg-trouble" aria-label="Failed"></span><button class="code-btn msg-retry" type="button" data-retry aria-label="Send again">${icon('refresh')}</button></span>`;
+    if (state === 'pending') return `<span class="msg-state is-pending" role="img" aria-label="Sending"></span>`;
+    return `<span class="msg-state is-sent" role="img" aria-label="Sent">${icon('check')}</span>`;
+  }
+  // While a reply is awaited the thread follows the server every few seconds.
+  function watchSent() {
+    if (D.pollTimer) return;
+    D.pollTimer = setInterval(async () => {
+      if (!D.sent.some(e => e.state === 'sent')) { clearInterval(D.pollTimer); D.pollTimer = 0; return; }
+      try {
+        await load(true);
+        if (state.activeView === 'workstream') await renderWorkstream();
+        else if (state.activeView === 'session' && state.sessionId !== 'new') await renderSession();
+        else redraw();
+      } catch { /* the next beat tries again */ }
+    }, 3000);
   }
 
   function autosize(area) {
@@ -593,6 +636,7 @@ export function initDuet(deps) {
     if (state.activeView === 'everything') renderEverything();
     if (state.activeView === 'channel') renderChannel();
     if (state.activeView === 'workstream') renderWorkstream({ fetch: false }).catch(() => {});
+    if (state.activeView === 'session' && state.sessionId !== 'new' && D.sessionTask) renderSession({ fetch: false }).catch(() => {});
   }
 
   // ---- events -------------------------------------------------------------------------------------
@@ -679,26 +723,8 @@ export function initDuet(deps) {
       catch (error) { g.response_mode = before; renderChannelMenu(g); showNotice(error.message, 'error', 8000); }
       return;
     }
-    const scopeToggle = t.closest('[data-scope-toggle]');
-    if (scopeToggle) {
-      const form = scopeToggle.closest('form');
-      const box = $('[data-scope-pick]', form);
-      box.hidden = !box.hidden;
-      scopeToggle.setAttribute('aria-expanded', String(!box.hidden));
-      if (!box.hidden) renderScopePick(form);
-      return;
-    }
-    const chip = t.closest('[data-scope-name]');
-    if (chip) {
-      const form = chip.closest('form');
-      const key = form.dataset.composer === 'channel' ? state.channelKey : form.dataset.composer === 'workstream' ? `ws:${state.workstreamKey}` : '*';
-      const set = D.pickScopes.get(key) || new Set();
-      if (set.has(chip.dataset.scopeName)) set.delete(chip.dataset.scopeName); else set.add(chip.dataset.scopeName);
-      D.pickScopes.set(key, set);
-      chip.setAttribute('aria-pressed', String(set.has(chip.dataset.scopeName)));
-      $('[data-scope-toggle]', form).classList.toggle('has-picks', set.size > 0);
-      return;
-    }
+    const retry = t.closest('[data-retry]');
+    if (retry) { const id = retry.closest('.msg')?.dataset.sentId; if (id) retrySent(id); return; }
     const mic = t.closest('[data-mic]');
     if (mic) { dictate(mic); return; }
     const fold = t.closest('[data-fold-toggle]');

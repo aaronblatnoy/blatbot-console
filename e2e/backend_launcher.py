@@ -104,8 +104,9 @@ class FakeSessionManager:
 class FakeGateway:
     """The handful of attributes routes.py/api.py read off `request.app["console.gateway"]`."""
 
-    def __init__(self, store: Store) -> None:
+    def __init__(self, store: Store, db_path: str = "") -> None:
         self.sessions = FakeSessionManager(store)
+        self.inbox = None
         # api.create_schedule/edit_schedule/schedule_action read manager.schedules off the
         # same object routes.py calls `_manager(request)` -- which is request.app's
         # console.gateway.sessions -- so the ScheduleService has to hang off `.sessions`,
@@ -115,6 +116,39 @@ class FakeGateway:
         self._console_started_at = time.time()
         self._public_url = ""  # no public tunnel in this harness
         self._tunnel = None
+
+    async def _inbox_or_direct(self, chat_id: str, source: str, source_event_id: str,
+                               mode: str, body: str, meta: Dict[str, Any]) -> str:
+        """The gateway's intake for the owner typing in the console: the REAL inbox (durable events, one
+        worker per lane, done or failed per turn), with a made-up owner session standing in for the gateway's
+        own (which has its own tests). The stand-in does what the gateway does with a console turn: puts the
+        inbound on the session's task (the named one, a new one in the named workstream, or a new one), and
+        writes a reply to the outbox with surface Console. Nothing is delivered on any real channel."""
+        if self.inbox is None:
+            from inkbox_claude.gate import workstreams as ws
+            from inkbox_claude.gate.inbox import Inbox
+            store = self.sessions.store
+
+            class OwnerSession:
+                async def handle_inbound(self, text, mode_, meta_, raise_errors=False):
+                    if "FAILTURN" in text:
+                        raise RuntimeError("the made-up turn failed")
+                    task = store.get_task(int(meta_["console_task"])) if meta_.get("console_task") else None
+                    if task is None:
+                        task = store.create_task(" ".join(text.split())[:60])
+                        if meta_.get("console_workstream"):
+                            ws.set_task(store, task["id"], meta_["console_workstream"], "owner")
+                    store.task_event(task["id"], "inbound", text, chat_id="owner")
+                    store.add_message("owner", "inbound", text, "console")
+                    reply = f"Working on it: {' '.join(text.split())[:80]}"
+                    store.add_message("owner", "outbound", reply, "console")
+                    row = store.add_outbox("owner", "console:owner", "console", reply, {}, "reply")
+                    store.set_outbox_state(row, "sent")
+                    store.task_event(task["id"], "done", f"{task['title']} -> Finished the work.", chat_id="owner")
+
+            session = OwnerSession()
+            self.inbox = Inbox(store, lambda cid, m, meta_: session, lambda ev: "owner", None, None)
+        return self.inbox.submit(chat_id, source, source_event_id, mode, body, meta)
 
 
 def _seed(store: Store) -> None:
@@ -202,7 +236,7 @@ async def run(host: str, port: int, allowed_origins: str, db_path: str) -> None:
     os.environ.setdefault("WORKSTREAM_RULES", "/nonexistent/workstreams.yaml")
     store = Store(db_path)
     _seed(store)
-    gateway = FakeGateway(store)
+    gateway = FakeGateway(store, db_path)
 
     app = web.Application()
     # Fake identity image: this harness must never fetch an external identity.
