@@ -15,6 +15,7 @@ export function stripIds(text) {
   let t = String(text ?? '');
   // "(chat Name, chat id abc)" -> "(chat Name)"; a bare "chat id abc" goes whole.
   t = t.replace(/,\s*(?:chat|conversation)[ _]?id\b\s*[:=]?\s*[`'"]?[\w:.@-]+[`'"]?/gi, '');
+  t = t.replace(/[\uE000-\uF8FF]/g, '');
   t = t.replace(KV_ID, '').replace(LABELED, '');
   t = t.replace(UUID, '').replace(HEX32, '').replace(LONG_HEX, '').replace(LONG_NUM, '');
   return t
@@ -105,4 +106,11 @@ export function wholeSentences(preview, clipped) {
   if (cut > 0) return t.slice(0, cut).trimEnd();
   const sp = t.lastIndexOf(' ');
   return (sp > 0 ? t.slice(0, sp) : t).replace(/[,;:\s-]+$/, '').trimEnd();
+}
+
+// A flattened list: "Lead. \u2022 one \u2022 two \u2022 three" is a lead and its items. Fewer than two bullets is plain text.
+export function splitInlineBullets(line) {
+  const parts = String(line ?? '').split(/\s+\u2022\s+/);
+  if (parts.length < 3) return null;
+  return { lead: parts[0].trim(), items: parts.slice(1).map(p => p.trim()).filter(Boolean) };
 }

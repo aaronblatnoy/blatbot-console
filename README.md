@@ -6,7 +6,7 @@ The page is private. It is served on the tailnet and talks to a console API that
 
 ## What it shows
 
-Two shells. The page opens on the chat shell: a dark sidebar with the bot's name in serif, Everything, Approvals and Goals, a Channels list (every chat the inbox and outbox name, with search, sort and a link to add a connection; ten shown, the rest one click away), a Sessions list (the open sessions first, + starts a new one, Show all opens Runs) and the owner at the foot with the live dot and a Settings gear. Its main pane is a thread: messages in are right-hand bubbles, the bot's messages are rounded cards in a serif face, code in fences is a code block with expand and copy, and a composer sits at the bottom with + (the capabilities to grant), dictation and send. The sidebar hides from its own button and, on a phone, pushes the page over.
+Two shells. The page opens on the chat shell: a dark sidebar with Blatbot's picture and wordmark, Everything, Approvals and Goals, a Channels list (every chat the inbox and outbox name, with search, sort and a link to add a connection; ten shown, the rest one click away), a Sessions list (the open sessions first, + starts a new one, Show all opens Runs) and the owner at the foot with the live dot and a Settings gear. Its main pane is a thread: messages in are right-hand bubbles, the bot's messages are rounded cards in Inter, code in fences is a code block with expand and copy, and a composer sits at the bottom with + (the capabilities to grant), dictation and send. The sidebar hides from its own button and, on a phone, pushes the page over.
 
 | View | Address | What it shows | What it changes |
 |---|---|---|---|
@@ -69,7 +69,7 @@ static/
   config.js              where the API is (generated or copied; not tracked)
   config.example.js      a local-development default
   brand.svg              the bot's mark; the tab icon and sidebar picture are loaded from /console/api/avatar
-  fonts/                 Inter, Space Grotesk and Source Serif 4, self-hosted, SIL Open Font License
+  fonts/                 Inter, Space Grotesk and IBM Plex Sans, self-hosted (Source Serif 4 is kept but unused), SIL Open Font License
 serve.py                 stdlib static server: /static/* from disk, everything else is index.html,
                          so a reload on /console/goals works like a click did
 stub/server.py           a stdlib fake API with made-up data, for local work with no live system
