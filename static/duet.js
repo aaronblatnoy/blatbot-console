@@ -246,7 +246,7 @@ export function initDuet(deps) {
   }
 
   // A group channel's options are the Group chats page's own control: how the bot replies there.
-  const MODES = [['mention', 'Mentions'], ['always', 'Every message'], ['never', 'Never']];
+  const MODES = [['natural', 'Natural'], ['mention', 'Mention only'], ['silent', 'Silent']];
   function renderChannelMenu(g) {
     const host = $('#channel-menu');
     const known = MODES.some(([v]) => v === g.response_mode);
@@ -430,7 +430,7 @@ export function initDuet(deps) {
       if (!g || g.response_mode === mode.dataset.groupMode) return;
       const before = g.response_mode;
       g.response_mode = mode.dataset.groupMode; renderChannelMenu(g);
-      try { await post('/groups/mode', { chat_id: g.chat_id, mode: g.response_mode }); showNotice('Saved.'); }
+      try { const res = await post('/groups/mode', { chat_id: g.chat_id, response_mode: g.response_mode }); if (res?.groups) { D.groups = res.groups; state.groups = res.groups; } renderChannelMenu(groupFor(state.channelKey) || g); showNotice('Group chat mode saved.'); }
       catch (error) { g.response_mode = before; renderChannelMenu(g); showNotice(error.message, 'error', 8000); }
       return;
     }
