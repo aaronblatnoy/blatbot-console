@@ -606,3 +606,44 @@ input[type="number"]::-webkit-inner-spin-button, input[type="number"]::-webkit-o
 .msg-text:has(.fold-more) { -webkit-line-clamp: unset; display: block; }
 .request-ask > summary .pill::after { content: ""; width: 6px; height: 6px; margin-left: 2px; border-right: 1.5px solid currentColor; border-bottom: 1.5px solid currentColor; transform: rotate(45deg) translateY(-2px); transition: transform .15s var(--ease); }
 .request-ask[open] > summary .pill::after { transform: rotate(225deg) translateX(-2px); }
+
+/* Words behind a click: a disclosure that reads as the name it belongs to, with a small chevron. */
+.knowledge-rule > summary, .access-fold > summary, .setting-about > summary { list-style: none; cursor: pointer; display: flex; align-items: center; gap: 8px; }
+.knowledge-rule > summary::-webkit-details-marker, .access-fold > summary::-webkit-details-marker, .setting-about > summary::-webkit-details-marker { display: none; }
+.knowledge-rule > summary::after, .access-fold > summary::after, .setting-about > summary::after {
+  content: ""; flex: none; width: 6px; height: 6px; margin-left: 2px; border-right: 1.5px solid var(--muted); border-bottom: 1.5px solid var(--muted);
+  transform: rotate(45deg) translateY(-2px); transition: transform .15s var(--ease); }
+.knowledge-rule[open] > summary::after, .access-fold[open] > summary::after, .setting-about[open] > summary::after { transform: rotate(225deg) translate(-1px, -1px); }
+.knowledge-rule > summary:hover, .access-fold > summary:hover, .setting-about > summary:hover { color: var(--accent-hi); }
+.knowledge-rule[open] .knowledge-rule-text, .access-fold[open] .row-sub, .setting-about[open] .setting-help { display: block; margin-top: 6px; animation: fold-in .18s var(--ease); }
+.knowledge-rules { align-items: start; }
+.access-fold .row-sub { color: var(--text-2); font-size: 12.5px; }
+
+/* A role says what it can do once it is opened, not at rest. */
+.role-row:not(.is-open) .role-row-can-text { display: none; }
+
+/* Group titles stay on one line beside their marks. */
+.group-row-head { flex-wrap: nowrap; }
+.group-row-head .group-row-title { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+/* Nothing chosen: a quiet mark. */
+.empty-mark { display: flex; align-items: center; justify-content: center; color: var(--line); }
+.empty-mark .ic { width: 40px; height: 40px; stroke-width: 1.4; }
+.person-commander-note .pill .ic { width: 13px; height: 13px; }
+.instructions-fold > summary { padding: 14px 18px; }
+
+/* Memory's cards sit in two independent columns, so a short card never leaves a void beside a tall one. */
+.memory-col { display: grid; gap: var(--s6); align-content: start; min-width: 0; }
+
+/* Sliders drawn in the brand: a thin track and an accent thumb, the same in Safari and Chrome. */
+.setting-value input[type="range"], .settings-list input[type="range"] { -webkit-appearance: none; appearance: none; height: 20px; background: transparent; cursor: pointer; }
+.settings-list input[type="range"]::-webkit-slider-runnable-track { height: 4px; border-radius: 2px; background: var(--surface-3); }
+.settings-list input[type="range"]::-webkit-slider-thumb { -webkit-appearance: none; width: 16px; height: 16px; margin-top: -6px; border-radius: 50%;
+  background: linear-gradient(180deg, #a596ff, #7d68f2); box-shadow: 0 0 0 3px rgba(143,124,255,.18), 0 1px 3px rgba(2,4,14,.6); transition: box-shadow .15s var(--ease); }
+.settings-list input[type="range"]:hover::-webkit-slider-thumb, .settings-list input[type="range"]:focus-visible::-webkit-slider-thumb { box-shadow: 0 0 0 5px rgba(143,124,255,.28), 0 1px 3px rgba(2,4,14,.6); }
+.settings-list input[type="range"]::-moz-range-track { height: 4px; border-radius: 2px; background: var(--surface-3); }
+.settings-list input[type="range"]::-moz-range-thumb { width: 16px; height: 16px; border: 0; border-radius: 50%; background: #8f7cff; }
+
+.goal-row .prep-name { white-space: normal; overflow: visible; text-overflow: clip; line-height: 1.35; }
+.msg-meta:has(.fold-more) { display: block; }
+.msg-text { -webkit-line-clamp: unset; display: block; overflow: visible; }

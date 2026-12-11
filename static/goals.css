@@ -47,3 +47,15 @@
 .goal-event-text { color: var(--text-2); line-height: 1.45; overflow-wrap: anywhere; padding-top: 5px; }
 .goal-event .prep-cell { padding-top: 5px; }
 .goal-link { text-decoration: none; }
+.goal-meter > span { min-width: 46px; text-align: right; }
+.goal-row .goal-step { white-space: normal; overflow: visible; text-overflow: clip; line-height: 1.4; }
+
+/* Phone: the goal's name gets its own line; meter and status sit under it; the rest is in the side panel. */
+@media (max-width: 760px) {
+  .goal-row { min-width: 0; grid-template-columns: 22px minmax(0, 1fr) auto; row-gap: 8px; }
+  .goal-row > :nth-child(2) { grid-column: 2 / -1; white-space: normal; }
+  .goal-row > .goal-cell-meter { grid-column: 2; }
+  .goal-row > :nth-child(4) { grid-column: 3; }
+  .goal-row > :nth-child(n+5) { display: none; }
+  .prep-head.goal-row { display: none; }
+}

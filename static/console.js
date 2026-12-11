@@ -1,6 +1,6 @@
 import { initPrepared } from './prepared.js';
 import { initMemGraph } from './memgraph.js';
-import { initGoals } from './goals.js?v=shell20261210a';
+import { initGoals } from './goals.js?v=qa20261211d';
 import { initTerminal } from './terminal.js?v=terminal20261209b';
 import { initDreams } from './dreams.js';
 import { initDuet } from './duet.js?v=premium20261211a';
@@ -785,14 +785,14 @@ function renderPersonEditor() {
   const p = state.people.find(p => p.id === state.selectedPerson);
   state.editorPerson = p ? structuredClone(p) : null;
   state.personDirty = false;
-  if (!p) { $('#person-editor').innerHTML = '<div class="empty-state">Select a person</div>'; return; }
+  if (!p) { $('#person-editor').innerHTML = `<div class="empty-state empty-mark">${icon('user')}<span class="visually-hidden">Select a person</span></div>`; return; }
   const contacts = contactsOf(p);
   $('#person-editor').innerHTML = `<div class="editor-head title-bar"><button type="button" class="button button-quiet button-small" data-person-back>All people</button>${avatar(personName(p), 'lg')}<h2>${escapeHTML(personName(p))}${contactMark(p)}</h2><span class="chan-row">${[...new Set(contacts.map(c => c.kind))].map(kind => channelMark(kind)).join('')}</span></div><p id="person-external-change" hidden>Changed elsewhere. <button type="button" class="button button-secondary button-small" data-reload-person>Reload</button></p>
     <form id="person-form"><label class="field">Name<input name="display" value="${escapeHTML(p.display || '')}"></label><label class="field">Note<textarea name="note" rows="3">${escapeHTML(p.note || '')}</textarea></label><div class="person-save-actions"><button class="button button-primary" type="submit" disabled>Save</button><button class="button button-quiet" type="button" data-discard-person disabled>Discard</button><span id="person-dirty-label" class="row-meta" hidden>Unsaved changes</span></div></form>
     ${personMet(p)}${subBar('Contacts', 'user', contacts.length)}<div id="person-contacts">${contacts.length ? contacts.map(c => `<div class="person-contact" data-contact-id="${escapeHTML(c.id)}"><select aria-label="Contact type" data-contact-kind>${kindOptions(c.kind)}</select><input aria-label="Contact value" data-contact-value value="${escapeHTML(c.raw_value || c.value)}" placeholder="${escapeHTML(contactKind(c.kind).hint)}"><button class="button button-quiet button-small" type="button" data-remove-contact>Remove</button><div class="contact-status" role="status"></div></div>`).join('') : '<p class="empty-line">No contacts.</p>'}</div>
     <form id="contact-add-form" class="person-contact"><select aria-label="New contact type" name="kind">${kindOptions()}</select><input name="value" aria-label="New contact value" required placeholder="${escapeHTML((state.contactKinds || []).find(k => k.addable)?.hint || '')}"><button class="button button-secondary button-small" type="submit">Add</button><div class="contact-status" role="status"></div></form>
     <div class="person-access">${subBar('Roles', 'roles', heldRoles(p.role).length)}${personRoleChips(p)}<p class="person-can-text">${escapeHTML(p.can_text || '')}</p><p class="person-can-text-link"><a class="button button-secondary button-small" href="/console/permissions" data-route="permissions">Edit roles</a></p></div>
-    ${p.commander ? '<p class="person-commander-note">This person cannot be deleted or merged into another person here.</p>' : `<details class="person-advanced"><summary>Move or merge</summary><form id="contact-move-form"><label class="field">Contact<select name="contact_id" required><option value="">Choose contact</option>${contacts.map(c => `<option value="${escapeHTML(c.id)}">${escapeHTML(contactKind(c.kind).label + ' ' + (c.raw_value || c.value))}</option>`).join('')}</select></label><label class="field">To person (or Unassigned)<select name="person_id"><option value="">Unassigned</option>${personOptions(p.id)}</select></label><button class="button button-secondary button-small" type="submit">Move</button></form><form id="person-merge-form"><label class="field">This is the same person as<select name="keep_id" required><option value="">Choose person</option>${personOptions(p.id)}</select></label><p class="row-meta">Their contacts move to that person. Roles and note are not combined.</p><button class="button button-secondary button-small" type="submit">Merge into them</button></form></details><div class="danger-zone"><button class="button button-secondary is-danger" type="button" data-delete-person>Delete person</button></div>`}`;
+    ${p.commander ? '<p class="person-commander-note"><span class="pill tone-accent" title="This person cannot be deleted or merged into another person here.">${icon(\'approvals\')}Locked</span></p>' : `<details class="person-advanced"><summary>Move or merge</summary><form id="contact-move-form"><label class="field">Contact<select name="contact_id" required><option value="">Choose contact</option>${contacts.map(c => `<option value="${escapeHTML(c.id)}">${escapeHTML(contactKind(c.kind).label + ' ' + (c.raw_value || c.value))}</option>`).join('')}</select></label><label class="field">To person (or Unassigned)<select name="person_id"><option value="">Unassigned</option>${personOptions(p.id)}</select></label><button class="button button-secondary button-small" type="submit">Move</button></form><form id="person-merge-form"><label class="field">This is the same person as<select name="keep_id" required><option value="">Choose person</option>${personOptions(p.id)}</select></label><p class="row-meta">Their contacts move to that person. Roles and note are not combined.</p><button class="button button-secondary button-small" type="submit">Merge into them</button></form></details><div class="danger-zone"><button class="button button-secondary is-danger" type="button" data-delete-person>Delete person</button></div>`}`;
 }
 function markPersonDirty() {
   const form = $('#person-form'); if (!form || !state.editorPerson) return;
@@ -961,7 +961,7 @@ function renderScopesBreakdown() {
       ...leaves.map(leaf => treeNode(escapeHTML(leaf.question || leaf.name), (leaf.grants || []).map(name => scopeTreeNode(byName[name])), { cls: 'h-branch' })),
       rest.length ? treeNode('not on a branch', rest.map(scopeTreeNode), { cls: 'h-branch' }) : '',
     ];
-    return treeNode(escapeHTML(group.system), branches, { cls: 'h-system', title: group.description || '' });
+    return treeNode(escapeHTML(group.system), branches, { collapsed: true, cls: 'h-system', title: group.description || '' });
   });
   host.innerHTML = `<div class="h-tree">${treeNode(BOT_TITLE, systems, { cls: 'h-rootnode' })}</div>`;
   const scopesBadge = $('#scopes-badge'); if (scopesBadge) scopesBadge.textContent = groups.reduce((n, g) => n + (g.scopes || []).length, 0);
@@ -1154,7 +1154,7 @@ function renderRolesPage() {
 }
 
 function knowledgeRules(rules) {
-  return `<div class="knowledge-rules">${(rules || []).map(r => `<div class="knowledge-rule"><span class="knowledge-rule-title">${escapeHTML(r.title)}</span><span class="knowledge-rule-text">${escapeHTML(r.text)}</span></div>`).join('')}</div>`;
+  return `<div class="knowledge-rules">${(rules || []).map(r => `<details class="knowledge-rule"><summary class="knowledge-rule-title">${escapeHTML(r.title)}</summary><span class="knowledge-rule-text">${escapeHTML(r.text)}</span></details>`).join('')}</div>`;
 }
 
 // Steps Aaron said to always allow (the Always button on a card). Names and a remove control only.
@@ -1432,7 +1432,7 @@ function timerCounts() {
 function followupRowHTML(row) {
   return `<li class="msg-row">
     ${statePill(row.status)}
-    <span class="msg-main"><span class="msg-meta">${avatar(row.for)}<strong>${escapeHTML(row.for)}</strong></span><span class="msg-text">${escapeHTML(row.note || 'Check back')}</span>${row.result ? `<span class="msg-meta">${escapeHTML(row.result)}</span>` : ''}</span>
+    <span class="msg-main"><span class="msg-meta">${avatar(row.for)}<strong>${escapeHTML(row.for)}</strong></span><span class="msg-text">${foldedText(clean(row.note).replace(/\s*\(id [\w-]+\)/gi, '').replace(/#\d+\b/g, 'a request') || 'Check back', 150)}</span>${row.result ? `<span class="msg-meta">${foldedText(clean(row.result), 150)}</span>` : ''}</span>
     <time title="${escapeHTML(formatTime(row.due_at))}">${escapeHTML(row.status === 'pending' ? relTime(row.due_at) : relTime(row.fired_at || row.due_at))}</time>
   </li>`;
 }
@@ -1511,8 +1511,10 @@ function renderSuggestions() {
   if (!host) return;
   const data = state.suggestions;
   const rows = data?.rows || [];
-  const when = (data?.times || []).join(', ');
-  const head = data ? `<p class="empty-line">${data.enabled ? `Suggests at ${escapeHTML(when)} New York time.` : 'Suggestions are off. Turn them on in Settings.'}</p>` : '';
+  // Times as values; off leads to the setting that turns it on.
+  const head = data ? `<div class="card-body tag-line">${data.enabled
+    ? (data.times || []).map(t => `<span class="pill">${icon('timers')}${escapeHTML(t)}</span>`).join('')
+    : `<a class="pill tone-failed" href="${VIEW_PATHS.settings}" data-route="settings">Off</a>`}</div>` : '';
   host.innerHTML = head + (rows.length ? `<ul class="msg-list">${rows.slice(0, 30).map(suggestionRowHTML).join('')}</ul>` : '');
   const badge = $('#suggestions-badge');
   if (badge) { const n = data?.pending || 0; badge.textContent = n; badge.className = `badge${n ? ' tone-running' : ''}`; }
@@ -1927,14 +1929,13 @@ function renderGroups() {
     host.innerHTML = '<div class="card"><p class="empty-line">No group chats yet.</p></div>';
     return;
   }
-  const MODE_TONE = { natural: 'done', mention: 'accent', silent: '' };
   host.innerHTML = state.groups.map(g => {
     const open = state.openGroups.has(g.chat_id);
     const count = g.member_count ?? (g.members || []).length;
     return `<article class="card group-card group-row${open ? ' is-open' : ''}" data-chat-id="${escapeHTML(g.chat_id)}">
     <header class="title-bar group-row-head" data-group-toggle>${avatar(g.title, 'group')}<h2 class="group-row-title">${escapeHTML(g.title)}</h2>${channelMark(g.channel)}</header>
     <div class="card-body">
-      <span class="tag-line"><button type="button" class="pill group-members-toggle" data-group-toggle aria-expanded="${open}" aria-controls="members-${escapeHTML(g.chat_id)}">${count} member${count === 1 ? '' : 's'}<span class="group-chevron" aria-hidden="true"></span></button><span class="pill tone-${MODE_TONE[g.response_mode] ?? ''}">${escapeHTML((GROUP_MODE_OPTIONS.find(o => o.value === g.response_mode) || {}).label || g.response_mode)}</span>${g.updated_at ? `<span class="pill">${escapeHTML(relTime(g.updated_at))}</span>` : ''}</span>
+      <span class="tag-line"><button type="button" class="pill group-members-toggle" data-group-toggle aria-expanded="${open}" aria-controls="members-${escapeHTML(g.chat_id)}">${count} member${count === 1 ? '' : 's'}<span class="group-chevron" aria-hidden="true"></span></button>${g.updated_at ? `<span class="pill">${escapeHTML(relTime(g.updated_at))}</span>` : ''}</span>
       <label class="group-row-mode">
         <span class="visually-hidden">Reply mode for ${escapeHTML(g.title)}</span>
         <select data-group-mode aria-label="Reply mode for ${escapeHTML(g.title)}">${GROUP_MODE_OPTIONS.map(o => `<option value="${o.value}" ${o.value === g.response_mode ? 'selected' : ''}>${o.label}</option>`).join('')}</select>
@@ -2240,8 +2241,8 @@ function renderSettings() {
     const changed = setting.source === 'console' || setting.value !== setting.default;
     return `<div class="setting-row${serious ? ' is-serious' : ''}" data-setting-name="${escapeHTML(setting.name)}">
         <div class="setting-copy">
-          <div class="setting-label" title="${escapeHTML(setting.name)}">${escapeHTML(setting.label)}${serious ? '<span class="tag tag-warn">Serious</span>' : ''}</div>
-          <p class="setting-help">${escapeHTML(setting.help || '')}</p>
+          ${setting.help ? `<details class="setting-about"><summary class="setting-label" title="${escapeHTML(setting.name)}">${escapeHTML(setting.label)}${serious ? '<span class="tag tag-warn">Serious</span>' : ''}</summary><p class="setting-help">${escapeHTML(setting.help)}</p></details>`
+            : `<div class="setting-label" title="${escapeHTML(setting.name)}">${escapeHTML(setting.label)}${serious ? '<span class="tag tag-warn">Serious</span>' : ''}</div>`}
         </div>
         <div class="setting-value">
           ${settingControl(setting)}
@@ -3163,12 +3164,27 @@ function renderMemory() {
       ${statCard({ label: 'Graph memory', icon: 'graph', value: m.graph?.enabled ? 'On' : 'Off', tone: m.graph?.enabled ? 'done' : 'failed', pill: `${m.graph?.pending_writes || 0} queued` })}
     </div>
     <div class="memory-grid">
+      <div class="memory-col">
       <section class="card">
         <header class="title-bar"><span class="tb-icon">${icon('instructions')}</span><h2>User instructions</h2></header>
-        ${paragraphs.length ? `<div class="instruction-list">${paragraphs.slice(0, 6).map(t => `<p class="instruction"><span>${escapeHTML(t)}</span></p>`).join('')}</div>
-          ${paragraphs.length > 6 ? `<details class="lane-more"><summary><span class="pill tone-accent">Show ${paragraphs.length - 6} more</span></summary><div class="instruction-list" style="counter-reset: ins 6">${paragraphs.slice(6).map(t => `<p class="instruction"><span>${escapeHTML(t)}</span></p>`).join('')}</div></details>` : ''}`
+        ${paragraphs.length ? `<details class="lane-more instructions-fold"><summary><span class="pill tone-accent">${escapeHTML(pl(paragraphs.length, 'paragraph'))}</span></summary><div class="instruction-list">${paragraphs.map(t => `<p class="instruction"><span>${escapeHTML(t)}</span></p>`).join('')}</div></details>`
           : '<p class="empty-line">No standing instructions.</p>'}
       </section>
+      <section class="card">
+        <header class="title-bar"><span class="tb-icon">${icon('archive')}</span><h2>Past messages</h2></header>
+        ${barList(msgs, 'flow')}
+        ${subBar('Reported back', 'reported', m.reported?.total || 0)}
+        ${reported.length ? barList(reported) : '<p class="empty-line">Nothing reported yet.</p>'}
+      </section>
+      ${(m.access || []).length ? `<section class="card memory-access">
+        <header class="title-bar"><span class="tb-icon">${icon('permissions')}</span><h2>Who can read it</h2><a class="pill tone-accent" href="${VIEW_PATHS.permissions}" data-route="permissions">${icon('roles')}Edit on Permissions</a></header>
+        <ul class="row-list">${m.access.map(a => `<li class="row access-part">
+          <div class="row-main"><details class="access-fold"><summary class="row-title">${escapeHTML(a.part)}</summary><span class="row-sub">${escapeHTML(a.readers)}</span></details>
+          ${(a.who || []).length ? `<span class="tag-line">${a.who.map(w => `<span class="pill tone-waiting" title="${escapeHTML(w.people)}">${escapeHTML(folderName(w.reach))} · ${escapeHTML(pl(w.count, 'person', 'people'))}</span>`).join('')}</span>` : ''}</div>
+        </li>`).join('')}</ul>
+      </section>` : ''}
+      </div>
+      <div class="memory-col">
       <div class="stack">
         <section class="card">
           <header class="title-bar"><span class="tb-icon">${icon('notes')}</span><h2>User notes</h2></header>
@@ -3181,24 +3197,12 @@ function renderMemory() {
         </section>
       </div>
       <section class="card">
-        <header class="title-bar"><span class="tb-icon">${icon('archive')}</span><h2>Past messages</h2></header>
-        ${barList(msgs, 'flow')}
-        ${subBar('Reported back', 'reported', m.reported?.total || 0)}
-        ${reported.length ? barList(reported) : '<p class="empty-line">Nothing reported yet.</p>'}
-      </section>
-      ${(m.access || []).length ? `<section class="card memory-access">
-        <header class="title-bar"><span class="tb-icon">${icon('permissions')}</span><h2>Who can read it</h2><a class="pill tone-accent" href="${VIEW_PATHS.permissions}" data-route="permissions">${icon('roles')}Edit on Permissions</a></header>
-        <ul class="row-list">${m.access.map(a => `<li class="row access-part">
-          <div class="row-main"><span class="row-title">${escapeHTML(a.part)}</span><span class="row-sub">${escapeHTML(a.readers)}</span>
-          ${(a.who || []).length ? `<span class="tag-line">${a.who.map(w => `<span class="pill tone-waiting" title="${escapeHTML(w.people)}">${escapeHTML(folderName(w.reach))} · ${escapeHTML(pl(w.count, 'person', 'people'))}</span>`).join('')}</span>` : ''}</div>
-        </li>`).join('')}</ul>
-      </section>` : ''}
-      <section class="card">
         <header class="title-bar"><span class="tb-icon">${icon('tasks')}</span><h2>Task progress</h2></header>
         ${barList(tasks)}
         ${subBar('Latest', 'tasks', (m.tasks?.latest || []).length)}
         <div class="row-list">${(m.tasks?.latest || []).map(t => `<button type="button" class="row" data-task-id="${escapeHTML(t.id)}">${statePill(t.state)}<span class="row-main"><span class="row-title">${escapeHTML(clean(t.title) || 'Untitled task')}</span></span><span class="row-time">${escapeHTML(relTime(t.updated_at))}</span></button>`).join('')}</div>
       </section>
+      </div>
     </div>`;
 }
 

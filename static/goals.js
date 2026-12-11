@@ -40,6 +40,15 @@ export function initGoals(ctx) {
     return `<span class="goal-meter${goal.status === 'met' ? ' is-met' : ''}${goal.off_track ? ' is-off' : ''}" role="meter" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${Math.round(width)}" aria-label="${esc(goal.title)}"><i><b style="width:${width}%"></b></i><span>${esc(value)}</span></span>`;
   };
   const ago = ts => (ts ? relTime(ts) : '–');
+  // The table shows a next step's first sentence (or its first whole clause when that sentence is long); the
+  // whole step is in the goal's side panel. Never a cut word or a trailing "...".
+  const stepLead = text => {
+    const t = String(text || '').replace(/\s+/g, ' ').trim();
+    const first = (t.match(/^.*?[.!?](?=\s|$)/) || [t])[0];
+    if (first.length <= 110) return first;
+    const clauses = [...first.slice(0, 110).matchAll(/[,;:\u2014](?=\s)/g)];
+    return clauses.length ? first.slice(0, clauses[clauses.length - 1].index) : first;
+  };
   const due = ts => (ts ? formatTime(ts) : '–');
 
   function frame() {
@@ -60,7 +69,7 @@ export function initGoals(ctx) {
         <span class="prep-name">${esc(goal.title)}</span>
         <span class="goal-cell-meter">${meter(goal)}</span>
         <span class="prep-cell">${stamp(goal.status)}</span>
-        <span class="prep-held${goal.next_step ? '' : ' is-none'}">${esc(goal.next_step || '–')}</span>
+        <span class="prep-held goal-step${goal.next_step ? '' : ' is-none'}" title="${esc(goal.next_step || '')}">${esc(goal.next_step ? stepLead(goal.next_step) : '–')}</span>
         <span class="prep-cell">${esc(ago(goal.last_check_at))}</span>
         <span class="prep-cell">${esc(goal.next_check_at && ['active', 'waiting', 'blocked'].includes(goal.status) ? relTime(goal.next_check_at) : '–')}</span>
         <span class="prep-cell end">${esc(due(goal.due_at))}</span>
