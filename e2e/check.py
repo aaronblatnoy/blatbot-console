@@ -356,6 +356,27 @@ def main():
                 in_shell(); assert page.evaluate('location.pathname') == '/console/'
             page.set_viewport_size({'width': 1400, 'height': 900})
         check(15, 'The console sidebar opens with a back control that returns to the last chat view', back)
+
+        def mode_kept():
+            for route in ('approvals', 'goals'):
+                page.goto(FRONTEND + '/console/overview'); page.wait_for_timeout(300)
+                page.locator(f'.topbar a[data-route={route}]').click(); page.wait_for_timeout(200)
+                assert page.evaluate('location.search') == '?mode=console'
+                assert page.evaluate('document.body.dataset.side') == 'settings'
+                page.reload(); page.wait_for_timeout(500)
+                assert page.evaluate('document.body.dataset.side') == 'settings'
+                expect(page.locator('.topbar')).to_be_visible()
+                page.goto(FRONTEND + '/console/' + route + '?mode=console'); page.wait_for_timeout(300)
+                assert page.evaluate('document.body.dataset.side') == 'settings'
+                page.goto(FRONTEND + '/console/overview'); page.wait_for_timeout(300)
+                page.locator(f'.topbar a[data-route={route}]').click(); page.wait_for_timeout(200)
+                page.go_back(); page.wait_for_timeout(200)
+                page.go_forward(); page.wait_for_timeout(300)
+                assert page.evaluate('document.body.dataset.side') == 'settings'
+                page.goto(FRONTEND + '/console/' + route); page.wait_for_timeout(300)
+                assert page.evaluate('document.body.dataset.side') == 'main'
+                expect(page.locator('#side')).to_be_visible()
+        check(16, 'Approvals and Goals opened from the console rail stay in the console on reload, Back and a copied link', mode_kept)
         browser.close()
     print(f'{sum(results)}/{len(results)} checks passed')
     return 0 if all(results) else 1

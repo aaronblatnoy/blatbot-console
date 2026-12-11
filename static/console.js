@@ -102,7 +102,7 @@ const VIEW_TITLES = { everything: 'Everything', channel: 'Channel', session: 'Se
 // The chat views sit in the new sidebar; every other view is the console as it was, with its own sidebar.
 const CHAT_VIEWS = new Set(['everything', 'channel', 'session']);
 // Approvals and Goals also open inside the chat shell (its sidebar stays); the same pages open
-// in the console as it was when they are reached from its own sidebar (history state mode 'console').
+// in the console as it was when they are reached from its own sidebar (the address then carries ?mode=console).
 const SHELL_PAGES = new Set(['approvals', 'goals']);
 const SHELL_ROUTES = new Set([...CHAT_VIEWS, ...SHELL_PAGES]);
 // Every older address keeps working: each one moves to its new home.
@@ -2343,13 +2343,13 @@ function applyRoute({ replaceUnknown = false } = {}) {
   const hashTarget = oldHashTarget();
   if (hashTarget) history.replaceState(null, '', hashTarget);
   const route = routeFromPath();
-  if (route.redirect) history.replaceState(history.state, '', route.redirect);
+  if (route.redirect) history.replaceState(null, '', route.redirect + location.search);
   else if (route.unknown && replaceUnknown) history.replaceState(null, '', VIEW_PATHS.everything);
   state.activeView = route.view;
   state.taskId = route.taskId;
   state.channelKey = route.channelKey || '';
   state.sessionId = route.sessionId || '';
-  const inShell = CHAT_VIEWS.has(route.view) || (SHELL_PAGES.has(route.view) && history.state?.mode !== 'console');
+  const inShell = CHAT_VIEWS.has(route.view) || (SHELL_PAGES.has(route.view) && new URLSearchParams(location.search).get('mode') !== 'console');
   document.body.dataset.side = inShell ? 'main' : 'settings';
   if (inShell) state.lastMainPath = location.pathname;
   $$('[data-view]').forEach(section => { section.hidden = section.dataset.view !== route.view; });
@@ -2369,8 +2369,10 @@ function applyRoute({ replaceUnknown = false } = {}) {
 }
 
 function navigate(path, { replace = false, shell = false } = {}) {
-  const mode = !shell && document.body.dataset.side === 'settings' ? 'console' : 'shell';
-  history[replace ? 'replaceState' : 'pushState']({ mode }, '', path);
+  const inConsole = !shell && document.body.dataset.side === 'settings';
+  const bare = path.replace(/\/+$/, '');
+  if (inConsole && (bare === VIEW_PATHS.approvals || bare === VIEW_PATHS.goals)) path = `${bare}?mode=console`;
+  history[replace ? 'replaceState' : 'pushState'](null, '', path);
   applyRoute();
   const heading = $(`[data-view="${state.activeView}"] h1`);
   if (heading && !$('dialog[open]')) {
