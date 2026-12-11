@@ -15,9 +15,12 @@ export function stripIds(text) {
   let t = String(text ?? '');
   // "(chat Name, chat id abc)" -> "(chat Name)"; a bare "chat id abc" goes whole.
   t = t.replace(/,\s*(?:chat|conversation)[ _]?id\b\s*[:=]?\s*[`'"]?[\w:.@-]+[`'"]?/gi, '');
+  // A card's header and reply line end at a marker; if the line breaks were flattened away, the markers still show where they were.
+  if (!/\n/.test(t)) t = t.replace(/\uE004\s*/g, '\n').replace(/\s*[\uE005\uE009]+\s*(?=\u21A9)/g, '\n');
   t = t.replace(/[\uE000-\uF8FF]/g, '');
   t = t.replace(KV_ID, '').replace(LABELED, '');
   t = t.replace(UUID, '').replace(HEX32, '').replace(LONG_HEX, '').replace(LONG_NUM, '');
+  if (!/\n/.test(t)) t = t.replace(/\s+(?=\u21A9\s)/g, '\n');
   return t
     .replace(/\(\s*\)/g, '')
     .replace(/[ \t]+([,.;:!?)])/g, '$1')

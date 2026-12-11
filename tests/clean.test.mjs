@@ -78,7 +78,7 @@ test('text the sender clipped ends at its last whole sentence', () => {
 });
 
 test('private-use marker characters never reach the screen', () => {
-  assert.equal(showText('\ue003\u2699\ufe0f Host \u00b7 admin show access\ue004 I would show it. \ue009\ue005\u21a9 Install \ue006'), '\u2699\ufe0f Host \u00b7 admin show access I would show it. \u21a9 Install');
+  assert.equal(showText('\ue003\u2699\ufe0f Host \u00b7 admin show access\ue004 I would show it. \ue009\ue005\u21a9 Install \ue006'), '\u2699\ufe0f Host \u00b7 admin show access\nI would show it.\n\u21a9 Install');
 });
 
 test('a flattened bullet run becomes a lead and its items', () => {
@@ -86,4 +86,18 @@ test('a flattened bullet run becomes a lead and its items', () => {
   assert.equal(r.lead, 'Chrome is installed.');
   assert.deepEqual(r.items, ['Version: 1', 'Launcher: x', 'Done by y']);
   assert.equal(splitInlineBullets('One \u2022 only'), null);
+});
+
+test('a card whose line breaks were flattened is split on its markers', () => {
+  const flat = '⚙ Host · admin show access I would show the access settings. ↩ Install chrome on black sky · 9:47 PM';
+  assert.equal(showText(flat), '⚙ Host · admin show access\nI would show the access settings.\n↩ Install chrome on black sky · 9:47 PM');
+});
+
+test('a card with real line breaks keeps them', () => {
+  const card = '⚙ Host\nBody line.\n↩ Reply · 9:47 PM';
+  assert.equal(showText(card), '⚙ Host\nBody line.\n↩ Reply · 9:47 PM');
+});
+
+test('without markers a leading reply symbol still starts its own line', () => {
+  assert.equal(showText('Body here. ↩ Reply one'), 'Body here.\n↩ Reply one');
 });

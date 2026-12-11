@@ -176,32 +176,38 @@ export function initDuet(deps) {
     const lines = String(text || '').split(/\n/);
     const out = [];
     let list = null;
-    const flush = () => { if (list) { out.push(`<${list.tag}>${list.items.map(i => `<li>${inline(i)}</li>`).join('')}</${list.tag}>`); list = null; } };
+    let run = []; // consecutive plain lines: one paragraph, a single newline is a line break
+    const flushList = () => { if (list) { out.push(`<${list.tag}>${list.items.map(i => `<li>${inline(i)}</li>`).join('')}</${list.tag}>`); list = null; } };
+    const flushRun = () => { if (run.length) { out.push(`<p>${run.map(inline).join('<br>')}</p>`); run = []; } };
+    const flush = () => { flushRun(); flushList(); };
     for (const raw of lines) {
       const line = raw.trim();
       const num = line.match(/^\d+[.)]\s+(.*)$/);
       const bul = line.match(/^[-*•]\s+(.*)$/);
       if (num || bul) {
         const tag = num ? 'ol' : 'ul';
-        if (!list || list.tag !== tag) { flush(); list = { tag, items: [] }; }
+        flushRun();
+        if (!list || list.tag !== tag) { flushList(); list = { tag, items: [] }; }
         list.items.push((num || bul)[1]);
         continue;
       }
-      flush();
-      if (!line) continue;
+      flushList();
+      if (!line) { flushRun(); continue; }
       // A flattened preview: "lead: 1. a 2. b 3. c" becomes a lead line and a list.
       const parts = line.split(/\s(?=\d{1,2}\.\s)/);
       if (parts.length >= 3 && parts.slice(1).every(p => /^\d{1,2}\.\s/.test(p))) {
+        flushRun();
         out.push(`<p>${inline(parts[0])}</p><ol>${parts.slice(1).map(p => `<li>${inline(p.replace(/^\d{1,2}\.\s/, ''))}</li>`).join('')}</ol>`);
         continue;
       }
       const bl = splitInlineBullets(line);
       if (bl) {
+        flushRun();
         if (bl.lead) out.push(`<p>${inline(bl.lead)}</p>`);
         out.push(`<ul>${bl.items.map(i => `<li>${inline(i)}</li>`).join('')}</ul>`);
         continue;
       }
-      out.push(`<p>${inline(line)}</p>`);
+      run.push(line);
     }
     flush();
     return out.join('');
