@@ -482,7 +482,7 @@ export function initDuet(deps) {
     const trouble = m.error || m.status === 'failed' || m.status === 'held' ? `<span class="msg-trouble" title="${esc(m.error || STATUS_STAMP[m.status]?.[0] || '')}"></span>` : '';
     if (m.dir === 'sys') {
       const kind = m.kind ? `<span class="msg-stamp stamp-${STAMP_TONE[m.kind] || 'neutral'}">${esc(m.kind)}</span>` : '';
-      const said = plainSentence(m.text);
+      const said = plainSentence(m.text) || (m.kind === 'Failed' ? 'It did not finish.' : '');   // a failed line always has its sentence
       if (m.status === 'pending' && !said) return '';   // a waiting line says what it waits on, or it is not drawn
       return `<div class="msg msg-sys${m.status === 'pending' ? ' is-waiting' : ''}" title="${esc(when)}">${chan}${kind}${said ? `<span class="msg-sys-text">${esc(said)}</span>` : ''}${stamp(m.status)}</div>`;
     }
