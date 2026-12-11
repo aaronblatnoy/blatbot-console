@@ -525,7 +525,7 @@ function homeWaitingBlock() {
     const who = request.sender_name || request.sender || 'Someone';
     const ask = request.outcome?.ask?.question ? request.outcome.ask.question.replace(/^Asked you:\s*/, '') : '';
     return `<div class="row approval-row" data-request-id="${escapeHTML(request.id)}">
-      <div class="row-lead">${avatar(who)}<div class="row-main"><span class="row-title">${escapeHTML(lead(clean(request.summary) || message.text || 'No summary', 160))}</span>
+      <div class="row-lead">${avatar(who)}<div class="row-main"><span class="row-title">${escapeHTML(lead(clean(request.title || request.summary) || message.text || 'No summary', 160))}</span>
         <span class="row-meta">${channelMark(request.surface)}<span class="pill">${escapeHTML(who)}</span>${message.group ? `<span class="pill">${escapeHTML(message.group)}</span>` : ''}${ask ? `<span class="outcome-pill outcome-asked" title="${escapeHTML(clean(ask))}">${icon('approvals')}<span>Needs your yes</span></span>` : ''}</span></div></div>
       <div class="row-actions"><button class="button button-primary button-small" type="button" data-decision="yes">Approve</button><button class="button button-secondary button-small" type="button" data-decision="no">Decline</button></div>
     </div>`;
@@ -1598,7 +1598,7 @@ function activityRows() {
   }));
   const runs = state.requests.filter(request => !inTasks.has(String(request.id))).map(request => ({
     kind: 'run', id: request.id, status: REQUEST_STATUS[request.state] || 'open',
-    title: clean(request.summary) || clean(request.original_message) || 'Run', where: cleanText(request.original_message).group,
+    title: clean(request.title || request.summary) || clean(request.original_message) || 'Run', where: cleanText(request.original_message).group,
     who: request.sender_name || request.sender || '', outcome: request.outcome, at: Number(request.updated_at || request.created_at) || 0, surface: request.surface,
     tmux: request.tmux || '',
   }));
