@@ -353,7 +353,7 @@ export function initDuet(deps) {
     }
     // One line per message in the compact view: who, when, and the first line; the message opens from it.
     const open = m.pending || m.sent ? ' is-open' : '';
-    const sum = `<button class="msg-sum" type="button" data-msg-open aria-expanded="${open ? 'true' : 'false'}">${whoMark(m)}<time>${esc(m.at ? formatTime(m.at) : '')}</time><span class="msg-first">${esc(firstLine(m))}</span></button>`;
+    const sum = `<button class="msg-sum" type="button" data-msg-open aria-expanded="${open ? 'true' : 'false'}">${whoMark(m)}<time>${esc(shortTime(m.at))}</time><span class="msg-first">${esc(firstLine(m))}</span></button>`;
     if (m.dir === 'in') {
       const quote = m.quote ? `<span class="msg-quote">${esc(showTitle(m.quote))}</span>` : '';
       const photo = m.photos ? `<span class="msg-photo" role="img" aria-label="Photo">${icon('image')}</span>` : '';
@@ -365,6 +365,8 @@ export function initDuet(deps) {
       ${m.pending ? '' : `<button class="code-btn msg-copy" type="button" data-msg-copy aria-label="Copy">${icon('copy')}</button>`}
     </article></div></div></div>`;
   }
+  // The time of a compact line: just the clock, the day sits in the line's hover title.
+  function shortTime(at) { return at ? new Date(at * 1000).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' }) : ''; }
   // The marks of the compact line: a person for what Aaron said, the bot's own picture for what it said.
   function whoMark(m) {
     if (m.dir === 'in') return `<span class="msg-who">${icon('user')}</span>`;

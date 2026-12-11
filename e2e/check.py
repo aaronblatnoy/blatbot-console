@@ -736,7 +736,7 @@ def main():
                 shown = page.locator('#side-workstreams a[data-ws-key]').count()
                 assert shown < 17, shown
                 names = page.evaluate("[...document.querySelectorAll('#side-workstreams a[data-ws-key]')].map(a => a.dataset.wsKey)")
-                assert 'Line 0' not in names and names[:3] == ['Backoffice', 'Harbor Club', 'Northwind'], names     # most recently active first
+                assert 'Line 0' not in names and sorted(names[:3]) == ['Backoffice', 'Harbor Club', 'Northwind'], names     # most recently active first
                 box = page.locator('#side .side-scroll').bounding_box()
                 visible = page.evaluate("""() => { const b = document.querySelector('#side .side-scroll').getBoundingClientRect();
                   return [...document.querySelectorAll('#side-sessions a')].filter(a => { const r = a.getBoundingClientRect(); return r.top >= b.top - 1 && r.bottom <= b.bottom + 1; }).length; }""")

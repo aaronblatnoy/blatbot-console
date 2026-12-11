@@ -542,7 +542,7 @@ body[data-side="main"] #approvals .request-ask.is-open { font-size: 13.5px; }
 .msg-who { display: inline-flex; align-items: center; justify-content: center; width: 22px; height: 22px; flex: none; border-radius: 50%; overflow: hidden; background: var(--surface-3); color: var(--d-muted); }
 .msg-who .ic { width: 14px; height: 14px; stroke-width: 1.7; }
 .msg-av { width: 22px; height: 22px; object-fit: cover; }
-.msg-sum time { flex: none; width: 4.6em; color: var(--d-faint); font-size: 12px; }
+.msg-sum time { flex: none; width: 5.2em; white-space: nowrap; color: var(--d-faint); font-size: 12px; }
 .msg-first { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .msg.is-open .msg-first { color: var(--d-muted); }
 .density-btn { margin-left: auto; }
@@ -619,3 +619,5 @@ body[data-density="compact"] .thread { padding-top: 10px; }
 .bot-row-mark.is-placeholder::after { content: ""; position: absolute; width: 6px; height: 6px; border-radius: 50%; background: #4b557f; }
 .bot-row-mark.is-placeholder .ic { display: none; }
 @media (prefers-reduced-motion: reduce) { .bot-menu:not([hidden]) { animation: none; } }
+
+.bot-row.is-offline .bot-row-mark.is-placeholder { opacity: .9; filter: none; }
