@@ -3,6 +3,7 @@ import { initMemGraph } from './memgraph.js';
 import { initGoals } from './goals.js';
 import { initTerminal } from './terminal.js?v=terminal20261209b';
 import { initDreams } from './dreams.js';
+import { initDuet } from './duet.js?v=duet20261210a';
 
 // Config comes from config.js, served beside this page. Every request this client
 // makes, including the live event stream, goes through these two values.
@@ -73,7 +74,10 @@ const state = {
 };
 
 const VIEW_PATHS = {
-  overview: '/console/',
+  everything: '/console/',
+  channel: '/console/c',
+  session: '/console/s',
+  overview: '/console/overview',
   approvals: '/console/approvals',
   runs: '/console/runs',
   inbox: '/console/inbox',
@@ -93,8 +97,10 @@ const VIEW_PATHS = {
 };
 // Pages that live under another menu item: the menu marks the parent as current.
 const NAV_PARENT = { scopes: 'permissions' };
-const VIEW_TITLES = { overview: 'Overview', approvals: 'Approvals', runs: 'Runs', inbox: 'Event inbox', timers: 'Timers', memory: 'Memory',
+const VIEW_TITLES = { everything: 'Everything', channel: 'Channel', session: 'Session', overview: 'Overview', approvals: 'Approvals', runs: 'Runs', inbox: 'Event inbox', timers: 'Timers', memory: 'Memory',
   permissions: 'Permissions', scopes: 'Every permission', outbox: 'Outbox', people: 'People', groups: 'Group chats', connections: 'Connections', bots: 'Bots', pages: 'Pages', settings: 'Settings', proactive: 'Proactive', goals: 'Goals' };
+// The chat views sit in the new sidebar; every other view is the console as it was, with its own sidebar.
+const CHAT_VIEWS = new Set(['everything', 'channel', 'session']);
 // Every older address keeps working: each one moves to its new home.
 const OLD_PATHS = {
   home: VIEW_PATHS.overview, requests: VIEW_PATHS.approvals, activity: VIEW_PATHS.runs, tasks: VIEW_PATHS.runs,
@@ -164,6 +170,7 @@ const memgraph = initMemGraph({ api, escapeHTML, icon, showNotice, state });
 const goalsView = initGoals({ api, post, escapeHTML, icon, relTime, formatTime, showNotice, state });
 // The Dreams card under the graph (the nightly memory review) lives in dreams.js.
 const dreams = initDreams({ api, post, escapeHTML, icon, showNotice });
+const duet = initDuet({ api, post, escapeHTML, icon, avatar: (...a) => avatar(...a), channelMark: (...a) => channelMark(...a), formatTime, showNotice, state, navigate: (...a) => navigate(...a), surfaceWord: (...a) => surfaceWord(...a) });
 
 function escapeHTML(value = '') {
   return String(value).replace(/[&<>'"]/g, char => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', "'": '&#39;', '"': '&quot;' })[char]);
@@ -242,7 +249,14 @@ function scopeChips(scopes = []) {
 
 function routeFromPath(pathname = location.pathname) {
   const path = pathname.replace(/\/+$/, '') || '/console';
-  if (path === '/console') return { view: 'overview', taskId: null };
+  if (path === '/console') return { view: 'everything', taskId: null };
+  for (const [prefix, view, key] of [['/console/c/', 'channel', 'channelKey'], ['/console/s/', 'session', 'sessionId']]) {
+    if (path.startsWith(prefix)) {
+      let value = path.slice(prefix.length);
+      try { value = decodeURIComponent(value); } catch { /* keep the raw value */ }
+      return { view, taskId: null, [key]: value };
+    }
+  }
   for (const prefix of ['/console/runs/', '/console/activity/', '/console/tasks/']) {
     if (path.startsWith(prefix)) {
       const encodedId = path.slice(prefix.length);
@@ -260,7 +274,7 @@ function routeFromPath(pathname = location.pathname) {
     const target = OLD_PATHS[old[1]];
     return { ...routeFromPath(target), redirect: target };
   }
-  return { view: 'overview', taskId: null, unknown: true };
+  return { view: 'everything', taskId: null, unknown: true };
 }
 
 // A bookmark with an old #page address goes to that page's new home.
@@ -271,9 +285,10 @@ function oldHashTarget() {
 
 function updateWaitingCount() {
   const count = pendingRequests().length;
-  const navBadge = $('#nav-waiting-count');
-  navBadge.hidden = !count;
-  navBadge.textContent = count;
+  for (const navBadge of $$('#nav-waiting-count, #duet-waiting-count')) {
+    navBadge.hidden = !count;
+    navBadge.textContent = count;
+  }
   const approvalsCount = $('#approvals-count');
   if (approvalsCount) { approvalsCount.textContent = count; approvalsCount.className = `badge${count ? ' tone-waiting' : ''}`; }
 }
@@ -292,6 +307,7 @@ async function loadView(view = state.activeView, { force = false } = {}) {
   }
   try {
     const t = { throwOnError: true };
+    if (view === 'everything' || view === 'channel' || view === 'session') await duet.refresh(view, t);
     if (view === 'overview') await refreshHome(t);
     if (view === 'approvals') await refreshApprovals(t);
     if (view === 'runs') await refreshActivity(t);
@@ -2297,6 +2313,7 @@ function invalidateView(view, refresh) {
 
 function invalidateHome() {
   invalidateView('overview', refreshHome);
+  duet.invalidate();
 }
 
 function handleRequestEvent() {
@@ -2305,6 +2322,7 @@ function handleRequestEvent() {
   invalidateView('inbox', refreshMessages);
   invalidateView('outbox', refreshMessages);
   invalidateHome();
+  duet.invalidate();
   if (state.activeView !== 'overview') refreshWaitingCount().catch(error => showNotice(`Waiting count not refreshed: ${error.message}`, 'error'));
 }
 
@@ -2312,6 +2330,7 @@ function setStreamState(streamState) {
   state.streamState = streamState;
   const dot = $('#stream-dot');
   dot.className = `stream-dot${streamState === 'live' ? ' is-live' : streamState === 'connecting' ? ' is-connecting' : ''}`;
+  const duetDot = $('#duet-stream-dot'); if (duetDot) duetDot.className = dot.className;
   $('#stream-pill').className = `pill pill-${streamState === 'live' ? 'live' : streamState === 'connecting' ? 'connecting' : 'offline'}`;
   $('#stream-label').textContent = sentenceCase(streamState);
 }
@@ -2321,20 +2340,25 @@ function applyRoute({ replaceUnknown = false } = {}) {
   if (hashTarget) history.replaceState(null, '', hashTarget);
   const route = routeFromPath();
   if (route.redirect) history.replaceState(null, '', route.redirect);
-  else if (route.unknown && replaceUnknown) history.replaceState(null, '', VIEW_PATHS.overview);
+  else if (route.unknown && replaceUnknown) history.replaceState(null, '', VIEW_PATHS.everything);
   state.activeView = route.view;
   state.taskId = route.taskId;
+  state.channelKey = route.channelKey || '';
+  state.sessionId = route.sessionId || '';
+  document.body.dataset.side = CHAT_VIEWS.has(route.view) ? 'main' : 'settings';
   $$('[data-view]').forEach(section => { section.hidden = section.dataset.view !== route.view; });
   const menuView = NAV_PARENT[route.view] || route.view;
-  $$('nav [data-route]').forEach(link => {
+  $$('nav [data-route]:not([data-channel-key]):not([data-session-id])').forEach(link => {
     if (link.dataset.route === menuView) link.setAttribute('aria-current', 'page');
     else link.removeAttribute('aria-current');
   });
+  duet.onRoute();
   $$('.tabs [data-route]').forEach(tab => tab.setAttribute('aria-selected', String(tab.dataset.route === route.view)));
   document.title = `${VIEW_TITLES[route.view] || 'Console'} · ${BOT_TITLE}`;
   const taskDialog = $('#task-dialog');
   if (!route.taskId && taskDialog.open) taskDialog.close();
   window.scrollTo({ top: 0, behavior: 'auto' });
+  if (route.view === 'channel' || route.view === 'session') state.invalidated[route.view] = true;
   loadView(route.view);
 }
 
@@ -2699,6 +2723,7 @@ document.addEventListener('keydown', () => { state.lastInputKeyboard = true; }, 
 document.addEventListener('pointerdown', () => { state.lastInputKeyboard = false; }, true);
 
 applyRoute({ replaceUnknown: true });
+duet.boot();
 if (state.activeView !== 'overview') refreshWaitingCount().catch(error => showNotice(`Waiting count not loaded: ${error.message}`, 'error'));
 connectEvents();
 
@@ -2867,7 +2892,7 @@ function statCard({ label, icon: iconName = 'chart', value = null, unit = '', to
 
 function updateNavCounts() {
   const running = state.overview?.counts?.running || 0;
-  const nr = $('#nav-running-count'); if (nr) { nr.hidden = !running; nr.textContent = running; }
+  for (const nr of $$('#nav-running-count, #duet-running-count')) { nr.hidden = !running; nr.textContent = running; }
   const inbox = state.inbox?.counts || state.health?.inbox || {};
   const open = (inbox.pending || 0) + (inbox.running || 0);
   const ni = $('#nav-inbox-count'); if (ni) { ni.hidden = !open; ni.textContent = open; }
@@ -3398,6 +3423,8 @@ async function loadBotSwitcher() {
     state.bots = data.instances || [];
     state.botOptions = data.options || {};
     state.machineKey = data.machine_key || '';
+    duet.setUser((state.bots.find(b => b.slug === (SELECTED_BOT?.slug || 'blatbot')) || state.bots[0] || {}).owner);
+    $$('[data-bot-title]').forEach(node => { node.textContent = BOT_TITLE; });
     renderNewBotChoices();
   } catch { return; }
   // A bot named in the address (?bot=gondroid) is opened; a remembered bot that is gone is dropped.

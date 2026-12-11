@@ -6,11 +6,21 @@ The page is private. It is served on the tailnet and talks to a console API that
 
 ## What it shows
 
+Two shells. The page opens on the chat shell: a dark sidebar with the bot's name in serif, Everything, Approvals and Goals, a Channels list (every chat the inbox and outbox name, with search, sort and a link to add a connection; ten shown, the rest one click away), a Sessions list (the open sessions first, + starts a new one, Show all opens Runs) and the owner at the foot with the live dot and a Settings gear. Its main pane is a thread: messages in are right-hand bubbles, the bot's messages are rounded cards in a serif face, code in fences is a code block with expand and copy, and a composer sits at the bottom with + (the capabilities to grant), dictation and send. The sidebar hides from its own button and, on a phone, pushes the page over.
+
+| View | Address | What it shows | What it changes |
+|---|---|---|---|
+| Everything | `/console/` | Every message in and out across all channels, newest at the bottom, each run of messages marked with its channel | the composer: a message runs through `POST /run/dry` (the real run path, nothing recorded or sent) and its answer is drawn with a Dry run stamp |
+| Channel | `/console/c/<name>` | One chat's thread, from `/inbox` lanes and `/outbox` rows with that name; a group chat's options (its reply mode, the Group chats control) open from the header | reply mode; the composer as above |
+| Session | `/console/s/<task>`, `/console/s/new` | A session's ledger (`/tasks/<id>`) as a thread, its state and tmux session | new: starts a code change (`POST /code/change`), whose merge comes back as an ask |
+
+The Settings gear, the Approvals, Goals and Show all links, and the bot's name in the console sidebar move between the two shells. Everything below is the console as it was, unchanged, with its own sidebar.
+
 One sidebar, three groups, and a list of the bots at the top. Choosing a bot points every view at that bot's own console API (its `api_base`, from the Bots list); the choice is kept in the browser, and `?bot=<slug>` opens a bot from a link.
 
 | View | Address | What it shows | What it changes |
 |---|---|---|---|
-| Overview | `/console/` | The loop drawn with live counts: timers, external events (how many of all the watched sources are live, with one icon per kind of source), event inbox, memory, runs, permissions, outbox, goals, people. A failure chip shows only for something that failed in the last 24 hours, and card borders are neutral | nothing; each node opens its view |
+| Overview | `/console/overview` | The loop drawn with live counts: timers, external events (how many of all the watched sources are live, with one icon per kind of source), event inbox, memory, runs, permissions, outbox, goals, people. A failure chip shows only for something that failed in the last 24 hours, and card borders are neutral | nothing; each node opens its view |
 | Approvals | `/console/approvals` | Everything waiting on a yes: deferred tool calls, access asks, schedules | approve, decline, edit |
 | Runs | `/console/runs` | Every task and run and how it ended, filtered by waiting, running, done, failed; a run whose coding agent is in a tmux session shows the session name with a terminal mark (hover gives the attach command); a task opens its ledger in a side sheet (`/console/runs/<id>`) | nothing |
 | Proactive | `/console/proactive` | What the bot does on its own from the feeds it watches (see below) | feeds on and off, the prepare settings, learned notes |
@@ -47,6 +57,7 @@ Older addresses (`/console/requests`, `/tasks`, `/roles`, `/schedules`, `/health
 index.html               the single page shell; console.js decides what to render
 static/
   console.js             the client: fetch, render, post; the router, the Overview, most views
+  duet.js, .css          the chat shell: its sidebar (Channels, Sessions), Everything, a channel, a session, the composer
   prepared.js, .css      the Proactive view, its Learned card, and the Overview's External events node
   goals.js, .css         the Goals view and the Overview's Goals node
   memgraph.js, .css      the memory graph inside Memory
@@ -55,7 +66,7 @@ static/
   config.js              where the API is (generated or copied; not tracked)
   config.example.js      a local-development default
   brand.svg              the bot's mark; the tab icon and sidebar picture are loaded from /console/api/avatar
-  fonts/                 Inter and Space Grotesk, self-hosted, SIL Open Font License
+  fonts/                 Inter, Space Grotesk and Source Serif 4, self-hosted, SIL Open Font License
 serve.py                 stdlib static server: /static/* from disk, everything else is index.html,
                          so a reload on /console/goals works like a click did
 stub/server.py           a stdlib fake API with made-up data, for local work with no live system

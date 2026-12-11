@@ -1,0 +1,539 @@
+// The chat side of the console: the sidebar's Channels and Sessions, Everything (every message
+// in and out, newest at the bottom), one channel's thread, and a session's ledger as a thread.
+// Every message, name and count comes from the API (inbox, outbox, tasks, groups); nothing here
+// decides what a message means. The composer runs a message through the bot's dry-run path
+// (POST /run/dry): it is answered, and nothing is recorded or sent. A new session starts a code
+// change (POST /code/change), whose merge comes back as an ordinary ask.
+
+export function initDuet(deps) {
+  const { api, post, escapeHTML, icon, avatar, channelMark, formatTime, showNotice, state, navigate, surfaceWord } = deps;
+  const $ = (s, r = document) => r.querySelector(s);
+  const $$ = (s, r = document) => [...r.querySelectorAll(s)];
+  const D = { inbox: null, outbox: null, tasks: null, groups: null, requests: null, scopes: null, loadedAt: 0, dirty: true,
+    sort: 'recent', query: '', dry: new Map(), pickScopes: new Map(), sessionTask: null, sessionId: '', timer: 0, shown: 160 };
+  const CHAT_VIEWS = new Set(['everything', 'channel', 'session']);
+  const esc = escapeHTML;
+
+  // ---- data ----------------------------------------------------------------------------------
+  async function load(force = false) {
+    if (!force && !D.dirty && D.inbox) return;
+    const [inbox, outbox, tasks, groups, requests] = await Promise.all([
+      api('/inbox?limit=1000'), api('/outbox?limit=1000'), api('/tasks'), api('/groups').catch(() => null),
+      api('/requests?state=running').catch(() => []),
+    ]);
+    Object.assign(D, { inbox, outbox, tasks: Array.isArray(tasks) ? tasks : [], groups: groups?.groups || [], requests: requests || [], dirty: false, loadedAt: Date.now() });
+    state.inbox = inbox; state.outbox = outbox;
+  }
+
+  function keyOf(name) { return String(name || '').trim() || 'Someone'; }
+
+  // One list of messages, each tagged with the channel (the name the API gives its chat).
+  function messages() {
+    const out = [];
+    for (const lane of D.inbox?.lanes || []) {
+      const chan = keyOf(lane.label);
+      for (const e of lane.events || []) {
+        const head = String(e.preview || '').match(/^\[[^\]]*?\bgroup:[^\]]*?\|\s*from:\s*([^|\]]+?)\s*(?:\|[^\]]*)?\]\s*([\s\S]*)$/i);
+        out.push({ id: `in-${e.id}`, dir: e.kind === 'message' ? 'in' : 'sys', chan, at: Number(e.created_at) || 0, from: head ? head[1] : '',
+          text: head ? head[2] : (e.preview || ''), surface: e.surface || '', kind: e.kind_label || '', status: e.status, error: e.error || '' });
+      }
+    }
+    for (const r of D.outbox?.rows || []) {
+      out.push({ id: `out-${r.id}`, dir: 'out', chan: keyOf(r.to), at: Number(r.sent_at || r.created_at) || 0,
+        text: r.preview || '', surface: r.surface || '', kind: r.kind === 'reply' ? '' : (r.kind_label || ''), status: r.status, error: r.error || '' });
+    }
+    return out.sort((a, b) => a.at - b.at);
+  }
+
+  function groupFor(name) { return (D.groups || []).find(g => keyOf(g.title) === name) || null; }
+
+  function channels() {
+    const map = new Map();
+    for (const m of messages()) {
+      const c = map.get(m.chan) || { name: m.chan, last: 0, surfaces: new Map(), open: 0 };
+      c.last = Math.max(c.last, m.at);
+      if (m.surface) c.surfaces.set(m.surface, (c.surfaces.get(m.surface) || 0) + 1);
+      map.set(m.chan, c);
+    }
+    for (const lane of D.inbox?.lanes || []) {
+      const c = map.get(keyOf(lane.label));
+      if (c) c.open += (lane.counts?.pending || 0) + (lane.counts?.running || 0);
+    }
+    const list = [...map.values()].map(c => ({ ...c, surface: [...c.surfaces.entries()].sort((a, b) => b[1] - a[1])[0]?.[0] || '', group: groupFor(c.name) }));
+    list.sort(D.sort === 'name' ? (a, b) => a.name.localeCompare(b.name) : (a, b) => b.last - a.last);
+    return list;
+  }
+
+  // ---- marks -----------------------------------------------------------------------------------
+  function chanMark(c) {
+    if (c.group) return `<span class="side-mark">${icon('groups')}</span>`;
+    return `<span class="side-mark side-mark-person">${avatar(c.name)}</span>`;
+  }
+
+  // ---- sidebar ----------------------------------------------------------------------------------
+  function renderSide() {
+    const host = $('#side-channels');
+    if (host) {
+      const q = D.query.trim().toLowerCase();
+      const all = channels().filter(c => !q || c.name.toLowerCase().includes(q));
+      const cap = q || D.allChannels ? all.length : 10;
+      const list = all.slice(0, cap);
+      if (state.activeView === 'channel' && !list.some(c => c.name === state.channelKey)) { const cur = all.find(c => c.name === state.channelKey); if (cur) list.push(cur); }
+      const rest = all.length - list.length;
+      host.innerHTML = list.map(c => `<a href="/console/c/${encodeURIComponent(c.name)}" data-route="channel" data-channel-key="${esc(c.name)}"${state.activeView === 'channel' && state.channelKey === c.name ? ' aria-current="page"' : ''} title="${esc(c.name)}">
+        ${chanMark(c)}<span class="nav-text">${esc(c.name)}</span>${c.open ? `<span class="nav-count nav-count-live">${c.open}</span>` : ''}</a>`).join('')
+        + (rest > 0 || (D.allChannels && !q && all.length > 10) ? `<a href="#" class="side-more" data-channels-more aria-expanded="${!!D.allChannels}"><span class="side-mark">${icon(D.allChannels ? 'close' : 'more')}</span><span class="nav-text">${D.allChannels ? '' : rest}</span></a>` : '')
+        || (D.inbox ? `<span class="side-empty">${icon('chat')}</span>` : '');
+    }
+    const sess = $('#side-sessions');
+    if (sess) {
+      const tasks = D.tasks || [];
+      const live = tasks.filter(t => ['running', 'waiting_aaron', 'open'].includes(t.state) || (t.runs || []).some(r => r.state === 'running' || r.state === 'pending'));
+      const shown = (live.length ? live : tasks).slice().sort((a, b) => (b.updated_at || 0) - (a.updated_at || 0)).slice(0, 8);
+      sess.innerHTML = shown.map(t => {
+        const st = taskState(t);
+        return `<a href="/console/s/${encodeURIComponent(t.id)}" data-route="session" data-session-id="${esc(t.id)}"${state.activeView === 'session' && String(state.sessionId) === String(t.id) ? ' aria-current="page"' : ''} title="${esc(t.title || '')}">
+          <span class="side-mark"><span class="sess-dot dot-${st}"></span></span><span class="nav-text">${esc(cleanTitle(t.title) || `T${t.id}`)}</span></a>`;
+      }).join('') || (D.tasks ? `<span class="side-empty">${icon('terminal')}</span>` : '');
+    }
+  }
+
+  function taskState(t) {
+    const runs = t.runs || [];
+    if (t.state === 'waiting_aaron' || runs.some(r => r.state === 'pending')) return 'pending';
+    if (t.state === 'running' || runs.some(r => r.state === 'running')) return 'running';
+    if (t.state === 'failed') return 'failed';
+    if (t.state === 'done' || t.state === 'closed') return 'done';
+    return 'neutral';
+  }
+  function cleanTitle(text) { return String(text || '').replace(/\s*\[[^\]]*\]\s*/g, ' ').replace(/\s+/g, ' ').trim(); }
+
+  // ---- text ------------------------------------------------------------------------------------
+  // Messages are the API's text. Only presentation is added: code in fences becomes a code block
+  // with copy and expand, `code` inline, **bold**, links, and a run of "1. 2. 3." items a list.
+  // Telegram-formatted text keeps its few tags: bold, italic, code, quote. Everything else stays text.
+  const TAGS = { b: 'strong', strong: 'strong', i: 'em', em: 'em', u: 'u', code: 'code', blockquote: 'blockquote' };
+  function inline(text) {
+    let html = esc(text);
+    html = html.replace(/&lt;(\/?)(b|strong|i|em|u|code|blockquote)&gt;/gi, (m, close, tag) => `<${close}${TAGS[tag.toLowerCase()]}>`);
+    html = html.replace(/&lt;a href=(?:&quot;|&#39;)(https?:[^&]+?)(?:&quot;|&#39;)&gt;([\s\S]*?)&lt;\/a&gt;/gi, (m, url, label) => `<a href="${url}" target="_blank" rel="noopener noreferrer">${label}</a>`);
+    html = html.replace(/`([^`\n]+)`/g, '<code>$1</code>');
+    html = html.replace(/\*\*([^*]+)\*\*/g, '<strong>$1</strong>');
+    html = html.replace(/(^|[\s(])(https?:\/\/[^\s<)]+)/g, (m, pre, url) => `${pre}<a href="${url}" target="_blank" rel="noopener noreferrer">${url}</a>`);
+    return html;
+  }
+  function codeBlock(lang, code) {
+    return `<div class="code-block"><div class="code-head"><span class="code-lang">${esc(lang || 'Plain text')}</span>
+      <button class="code-btn" type="button" data-code-expand aria-label="Expand">${icon('expand')}</button>
+      <button class="code-btn" type="button" data-code-copy aria-label="Copy">${icon('copy')}</button></div>
+      <pre><code>${esc(code.replace(/^\n+|\n+$/g, ''))}</code></pre></div>`;
+  }
+  function paragraphs(text) {
+    const lines = String(text || '').split(/\n/);
+    const out = [];
+    let list = null;
+    const flush = () => { if (list) { out.push(`<${list.tag}>${list.items.map(i => `<li>${inline(i)}</li>`).join('')}</${list.tag}>`); list = null; } };
+    for (const raw of lines) {
+      const line = raw.trim();
+      const num = line.match(/^\d+[.)]\s+(.*)$/);
+      const bul = line.match(/^[-*•]\s+(.*)$/);
+      if (num || bul) {
+        const tag = num ? 'ol' : 'ul';
+        if (!list || list.tag !== tag) { flush(); list = { tag, items: [] }; }
+        list.items.push((num || bul)[1]);
+        continue;
+      }
+      flush();
+      if (!line) continue;
+      // A flattened preview: "lead: 1. a 2. b 3. c" becomes a lead line and a list.
+      const parts = line.split(/\s(?=\d{1,2}\.\s)/);
+      if (parts.length >= 3 && parts.slice(1).every(p => /^\d{1,2}\.\s/.test(p))) {
+        out.push(`<p>${inline(parts[0])}</p><ol>${parts.slice(1).map(p => `<li>${inline(p.replace(/^\d{1,2}\.\s/, ''))}</li>`).join('')}</ol>`);
+        continue;
+      }
+      out.push(`<p>${inline(line)}</p>`);
+    }
+    flush();
+    return out.join('');
+  }
+  function renderText(text) {
+    const src = String(text || '');
+    const parts = src.split(/```/);
+    if (parts.length < 3) return paragraphs(src);
+    return parts.map((part, i) => {
+      if (i % 2 === 0) return paragraphs(part);
+      const m = part.match(/^([A-Za-z0-9_+-]{1,16})?\s*\n?([\s\S]*)$/);
+      return codeBlock(m?.[1] || '', m?.[2] ?? part);
+    }).join('');
+  }
+
+  // ---- thread ------------------------------------------------------------------------------------
+  const STATUS_STAMP = { failed: ['Failed', 'failed'], held: ['Held', 'pending'], queued: ['Queued', 'running'], sending: ['Sending', 'running'], quiet: ['Quiet', 'neutral'], pending: ['Waiting', 'pending'], running: ['Running', 'running'] };
+  function stamp(status) {
+    const s = STATUS_STAMP[status];
+    return s ? `<span class="msg-stamp stamp-${s[1]}">${s[0]}</span>` : '';
+  }
+  function dayWord(at) {
+    const d = new Date(at * 1000);
+    const today = new Date(); today.setHours(0, 0, 0, 0);
+    const diff = Math.round((today - new Date(d.getFullYear(), d.getMonth(), d.getDate())) / 86400000);
+    if (diff === 0) return 'Today';
+    if (diff === 1) return 'Yesterday';
+    return d.toLocaleDateString(undefined, { weekday: 'short', month: 'short', day: 'numeric' });
+  }
+  function msgHTML(m, { showChan = false } = {}) {
+    const when = m.at ? `${formatTime(m.at)}${m.surface ? ` · ${surfaceWord(m.surface)}` : ''}` : '';
+    const chan = showChan && m.chan && !m.dry ? `<a class="msg-chan" href="/console/c/${encodeURIComponent(m.chan)}" data-route="channel">${m.surface ? channelMark(m.surface) : ''}<span>${esc(m.chan)}</span></a>` : '';
+    if (m.dir === 'sys') {
+      return `<div class="msg msg-sys" title="${esc(when)}">${chan}<span class="msg-sys-kind">${esc(m.kind)}</span><span class="msg-sys-text">${esc(m.text)}</span>${stamp(m.status)}</div>`;
+    }
+    if (m.dir === 'in') {
+      return `<div class="msg msg-in" title="${esc(when)}">${chan}${m.from ? `<span class="msg-from">${avatar(m.from)}<span>${esc(m.from)}</span></span>` : ''}<div class="bubble">${renderText(m.text)}</div>${stamp(m.status)}${m.dry ? '<span class="msg-stamp stamp-neutral">Dry run</span>' : ''}</div>`;
+    }
+    const tools = m.tools != null ? `<span class="msg-stamp stamp-neutral">${m.tools} ${m.tools === 1 ? 'tool' : 'tools'}</span>` : '';
+    const secs = m.seconds != null ? `<span class="msg-stamp stamp-neutral">${m.seconds}s</span>` : '';
+    return `<div class="msg msg-out" title="${esc(when)}">${chan}<article class="card-msg${m.pending ? ' is-pending' : ''}">
+      ${m.pending ? '<span class="typing"><i></i><i></i><i></i></span>' : renderText(m.text)}
+      <footer class="msg-foot">${m.kind ? `<span class="msg-stamp stamp-neutral">${esc(m.kind)}</span>` : ''}${stamp(m.status)}${m.dry ? '<span class="msg-stamp stamp-neutral">Dry run</span>' : ''}${tools}${secs}${m.error ? `<span class="msg-stamp stamp-failed" title="${esc(m.error)}">Error</span>` : ''}</footer>
+      ${m.pending ? '' : `<button class="code-btn msg-copy" type="button" data-msg-copy aria-label="Copy">${icon('copy')}</button>`}
+    </article></div>`;
+  }
+  function threadHTML(list, opts) {
+    let day = '';
+    let lastChan = '';
+    return list.map(m => {
+      let head = '';
+      const d = m.at ? dayWord(m.at) : '';
+      if (d && d !== day) { day = d; lastChan = ''; head = `<div class="day-sep"><span>${esc(d)}</span></div>`; }
+      const showChan = opts.showChan && m.chan !== lastChan;
+      lastChan = m.chan;
+      return head + msgHTML(m, { showChan });
+    }).join('');
+  }
+  function drawThread(host, list, opts = {}) {
+    const atBottom = host.scrollHeight - host.scrollTop - host.clientHeight < 80 || !host.dataset.drawn;
+    const more = list.length > D.shown ? `<div class="thread-more"><button class="button button-secondary button-small" type="button" data-thread-more>${icon('timers')}${list.length - D.shown}</button></div>` : '';
+    const shown = list.slice(-D.shown);
+    host.innerHTML = shown.length ? `<div class="thread-inner">${more}${threadHTML(shown, opts)}</div>` : `<div class="thread-empty">${icon(opts.emptyIcon || 'chat')}</div>`;
+    host.setAttribute('aria-busy', 'false');
+    host.dataset.drawn = '1';
+    if (atBottom) requestAnimationFrame(() => { host.scrollTop = host.scrollHeight; });
+  }
+
+  function dryFor(key) { if (!D.dry.has(key)) D.dry.set(key, []); return D.dry.get(key); }
+
+  function renderEverything() {
+    const host = $('#everything-thread');
+    if (!host) return;
+    drawThread(host, [...messages(), ...dryFor('*')].sort((a, b) => a.at - b.at), { showChan: true });
+    composer('everything', 'Blatbot');
+  }
+
+  function renderChannel() {
+    const name = state.channelKey;
+    const list = [...messages().filter(m => m.chan === name), ...dryFor(name)].sort((a, b) => a.at - b.at);
+    const c = channels().find(x => x.name === name) || { name, surface: '' };
+    $('#channel-title').textContent = name;
+    $('#channel-mark').innerHTML = c.group ? icon('groups') : avatar(name);
+    document.title = `${name} · ${document.title.split(' · ').pop()}`;
+    const g = groupFor(name);
+    const more = $('#channel-more');
+    more.hidden = !g;
+    if (!g) { $('#channel-menu').hidden = true; more.setAttribute('aria-expanded', 'false'); }
+    else renderChannelMenu(g);
+    drawThread($('#channel-thread'), list, {});
+    composer('channel', `#${name}`);
+  }
+
+  // A group channel's options are the Group chats page's own control: how the bot replies there.
+  const MODES = [['mention', 'Mentions'], ['always', 'Every message'], ['never', 'Never']];
+  function renderChannelMenu(g) {
+    const host = $('#channel-menu');
+    const known = MODES.some(([v]) => v === g.response_mode);
+    const modes = known ? MODES : [...MODES, [g.response_mode, g.response_mode]];
+    host.innerHTML = `<div class="chan-menu-row"><span class="chan-menu-label">${icon('groups')}${esc(String(g.member_count || (g.members || []).length || 0))}</span>
+      <div class="seg" role="group">${modes.map(([v, label]) => `<button type="button" class="seg-btn" data-group-mode="${esc(v)}" data-chat="${esc(g.chat_id)}" aria-pressed="${v === g.response_mode}">${esc(label)}</button>`).join('')}</div>
+      <a class="button button-secondary button-small" href="/console/groups" data-route="groups">${icon('settings')}</a></div>`;
+  }
+
+  async function renderSession() {
+    const id = state.sessionId;
+    const host = $('#session-thread');
+    const form = $('[data-composer="session"]');
+    if (id === 'new') {
+      $('#session-title').textContent = 'New session';
+      $('#session-meta').innerHTML = '';
+      host.innerHTML = `<div class="thread-empty">${icon('code')}</div>`;
+      host.setAttribute('aria-busy', 'false');
+      form.hidden = false;
+      if (!form.dataset.built) {
+        form.dataset.built = '1';
+        form.innerHTML = `<div class="composer-box">
+          <input class="composer-repo" name="repo" aria-label="Repository" placeholder="owner/repo" required>
+          <textarea name="text" rows="1" aria-label="Change" placeholder="Change" required></textarea>
+          <div class="composer-row"><span class="composer-spacer"></span><button class="send-btn" type="submit" aria-label="Start">${icon('send')}</button></div></div>`;
+      }
+      $('[name="repo"]', form).focus();
+      return;
+    }
+    form.hidden = true;
+    if (D.sessionId !== String(id) || !D.sessionTask) {
+      host.innerHTML = '';
+      host.setAttribute('aria-busy', 'true');
+      delete host.dataset.drawn;
+    }
+    const task = await api(`/tasks/${encodeURIComponent(id)}`);
+    D.sessionTask = task; D.sessionId = String(id);
+    $('#session-title').textContent = cleanTitle(task.title) || `T${id}`;
+    const tmux = (D.requests || []).find(r => (task.runs || []).some(x => String(x.id) === String(r.id)) && r.tmux)?.tmux;
+    const st = taskState(task);
+    $('#session-meta').innerHTML = `<span class="msg-stamp stamp-${st}">${esc({ pending: 'Waiting', running: 'Running', failed: 'Failed', done: 'Done', neutral: 'Open' }[st])}</span><span class="badge">T${esc(task.id)}</span>${tmux ? `<button class="pill pill-tmux" type="button" data-copy-text="tmux attach -t ${esc(tmux)}" title="tmux attach -t ${esc(tmux)}">${icon('terminal')}${esc(tmux)}</button>` : ''}<a class="side-icon" href="/console/runs/${encodeURIComponent(task.id)}" data-route="runs" aria-label="Ledger">${icon('list')}</a>`;
+    const list = (task.events || []).map((e, i) => {
+      const kind = String(e.kind || '');
+      let text = String(e.text || '');
+      if (kind === 'inbound') return { id: `e${i}`, dir: 'in', chan: '', at: e.created_at, text };
+      if (kind === 'outbound') {
+        const m = text.match(/^To (.+?) on ([A-Za-z]+): ([\s\S]*)$/);
+        return { id: `e${i}`, dir: 'out', chan: m ? m[1] : '', at: e.created_at, text: m ? m[3] : text, surface: m ? m[2] : '' };
+      }
+      return { id: `e${i}`, dir: 'sys', chan: '', at: e.created_at, text: cleanTitle(text), kind: sentence(kind) };
+    });
+    drawThread(host, list, { emptyIcon: 'terminal' });
+  }
+  function sentence(kind) { const t = kind.replace(/_/g, ' '); return t ? t[0].toUpperCase() + t.slice(1) : ''; }
+
+  // ---- composer ---------------------------------------------------------------------------------
+  function composer(name, placeholder) {
+    const form = $(`[data-composer="${name}"]`);
+    if (!form) return;
+    if (!form.dataset.built) {
+      form.dataset.built = '1';
+      const speech = 'webkitSpeechRecognition' in window || 'SpeechRecognition' in window;
+      form.innerHTML = `<div class="composer-scopes" data-scope-pick hidden></div><div class="composer-box">
+        <textarea name="text" rows="1" aria-label="Message"></textarea>
+        <div class="composer-row">
+          <button class="composer-icon" type="button" data-scope-toggle aria-expanded="false" aria-label="Capabilities">${icon('plus')}</button>
+          <span class="composer-spacer"></span>
+          ${speech ? `<button class="composer-icon" type="button" data-mic aria-label="Dictate">${icon('mic')}</button>` : ''}
+          <button class="send-btn" type="submit" aria-label="Send">${icon('send')}</button>
+        </div></div>`;
+    }
+    $('textarea', form).placeholder = placeholder;
+  }
+
+  async function renderScopePick(form) {
+    const host = $('[data-scope-pick]', form);
+    if (!D.scopes) {
+      try { D.scopes = await api('/scopes'); } catch { D.scopes = []; }
+    }
+    const key = form.dataset.composer === 'channel' ? state.channelKey : '*';
+    const picked = D.pickScopes.get(key) || new Set();
+    const list = (Array.isArray(D.scopes) ? D.scopes : D.scopes?.scopes || []).map(s => (typeof s === 'string' ? { name: s } : s)).filter(s => s.name);
+    host.innerHTML = list.map(s => `<button type="button" class="scope-chip" data-scope-name="${esc(s.name)}" aria-pressed="${picked.has(s.name)}" title="${esc(s.description || '')}">${esc(s.label || s.name)}</button>`).join('');
+  }
+
+  async function send(form) {
+    const name = form.dataset.composer;
+    const area = $('textarea', form);
+    const text = area.value.trim();
+    if (!text) return;
+    if (name === 'session') {
+      const repo = $('[name="repo"]', form).value.trim();
+      const btn = $('.send-btn', form); btn.disabled = true;
+      try {
+        const res = await post('/code/change', { repo, change: text });
+        if (!res.ok) { showNotice(res.error || 'Not started', 'error', 8000); return; }
+        area.value = ''; $('[name="repo"]', form).value = '';
+        D.dirty = true; await load(true); renderSide();
+        const task = (D.tasks || []).find(t => (t.runs || []).some(r => String(r.id) === String(res.request)));
+        navigate(task ? `/console/s/${encodeURIComponent(task.id)}` : '/console/runs');
+      } catch (error) { showNotice(error.message, 'error', 8000); } finally { btn.disabled = false; }
+      return;
+    }
+    const key = name === 'channel' ? state.channelKey : '*';
+    const chan = name === 'channel' ? state.channelKey : 'Blatbot';
+    const list = dryFor(key);
+    const now = Date.now() / 1000;
+    const scopes = [...(D.pickScopes.get(key) || [])];
+    list.push({ id: `dry-in-${now}`, dir: 'in', chan, at: now, text, dry: true });
+    const reply = { id: `dry-out-${now}`, dir: 'out', chan, at: now + 0.001, text: '', pending: true, dry: true };
+    list.push(reply);
+    area.value = ''; autosize(area);
+    redraw();
+    try {
+      const res = await post('/run/dry', { prompt: text, scopes });
+      reply.pending = false;
+      reply.text = res.said || res.run?.error || '';
+      reply.error = res.run && res.run.ok === false ? (res.run.error || 'Did not finish') : '';
+      reply.tools = Array.isArray(res.run?.tool_calls) ? res.run.tool_calls.length : (Number(res.run?.tool_calls) || 0);
+      reply.seconds = res.seconds;
+    } catch (error) {
+      reply.pending = false; reply.text = ''; reply.error = error.message;
+    }
+    redraw();
+  }
+
+  function autosize(area) { area.style.height = 'auto'; area.style.height = `${Math.min(area.scrollHeight, 240)}px`; }
+
+  function redraw() {
+    renderSide();
+    if (state.activeView === 'everything') renderEverything();
+    if (state.activeView === 'channel') renderChannel();
+  }
+
+  // ---- events -------------------------------------------------------------------------------------
+  document.addEventListener('submit', event => {
+    const form = event.target.closest('form.composer');
+    if (!form) return;
+    event.preventDefault();
+    send(form);
+  });
+  document.addEventListener('keydown', event => {
+    const area = event.target.closest?.('form.composer textarea');
+    if (area && event.key === 'Enter' && !event.shiftKey && !event.isComposing) { event.preventDefault(); area.form.requestSubmit(); }
+  });
+  document.addEventListener('input', event => {
+    const area = event.target.closest?.('form.composer textarea');
+    if (area) autosize(area);
+    if (event.target.id === 'channel-search') { D.query = event.target.value; renderSide(); }
+  });
+  document.addEventListener('click', async event => {
+    const t = event.target;
+    if (t.closest('[data-side-collapse]')) { document.body.classList.add('side-closed'); document.body.classList.remove('side-open'); return; }
+    if (t.closest('[data-side-open]')) {
+      if (matchMedia('(max-width: 760px)').matches) document.body.classList.toggle('side-open');
+      else document.body.classList.remove('side-closed');
+      return;
+    }
+    if (t.closest('#side a[href]') && matchMedia('(max-width: 760px)').matches) document.body.classList.remove('side-open');
+    const back = t.closest('[data-side-back]');
+    if (back) { event.preventDefault(); navigate(state.lastMainPath || '/console/'); return; }
+    const searchToggle = t.closest('[data-channel-search-toggle]');
+    if (searchToggle) {
+      const box = $('[data-channel-search]');
+      box.hidden = !box.hidden;
+      searchToggle.setAttribute('aria-expanded', String(!box.hidden));
+      if (!box.hidden) $('#channel-search').focus(); else { D.query = ''; $('#channel-search').value = ''; renderSide(); }
+      return;
+    }
+    const sort = t.closest('[data-channel-sort]');
+    if (sort) { D.sort = D.sort === 'recent' ? 'name' : 'recent'; sort.setAttribute('aria-pressed', String(D.sort === 'name')); renderSide(); return; }
+    if (t.closest('#channel-more')) {
+      const menu = $('#channel-menu');
+      menu.hidden = !menu.hidden;
+      $('#channel-more').setAttribute('aria-expanded', String(!menu.hidden));
+      return;
+    }
+    const mode = t.closest('[data-group-mode]');
+    if (mode) {
+      const g = (D.groups || []).find(x => x.chat_id === mode.dataset.chat);
+      if (!g || g.response_mode === mode.dataset.groupMode) return;
+      const before = g.response_mode;
+      g.response_mode = mode.dataset.groupMode; renderChannelMenu(g);
+      try { await post('/groups/mode', { chat_id: g.chat_id, mode: g.response_mode }); showNotice('Saved.'); }
+      catch (error) { g.response_mode = before; renderChannelMenu(g); showNotice(error.message, 'error', 8000); }
+      return;
+    }
+    const scopeToggle = t.closest('[data-scope-toggle]');
+    if (scopeToggle) {
+      const form = scopeToggle.closest('form');
+      const box = $('[data-scope-pick]', form);
+      box.hidden = !box.hidden;
+      scopeToggle.setAttribute('aria-expanded', String(!box.hidden));
+      if (!box.hidden) renderScopePick(form);
+      return;
+    }
+    const chip = t.closest('[data-scope-name]');
+    if (chip) {
+      const form = chip.closest('form');
+      const key = form.dataset.composer === 'channel' ? state.channelKey : '*';
+      const set = D.pickScopes.get(key) || new Set();
+      if (set.has(chip.dataset.scopeName)) set.delete(chip.dataset.scopeName); else set.add(chip.dataset.scopeName);
+      D.pickScopes.set(key, set);
+      chip.setAttribute('aria-pressed', String(set.has(chip.dataset.scopeName)));
+      $('[data-scope-toggle]', form).classList.toggle('has-picks', set.size > 0);
+      return;
+    }
+    const mic = t.closest('[data-mic]');
+    if (mic) { dictate(mic); return; }
+    const expand = t.closest('[data-code-expand]');
+    if (expand) { expand.closest('.code-block').classList.toggle('is-open'); return; }
+    const copy = t.closest('[data-code-copy], [data-msg-copy], [data-copy-text]');
+    if (copy) {
+      const text = copy.dataset.copyText || (copy.closest('.code-block')?.querySelector('pre')?.innerText) || copy.closest('.card-msg')?.innerText || '';
+      try { await navigator.clipboard.writeText(text.trim()); copy.classList.add('is-copied'); setTimeout(() => copy.classList.remove('is-copied'), 1200); } catch { /* clipboard off */ }
+      return;
+    }
+    if (t.closest('[data-thread-more]')) { D.shown += 200; redraw(); }
+    if (t.closest('[data-channels-more]')) { event.preventDefault(); D.allChannels = !D.allChannels; renderSide(); }
+  });
+
+  let recognizer = null;
+  function dictate(button) {
+    const Rec = window.SpeechRecognition || window.webkitSpeechRecognition;
+    if (!Rec) return;
+    if (recognizer) { recognizer.stop(); return; }
+    const area = $('textarea', button.closest('form'));
+    const start = area.value;
+    recognizer = new Rec();
+    recognizer.interimResults = true;
+    recognizer.continuous = true;
+    recognizer.onresult = e => { area.value = `${start}${start ? ' ' : ''}${[...e.results].map(r => r[0].transcript).join('')}`; autosize(area); };
+    recognizer.onend = () => { recognizer = null; button.classList.remove('is-live'); };
+    button.classList.add('is-live');
+    recognizer.start();
+  }
+
+  // ---- public -------------------------------------------------------------------------------------
+  async function refresh(view, { throwOnError = false } = {}) {
+    try {
+      await load(true);
+      renderSide();
+      if (view === 'everything') renderEverything();
+      if (view === 'channel') renderChannel();
+      if (view === 'session') await renderSession();
+    } catch (error) {
+      if (throwOnError) throw error;
+      showNotice(error.message, 'error');
+    }
+  }
+  function invalidate() {
+    D.dirty = true;
+    clearTimeout(D.timer);
+    D.timer = setTimeout(async () => {
+      const typing = document.activeElement?.closest?.('form.composer');
+      try {
+        await load(true);
+        renderSide();
+        if (!typing && CHAT_VIEWS.has(state.activeView)) {
+          if (state.activeView === 'session') { if (state.sessionId !== 'new') await renderSession(); }
+          else redraw();
+        }
+      } catch { /* the next event tries again */ }
+    }, 900);
+  }
+  function onRoute() {
+    $('#channel-menu') && ($('#channel-menu').hidden = true);
+    $('#channel-more')?.setAttribute('aria-expanded', 'false');
+    D.shown = 160;
+    const ch = $('#channel-thread'); if (ch) delete ch.dataset.drawn;
+    const ev = $('#everything-thread'); if (ev) delete ev.dataset.drawn;
+    $$('#side-channels [data-channel-key]').forEach(a => {
+      if (state.activeView === 'channel' && a.dataset.channelKey === state.channelKey) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current');
+    });
+    $$('#side-sessions [data-session-id]').forEach(a => {
+      if (state.activeView === 'session' && a.dataset.sessionId === String(state.sessionId)) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current');
+    });
+  }
+  async function boot() {
+    try { await load(true); renderSide(); } catch { /* the sidebar fills on the next event */ }
+  }
+  function setUser(name) {
+    const n = String(name || '').trim();
+    const av = $('#side-user-avatar');
+    if (!n || !av) return;
+    av.outerHTML = avatar(n).replace('class="avatar"', 'id="side-user-avatar" class="avatar"');
+    $('#side-user-name').textContent = n.split(/\s+/)[0];
+  }
+  return { refresh, invalidate, onRoute, boot, renderSide, setUser };
+}
