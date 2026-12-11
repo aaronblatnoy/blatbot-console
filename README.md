@@ -14,6 +14,8 @@ Two shells. The page opens on the chat shell: a dark sidebar with the bot's name
 | Channel | `/console/c/<name>` | One chat's thread, from `/inbox` lanes and `/outbox` rows with that name; a group chat's options (its reply mode, the Group chats control) open from the header | reply mode; the composer as above |
 | Session | `/console/s/<task>`, `/console/s/new` | A session's ledger (`/tasks/<id>`) as a thread, its state and tmux session | new: starts a code change (`POST /code/change`), whose merge comes back as an ask |
 
+Messages are shown whole: the lists carry a 240 character preview, so the thread asks `GET /console/api/messages/text?in=<ids>&out=<ids>` for the text of the longer ones (owner only like every console read; patient-data text comes back `[withheld]`, credentials masked, and a withheld message stays on its preview cut back to its last sentence). Text past about 900 characters folds at a sentence or paragraph end behind an expand control, never mid-word. No message, channel name or session title shows an id (32-hex, UUID, long numeric, "chat id ...", "conversation_id ..."), and a run a button started shows as a short name such as "Reply to <name>", never the instruction handed to it; all of that is decided in `static/clean.js`.
+
 The Settings gear, the Approvals, Goals and Show all links, and the bot's name in the console sidebar move between the two shells. Everything below is the console as it was, unchanged, with its own sidebar.
 
 One sidebar, three groups, and a list of the bots at the top. Choosing a bot points every view at that bot's own console API (its `api_base`, from the Bots list); the choice is kept in the browser, and `?bot=<slug>` opens a bot from a link.
@@ -58,6 +60,7 @@ index.html               the single page shell; console.js decides what to rende
 static/
   console.js             the client: fetch, render, post; the router, the Overview, most views
   duet.js, .css          the chat shell: its sidebar (Channels, Sessions), Everything, a channel, a session, the composer
+  clean.js               what is fit to show: strips ids, turns a button's internal instruction into a short name, folds long text at a sentence end (tests/clean.test.mjs, `node --test tests/`)
   prepared.js, .css      the Proactive view, its Learned card, and the Overview's External events node
   goals.js, .css         the Goals view and the Overview's Goals node
   memgraph.js, .css      the memory graph inside Memory
