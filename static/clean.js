@@ -87,6 +87,15 @@ export function foldAt(text, max = 900) {
   return { head: t.slice(0, cut).trimEnd(), rest: t.slice(cut).replace(/^\s+/, '') };
 }
 
+// Text the sender itself clipped ("... this week's is…") loses its clipped tail: it ends at the last whole sentence.
+export function dropClippedTail(text) {
+  const t = String(text ?? '').trimEnd();
+  if (!/(?:\u2026|\.\.\.)$/.test(t)) return t;
+  const body = t.replace(/(?:\u2026|\.\.\.)+$/, '').trimEnd();
+  const m = /^[\s\S]*[.!?][)"'\u201d\u2019]*(?=\s)/.exec(body);
+  return m ? m[0].trimEnd() : body;
+}
+
 // The API's short preview (about 240 characters) when the whole text is not at hand: keep what ends at a
 // sentence, drop the clipped tail.
 export function wholeSentences(preview, clipped) {

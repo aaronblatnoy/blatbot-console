@@ -5,7 +5,7 @@
 // (POST /run/dry): it is answered, and nothing is recorded or sent. A new session starts a code
 // change (POST /code/change), whose merge comes back as an ordinary ask.
 
-import { showText, showTitle, foldAt, wholeSentences } from './clean.js';
+import { showText, showTitle, foldAt, wholeSentences, dropClippedTail } from './clean.js';
 
 const FOLD_AT = 900;      // longer messages fold behind an expand control, at the end of a sentence
 const PREVIEW_CHARS = 240; // the API's short preview; a message longer than this has its whole text fetched
@@ -51,8 +51,8 @@ export function initDuet(deps) {
   // last whole sentence.
   function bodyOf(kind, row, preview) {
     const whole = D.full[kind].get(row.id);
-    if (whole && whole !== '[withheld]') return whole;
-    return wholeSentences(preview, row.chars > PREVIEW_CHARS);
+    if (whole && whole !== '[withheld]') return dropClippedTail(whole);
+    return dropClippedTail(wholeSentences(preview, row.chars > PREVIEW_CHARS));
   }
 
   function keyOf(name) { return showTitle(name) || 'Someone'; }
