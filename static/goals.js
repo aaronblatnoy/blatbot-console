@@ -147,7 +147,12 @@ export function initGoals(ctx) {
     const cadence = editable('cadence', `${num(goal.cadence_s / 3600)} h`, `<input type="number" name="v" value="${esc(+(goal.cadence_s / 3600).toFixed(2))}" min="0.25" max="168" step="0.25" aria-label="Cadence"><span class="prep-unit">h</span>`);
     const checklist = (goal.checklist || []).map((c, k) => `<button type="button" class="goal-check${c.done ? ' is-done' : ''}" data-goal-item="${k}" aria-pressed="${!!c.done}"><span class="goal-box" aria-hidden="true">${c.done ? icon('check') : ''}</span><span>${esc(c.text)}</span></button>`).join('');
     const events = (goal.events || []).map(e => `<div class="goal-event"><span class="prep-logo" aria-hidden="true">${icon(EVENT_ICON[e.kind] || 'list')}</span><span class="goal-event-text">${esc(e.text || e.kind)}</span><span class="prep-cell end">${esc(ago(e.created_at))}</span></div>`).join('');
-    const links = (goal.links || []).map(l => `<a class="tag goal-link" href="/console/${l.role === 'check' ? 'proactive' : 'approvals'}" data-route="${l.role === 'check' ? 'proactive' : 'approvals'}">#${l.request_id}${l.role ? ` ${esc(l.role)}` : ''}</a>`).join('');
+    const inShell = document.body.dataset.side === 'main';
+    const links = (goal.links || []).map(l => {
+      const label = `#${l.request_id}${l.role ? ` ${esc(l.role)}` : ''}`;
+      const target = l.role === 'check' ? 'proactive' : 'approvals';
+      return inShell && target === 'proactive' ? `<span class="tag goal-link">${label}</span>` : `<a class="tag goal-link" href="/console/${target}" data-route="${target}">${label}</a>`;
+    }).join('');
     return `<header class="prep-side-head"><span class="prep-logo" aria-hidden="true">${goalIcon()}</span><div><h2>${esc(goal.title)}</h2><span class="prep-sub">${esc(goal.kind)}</span></div><button type="button" class="prep-close" data-goal-close aria-label="Close"><span aria-hidden="true">&times;</span></button></header>
       <div class="prep-side-scroll">
         <blockquote class="prep-quote">${esc(goal.outcome)}</blockquote>

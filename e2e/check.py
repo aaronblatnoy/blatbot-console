@@ -250,6 +250,112 @@ def main():
             response = context.request.post(BACKEND + '/console/api/roles',data={'name':'forbidden','scopes':[]},headers={'Origin':'http://disallowed.example.test'})
             assert response.status == 403
         check('extra', 'Add clash move, create, type edit, unassign, new person, remove and access gate', extras)
+
+        def shell():
+            # In the chat shell only the gear leaves for the console as it was.
+            def side_is_shell():
+                expect(page.locator('#side')).to_be_visible()
+                assert page.evaluate('document.body.dataset.side') == 'main'
+                assert not page.locator('.topbar').is_visible()
+            # twelve sessions, so Show all has something to expand
+            def more_tasks(route):
+                resp = route.fetch(); body = resp.json()
+                base = body[0] if body else {'id': 1, 'title': 'Session', 'state': 'open', 'runs': []}
+                body = body + [dict(base, id=str(9000 + i), title=f'Extra session {i}', updated_at=1000 + i) for i in range(12)]
+                route.fulfill(response=resp, json=body)
+            page.route('**/console/api/tasks', more_tasks)
+            page.goto(FRONTEND + '/console/')
+            page.wait_for_selector('#side-sessions a')
+            path = page.evaluate('location.pathname')
+            # Approvals and Goals open inside the shell, marked current, with their own controls
+            page.locator('#side .side-nav a[data-route=approvals]').click()
+            side_is_shell(); assert page.evaluate('location.pathname') == '/console/approvals'
+            expect(page.locator('#side .side-nav a[data-route=approvals]')).to_have_attribute('aria-current', 'page')
+            expect(page.locator('#approvals')).to_be_visible()
+            expect(page.locator('#approvals [data-decision=yes]').first).to_be_visible()
+            expect(page.locator('#approvals [data-decision=no]').first).to_be_visible()
+            expect(page.locator('#approvals [data-show-edit]').first).to_be_visible()
+            page.screenshot(path=str(SHOTS / 'shell-approvals.png'))
+            page.locator('#side .side-nav a[data-route=goals]').click()
+            side_is_shell(); expect(page.locator('#goals')).to_be_visible()
+            expect(page.locator('#side .side-nav a[data-route=goals]')).to_have_attribute('aria-current', 'page')
+            expect(page.locator('#goals-content')).to_be_visible()
+            # Show all expands the session list in place and turns into the collapse control
+            before = page.locator('#side-sessions a').count()
+            url = page.evaluate('location.href')
+            page.locator('[data-sessions-more]').click()
+            assert page.locator('#side-sessions a').count() > before
+            expect(page.locator('[data-sessions-more]')).to_have_text('Show fewer')
+            assert page.evaluate('location.href') == url
+            side_is_shell()
+            page.screenshot(path=str(SHOTS / 'shell-sessions-all.png'))
+            page.locator('[data-sessions-more]').click()
+            assert page.locator('#side-sessions a').count() == before
+            # every control in the sidebar except the gear (and the sidebar's own hide button) keeps the shell
+            labels = []
+            for i in range(page.locator('#side a[href], #side button').count()):
+                el = page.locator('#side a[href], #side button').nth(i)
+                if not el.is_visible() or el.get_attribute('aria-label') == 'Settings' or el.get_attribute('data-side-collapse') is not None: continue
+                labels.append(el.get_attribute('aria-label') or el.inner_text().strip() or el.get_attribute('href'))
+                el.click(); page.wait_for_timeout(150)
+                side_is_shell()
+            assert len(labels) >= 6, labels
+            # the new-session view and a session's header have nothing that leaves
+            page.goto(FRONTEND + '/console/s/new'); page.wait_for_selector('[data-composer=session]')
+            assert page.locator('#session a[data-route]').count() == 0
+            assert page.locator('#session a[href^="/console/"]').count() == 0
+            page.locator('#side-sessions a').first.click(); page.wait_for_timeout(300)
+            assert page.locator('#session a[href^="/console/"]').count() == 0
+            side_is_shell()
+            # direct addresses: these two open in the shell, the rest open the console as it was
+            for route in ('approvals', 'goals'):
+                page.goto(FRONTEND + '/console/' + route); expect(page.locator('#' + route)).to_be_visible(); side_is_shell()
+            for route in ('runs', 'people', 'connections', 'groups', 'overview'):
+                page.goto(FRONTEND + '/console/' + route); page.wait_for_timeout(200)
+                assert page.evaluate('document.body.dataset.side') == 'settings', route
+                expect(page.locator('.topbar')).to_be_visible(); assert not page.locator('#side').is_visible()
+            # the gear alone opens the console as it was; Approvals from its sidebar stays in it
+            page.goto(FRONTEND + '/console/approvals'); side_is_shell()
+            page.locator('#side .side-foot a[aria-label=Settings]').click()
+            assert page.evaluate('document.body.dataset.side') == 'settings'
+            expect(page.locator('.topbar')).to_be_visible(); assert not page.locator('#side').is_visible()
+            page.locator('.topbar a[data-route=approvals]').click()
+            assert page.evaluate('document.body.dataset.side') == 'settings'
+            expect(page.locator('#approvals')).to_be_visible(); expect(page.locator('.topbar')).to_be_visible()
+            # the way back from the console returns to the last chat view
+            page.locator('.topbar .identity a').click()
+            side_is_shell()
+            assert page.evaluate('location.pathname') == '/console/approvals'
+            page.unroute('**/console/api/tasks')
+        check(14, 'Every chat-shell control but the gear keeps the chat sidebar; the gear opens the console', shell)
+
+        def back():
+            def in_shell():
+                assert page.evaluate('document.body.dataset.side') == 'main'
+                expect(page.locator('#side')).to_be_visible()
+            for width in (1400, 390):
+                page.set_viewport_size({'width': width, 'height': 900 if width > 500 else 844})
+                page.goto(FRONTEND + '/console/s/1'); page.wait_for_selector('#session-title')
+                if width < 500: page.locator('#session [data-side-open]').click()
+                page.locator('#side .side-foot a[aria-label=Settings]').click()
+                assert page.evaluate('document.body.dataset.side') == 'settings'
+                for route in ('runs', 'people'):
+                    page.locator(f'.topbar a[data-route={route}]').click(); page.wait_for_timeout(150)
+                    assert page.evaluate('document.body.dataset.side') == 'settings'
+                    expect(page.locator('.topbar .back-link')).to_be_visible()
+                if width == 1400: page.screenshot(path=str(SHOTS / 'settings-back-1400.png'))
+                else: page.screenshot(path=str(SHOTS / 'settings-back-390.png'))
+                page.locator('.topbar .back-link').click(); page.wait_for_timeout(200)
+                in_shell(); assert page.evaluate('location.pathname') == '/console/s/1'
+                # browser Back from the chat view returns through the console pages
+                page.go_back(); page.wait_for_timeout(200)
+                assert page.evaluate('document.body.dataset.side') == 'settings'
+                # a direct load of an old page: the back control lands on /console/
+                page.goto(FRONTEND + '/console/people'); page.wait_for_selector('#people-list .person-row')
+                page.locator('.topbar .back-link').click(); page.wait_for_timeout(200)
+                in_shell(); assert page.evaluate('location.pathname') == '/console/'
+            page.set_viewport_size({'width': 1400, 'height': 900})
+        check(15, 'The console sidebar opens with a back control that returns to the last chat view', back)
         browser.close()
     print(f'{sum(results)}/{len(results)} checks passed')
     return 0 if all(results) else 1
