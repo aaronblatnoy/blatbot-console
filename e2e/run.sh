@@ -12,6 +12,15 @@ HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 VENV="${E2E_PYTHON:-$HOME/scratch/pw-venv/bin/python}"
 export E2E_BACKEND_REPO="${E2E_BACKEND_REPO:-$HOME/blatbot/app}"
 
+# The backend runs the gateway's own code (its inbox and owner session answer the composer), so it needs
+# the gateway's packages; the browser checks need playwright. Two interpreters when they are not one.
+BACKEND_VENV="${E2E_BACKEND_PYTHON:-}"
+if [[ -z "$BACKEND_VENV" ]]; then
+  for candidate in "$E2E_BACKEND_REPO/.venv/bin/python" "$HOME/blatbot/app/.venv/bin/python" "$VENV"; do
+    if [[ -x "$candidate" ]]; then BACKEND_VENV="$candidate"; break; fi
+  done
+fi
+
 BACKEND_PORT="${E2E_BACKEND_PORT:-18794}"
 # A second bot's backend, for the bot switcher check: same code, its own made-up store.
 SECOND_PORT="${E2E_SECOND_PORT:-$((BACKEND_PORT + 2))}"
@@ -43,10 +52,10 @@ cleanup() {
 trap cleanup EXIT
 
 echo "Starting backend on 0.0.0.0:${BACKEND_PORT} (tailnet ${TAILNET_IP}), origins=${FRONTEND_ORIGIN}"
-"$VENV" "$HERE/backend_launcher.py" 0.0.0.0 "$BACKEND_PORT" "$FRONTEND_ORIGIN" "$DB_PATH" \
+"$BACKEND_VENV" "$HERE/backend_launcher.py" 0.0.0.0 "$BACKEND_PORT" "$FRONTEND_ORIGIN" "$DB_PATH" \
   > "$BACKEND_LOG" 2>&1 &
 BACKEND_PID=$!
-E2E_SEED_VARIANT=second "$VENV" "$HERE/backend_launcher.py" 0.0.0.0 "$SECOND_PORT" "$FRONTEND_ORIGIN" "$TMPDIR_RUN/second.db" \
+E2E_SEED_VARIANT=second "$BACKEND_VENV" "$HERE/backend_launcher.py" 0.0.0.0 "$SECOND_PORT" "$FRONTEND_ORIGIN" "$TMPDIR_RUN/second.db" \
   > "$SECOND_LOG" 2>&1 &
 SECOND_PID=$!
 
@@ -69,7 +78,7 @@ if ! grep -q READY "$FRONTEND_LOG" 2>/dev/null; then
 fi
 
 set +e
-E2E_SECOND_BASE="http://${TAILNET_IP}:${SECOND_PORT}" "$VENV" "$HERE/check.py" "$FRONTEND_ORIGIN" "$BACKEND_TAILNET_BASE" "$BACKEND_LOOPBACK_BASE"
+E2E_SECOND_BASE="http://${TAILNET_IP}:${SECOND_PORT}" "$VENV" "$HERE/${E2E_CHECK:-check.py}" "$FRONTEND_ORIGIN" "$BACKEND_TAILNET_BASE" "$BACKEND_LOOPBACK_BASE"
 STATUS=$?
 set -e
 

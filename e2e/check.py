@@ -504,11 +504,11 @@ def main():
                 ]
                 route.fulfill(json={'instances': bots, 'options': {}, 'machine_key': ''})
             page.route('**/console/api/instances', instances)
-            dry_hosts = []
-            def dry(route):
-                dry_hosts.append(route.request.url)
-                route.fulfill(json={'said': 'Dry answer.', 'run': {'ok': True, 'tool_calls': 0}, 'seconds': 0.1})
-            page.route('**/console/api/run/dry', dry)
+            sent_hosts = []
+            def sent(route):
+                sent_hosts.append(route.request.url)
+                route.fulfill(json={'ok': True, 'client_id': 'x', 'intake': 'queued', 'event': None, 'state': 'pending'})
+            page.route('**/console/api/owner/message', sent)
             page.set_viewport_size({'width': 1400, 'height': 900})
             page.goto(FRONTEND + '/console/'); page.wait_for_selector('#side-workstreams a[data-ws-key]')
             first = side_names(); assert 'Northwind' in first, first
@@ -536,8 +536,8 @@ def main():
             # the composer goes to the chosen bot
             page.locator('[data-composer=everything] textarea').fill('Hello there')
             page.locator('[data-composer=everything] .send-btn').click()
-            expect(page.locator('#everything-thread')).to_contain_text('Dry answer.')
-            assert dry_hosts and dry_hosts[-1].startswith(SECOND), dry_hosts
+            expect(page.locator('#everything-thread')).to_contain_text('Hello there')
+            assert sent_hosts and sent_hosts[-1].startswith(SECOND), sent_hosts
             # a workstream link keeps the bot
             page.locator('#side-workstreams a[data-ws-key="Riverside"]').click()
             page.wait_for_function("location.pathname === '/console/w/Riverside' && new URL(location.href).searchParams.get('bot') === 'riverbot'")
@@ -578,11 +578,88 @@ def main():
             page.goto(FRONTEND + '/console/'); page.wait_for_timeout(800)
             expect(page.locator('#bot-switch .bot-chev')).to_be_hidden()
             page.locator('#bot-switch').click(); expect(page.locator('#bot-menu')).to_be_hidden()
-            page.unroute('**/console/api/instances'); page.unroute('**/console/api/run/dry')
+            page.unroute('**/console/api/instances'); page.unroute('**/console/api/owner/message')
             page.evaluate("localStorage.removeItem('console.bot')")
         def new_bot_in_url():
             return page.evaluate("new URL(location.href).searchParams.get('bot')")
         check(23, 'The bot switcher rescopes the shell, the composer and settings to one bot; nothing of the other bot remains', bot_switcher)
+
+        # ---- the composer really sends (Aaron's own message, through the gateway's own inbox) ---------------
+        def typed(area_selector, text):
+            page.locator(area_selector + ' textarea').fill(text)
+            page.locator(area_selector + ' .send-btn').click()
+
+        def everything_sends():
+            open_shell(); page.wait_for_selector('#everything-thread .thread-inner, #everything-thread .thread-empty')
+            for dead in ('[data-scope-toggle]', '[data-scope-pick]', '[data-scope-name]'):
+                assert page.locator('form.composer ' + dead).count() == 0, dead
+            typed('[data-composer=everything]', 'What is left on the launch?')
+            # at once, as pending or sent; never as a dry run
+            expect(page.locator('#everything-thread .msg-in', has_text='What is left on the launch?').last).to_be_visible()
+            assert page.locator('#everything-thread .msg-dry').count() == 0
+            expect(page.locator('#everything-thread .msg-in .msg-state').last).to_be_visible()
+            page.wait_for_timeout(300); page.screenshot(path=str(SHOTS / 'composer-sending-1400.png'))
+            # the reply lands in the thread
+            expect(page.locator('#everything-thread .card-msg', has_text='Working on it: What is left on the launch?').last).to_be_visible(timeout=15000)
+            page.screenshot(path=str(SHOTS / 'composer-sent-1400.png'))
+            lanes = api('/inbox?limit=50')['lanes']
+            events = [e for l in lanes for e in l['events'] if 'What is left on the launch?' in e['preview']]
+            assert len(events) == 1 and events[0]['surface'] == 'Console' and events[0]['status'] == 'done', events
+            rows = api('/outbox?limit=50')['rows']
+            replies = [r for r in rows if 'Working on it: What is left' in r['preview']]
+            assert replies and all(r['surface'] == 'Console' and r['status'] == 'sent' for r in replies), replies
+            assert not [r for r in rows if r['surface'] in ('Telegram', 'iMessage')], 'a console reply was mirrored to a chat'
+            # a second message in the same thread
+            typed('[data-composer=everything]', 'And who owns the pricing page?')
+            expect(page.locator('#everything-thread .card-msg', has_text='Working on it: And who owns the pricing page?').last).to_be_visible(timeout=15000)
+        check(24, 'A message typed in Everything is delivered as the owner through the inbox (surface Console) and its reply renders; no dead controls', everything_sends)
+
+        def workstream_sends():
+            before = {t['id'] for t in api('/tasks')}
+            open_shell('/console/w/Northwind'); expect(page.locator('#ws-title')).to_have_text('Northwind')
+            typed('[data-composer=workstream]', 'Draft the Northwind renewal note')
+            expect(page.locator('#ws-thread .msg-in', has_text='Draft the Northwind renewal note').last).to_be_visible()
+            # the reply is the run's own closing text, read back from the workstream's thread
+            expect(page.locator('#ws-thread .card-msg', has_text='Finished the work.').last).to_be_visible(timeout=15000)
+            tasks = api('/tasks'); new = [t for t in tasks if t['id'] not in before]
+            assert len(new) == 1, new
+            detail = api(f"/tasks/{new[0]['id']}")
+            assert any(e['kind'] == 'inbound' and e['text'] == 'Draft the Northwind renewal note' for e in detail['events']), detail['events']
+            assert detail['workstream'] == 'Northwind'
+            page.screenshot(path=str(SHOTS / 'composer-workstream-1400.png'))
+        check(25, 'A message typed in a workstream creates its work in that workstream and the reply renders', workstream_sends)
+
+        def session_sends():
+            sess = api('/workstreams/thread?name=Northwind')['sessions']
+            sid = [s for s in sess if 'launch checklist' in s['title']][0]['id']
+            before = sorted(t['id'] for t in api('/tasks'))
+            page.goto(FRONTEND + f'/console/s/{sid}'); page.wait_for_selector('[data-composer=sessionmsg] textarea')
+            assert page.locator('[data-composer=session]').is_hidden()
+            typed('[data-composer=sessionmsg]', 'Add the pricing page owner to it')
+            expect(page.locator('#session-thread .msg-in', has_text='Add the pricing page owner to it').last).to_be_visible()
+            page.wait_for_function("(t) => document.querySelector('#session-thread').innerText.includes(t)", arg='Finished the work.', timeout=15000)
+            assert sorted(t['id'] for t in api('/tasks')) == before, 'a session message must continue that session, not start another'
+            detail = api(f'/tasks/{sid}')
+            assert any(e['kind'] == 'inbound' and e['text'] == 'Add the pricing page owner to it' for e in detail['events']), detail['events']
+        check(26, 'A message typed in a session continues that session and the reply renders', session_sends)
+
+        def failed_then_retry():
+            open_shell(); page.wait_for_selector('#everything-thread .thread-inner, #everything-thread .thread-empty')
+            fail = {'on': True}
+            def maybe(route):
+                if fail['on']: route.abort()
+                else: route.continue_()
+            page.route('**/console/api/owner/message', maybe)
+            typed('[data-composer=everything]', 'Send the board the notes')
+            expect(page.locator('#everything-thread .msg-state.is-failed')).to_be_visible()
+            expect(page.locator('#everything-thread [data-retry]')).to_be_visible()
+            assert page.locator('#everything-thread .msg-in', has_text='Send the board the notes').count() == 1
+            fail['on'] = False
+            page.locator('#everything-thread [data-retry]').click()
+            expect(page.locator('#everything-thread .card-msg', has_text='Working on it: Send the board the notes').last).to_be_visible(timeout=15000)
+            assert page.locator('#everything-thread .msg-state.is-failed').count() == 0
+            page.unroute('**/console/api/owner/message')
+        check(27, 'A message that could not be delivered shows a failed mark with a retry; retrying sends it once', failed_then_retry)
         browser.close()
     print(f'{sum(results)}/{len(results)} checks passed')
     return 0 if all(results) else 1
