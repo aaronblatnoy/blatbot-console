@@ -1,9 +1,9 @@
 import { initPrepared } from './prepared.js';
 import { initMemGraph } from './memgraph.js';
 import { initGoals } from './goals.js?v=qa20261211d';
-import { initTerminal } from './terminal.js?v=terminal20261209b';
+import { initTerminal } from './terminal.js?v=qa2speed1';
 import { initDreams } from './dreams.js';
-import { initDuet } from './duet.js?v=qa20261211c';
+import { initDuet } from './duet.js?v=qa2speed1';
 import { showText, foldAt, wholeSentences, dropClippedTail } from './clean.js';
 
 // Config comes from config.js, served beside this page. Every request this client
@@ -346,6 +346,12 @@ async function refreshWaitingCount() {
   updateWaitingCount();
 }
 
+// The gateway answers one request at a time: what the first view does not draw (the waiting count, the
+// bot list) is asked once that view has its content, or after 1.5 s at the latest.
+let firstViewDone;
+const firstView = new Promise(resolve => { firstViewDone = resolve; });
+const afterFirstView = fn => Promise.race([firstView, new Promise(r => setTimeout(r, 1500))]).then(fn);
+
 async function loadView(view = state.activeView, { force = false } = {}) {
   if (!force && state.loaded[view] && !state.invalidated[view]) {
     if (view === 'runs' && state.taskId) await openTask(state.taskId);
@@ -377,6 +383,7 @@ async function loadView(view = state.activeView, { force = false } = {}) {
       if (notice?.classList.contains('is-error') && /^Could not load /.test(notice.textContent)) notice.hidden = true;
     }
     setStarting(false);
+    firstViewDone();
     if (view === 'runs' && state.taskId) await openTask(state.taskId);
   } catch (error) {
     if ([502, 503, 504].includes(error.status)) {
@@ -2784,7 +2791,7 @@ document.addEventListener('pointerdown', () => { state.lastInputKeyboard = false
 
 applyRoute({ replaceUnknown: true });
 duet.boot();
-if (state.activeView !== 'overview') refreshWaitingCount().catch(error => showNotice(`Waiting count not loaded: ${error.message}`, 'error'));
+if (state.activeView !== 'overview') afterFirstView(() => refreshWaitingCount().catch(error => showNotice(`Waiting count not loaded: ${error.message}`, 'error')));
 connectEvents();
 
 // Blatbot's picture comes from the backend, which fetches it from its Inkbox identity.
@@ -3855,7 +3862,7 @@ document.addEventListener('submit', async event => {
   if (owner) await configureBot(form.dataset.botOwner, { owner });
 });
 
-loadBotSwitcher();
+afterFirstView(loadBotSwitcher);
 
 document.addEventListener('click', async event => {
   const sw = event.target.closest('[data-bot-switch]');

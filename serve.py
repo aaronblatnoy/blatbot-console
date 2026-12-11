@@ -34,28 +34,70 @@ CONTENT_TYPES = {
 }
 
 
+# A versioned asset (?v=...) never changes under its address, so the browser keeps it; everything else
+# is revalidated (a 304 when unchanged). Text is gzipped once per file version.
+IMMUTABLE = "public, max-age=31536000, immutable"
+REVALIDATE = "no-cache"
+_GZ: dict = {}
+
+
+def _gzipped(file_path: Path, stat, data: bytes) -> bytes:
+    import gzip
+    key = (str(file_path), stat.st_mtime_ns, stat.st_size)
+    hit = _GZ.get(key)
+    if hit is None:
+        hit = gzip.compress(data, 6)
+        _GZ[key] = hit
+    return hit
+
+
 class Handler(BaseHTTPRequestHandler):
-    def do_GET(self):
-        path = self.path.split("?", 1)[0]
+    def _resolve(self):
+        path, _, query = self.path.partition("?")
         if path.startswith("/static/"):
             file_path = ROOT / path.lstrip("/")
-        elif path == "/" or path.rstrip("/") == "":
-            file_path = ROOT / "index.html"
-        elif path.startswith("/console"):
-            file_path = ROOT / "index.html"
         else:
             file_path = ROOT / "index.html"
+        return file_path, query
+
+    def _send(self, body: bool):
+        file_path, query = self._resolve()
         if not file_path.is_file() or ROOT not in file_path.resolve().parents:
             self.send_response(404)
             self.end_headers()
             return
+        stat = file_path.stat()
+        etag = f'"{stat.st_mtime_ns:x}-{stat.st_size:x}"'
+        versioned = file_path.name != "index.html" and any(q.startswith("v=") for q in query.split("&"))
+        cache = IMMUTABLE if versioned else REVALIDATE
+        if self.headers.get("If-None-Match") == etag:
+            self.send_response(304)
+            self.send_header("ETag", etag)
+            self.send_header("Cache-Control", cache)
+            self.end_headers()
+            return
         data = file_path.read_bytes()
+        ctype = CONTENT_TYPES.get(file_path.suffix, "application/octet-stream")
+        gz = file_path.suffix in (".html", ".css", ".js", ".svg", ".json", ".txt") and "gzip" in (self.headers.get("Accept-Encoding") or "")
+        if gz:
+            data = _gzipped(file_path, stat, data)
         self.send_response(200)
-        self.send_header("Content-Type", CONTENT_TYPES.get(file_path.suffix, "application/octet-stream"))
+        self.send_header("Content-Type", ctype)
         self.send_header("Content-Length", str(len(data)))
-        self.send_header("Cache-Control", "no-store, no-cache, must-revalidate")
+        self.send_header("Cache-Control", cache)
+        self.send_header("ETag", etag)
+        self.send_header("Vary", "Accept-Encoding")
+        if gz:
+            self.send_header("Content-Encoding", "gzip")
         self.end_headers()
-        self.wfile.write(data)
+        if body:
+            self.wfile.write(data)
+
+    def do_GET(self):
+        self._send(True)
+
+    def do_HEAD(self):
+        self._send(False)
 
     def log_message(self, fmt, *args):
         pass
