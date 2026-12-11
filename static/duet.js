@@ -9,14 +9,14 @@
 // reply is read back into the thread like every other message. A new session starts a code change
 // (POST /code/change), whose merge comes back as an ordinary ask.
 
-import { showText, showTitle, foldLead, splitRunOn, sessionName, splitRouting, splitQuote, stripMedia, wholeSentences, dropClippedTail, splitInlineBullets } from './clean.js?v=premium20261211a';
+import { showText, showTitle, foldLead, splitRunOn, sessionName, splitRouting, splitQuote, stripMedia, wholeSentences, dropClippedTail, splitInlineBullets } from './clean.js?v=qa3a';
 
 // No blobs at rest: a message past about four lines or 280 characters shows its lead and structure;
 // the rest opens from one control (clean.js foldLead).
 const PREVIEW_CHARS = 240; // the API's short preview; a message longer than this has its whole text fetched
 
 export function initDuet(deps) {
-  const { botTitle = 'Blatbot', api, post, escapeHTML, icon, avatar, channelMark, formatTime, showNotice, state, navigate, surfaceWord } = deps;
+  const { botTitle = 'Blatbot', apiBase = () => '/console/api', api, post, escapeHTML, icon, avatar, channelMark, formatTime, showNotice, state, navigate, surfaceWord } = deps;
   const $ = (s, r = document) => r.querySelector(s);
   const $$ = (s, r = document) => [...r.querySelectorAll(s)];
   const D = { inbox: null, outbox: null, tasks: null, groups: null, requests: null, loadedAt: 0, dirty: true,
@@ -81,9 +81,9 @@ export function initDuet(deps) {
       const chan = keyOf(lane.label);
       for (const e of lane.events || []) {
         if (e.kind !== 'message') continue;
-        const { from, text, quote, photos } = unwrap(bodyOf('in', e, e.preview));
+        const { from, text, quote, photos, refs } = unwrap(bodyOf('in', e, e.preview));
         if (!showText(text) && !photos) continue;
-        out.push({ id: `in-${e.id}`, dir: 'in', chan, at: Number(e.created_at) || 0, from, quote, photos,
+        out.push({ id: `in-${e.id}`, dir: 'in', chan, at: Number(e.created_at) || 0, from, quote, photos, refs, held: !!e.held,
           text, surface: e.surface || '', kind: e.kind_label || '', status: e.status, error: e.error || '' });
       }
     }
@@ -104,9 +104,9 @@ export function initDuet(deps) {
     const q = splitQuote(body);
     const media = stripMedia(q.body);
     const quote = stripMedia(q.quote).text;
-    if (!header) return { from: '', text: media.text, quote, photos: media.photos };
+    if (!header) return { from: '', text: media.text, quote, photos: media.photos, refs: media.refs };
     const who = (header.match(/from:\s*([^|\]]+?)\s*(?:\||$)/i) || header.match(/from=(\S+)/i) || [])[1] || '';
-    return { from: named(who) ? who.trim() : '', text: media.text, quote, photos: media.photos };
+    return { from: named(who) ? who.trim() : '', text: media.text, quote, photos: media.photos, refs: media.refs };
   }
   function groupFor(name) { return (D.groups || []).find(g => keyOf(g.title) === name) || null; }
 
@@ -325,23 +325,111 @@ export function initDuet(deps) {
     // A raw data answer (an API's JSON) is a closed JSON mark; its contents open from it.
     if (looksLikeData(text)) return `<details class="data-fold"><summary>${icon('code')}<span>JSON</span></summary><pre><code>${esc(String(text).trim().replace(/\s*(?:…|\.\.\.)\s*$/, ''))}</code></pre></details>`;
     // A run-on list becomes its lead and items first, so the fold counts the lines it really draws.
+    let fenced = false;   // code and JSON inside a fence are never reshaped as prose
     const shaped = showText(text).split('\n').map(line => {
+      if (/^\s*```/.test(line)) fenced = !fenced;
+      if (fenced) return line;
       const ro = splitRunOn(line);
       return ro ? [ro.lead, ...ro.items.map(i => `- ${i}`)].filter(Boolean).join('\n') : line;
     }).join('\n');
-    const { head, rest } = foldLead(shaped);
+    let { head, rest } = foldLead(shaped);
+    if (rest && ((head.match(/```/g) || []).length % 2) === 1) {
+      // The fold fell inside a fence: it carries on to the fence's end, so a block is never split in two.
+      const close = rest.indexOf('```');
+      if (close >= 0) { head += rest.slice(0, close + 3); rest = rest.slice(close + 3).replace(/^\n+/, ''); } else { head += rest; rest = ''; }
+    }
     if (!rest) return renderText(head);
     return `${renderText(head)}<div class="fold-rest" hidden>${renderText(rest)}</div><button class="code-btn fold-btn" type="button" data-fold-toggle aria-expanded="false" aria-label="Expand">${icon('expand')}</button>`;
   }
+  // Machine output (an API's JSON) inside a message, fenced or not, is the same closed JSON mark as a JSON answer.
+  function dataMark(code) {
+    return `<details class="data-fold"><summary>${icon('code')}<span>JSON</span></summary><pre><code>${esc(String(code).trim().replace(/\s*(?:…|\.\.\.)\s*$/, ''))}</code></pre></details>`;
+  }
+  const DATA_LANGS = new Set(['', 'json', 'jsonc', 'json5', 'jsonl', 'ndjson', 'text', 'txt', 'log', 'output', 'response']);
+  function isJsonText(code) {
+    const t = String(code || '').trim();
+    if (!/^[[{]/.test(t)) return false;
+    try { JSON.parse(t); return true; } catch { return /"[\w .@:-]+"\s*:/.test(t) && t.length > 40; }
+  }
+  // The end of the JSON value that starts at src[start] (a { or [), or -1 when it is not closed.
+  function jsonEnd(src, start) {
+    let depth = 0, inStr = false;
+    for (let i = start; i < src.length; i += 1) {
+      const c = src[i];
+      if (inStr) { if (c === '\\') i += 1; else if (c === '"') inStr = false; continue; }
+      if (c === '"') inStr = true;
+      else if (c === '{' || c === '[') depth += 1;
+      else if (c === '}' || c === ']') { depth -= 1; if (depth === 0) return i + 1; }
+    }
+    return -1;
+  }
+  // Unfenced prose with a JSON block in it: the text around it stays text, the block becomes the mark.
+  function proseWithData(src) {
+    const out = [];
+    let pos = 0;
+    const re = /(^|\n)[ \t]*(?=[[{])/g;
+    let m;
+    while ((m = re.exec(src))) {
+      const at = m.index + m[0].length;
+      const end = jsonEnd(src, at);
+      const block = end > 0 ? src.slice(at, end) : src.slice(at);
+      if (!isJsonText(block) || block.length < 40) continue;
+      out.push(paragraphs(src.slice(pos, at)), dataMark(block));
+      pos = end > 0 ? end : src.length;
+      re.lastIndex = pos;
+    }
+    if (!out.length) return paragraphs(src);
+    out.push(paragraphs(src.slice(pos)));
+    return out.join('');
+  }
   function renderText(text) {
-    const src = String(text || '');
+    let src = String(text || '');
+    if ((src.match(/```/g) || []).length % 2 === 1) src += '\n```';   // a fence cut off before it closed
     const parts = src.split(/```/);
-    if (parts.length < 3) return paragraphs(src);
+    if (parts.length < 3) return proseWithData(src);
     return parts.map((part, i) => {
-      if (i % 2 === 0) return paragraphs(part);
+      if (i % 2 === 0) return proseWithData(part);
       const m = part.match(/^([A-Za-z0-9_+-]{1,16})?\s*\n?([\s\S]*)$/);
-      return codeBlock(m?.[1] || '', m?.[2] ?? part);
+      const lang = String(m?.[1] || '').toLowerCase();
+      const code = m?.[2] ?? part;
+      // Real code the bot was asked to write stays a code block; JSON and other machine output is the mark.
+      if (DATA_LANGS.has(lang) && isJsonText(code)) return dataMark(code);
+      return codeBlock(m?.[1] || '', code);
     }).join('');
+  }
+
+  // ---- photos --------------------------------------------------------------------------------------
+  // A photo someone sent is a small rounded thumbnail that opens larger in place when the gateway serves the
+  // stored file; a neutral photo mark when it is not kept; a lock when the chat may concern patient data.
+  // The message carries only a short handle (ph-...), never a file name or type.
+  const photoCache = new Map();
+  function photosHTML(m) {
+    const refs = m.refs || [];
+    const blind = Math.max(0, (m.photos || 0) - refs.length);
+    const thumbs = refs.map(ref => `<button class="photo-thumb" type="button" data-photo="${esc(ref)}" aria-label="Photo" aria-expanded="false"><span class="photo-mark">${icon('image')}</span></button>`).join('');
+    const marks = blind ? `<span class="msg-photo" role="img" aria-label="Photo">${icon('image')}</span>`.repeat(Math.min(blind, 3)) : '';
+    return `<span class="photo-row">${thumbs}${marks}</span>`;
+  }
+  function photoState(ref) {
+    if (!photoCache.has(ref)) {
+      photoCache.set(ref, fetch(`${apiBase()}/media?ref=${encodeURIComponent(ref)}`).then(async res => {
+        if (res.status === 403) return { state: 'phi' };
+        if (!res.ok) return { state: 'none' };
+        return { state: 'ok', url: URL.createObjectURL(await res.blob()) };
+      }).catch(() => ({ state: 'none' })));
+    }
+    return photoCache.get(ref);
+  }
+  function hydratePhotos(root = document) {
+    $$('.photo-thumb:not([data-ready])', root).forEach(btn => {
+      btn.dataset.ready = '1';
+      photoState(btn.dataset.photo).then(res => {
+        if (!btn.isConnected) return;
+        if (res.state === 'ok') { btn.innerHTML = `<img src="${res.url}" alt="" decoding="async">`; btn.classList.add('has-img'); }
+        else if (res.state === 'phi') { btn.classList.add('is-locked'); btn.innerHTML = `<span class="photo-mark">${icon('permissions')}</span>`; btn.disabled = true; }
+        else { btn.classList.add('is-plain'); btn.disabled = true; }
+      });
+    });
   }
 
   // ---- thread ------------------------------------------------------------------------------------
@@ -395,15 +483,21 @@ export function initDuet(deps) {
     if (m.dir === 'sys') {
       const kind = m.kind ? `<span class="msg-stamp stamp-${STAMP_TONE[m.kind] || 'neutral'}">${esc(m.kind)}</span>` : '';
       const said = plainSentence(m.text);
+      if (m.status === 'pending' && !said) return '';   // a waiting line says what it waits on, or it is not drawn
       return `<div class="msg msg-sys${m.status === 'pending' ? ' is-waiting' : ''}" title="${esc(when)}">${chan}${kind}${said ? `<span class="msg-sys-text">${esc(said)}</span>` : ''}${stamp(m.status)}</div>`;
+    }
+    if (m.dir === 'run') {
+      const words = { done: 'Done', failed: 'Failed', pending: 'Waiting', running: 'Running', neutral: 'Run' }[m.state] || 'Run';
+      const body = m.text ? `<div class="run-body"><div class="run-body-in">${esc(m.text)}</div></div>` : '';
+      return `<div class="msg msg-run${m.text ? '' : ' is-flat'}" title="${esc(when)}"><button class="run-sum" type="button" data-run-open aria-expanded="false"${m.text ? '' : ' tabindex="-1"'}><span class="sess-dot dot-${m.state}" role="img" aria-label="${words}"></span><span class="run-title">${esc(m.title)}</span><time>${esc(m.at ? shortTime(m.at) : '')}</time>${m.text ? `<span class="run-more">${icon('expand')}</span>` : ''}</button>${body}</div>`;
     }
     // One line per message in the compact view: who, when, and the first line; the message opens from it.
     const open = m.pending || m.sent ? ' is-open' : '';
     const sum = `<button class="msg-sum" type="button" data-msg-open aria-expanded="${open ? 'true' : 'false'}">${whoMark(m)}<time>${esc(shortTime(m.at))}</time>${WITHHELD.test(m.text) ? withheldMark() : looksLikeData(m.text) ? `<span class="msg-withheld" role="img" aria-label="Data">${icon('code')}</span>` : ''}<span class="msg-first">${esc(firstLine(m))}</span></button>`;
     if (m.dir === 'in') {
       const quote = m.quote ? `<span class="msg-quote">${esc(quoteLead(m.quote))}</span>` : '';
-      const photo = m.photos ? `<span class="msg-photo" role="img" aria-label="Photo">${icon('image')}</span>` : '';
-      return `<div class="msg msg-in${open}" title="${esc(when)}"${m.sentId ? ` data-sent-id="${esc(m.sentId)}"` : ''}>${chan}${sum}<div class="msg-body"><div class="msg-body-in">${m.from && named(m.from) ? `<span class="msg-from">${esc(m.from)}</span>` : ''}<div class="bubble">${quote}${photo}${showText(m.text) ? renderFolded(m.text) : ''}</div>${m.sent ? sentMark(m.sent) : ''}${trouble}</div></div></div>`;
+      const photo = m.photos ? photosHTML(m) : '';
+      return `<div class="msg msg-in${open}" title="${esc(when)}"${m.sentId ? ` data-sent-id="${esc(m.sentId)}"` : ''}>${chan}${sum}<div class="msg-body"><div class="msg-body-in">${m.from && named(m.from) ? `<span class="msg-from">${esc(m.from)}</span>` : ''}<div class="bubble">${quote}${photo}${showText(m.text) ? renderFolded(m.text) : ''}</div>${m.sent ? sentMark(m.sent) : ''}${m.held ? `<span class="msg-held" role="img" aria-label="Held" title="Held">${icon('timers')}</span>` : ''}${trouble}</div></div></div>`;
     }
     return `<div class="msg msg-out${open}${m.stacked ? ' is-stack' : ''}" title="${esc(when)}">${chan}${sum}<div class="msg-body"><div class="msg-body-in"><article class="card-msg${m.pending ? ' is-pending' : ''}">
       ${m.pending ? '<span class="typing"><i></i><i></i><i></i></span>' : renderFolded(m.text)}
@@ -428,7 +522,7 @@ export function initDuet(deps) {
     if (m.pending || WITHHELD.test(m.text)) return '';
     if (looksLikeData(m.text)) return '';
     const text = showText(m.text) || '';
-    const line = text.split('\n').map(l => l.replace(/<[^>]+>/g, '').replace(/^[\s>*•\-]+|^\d+[.)]\s+/g, '').replace(/[`*_]/g, '').trim()).find(Boolean) || '';
+    const line = text.split('\n').filter(l => !/^\s*(?:```|[{}[\]"])/.test(l)).map(l => l.replace(/<[^>]+>/g, '').replace(/^[\s>*•\-]+|^\d+[.)]\s+/g, '').replace(/[`*_]/g, '').trim()).find(Boolean) || '';
     return m.photos && !line ? '' : line;
   }
 
@@ -443,6 +537,27 @@ export function initDuet(deps) {
     if (save) { try { localStorage.setItem(DENSITY_KEY, value); } catch { /* the choice just lasts this visit */ } }
   }
   setDensity(readDensity(), false);
+  // The switch is one deliberate motion (duet.css body.is-density-anim): rows ease their height, type and spacing
+  // together over about 300 ms, and the message that was in view stays where it was while the rows move.
+  const DENSITY_MS = 300;
+  function animateDensity(host) {
+    const next = document.body.dataset.density === 'compact' ? 'comfortable' : 'compact';
+    if (!host || matchMedia('(prefers-reduced-motion: reduce)').matches) { setDensity(next); return; }
+    const top = host.getBoundingClientRect().top;
+    const atBottom = host.scrollHeight - host.scrollTop - host.clientHeight < 80;
+    const anchor = [...host.querySelectorAll('.thread-inner > .msg')].find(r => r.getBoundingClientRect().bottom > top + 4);
+    const offset = anchor ? anchor.getBoundingClientRect().top - top : 0;
+    document.body.classList.add('is-density-anim');
+    setDensity(next);
+    const started = performance.now();
+    const hold = now => {
+      if (atBottom) host.scrollTop = host.scrollHeight;
+      else if (anchor && anchor.isConnected) host.scrollTop += anchor.getBoundingClientRect().top - top - offset;
+      if (now - started < DENSITY_MS + 80) requestAnimationFrame(hold);
+      else document.body.classList.remove('is-density-anim');
+    };
+    requestAnimationFrame(hold);
+  }
   function threadHTML(list, opts) {
     let day = '';
     let lastChan = '';
@@ -461,7 +576,7 @@ export function initDuet(deps) {
     const atBottom = host.scrollHeight - host.scrollTop - host.clientHeight < 80 || !host.dataset.drawn;
     const before = host.dataset.drawn ? (seen.get(host) || new Set()) : null;
     const more = list.length > D.shown ? `<div class="thread-more"><button class="button button-secondary button-small" type="button" data-thread-more>${icon('timers')}${list.length - D.shown}</button></div>` : '';
-    const shown = list.filter(m => m.pending || m.dir === 'sys' || m.photos || showText(m.text)).slice(-D.shown);
+    const shown = list.filter(m => m.pending || m.dir === 'sys' || m.dir === 'run' || m.photos || showText(m.text)).slice(-D.shown);
     host.innerHTML = shown.length ? `<div class="thread-inner">${more}${threadHTML(shown, opts)}</div>` : `<div class="thread-empty">${icon(opts.emptyIcon || 'chat')}</div>`;
     const msgs = host.querySelectorAll('.thread-inner > .msg');
     shown.forEach((m, i) => { if (before && !before.has(m.id) && msgs[i]) msgs[i].classList.add('is-new'); });
@@ -469,6 +584,7 @@ export function initDuet(deps) {
     host.setAttribute('aria-busy', 'false');
     host.dataset.drawn = '1';
     fitSoon();
+    hydratePhotos(host);
     if (atBottom) requestAnimationFrame(() => { host.scrollTop = host.scrollHeight; });
   }
 
@@ -510,10 +626,10 @@ export function initDuet(deps) {
   // order. The chat a message came through is a small mark on it, not a place to go.
   function wsItems(data) {
     return (data?.items || []).map((i, n) => {
-      if (i.dir === 'in') { const u = unwrap(i.text); return { id: `w${n}`, dir: 'in', chan: showTitle(i.chat || ''), at: i.at, from: u.from, text: u.text, quote: u.quote, photos: u.photos }; }
+      if (i.dir === 'in') { const u = unwrap(i.text); return { id: `w${n}`, dir: 'in', chan: showTitle(i.chat || ''), at: i.at, from: u.from, text: u.text, quote: u.quote, photos: u.photos, refs: u.refs }; }
       if (i.dir === 'out') return { id: `w${n}`, dir: 'out', chan: showTitle(i.chat || ''), at: i.at, text: i.text, surface: i.surface || '' };
       return { id: `w${n}`, dir: 'sys', chan: '', at: i.at, kind: i.waiting ? '' : (i.kind || ''), text: i.text === '[withheld]' ? '' : i.text, status: i.waiting ? 'pending' : '' };
-    });
+    }).filter(m => !(m.dir === 'sys' && m.status === 'pending' && !plainSentence(m.text)));
   }
   function chipName(s) {
     const t = cleanTitle(s.title);
@@ -673,14 +789,30 @@ export function initDuet(deps) {
     const list = evs.map((e, i) => {
       const kind = String(e.kind || '');
       let text = String(e.text || '');
-      if (kind === 'inbound') { const u = unwrap(text); return { id: `e${i}`, dir: 'in', chan: '', at: e.created_at, from: u.from, text: u.text, quote: u.quote, photos: u.photos }; }
+      if (kind === 'inbound') { const u = unwrap(text); return { id: `e${i}`, dir: 'in', chan: '', at: e.created_at, from: u.from, text: u.text, quote: u.quote, photos: u.photos, refs: u.refs }; }
       if (kind === 'outbound') {
         const m = text.match(/^To (.+?) on ([A-Za-z]+): ([\s\S]*)$/);
         return { id: `e${i}`, dir: 'out', chan: m ? showTitle(m[1]) : '', at: e.created_at, text: m ? m[3] : text, surface: m ? m[2] : '' };
       }
       return { id: `e${i}`, dir: 'sys', chan: '', at: e.created_at, text: cleanTitle(text), kind: sentence(kind) };
     });
+    // A session that has runs but no messages (Goals, a scheduled job) shows its runs as the thread.
+    if (!list.length && (task.runs || []).length) {
+      const runs = [...task.runs].sort((a, b) => (a.created_at || 0) - (b.created_at || 0)).map(r => ({
+        id: `r${r.id}`, dir: 'run', chan: '', at: r.created_at, state: runState(r.state),
+        title: plainSentence(cleanTitle(r.summary || ''), 90) || cleanTitle(r.summary || '') || 'Run', text: plainSentence(r.outcome?.text || '', 200) }));
+      drawThread(host, runs, { emptyIcon: 'terminal' });
+      return;
+    }
     drawThread(host, withSent(list, `s:${id}`), { emptyIcon: 'terminal' });
+  }
+  function runState(state) {
+    const s = String(state || '').toLowerCase();
+    if (['done', 'approved', 'finished'].includes(s)) return 'done';
+    if (['failed', 'rejected', 'expired', 'cancelled'].includes(s)) return 'failed';
+    if (['pending', 'waiting', 'queued'].includes(s)) return 'pending';
+    if (['running', 'approved_running'].includes(s)) return 'running';
+    return 'neutral';
   }
   function sentence(kind) { const t = kind.replace(/_/g, ' '); return t ? t[0].toUpperCase() + t.slice(1) : ''; }
 
@@ -915,13 +1047,11 @@ export function initDuet(deps) {
       return;
     }
     const dens = t.closest('button[data-density]');
-    if (dens) {
-      const host = dens.closest('.chat-view')?.querySelector('.thread');
-      const atBottom = host && host.scrollHeight - host.scrollTop - host.clientHeight < 80;
-      setDensity(document.body.dataset.density === 'compact' ? 'comfortable' : 'compact');
-      if (atBottom) setTimeout(() => { host.scrollTop = host.scrollHeight; }, 260);
-      return;
-    }
+    if (dens) { animateDensity(dens.closest('.chat-view')?.querySelector('.thread')); return; }
+    const thumb = t.closest('.photo-thumb.has-img');
+    if (thumb) { const on = !thumb.classList.contains('is-big'); thumb.classList.toggle('is-big', on); thumb.setAttribute('aria-expanded', String(on)); return; }
+    const runOpen = t.closest('[data-run-open]');
+    if (runOpen) { const row = runOpen.closest('.msg-run'); const on = !row.classList.contains('is-open'); row.classList.toggle('is-open', on); runOpen.setAttribute('aria-expanded', String(on)); return; }
     const openMsg = t.closest('[data-msg-open]');
     if (openMsg) {
       const row = openMsg.closest('.msg');

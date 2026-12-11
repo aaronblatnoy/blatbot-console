@@ -558,7 +558,7 @@ body[data-density="compact"] .msg.is-open .msg-body-in { padding: 4px 0 10px 32p
 body[data-density="compact"] .msg-in { align-items: stretch; }
 body[data-density="compact"] .msg-in .msg-body-in { align-items: flex-start; }
 body[data-density="compact"] .msg-chan { margin-top: 8px; font-size: 11.5px; }
-body[data-density="compact"] .card-msg { padding: 10px 16px 8px; font-size: 14px; line-height: 1.5; border-radius: 14px; max-width: none; }
+body[data-density="compact"] .card-msg { padding: 10px 16px 8px; font-size: 14px; line-height: 1.5; border-radius: 14px; }
 body[data-density="compact"] .bubble { padding: 8px 14px; font-size: 14px; line-height: 1.5; border-radius: 14px; max-width: min(100%, 640px); }
 body[data-density="compact"] .msg-sys { font-size: 12px; padding: 2px 8px; }
 body[data-density="compact"] .thread { padding-top: 10px; }
@@ -654,3 +654,59 @@ html:has(body.side-open), body.side-open { overflow-x: clip; }
 .data-fold[open] > pre { margin: 8px 0 0; padding: 10px 14px; max-height: 320px; overflow: auto; border-radius: 10px; background: var(--d-code); }
 .data-fold code { font-family: ui-monospace, "SF Mono", Menlo, Consolas, monospace; font-size: 12.5px; white-space: pre; color: var(--d-text); background: none; }
 @media (max-width: 760px) { .ws-sessions { padding: 10px 14px 0; } }
+
+/* ---- the density switch moves as one: rows ease their height, type and spacing together ------------------
+   About 300 ms on one curve. The transitions exist only while the switch runs (body.is-density-anim, set by
+   duet.js and removed after), so a page load or a new message never animates. Nothing is snapped: the
+   folded body is a grid row going 1fr to 0fr, the type, padding, gap and radius interpolate, and duet.js
+   holds the message in view where it was. Under reduced motion the switch just switches. */
+body.is-density-anim { --dens: .3s cubic-bezier(.32, .72, 0, 1); }
+body.is-density-anim .thread-inner { transition: gap var(--dens); }
+body.is-density-anim .msg { transition: gap var(--dens); }
+body.is-density-anim .msg-sum { transition: max-height var(--dens), min-height var(--dens), opacity .24s ease; }
+body.is-density-anim .msg-body { transition: grid-template-rows var(--dens), opacity .24s ease; }
+body.is-density-anim .msg-body-in { transition: padding var(--dens), gap var(--dens); }
+body.is-density-anim .card-msg, body.is-density-anim .bubble { transition: padding var(--dens), font-size var(--dens), line-height var(--dens), border-radius var(--dens), max-width var(--dens); }
+body.is-density-anim .msg-chan { transition: margin-top var(--dens), font-size var(--dens); }
+body.is-density-anim .msg-sys { transition: padding var(--dens), font-size var(--dens); }
+body.is-density-anim .thread { transition: padding-top var(--dens); }
+@media (prefers-reduced-motion: reduce) {
+  body.is-density-anim .thread-inner, body.is-density-anim .msg, body.is-density-anim .msg-sum, body.is-density-anim .msg-body,
+  body.is-density-anim .msg-body-in, body.is-density-anim .card-msg, body.is-density-anim .bubble, body.is-density-anim .msg-chan,
+  body.is-density-anim .msg-sys, body.is-density-anim .thread { transition: none; }
+}
+
+/* ---- a photo someone sent: a small rounded thumbnail that opens larger in place ---------------------------- */
+.photo-row { display: inline-flex; flex-wrap: wrap; gap: 6px; margin: 2px 0 6px; }
+.photo-thumb { position: relative; display: inline-flex; align-items: center; justify-content: center; width: 72px; height: 72px; padding: 0; overflow: hidden;
+  border: 0; border-radius: 14px; background: rgba(9, 13, 29, .35); box-shadow: inset 0 0 0 1px var(--p-hair-2, rgba(255,255,255,.08)); color: var(--d-text-2); cursor: default;
+  transition: width .28s cubic-bezier(.32, .72, 0, 1), height .28s cubic-bezier(.32, .72, 0, 1); }
+.photo-thumb .ic { width: 20px; height: 20px; stroke-width: 1.6; }
+.photo-thumb.has-img { cursor: zoom-in; background: #0b1024; }
+.photo-thumb.has-img.is-big { width: min(420px, 100%); height: min(300px, 62vw); cursor: zoom-out; }
+.photo-thumb img { width: 100%; height: 100%; object-fit: cover; display: block; transition: opacity .2s ease; }
+.photo-thumb.is-big img { object-fit: contain; }
+.photo-thumb.has-img:focus-visible { outline: 2px solid var(--d-accent-hi); outline-offset: 2px; }
+@media (prefers-reduced-motion: reduce) { .photo-thumb { transition: none; } }
+
+/* ---- a session with runs and no messages: one line per run, opening to its result ---------------------------- */
+.msg-run { display: flex; flex-direction: column; gap: 0; min-width: 0; }
+.run-sum { display: flex; align-items: center; gap: 12px; width: 100%; min-height: 36px; padding: 0 10px; border: 0; border-radius: 8px; background: transparent;
+  color: var(--d-text-2); font: inherit; font-size: 14px; text-align: left; cursor: pointer; transition: background-color .15s var(--p-ease); }
+.run-sum:hover { background: rgba(29, 39, 82, .55); color: var(--d-text); }
+.run-sum .sess-dot { flex: none; }
+.run-title { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.run-sum time { flex: none; width: 5.2em; color: var(--d-faint); font-size: 12px; white-space: nowrap; text-align: right; }
+.run-more { display: inline-flex; flex: none; width: 16px; color: var(--d-faint); transition: transform .24s var(--p-ease); }
+.run-more .ic { width: 14px; height: 14px; }
+.msg-run.is-open .run-more { transform: rotate(180deg); }
+.msg-run.is-flat .run-sum { cursor: default; }
+.run-body { display: grid; grid-template-rows: 0fr; opacity: 0; transition: grid-template-rows .24s var(--p-ease), opacity .2s var(--p-ease); }
+.msg-run.is-open .run-body { grid-template-rows: 1fr; opacity: 1; }
+.run-body-in { min-height: 0; overflow: hidden; padding: 0 10px 0 30px; color: var(--d-text); font-size: 14px; line-height: 1.55; }
+.msg-run.is-open .run-body-in { padding-bottom: 10px; }
+@media (prefers-reduced-motion: reduce) { .run-body, .run-more, .run-sum { transition: none; } }
+
+/* A message held for the usage limit: one small mark beside it, no words. */
+.msg-held { display: inline-flex; align-items: center; align-self: flex-end; margin-right: 4px; color: var(--waiting); }
+.msg-held .ic { width: 14px; height: 14px; stroke-width: 2; }

@@ -233,6 +233,9 @@ def _seed(store: Store) -> None:
                 store._db.execute("UPDATE tasks SET title = 'Riverside ' || title")
                 store._db.commit()
 
+    if ws is not None and ws.ensure(store) and os.environ.get("E2E_SEED_VARIANT") != "second":
+        _seed_qa3(store, ws)
+
     # Commander seed: the owner's two made-up verified handles, and the one person
     # who holds them, so the Roles/People pages can show the locked-state UI.
     store.set_approver_handles(telegram_id="7000000001", phone="5559990000")
@@ -240,6 +243,69 @@ def _seed(store: Store) -> None:
     store.upsert_contact("telegram", "telegram:7000000001", person_id=commander["id"], source="seed")
     store.upsert_contact("phone", "5559990000", person_id=commander["id"], source="seed")
     store.commander_person_id()  # resolve + pin
+
+
+def _png(rgb) -> bytes:
+    """A small made-up picture (a flat colour with a lighter band), so a thumbnail has something to show."""
+    import struct
+    import zlib
+    w, h = 160, 100
+    rows = b"".join(b"\x00" + bytes(rgb if 30 < y < 60 else (230, 230, 240)) * w for y in range(h))
+
+    def chunk(kind: bytes, data: bytes) -> bytes:
+        body = kind + data
+        return struct.pack(">I", len(data)) + body + struct.pack(">I", zlib.crc32(body) & 0xFFFFFFFF)
+    return b"\x89PNG\r\n\x1a\n" + chunk(b"IHDR", struct.pack(">IIBBBBB", w, h, 8, 2, 0, 0, 0)) + chunk(b"IDAT", zlib.compress(rows)) + chunk(b"IEND", b"")
+
+
+def _seed_qa3(store: Store, ws) -> None:
+    """QA pass 3 (2026-12-11): a workstream "Lab" with a photo that is kept, a photo from a chat that may concern
+    patient data, machine output inside messages, a session with runs and no messages, and waiting lines."""
+    import json as _json
+    base = Path(os.environ.get("E2E_FILES_DIR") or (Path(os.environ.get("TMPDIR") or "/tmp") / f"e2e-files-{os.getpid()}"))
+    media = base / "media"
+    media.mkdir(parents=True, exist_ok=True)
+    os.environ["FILE_STORE_DIR"] = str(base / "files")
+    (base / "files").mkdir(exist_ok=True)
+    kept = media / "whatsapp-75c23f08-0cdb-46ce-8210-3d77d3b8fe95-0.png"
+    locked = media / "whatsapp-0e1f2a3b-0cdb-46ce-8210-3d77d3b8fe96-0.png"
+    kept.write_bytes(_png((60, 110, 200)))
+    locked.write_bytes(_png((200, 90, 90)))
+    (base / "files" / "index.json").write_text(_json.dumps({
+        "20261210-120000-photo.png": {"original_name": "photo.png", "chat": "Harbor Club Board", "content_type": "image/png", "path": str(kept)},
+        "20261210-120100-photo.png": {"original_name": "photo.png", "chat": "Orlando Derm front desk", "content_type": "image/png", "path": str(locked)},
+    }))
+    lab = store.create_task("Photo and data check")
+    ws.set_task(store, lab["id"], "Lab", "rule")
+    block = "[Attachments received - saved locally. Use the Read tool to view images/files:]\n- {} (image/png)\n"
+    store.task_event(lab["id"], "inbound", "Where was this taken?\n" + block.format(kept), chat_id="seed-chat-1")
+    store.task_event(lab["id"], "inbound", "And this one\n" + block.format(locked), chat_id="seed-chat-1")
+    store.task_event(lab["id"], "outbound", "To Priya Nair on Telegram: Here is what the service returned:\n```json\n" + _json.dumps(
+        {"node_id": "MDQ6VXNlcjE=", "login": "octo", "id": 1, "site_admin": False, "type": "User", "url": "https://api.example.com/users/octo"}, indent=2)
+        + "\n```\nand the helper I wrote:\n```python\ndef add(a, b):\n    return a + b\n```", chat_id="seed-chat-1")
+    store.task_event(lab["id"], "outbound", 'To Priya Nair on Telegram: The raw answer was:\n{"node_id": "MDQ6VXNlcjE=", "login": "octo", "site_admin": false, "followers": 3}\nso it worked.', chat_id="seed-chat-1")
+    # A session with runs and no messages.
+    review = store.create_task("Nightly review")
+    ws.set_task(store, review["id"], "Lab", "rule")
+    for summary, state in (("Read the day's mail", "done"), ("Check the calendar for clashes", "failed"), ("Tidy memory", "done")):
+        req = store.create_request(chat_id="seed-chat-2", sender="owner", sender_name="Taylor Reyes", mode="email", subject=summary,
+                                   original_message=summary, summary=summary, scopes=[], prompt=summary, state="pending", task_id=review["id"])
+        store.set_state(req.id, state, status={"outcome": "quiet", "quiet_reason": "Nothing needed doing."} if state == "done" else {})
+    # Waiting lines: one that says what it waits on, one with nothing to say (not drawn).
+    hold = store.create_task("Hold check")
+    ws.set_task(store, hold["id"], "Lab", "rule")
+    store.task_event(hold["id"], "inbound", "Please send the agenda to Priya.", chat_id="seed-chat-1")
+    asked = store.create_request(chat_id="seed-chat-1", sender="owner", sender_name="Taylor Reyes", mode="email", subject="agenda",
+                                 original_message="send the agenda", summary="Send the agenda to Priya", scopes=["email_send"],
+                                 prompt="send the agenda", state="pending", task_id=hold["id"])
+    store.set_state(asked.id, "pending", status={"confirm": {"about": ["Priya Nair"], "kind": "send"}})
+    blank = store.create_request(chat_id="seed-chat-1", sender="owner", sender_name="Taylor Reyes", mode="email", subject="blank",
+                                 original_message="blank", summary="", scopes=[], prompt="blank", state="pending", task_id=hold["id"])
+    # The Lab line is the oldest: the other checks read the three most recent.
+    with store._lock:
+        store._db.execute("UPDATE workstreams SET updated_at = 1000 WHERE name = 'Lab'")
+        store._db.execute("UPDATE tasks SET updated_at = 1000 WHERE workstream_id IN (SELECT id FROM workstreams WHERE name = 'Lab')")
+        store._db.commit()
 
 
 async def run(host: str, port: int, allowed_origins: str, db_path: str) -> None:

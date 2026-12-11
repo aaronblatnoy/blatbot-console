@@ -11,7 +11,18 @@ const LONG_NUM = /(?<![\w+])-?\d{9,}\b/g;
 const LABELED = /\(?\b(?:chat|conversation|thread|request|run|task|message|group|user|person|event)[ _]?id\b\s*[:=]?\s*[`'"]?[\w:.@-]+[`'"]?\)?/gi;
 const KV_ID = /\b\w*_id\s*=\s*\S+/gi;
 
+// Fenced code and JSON keep their own spacing; only the prose around a fence is tidied.
 export function stripIds(text) {
+  const raw = String(text ?? '');
+  if (!raw.includes('```')) return stripIdsPlain(raw);
+  return raw.split(/(```[\s\S]*?(?:```|$))/).map((part, i) => {
+    if (i % 2) return part;
+    const tidy = stripIdsPlain(part);
+    return (/^\s*\n/.test(part) && tidy ? '\n' : '') + tidy + (/\n\s*$/.test(part) && tidy ? '\n' : '');
+  }).join('');
+}
+
+function stripIdsPlain(text) {
   let t = String(text ?? '');
   // "(chat Name, chat id abc)" -> "(chat Name)"; a bare "chat id abc" goes whole.
   t = t.replace(/,\s*(?:chat|conversation)[ _]?id\b\s*[:=]?\s*[`'"]?[\w:.@-]+[`'"]?/gi, '');
@@ -244,6 +255,10 @@ export function splitQuote(text) {
 // on screen it is a photo mark, never the path or the description.
 export function stripMedia(text) {
   let photos = 0;
-  const out = String(text ?? '').replace(/\[(?:photo|image|attachments? received)[^\]]*?(?:\n[^\]]*)*\]/gi, () => { photos += 1; return ''; });
-  return { text: out.replace(/\n{3,}/g, '\n\n').trim(), photos };
+  const refs = [];
+  let out = String(text ?? '').replace(/\[photo (ph-[0-9a-f]{12})\]/gi, (_, ref) => { photos += 1; refs.push(ref); return ''; });
+  out = out.replace(/\[(?:photo|image|attachments?(?: received)?)[^\]]*?(?:\n[^\]]*)*\]/gi, () => { photos += 1; return ''; });
+  // An older answer still lists the stored file ("- /x/whatsapp-1.jpg (image/jpeg)"): never a name or a type.
+  out = out.replace(/^[ \t]*[-\u2022]?[ \t]*[^\n]*\((?:image|audio|video|application|text)\/[\w.+-]+\)[ \t]*$/gim, () => { photos += 1; return ''; });
+  return { text: out.replace(/\n{3,}/g, '\n\n').trim(), photos, refs };
 }
