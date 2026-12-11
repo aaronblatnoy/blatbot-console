@@ -3,7 +3,7 @@ import { initMemGraph } from './memgraph.js';
 import { initGoals } from './goals.js?v=qa20261211d';
 import { initTerminal } from './terminal.js?v=terminal20261209b';
 import { initDreams } from './dreams.js';
-import { initDuet } from './duet.js?v=owner20261211a';
+import { initDuet } from './duet.js?v=density20261211a';
 import { showText, foldAt, wholeSentences, dropClippedTail } from './clean.js';
 
 // Config comes from config.js, served beside this page. Every request this client

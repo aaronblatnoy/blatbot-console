@@ -286,17 +286,45 @@ export function initDuet(deps) {
     if (m.dir === 'sys') {
       return `<div class="msg msg-sys${m.status === 'pending' ? ' is-waiting' : ''}" title="${esc(when)}">${chan}<span class="msg-sys-kind">${esc(m.kind)}</span><span class="msg-sys-text">${esc(showTitle(m.text))}</span>${stamp(m.status)}</div>`;
     }
+    // One line per message in the compact view: who, when, and the first line; the message opens from it.
+    const open = m.pending || m.sent ? ' is-open' : '';
+    const sum = `<button class="msg-sum" type="button" data-msg-open aria-expanded="${open ? 'true' : 'false'}">${whoMark(m)}<time>${esc(m.at ? formatTime(m.at) : '')}</time><span class="msg-first">${esc(firstLine(m))}</span></button>`;
     if (m.dir === 'in') {
       const quote = m.quote ? `<span class="msg-quote">${esc(showTitle(m.quote))}</span>` : '';
       const photo = m.photos ? `<span class="msg-photo" role="img" aria-label="Photo">${icon('image')}</span>` : '';
-      return `<div class="msg msg-in" title="${esc(when)}"${m.sentId ? ` data-sent-id="${esc(m.sentId)}"` : ''}>${chan}${m.from && named(m.from) ? `<span class="msg-from">${esc(m.from)}</span>` : ''}<div class="bubble">${quote}${photo}${showText(m.text) ? renderFolded(m.text) : ''}</div>${m.sent ? sentMark(m.sent) : ''}${trouble}</div>`;
+      return `<div class="msg msg-in${open}" title="${esc(when)}"${m.sentId ? ` data-sent-id="${esc(m.sentId)}"` : ''}>${chan}${sum}<div class="msg-body"><div class="msg-body-in">${m.from && named(m.from) ? `<span class="msg-from">${esc(m.from)}</span>` : ''}<div class="bubble">${quote}${photo}${showText(m.text) ? renderFolded(m.text) : ''}</div>${m.sent ? sentMark(m.sent) : ''}${trouble}</div></div></div>`;
     }
-    return `<div class="msg msg-out" title="${esc(when)}">${chan}<article class="card-msg${m.pending ? ' is-pending' : ''}">
+    return `<div class="msg msg-out${open}" title="${esc(when)}">${chan}${sum}<div class="msg-body"><div class="msg-body-in"><article class="card-msg${m.pending ? ' is-pending' : ''}">
       ${m.pending ? '<span class="typing"><i></i><i></i><i></i></span>' : renderFolded(m.text)}
       ${dry || trouble ? `<footer class="msg-foot">${dry}${trouble}</footer>` : ''}
       ${m.pending ? '' : `<button class="code-btn msg-copy" type="button" data-msg-copy aria-label="Copy">${icon('copy')}</button>`}
-    </article></div>`;
+    </article></div></div></div>`;
   }
+  // The marks of the compact line: a person for what Aaron said, the bot's own picture for what it said.
+  function whoMark(m) {
+    if (m.dir === 'in') return `<span class="msg-who">${icon('user')}</span>`;
+    const src = $('#bot-switch .brand-avatar')?.getAttribute('src') || '';
+    return `<span class="msg-who">${src ? `<img class="msg-av" src="${esc(src)}" alt="" width="22" height="22">` : icon('chat')}</span>`;
+  }
+  // The first line of a message, plain: no markup, no list marks, no quote.
+  function firstLine(m) {
+    if (m.pending) return '';
+    const text = showText(m.text) || '';
+    const line = text.split('\n').map(l => l.replace(/<[^>]+>/g, '').replace(/^[\s>*•\-]+|^\d+[.)]\s+/g, '').replace(/[`*_]/g, '').trim()).find(Boolean) || '';
+    return m.photos && !line ? '' : line;
+  }
+
+  // ---- density: comfortable cards or one line per message ------------------------------------------
+  // One icon in every thread header switches the thread between the comfortable cards and a compact view
+  // (tighter rhythm, a smaller type step, each message one line that opens on a click). Remembered per browser.
+  const DENSITY_KEY = 'console.density';
+  function readDensity() { try { return localStorage.getItem(DENSITY_KEY) === 'compact' ? 'compact' : 'comfortable'; } catch { return 'comfortable'; } }
+  function setDensity(value, save = true) {
+    document.body.dataset.density = value;
+    $$('button[data-density]').forEach(b => b.setAttribute('aria-pressed', String(value === 'compact')));
+    if (save) { try { localStorage.setItem(DENSITY_KEY, value); } catch { /* the choice just lasts this visit */ } }
+  }
+  setDensity(readDensity(), false);
   function threadHTML(list, opts) {
     let day = '';
     let lastChan = '';
@@ -721,6 +749,22 @@ export function initDuet(deps) {
       g.response_mode = mode.dataset.groupMode; renderChannelMenu(g);
       try { const res = await post('/groups/mode', { chat_id: g.chat_id, response_mode: g.response_mode }); if (res?.groups) { D.groups = res.groups; state.groups = res.groups; } renderChannelMenu(groupFor(state.channelKey) || g); showNotice('Group chat mode saved.'); }
       catch (error) { g.response_mode = before; renderChannelMenu(g); showNotice(error.message, 'error', 8000); }
+      return;
+    }
+    const dens = t.closest('button[data-density]');
+    if (dens) {
+      const host = dens.closest('.chat-view')?.querySelector('.thread');
+      const atBottom = host && host.scrollHeight - host.scrollTop - host.clientHeight < 80;
+      setDensity(document.body.dataset.density === 'compact' ? 'comfortable' : 'compact');
+      if (atBottom) setTimeout(() => { host.scrollTop = host.scrollHeight; }, 260);
+      return;
+    }
+    const openMsg = t.closest('[data-msg-open]');
+    if (openMsg) {
+      const row = openMsg.closest('.msg');
+      const on = !row.classList.contains('is-open');
+      row.classList.toggle('is-open', on);
+      openMsg.setAttribute('aria-expanded', String(on));
       return;
     }
     const retry = t.closest('[data-retry]');
