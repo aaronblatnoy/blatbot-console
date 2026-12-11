@@ -122,7 +122,7 @@ export function initDuet(deps) {
   }
   // The one line an ask or a quiet note is drawn as: its first line with words, never markup.
   function lineTitle(text) {
-    const lines = String(text || '').split('\n').map(l => l.replace(/<[^>]+>/g, '').replace(/[`*_]/g, '').trim()).filter(Boolean);
+    const lines = String(text || '').split('\n').map(l => l.replace(/<[^>]+>/g, '').replace(/[\uE000-\uF8FF`*_]/g, '').replace(/\s+/g, ' ').trim()).filter(Boolean);
     const first = lines[0] || '';
     // A draft's first line is often only who it goes to; its subject follows.
     return lines[1] && first.length < 48 && !/[.!?]$/.test(first) ? `${first} · ${lines[1]}` : first;
