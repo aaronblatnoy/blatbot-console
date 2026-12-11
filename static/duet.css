@@ -637,3 +637,20 @@ body[data-density="compact"] .thread { padding-top: 10px; }
 @media (max-width: 560px) { #session-meta .ws-chip span { display: none; } #session-meta .ws-chip { padding: 0 8px; } }
 /* a short bubble sizes against the thread column, not its own shrink-wrapped box, so it never splits a word */
 .msg-in > .msg-body { width: 100%; }
+
+/* ---- QA 2026-12-11: marks and the phone push ----------------------------------------------------- */
+/* the pushed page never scrolls sideways */
+html:has(body.side-open), body.side-open { overflow-x: clip; }
+/* a bot with no picture: the neutral bot mark on the same disc as a picture */
+.bot-row-av > .bot-row-mark { width: 100%; height: 100%; }
+#side-user-avatar:empty { visibility: hidden; }
+.ws-title:focus-visible { box-shadow: 0 0 0 2px var(--d-accent-hi); }
+.data-fold { margin: 2px 0; }
+.data-fold > summary { display: inline-flex; align-items: center; gap: 8px; height: 30px; padding: 0 12px; border-radius: 9px; background: var(--d-code); color: var(--d-text-2); font-size: 13px; cursor: pointer; list-style: none; }
+.data-fold > summary::-webkit-details-marker { display: none; }
+.data-fold > summary .ic { width: 14px; height: 14px; }
+.data-fold > summary:hover { color: var(--d-text); }
+.data-fold > summary:focus-visible { outline: 2px solid var(--d-accent-hi); outline-offset: 2px; }
+.data-fold[open] > pre { margin: 8px 0 0; padding: 10px 14px; max-height: 320px; overflow: auto; border-radius: 10px; background: var(--d-code); }
+.data-fold code { font-family: ui-monospace, "SF Mono", Menlo, Consolas, monospace; font-size: 12.5px; white-space: pre; color: var(--d-text); background: none; }
+@media (max-width: 760px) { .ws-sessions { padding: 10px 14px 0; } }

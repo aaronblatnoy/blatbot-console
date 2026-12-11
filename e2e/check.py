@@ -765,14 +765,14 @@ def main():
             menu = page.locator('#bot-menu').bounding_box()
             pushed = page.locator('#side .side-nav a[data-route=everything]').bounding_box()['y']
             assert pushed >= menu['y'] + menu['height'] - 1 and pushed > row_top, (pushed, menu, row_top)
-            expect(page.locator('#bot-menu .bot-row-mark.is-placeholder')).to_be_visible(timeout=8000)
+            expect(page.locator('#bot-menu .bot-row-av .bot-row-mark svg')).to_be_visible(timeout=8000)
             expect(page.locator('#bot-menu .bot-add')).to_have_attribute('aria-label', 'New bot')
             page.screenshot(path=str(SHOTS / 'bot-menu-1400.png'))
             page.keyboard.press('Escape'); expect(page.locator('#bot-menu')).to_be_hidden()
             page.locator('#bot-switch').click(); expect(page.locator('#bot-menu')).to_be_visible()
             page.locator('#everything-title').click(); expect(page.locator('#bot-menu')).to_be_hidden()
             page.unroute('**/console/api/instances')
-        check(30, 'The bot menu pushes the rows down, marks a bot with no picture as a placeholder, and closes on Escape and on a click away', bot_menu)
+        check(30, 'The bot menu pushes the rows down, gives a bot with no picture the neutral bot mark, and closes on Escape and on a click away', bot_menu)
 
         def thread_words():
             open_shell('/console/w/Harbor%20Club'); page.wait_for_selector('#ws-thread .card-msg')
@@ -893,7 +893,7 @@ def main():
                 body = page.locator('#ws-thread').inner_text()
                 assert '@acme_helperbot' not in body and 'continue with the plan' in body, body[-400:]
                 assert '[withheld]' not in body and page.locator('#ws-thread .card-msg .msg-withheld').count() == 1
-                assert page.locator('#ws-thread .code-block .code-lang', has_text='JSON').count() == 1
+                assert page.locator('#ws-thread .data-fold summary', has_text='JSON').count() == 1 and not page.locator('#ws-thread .data-fold pre').first.is_visible() and '"success"' not in body
                 assert 'northwind-labs/harbour-newsletter-frontend-service' in body, body[-300:]
                 short = page.locator('#ws-thread .bubble', has_text='continue').last
                 assert short.bounding_box()['height'] < 60, short.bounding_box()   # one line, never split mid-word
@@ -906,6 +906,17 @@ def main():
             page.unroute('**/console/api/workstreams/thread*')
             page.set_viewport_size({'width': 1400, 'height': 900})
         check(36, 'Names and lines end on whole words, never dots; bot mentions, withheld markers and data dumps never show as text; repository paths are not masked', words_whole)
+
+        def marks_and_push():
+            page.set_viewport_size({'width': 390, 'height': 844})
+            page.evaluate("localStorage.setItem('console.owner.blatbot', 'Sam Owner')")
+            open_shell('/console/')
+            assert page.locator('#side-user-avatar svg').count() == 1   # a mark at once, never a blank disc
+            page.locator('[data-side-open]:visible').first.click(); page.wait_for_timeout(500)
+            page.evaluate('window.scrollTo(300, 0); document.scrollingElement.scrollLeft = 300')
+            assert page.evaluate('window.scrollX') == 0 and page.evaluate('document.scrollingElement.scrollLeft') == 0
+            page.set_viewport_size({'width': 1400, 'height': 900})
+        check(37, 'At 390 the pushed page never scrolls sideways, and the owner at the foot is a mark at once', marks_and_push)
         browser.close()
     print(f'{sum(results)}/{len(results)} checks passed')
     return 0 if all(results) else 1

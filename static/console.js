@@ -3,7 +3,7 @@ import { initMemGraph } from './memgraph.js';
 import { initGoals } from './goals.js?v=qa2words1';
 import { initTerminal } from './terminal.js?v=qa2speed1';
 import { initDreams } from './dreams.js';
-import { initDuet } from './duet.js?v=qa2words1';
+import { initDuet } from './duet.js?v=qa2marks3';
 import { showText, foldAt, wholeSentences, dropClippedTail } from './clean.js';
 
 // Config comes from config.js, served beside this page. Every request this client
@@ -3491,6 +3491,8 @@ function chooseBot(b, path = '') {
 // The only place a bot is chosen. Each row is the bot's own picture and name; the current one is
 // marked; a bot whose console does not answer has an offline mark. One bot: no chevron, no menu.
 function botAvatarSrc(b) { return `${b.api_base || HOME_API}/avatar`; }
+function noAvatar(src) { try { return JSON.parse(localStorage.getItem('console.noavatar') || '[]').includes(src); } catch { return false; } }
+function botRowMark() { return Object.assign(document.createElement('span'), { className: 'bot-row-mark', innerHTML: icon('system') }); }
 function renderShellBots() {
   const btn = $('#bot-switch'); const menu = $('#bot-menu');
   if (!btn || !menu) return;
@@ -3503,10 +3505,14 @@ function renderShellBots() {
   menu.innerHTML = bots.map(b => {
     const off = state.botReach?.[b.slug] === false || (b.state && b.state !== 'ready');
     return `<button type="button" class="bot-row${off ? ' is-offline' : ''}" role="menuitemradio" aria-checked="${b.slug === CURRENT_BOT}" data-bot-switch="${escapeHTML(b.slug)}">
-      <span class="bot-row-av"><img alt="" src="${escapeHTML(botAvatarSrc(b))}" data-bot-av></span><span class="bot-row-name">${escapeHTML(b.title)}</span>
+      <span class="bot-row-av">${noAvatar(botAvatarSrc(b)) ? botRowMark().outerHTML : `<img alt="" src="${escapeHTML(botAvatarSrc(b))}" data-bot-av>`}</span><span class="bot-row-name">${escapeHTML(b.title)}</span>
       ${off ? '<span class="bot-off" role="img" aria-label="Offline"></span>' : ''}${b.slug === CURRENT_BOT ? `<span class="bot-row-check">${icon('check')}</span>` : ''}</button>`;
   }).join('') + `<div class="bot-menu-foot"><a class="bot-add" href="${VIEW_PATHS.newbot}" data-route="newbot" aria-label="New bot" title="New bot">${icon('plus')}</a></div>`;
-  menu.querySelectorAll('img[data-bot-av]').forEach(img => img.addEventListener('error', () => { img.replaceWith(Object.assign(document.createElement('span'), { className: 'bot-row-mark is-placeholder', innerHTML: '' })); }, { once: true }));
+  // A bot with no picture shows the neutral bot mark; a picture that failed once is not asked for again.
+  menu.querySelectorAll('img[data-bot-av]').forEach(img => img.addEventListener('error', () => {
+    try { const k = 'console.noavatar'; const a = JSON.parse(localStorage.getItem(k) || '[]'); if (!a.includes(img.src)) localStorage.setItem(k, JSON.stringify([...a, img.src].slice(-20))); } catch { /* asked again next time */ }
+    img.replaceWith(botRowMark());
+  }, { once: true }));
 }
 async function probeBots() {
   state.botReach = state.botReach || {};
