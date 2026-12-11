@@ -7,9 +7,10 @@
 // (POST /run/dry): it is answered, and nothing is recorded or sent. A new session starts a code
 // change (POST /code/change), whose merge comes back as an ordinary ask.
 
-import { showText, showTitle, foldAt, wholeSentences, dropClippedTail, splitInlineBullets } from './clean.js';
+import { showText, showTitle, foldLead, splitRunOn, sessionName, splitRouting, splitQuote, stripMedia, wholeSentences, dropClippedTail, splitInlineBullets } from './clean.js?v=premium20261211a';
 
-const FOLD_AT = 900;      // longer messages fold behind an expand control, at the end of a sentence
+// No blobs at rest: a message past about four lines or 280 characters shows its lead and structure;
+// the rest opens from one control (clean.js foldLead).
 const PREVIEW_CHARS = 240; // the API's short preview; a message longer than this has its whole text fetched
 
 export function initDuet(deps) {
@@ -70,9 +71,9 @@ export function initDuet(deps) {
       const chan = keyOf(lane.label);
       for (const e of lane.events || []) {
         if (e.kind !== 'message') continue;
-        const { from, text } = unwrap(bodyOf('in', e, e.preview));
-        if (!showText(text)) continue;
-        out.push({ id: `in-${e.id}`, dir: 'in', chan, at: Number(e.created_at) || 0, from,
+        const { from, text, quote, photos } = unwrap(bodyOf('in', e, e.preview));
+        if (!showText(text) && !photos) continue;
+        out.push({ id: `in-${e.id}`, dir: 'in', chan, at: Number(e.created_at) || 0, from, quote, photos,
           text, surface: e.surface || '', kind: e.kind_label || '', status: e.status, error: e.error || '' });
       }
     }
@@ -86,11 +87,13 @@ export function initDuet(deps) {
   // A group message arrives wrapped in the gateway's routing header ("[telegram group: ... | from: X | ...]",
   // "[inkbox:group_whatsapp conversation_id=... from=...]"). Only the sender's name and the words are shown.
   function unwrap(raw) {
-    const text = String(raw || '');
-    const m = text.match(/^\[([^\]]*(?:group|conversation_id=|from[:=])[^\]]*)\]\s*([\s\S]*)$/i);
-    if (!m) return { from: '', text: /^\[(?:inkbox:|\w+ group:)/i.test(text) && !text.includes(']') ? '' : text };
-    const who = (m[1].match(/from:\s*([^|\]]+?)\s*(?:\||$)/i) || m[1].match(/from=(\S+)/i) || [])[1] || '';
-    return { from: named(who) ? who.trim() : '', text: m[2].trim() };
+    const { header, body } = splitRouting(raw);
+    const q = splitQuote(body);
+    const media = stripMedia(q.body);
+    const quote = stripMedia(q.quote).text;
+    if (!header) return { from: '', text: media.text, quote, photos: media.photos };
+    const who = (header.match(/from:\s*([^|\]]+?)\s*(?:\||$)/i) || header.match(/from=(\S+)/i) || [])[1] || '';
+    return { from: named(who) ? who.trim() : '', text: media.text, quote, photos: media.photos };
   }
   function groupFor(name) { return (D.groups || []).find(g => keyOf(g.title) === name) || null; }
 
@@ -120,10 +123,21 @@ export function initDuet(deps) {
   // ---- sidebar ----------------------------------------------------------------------------------
   function renderSide() {
     const wsHost = $('#side-workstreams');
+    const firstPos = new Map();
+    if (wsHost) wsHost.querySelectorAll('a[data-ws-key]').forEach(a => firstPos.set(a.dataset.wsKey, a.getBoundingClientRect().top));
     if (wsHost && D.workstreams) {
       wsHost.innerHTML = D.workstreams.map(w => `<a href="/console/w/${encodeURIComponent(w.name)}" data-route="workstream" data-ws-key="${esc(w.name)}"${state.activeView === 'workstream' && state.workstreamKey === w.name ? ' aria-current="page"' : ''} title="${esc(w.name)}">
         <span class="side-mark">${wsMark(w.state)}</span><span class="nav-text">${esc(w.name)}</span></a>`).join('')
         || `<span class="side-empty">${icon('layers')}</span>`;
+      if (firstPos.size && !matchMedia('(prefers-reduced-motion: reduce)').matches) {
+        wsHost.querySelectorAll('a[data-ws-key]').forEach(a => {
+          const was = firstPos.get(a.dataset.wsKey);
+          if (was === undefined) return;
+          const dy = was - a.getBoundingClientRect().top;
+          if (!dy) return;
+          a.animate([{ transform: `translateY(${dy}px)` }, { transform: 'none' }], { duration: 260, easing: 'cubic-bezier(.2,.7,.2,1)' });
+        });
+      }
     }
     const sess = $('#side-sessions');
     if (sess) {
@@ -157,7 +171,7 @@ export function initDuet(deps) {
     if (t.state === 'done' || t.state === 'closed') return 'done';
     return 'neutral';
   }
-  function cleanTitle(text) { return showTitle(text); }
+  function cleanTitle(text) { return sessionName(text); }
 
   // ---- text ------------------------------------------------------------------------------------
   // Messages are the API's text. Only presentation is added: code in fences becomes a code block
@@ -207,6 +221,13 @@ export function initDuet(deps) {
         out.push(`<p>${inline(parts[0])}</p><ol>${parts.slice(1).map(p => `<li>${inline(p.replace(/^\d{1,2}\.\s/, ''))}</li>`).join('')}</ol>`);
         continue;
       }
+      const ro = splitRunOn(line);
+      if (ro) {
+        flushRun();
+        if (ro.lead) out.push(`<p>${inline(ro.lead)}</p>`);
+        out.push(`<ul>${ro.items.map(i => `<li>${inline(i)}</li>`).join('')}</ul>`);
+        continue;
+      }
       const bl = splitInlineBullets(line);
       if (bl) {
         flushRun();
@@ -221,7 +242,12 @@ export function initDuet(deps) {
   }
   // Long messages show up to a sentence or paragraph end; the rest sits behind an expand control.
   function renderFolded(text) {
-    const { head, rest } = foldAt(showText(text), FOLD_AT);
+    // A run-on list becomes its lead and items first, so the fold counts the lines it really draws.
+    const shaped = showText(text).split('\n').map(line => {
+      const ro = splitRunOn(line);
+      return ro ? [ro.lead, ...ro.items.map(i => `- ${i}`)].filter(Boolean).join('\n') : line;
+    }).join('\n');
+    const { head, rest } = foldLead(shaped);
     if (!rest) return renderText(head);
     return `${renderText(head)}<div class="fold-rest" hidden>${renderText(rest)}</div><button class="code-btn fold-btn" type="button" data-fold-toggle aria-expanded="false" aria-label="Expand">${icon('expand')}</button>`;
   }
@@ -259,7 +285,9 @@ export function initDuet(deps) {
       return `<div class="msg msg-sys${m.status === 'pending' ? ' is-waiting' : ''}" title="${esc(when)}">${chan}<span class="msg-sys-kind">${esc(m.kind)}</span><span class="msg-sys-text">${esc(showTitle(m.text))}</span>${stamp(m.status)}</div>`;
     }
     if (m.dir === 'in') {
-      return `<div class="msg msg-in" title="${esc(when)}">${chan}${m.from && named(m.from) ? `<span class="msg-from">${esc(m.from)}</span>` : ''}<div class="bubble">${renderFolded(m.text)}</div>${dry}${trouble}</div>`;
+      const quote = m.quote ? `<span class="msg-quote">${esc(showTitle(m.quote))}</span>` : '';
+      const photo = m.photos ? `<span class="msg-photo" role="img" aria-label="Photo">${icon('image')}</span>` : '';
+      return `<div class="msg msg-in" title="${esc(when)}">${chan}${m.from && named(m.from) ? `<span class="msg-from">${esc(m.from)}</span>` : ''}<div class="bubble">${quote}${photo}${showText(m.text) ? renderFolded(m.text) : ''}</div>${dry}${trouble}</div>`;
     }
     return `<div class="msg msg-out" title="${esc(when)}">${chan}<article class="card-msg${m.pending ? ' is-pending' : ''}">
       ${m.pending ? '<span class="typing"><i></i><i></i><i></i></span>' : renderFolded(m.text)}
@@ -279,11 +307,16 @@ export function initDuet(deps) {
       return head + msgHTML(m, { showChan });
     }).join('');
   }
+  const seen = new WeakMap(); // host -> ids already drawn there, so only what is new eases in
   function drawThread(host, list, opts = {}) {
     const atBottom = host.scrollHeight - host.scrollTop - host.clientHeight < 80 || !host.dataset.drawn;
+    const before = host.dataset.drawn ? (seen.get(host) || new Set()) : null;
     const more = list.length > D.shown ? `<div class="thread-more"><button class="button button-secondary button-small" type="button" data-thread-more>${icon('timers')}${list.length - D.shown}</button></div>` : '';
-    const shown = list.filter(m => m.pending || m.dir === 'sys' || showText(m.text)).slice(-D.shown);
+    const shown = list.filter(m => m.pending || m.dir === 'sys' || m.photos || showText(m.text)).slice(-D.shown);
     host.innerHTML = shown.length ? `<div class="thread-inner">${more}${threadHTML(shown, opts)}</div>` : `<div class="thread-empty">${icon(opts.emptyIcon || 'chat')}</div>`;
+    const msgs = host.querySelectorAll('.thread-inner > .msg');
+    shown.forEach((m, i) => { if (before && !before.has(m.id) && msgs[i]) msgs[i].classList.add('is-new'); });
+    seen.set(host, new Set(shown.map(m => m.id)));
     host.setAttribute('aria-busy', 'false');
     host.dataset.drawn = '1';
     if (atBottom) requestAnimationFrame(() => { host.scrollTop = host.scrollHeight; });
@@ -329,7 +362,7 @@ export function initDuet(deps) {
   // order. The chat a message came through is a small mark on it, not a place to go.
   function wsItems(data) {
     return (data?.items || []).map((i, n) => {
-      if (i.dir === 'in') { const u = unwrap(i.text); return { id: `w${n}`, dir: 'in', chan: showTitle(i.chat || ''), at: i.at, from: u.from, text: u.text }; }
+      if (i.dir === 'in') { const u = unwrap(i.text); return { id: `w${n}`, dir: 'in', chan: showTitle(i.chat || ''), at: i.at, from: u.from, text: u.text, quote: u.quote, photos: u.photos }; }
       if (i.dir === 'out') return { id: `w${n}`, dir: 'out', chan: showTitle(i.chat || ''), at: i.at, text: i.text, surface: i.surface || '' };
       return { id: `w${n}`, dir: 'sys', chan: '', at: i.at, kind: i.waiting ? '' : (i.kind || ''), text: i.text === '[withheld]' ? '' : i.text, status: i.waiting ? 'pending' : '' };
     });
@@ -343,7 +376,7 @@ export function initDuet(deps) {
     const all = data?.sessions || [];
     const cap = 6;
     const list = D.wsAllSessions ? all : all.slice(0, cap);
-    host.innerHTML = list.length ? `<div class="ws-sess-row">${list.map(sessChip).join('')}${all.length > cap ? `<button class="ws-sess-more" type="button" data-ws-sessions-more aria-expanded="${D.wsAllSessions}" aria-label="${D.wsAllSessions ? 'Fewer sessions' : 'Every session'}">${icon(D.wsAllSessions ? 'close' : 'more')}</button>` : ''}</div>` : '';
+    host.innerHTML = list.length ? `<div class="ws-sess-row${D.wsAllSessions ? ' is-all' : ''}">${list.map(sessChip).join('')}${all.length > cap ? `<button class="ws-sess-more" type="button" data-ws-sessions-more aria-expanded="${D.wsAllSessions}" aria-label="${D.wsAllSessions ? 'Fewer sessions' : 'Every session'}">${icon(D.wsAllSessions ? 'close' : 'more')}</button>` : ''}</div>` : '';
   }
   async function renderWorkstream({ fetch = true } = {}) {
     const name = state.workstreamKey;
@@ -457,12 +490,17 @@ export function initDuet(deps) {
     $('#session-title').textContent = cleanTitle(task.title) || 'Session';
     const tmux = (D.requests || []).find(r => (task.runs || []).some(x => String(x.id) === String(r.id)) && r.tmux)?.tmux;
     const st = taskState(task);
-    const wsName = (D.tasks || []).find(x => String(x.id) === String(task.id))?.workstream || '';
+    const wsName = task.workstream || (D.tasks || []).find(x => String(x.id) === String(task.id))?.workstream || '';
     $('#session-meta').innerHTML = `${wsName ? `<a class="ws-chip" href="/console/w/${encodeURIComponent(wsName)}" data-route="workstream">${icon('layers')}<span>${esc(wsName)}</span></a><button class="side-icon" type="button" data-move-session="${esc(task.id)}" data-from-ws="${esc(wsName)}" aria-haspopup="menu" aria-expanded="false" aria-label="Move to another workstream">${icon('merge')}</button>` : ''}<span class="sess-dot dot-${st}" aria-label="${esc({ pending: 'Waiting', running: 'Running', failed: 'Failed', done: 'Done', neutral: 'Open' }[st])}"></span>${tmux ? `<button class="side-icon" type="button" data-copy-text="tmux attach -t ${esc(tmux)}" aria-label="Copy the attach command">${icon('terminal')}</button>` : ''}`;
-    const list = (task.events || []).filter(e => e.kind === 'inbound' || e.kind === 'outbound').map((e, i) => {
+    // A run that answered without the outbox says so in its "done" line: "<title> -> <answer>".
+    const said = new Set((task.events || []).filter(e => e.kind === 'outbound').map(e => Math.round(e.created_at)));
+    const evs = (task.events || []).filter(e => e.kind === 'inbound' || e.kind === 'outbound'
+      || (e.kind === 'done' && String(e.text || '').includes(' -> ') && ![0, 1, 2].some(d => said.has(Math.round(e.created_at) + d) || said.has(Math.round(e.created_at) - d))))
+      .map(e => e.kind === 'done' ? { ...e, kind: 'outbound', text: String(e.text).split(' -> ').slice(1).join(' -> ') } : e);
+    const list = evs.map((e, i) => {
       const kind = String(e.kind || '');
       let text = String(e.text || '');
-      if (kind === 'inbound') { const u = unwrap(text); return { id: `e${i}`, dir: 'in', chan: '', at: e.created_at, from: u.from, text: u.text }; }
+      if (kind === 'inbound') { const u = unwrap(text); return { id: `e${i}`, dir: 'in', chan: '', at: e.created_at, from: u.from, text: u.text, quote: u.quote, photos: u.photos }; }
       if (kind === 'outbound') {
         const m = text.match(/^To (.+?) on ([A-Za-z]+): ([\s\S]*)$/);
         return { id: `e${i}`, dir: 'out', chan: m ? showTitle(m[1]) : '', at: e.created_at, text: m ? m[3] : text, surface: m ? m[2] : '' };
@@ -545,7 +583,10 @@ export function initDuet(deps) {
     redraw();
   }
 
-  function autosize(area) { area.style.height = 'auto'; area.style.height = `${Math.min(area.scrollHeight, 240)}px`; }
+  function autosize(area) {
+    area.style.height = 'auto'; area.style.height = `${Math.min(area.scrollHeight, 240)}px`;
+    area.form?.classList.toggle('has-text', !!area.value.trim());
+  }
 
   function redraw() {
     renderSide();
@@ -579,6 +620,8 @@ export function initDuet(deps) {
   document.addEventListener('focusout', event => { if (event.target.id === 'ws-title') finishRename(true); });
   document.addEventListener('click', async event => {
     const t = event.target;
+    const askMark = t.closest('#approvals .request-ask .pill');
+    if (askMark && document.body.dataset.side === 'main') { event.stopPropagation(); askMark.parentElement.classList.toggle('is-open'); return; }
     const moveTo = t.closest('[data-move-to]');
     if (moveTo) { doMove(moveTo.dataset.moveTo); return; }
     const moveBtn = t.closest('[data-move-session]');

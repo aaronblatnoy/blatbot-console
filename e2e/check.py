@@ -212,9 +212,12 @@ def main():
         def extras():
             open_people(); select('Dana Ruiz')
             direct = person('Dana Ruiz')['scopes']
-            page.locator('#person-form textarea[name=note]').fill('Keep direct grants')
+            chips = ' '.join(page.locator('.person-role-chips').inner_text().split())
+            page.locator('#person-form textarea[name=note]').fill('Keep her grants')
             save()
-            expect(page.locator('.person-role-chips')).to_contain_text('No roles')
+            # saving a note never changes what she holds (a person holds roles only since gateway #257)
+            page.wait_for_timeout(300)
+            assert ' '.join(page.locator('.person-role-chips').inner_text().split()) == chips
             assert person('Dana Ruiz')['scopes'] == direct
             select('Sam Updated')
             page.locator('#contact-add-form input').fill('alex@example.com')

@@ -126,8 +126,9 @@ def _seed(store: Store) -> None:
                      scopes=[], note="Ops lead")
     store.set_trust("+15550002222", person="Marcus Webb", role="read-only",
                      scopes=[], note="")
+    # A person holds roles only (gateway #257): Dana has no role of her own and no grants of her own.
     store.set_trust("dana.ruiz@example.com", person="Dana Ruiz", role="",
-                     scopes=["inbox_read"], note="Scoped directly, no role")
+                     scopes=[], note="No role of her own")
 
     sam = store.create_person(display="Sam Parker", role="read-only", scopes=[], note="Sample record")
     store.upsert_contact("email", "sam@example.com", person_id=sam["id"], source="seed")
