@@ -718,6 +718,128 @@ def main():
             page.evaluate("localStorage.removeItem('console.density')")
             page.set_viewport_size({'width': 1400, 'height': 900})
         check(28, 'The density switch turns every thread between comfortable cards and one-line messages, is remembered, and holds at 1400 and 390', density)
+
+        # ---- QA pass: the sidebar sections, the menu, the thread's words, one column --------------------------------
+        def ws_collapse():
+            def many(route):
+                resp = route.fetch(); body = resp.json()
+                body['workstreams'] = body['workstreams'] + [{'name': f'Line {i}', 'state': 'quiet', 'last_at': 1 + i, 'waiting': [], 'sessions': 1, 'open': 0} for i in range(14)]
+                route.fulfill(response=resp, json=body)
+            page.route('**/console/api/workstreams', many)
+            try:
+              for width, height in ((1400, 900), (390, 844)):
+                page.set_viewport_size({'width': width, 'height': height})
+                open_shell()
+                if width < 500: page.locator('#everything [data-side-open]').click(); page.wait_for_timeout(350)
+                more = page.locator('[data-workstreams-more]')
+                expect(more).to_be_visible(); expect(more).to_have_text('Show all')
+                shown = page.locator('#side-workstreams a[data-ws-key]').count()
+                assert shown < 17, shown
+                names = page.evaluate("[...document.querySelectorAll('#side-workstreams a[data-ws-key]')].map(a => a.dataset.wsKey)")
+                assert 'Line 0' not in names and names[:3] == ['Backoffice', 'Harbor Club', 'Northwind'], names     # most recently active first
+                box = page.locator('#side .side-scroll').bounding_box()
+                visible = page.evaluate("""() => { const b = document.querySelector('#side .side-scroll').getBoundingClientRect();
+                  return [...document.querySelectorAll('#side-sessions a')].filter(a => { const r = a.getBoundingClientRect(); return r.top >= b.top - 1 && r.bottom <= b.bottom + 1; }).length; }""")
+                assert visible >= 3, (visible, width)
+                page.screenshot(path=str(SHOTS / f'sidebar-sections-{width}.png'))
+                more.click()
+                expect(page.locator('[data-workstreams-more]')).to_have_text('Show fewer')
+                assert page.locator('#side-workstreams a[data-ws-key]').count() >= 17
+                page.locator('[data-workstreams-more]').click()
+            finally:
+                page.unroute('**/console/api/workstreams')
+                page.set_viewport_size({'width': 1400, 'height': 900})
+        check(29, 'Workstreams collapse to the most recent with their own show-all, so Sessions keeps three visible rows, 1400 and 390', ws_collapse)
+
+        def bot_menu():
+            def instances(route):
+                bots = [
+                    {'slug': 'blatbot', 'title': 'Blatbot', 'builtin': True, 'state': 'ready', 'owner': 'Taylor Reyes', 'api_base': BACKEND + '/console/api', 'events_url': BACKEND + '/console/events'},
+                    {'slug': 'downbot', 'title': 'Downbot', 'builtin': True, 'state': 'ready', 'owner': 'Taylor Reyes', 'api_base': 'http://127.0.0.1:9/console/api', 'events_url': 'http://127.0.0.1:9/console/events'},
+                ]
+                route.fulfill(json={'instances': bots, 'options': {}, 'machine_key': ''})
+            page.route('**/console/api/instances', instances)
+            open_shell()
+            row_top = page.locator('#side .side-nav a[data-route=everything]').bounding_box()['y']
+            page.locator('#bot-switch').click(); expect(page.locator('#bot-menu')).to_be_visible(); page.wait_for_timeout(400)
+            menu = page.locator('#bot-menu').bounding_box()
+            pushed = page.locator('#side .side-nav a[data-route=everything]').bounding_box()['y']
+            assert pushed >= menu['y'] + menu['height'] - 1 and pushed > row_top, (pushed, menu, row_top)
+            expect(page.locator('#bot-menu .bot-row-mark.is-placeholder')).to_be_visible(timeout=8000)
+            expect(page.locator('#bot-menu .bot-add')).to_have_attribute('aria-label', 'New bot')
+            page.screenshot(path=str(SHOTS / 'bot-menu-1400.png'))
+            page.keyboard.press('Escape'); expect(page.locator('#bot-menu')).to_be_hidden()
+            page.locator('#bot-switch').click(); expect(page.locator('#bot-menu')).to_be_visible()
+            page.locator('#everything-title').click(); expect(page.locator('#bot-menu')).to_be_hidden()
+            page.unroute('**/console/api/instances')
+        check(30, 'The bot menu pushes the rows down, marks a bot with no picture as a placeholder, and closes on Escape and on a click away', bot_menu)
+
+        def thread_words():
+            open_shell('/console/w/Harbor%20Club'); page.wait_for_selector('#ws-thread .card-msg')
+            body = page.locator('#ws-thread').inner_text()
+            for banned in ('Done via', 'WRITES PERFORMED', 'sjba_list_contact_requests', 'apollo_emailer', 'ERROR'):
+                assert banned not in body, banned
+            expect(page.locator('#ws-thread .card-msg', has_text='The welcome note is ready for review.')).to_be_visible()
+            assert page.locator('#ws-thread .msg-sys .msg-stamp', has_text='Failed').count() == 1
+            for t in page.locator('#ws-thread .msg-sys-text').all_inner_texts(): assert len(t) <= 141 and t.strip()[-1:] in '.!?', t
+            long = page.locator('#ws-thread .card-msg', has_text='Sentence number 1 covers').first
+            assert long.bounding_box()['height'] <= 230, long.bounding_box()
+            assert 'Sentence number 14' not in long.inner_text() or not page.locator('#ws-thread .fold-rest').first.is_visible()
+            fold = long.locator('.fold-btn'); assert fold.count() == 1
+            box = long.bounding_box(); fb = fold.bounding_box()
+            assert fb['y'] <= box['y'] + 14 and fb['x'] + fb['width'] >= box['x'] + box['width'] - 14, (fb, box)   # top right corner
+            long.hover(); fold.click(); page.wait_for_timeout(250)
+            assert long.bounding_box()['height'] > box['height'] + 40
+            page.screenshot(path=str(SHOTS / 'thread-words-1400.png'))
+        check(31, 'A long message folds to a few lines with its expand at the corner; receipts, tool names and dumps never show; a failed run is a mark and one sentence', thread_words)
+
+        def titles_and_column():
+            open_shell('/console/w/Backoffice'); page.wait_for_selector('#ws-sessions .ws-sess')
+            chips = page.locator('#ws-sessions .ws-sess-name').all_inner_texts()
+            assert chips and not any('ntitled' in c for c in chips), chips
+            assert any(c.startswith('Renew the domain') for c in chips), chips
+            for c in chips: assert not c.endswith('…') and len(c) <= 31, c
+            side = page.locator('#side').inner_text()
+            assert 'hunter2xyz9' not in side and 'hunter2xyz9' not in page.locator('#ws-sessions').inner_text()
+            assert 'Untitled' not in side, side
+            # a second line of defence: whatever the API sends, a typed secret never shows (made-up values)
+            def leaky(route):
+                resp = route.fetch(); body = resp.json()
+                body[0] = dict(body[0], title='Reset the login, password: Tr0ub4dor3xx for the team')
+                body.append(dict(body[0], id='9100', title='Use the key sk-live1234567890abcdefghij to post'))
+                route.fulfill(response=resp, json=body)
+            page.route('**/console/api/tasks', leaky)
+            page.goto(FRONTEND + '/console/'); page.wait_for_selector('#side-sessions a'); page.wait_for_timeout(300)
+            leaked = page.locator('#side').inner_text()
+            page.unroute('**/console/api/tasks')
+            assert 'Tr0ub4dor3xx' not in leaked and 'sk-live1234567890' not in leaked and '••••' in leaked, leaked
+            page.goto(FRONTEND + '/console/w/Northwind'); page.wait_for_selector('#ws-thread .thread-inner')
+            mark = page.locator('#ws-mark').bounding_box()['x']
+            thread = page.locator('#ws-thread .thread-inner').bounding_box()['x']
+            composer = page.locator('[data-composer=workstream] .composer-box').bounding_box()['x']
+            assert abs(mark - thread) <= 8 and abs(composer - thread) <= 8, (mark, thread, composer)
+        check(32, 'A session is named whole-word from its first message when it has no name, a typed password never shows, and title, thread and composer share one column', titles_and_column)
+
+        def new_session():
+            page.goto(FRONTEND + '/console/s/new'); page.wait_for_selector('[data-composer=session] .composer-box')
+            page.evaluate("localStorage.setItem('console.repos', JSON.stringify(['acme/site']))")
+            page.reload(); page.wait_for_selector('[data-repo-pick]')
+            assert page.evaluate("document.querySelector('#session').classList.contains('is-new')")
+            box = page.locator('[data-composer=session] .composer-box').bounding_box()
+            assert 0.25 * 900 <= box['y'] + box['height'] / 2 <= 0.75 * 900, box
+            page.locator('[data-repo-pick]').first.click()
+            expect(page.locator('[data-composer=session] [name=repo]')).to_have_value('acme/site')
+            page.evaluate("localStorage.removeItem('console.repos')")
+        check(33, 'The new session raises its composer to the middle and offers the last repositories as choices', new_session)
+
+        def fast_deep_link():
+            for path, sel in (('/console/w/Northwind', '#ws-thread .msg'), ('/console/s/new', '[data-composer=session]')):
+                t0 = __import__('time').time()
+                page.goto(FRONTEND + path); page.wait_for_selector('#side-workstreams a[data-ws-key]'); page.wait_for_selector(sel)
+                assert __import__('time').time() - t0 < 2.5, (path, __import__('time').time() - t0)
+            # the header name is drawn from the address at once
+            page.goto(FRONTEND + '/console/w/Northwind'); assert page.locator('#ws-title').inner_text() == 'Northwind'
+        check(34, 'A deep link draws its header and sidebar first and its thread within a couple of seconds', fast_deep_link)
         browser.close()
     print(f'{sum(results)}/{len(results)} checks passed')
     return 0 if all(results) else 1

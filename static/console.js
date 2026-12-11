@@ -3,7 +3,7 @@ import { initMemGraph } from './memgraph.js';
 import { initGoals } from './goals.js?v=qa20261211d';
 import { initTerminal } from './terminal.js?v=terminal20261209b';
 import { initDreams } from './dreams.js';
-import { initDuet } from './duet.js?v=density20261211a';
+import { initDuet } from './duet.js?v=qa20261211c';
 import { showText, foldAt, wholeSentences, dropClippedTail } from './clean.js';
 
 // Config comes from config.js, served beside this page. Every request this client
@@ -3498,8 +3498,8 @@ function renderShellBots() {
     return `<button type="button" class="bot-row${off ? ' is-offline' : ''}" role="menuitemradio" aria-checked="${b.slug === CURRENT_BOT}" data-bot-switch="${escapeHTML(b.slug)}">
       <span class="bot-row-av"><img alt="" src="${escapeHTML(botAvatarSrc(b))}" data-bot-av></span><span class="bot-row-name">${escapeHTML(b.title)}</span>
       ${off ? '<span class="bot-off" role="img" aria-label="Offline"></span>' : ''}${b.slug === CURRENT_BOT ? `<span class="bot-row-check">${icon('check')}</span>` : ''}</button>`;
-  }).join('') + `<div class="bot-menu-foot"><a class="bot-add" href="${VIEW_PATHS.newbot}" data-route="newbot" aria-label="New bot">${icon('plus')}</a></div>`;
-  menu.querySelectorAll('img[data-bot-av]').forEach(img => img.addEventListener('error', () => { img.replaceWith(Object.assign(document.createElement('span'), { className: 'bot-row-mark', innerHTML: icon('system') })); }, { once: true }));
+  }).join('') + `<div class="bot-menu-foot"><a class="bot-add" href="${VIEW_PATHS.newbot}" data-route="newbot" aria-label="New bot" title="New bot">${icon('plus')}</a></div>`;
+  menu.querySelectorAll('img[data-bot-av]').forEach(img => img.addEventListener('error', () => { img.replaceWith(Object.assign(document.createElement('span'), { className: 'bot-row-mark is-placeholder', innerHTML: '' })); }, { once: true }));
 }
 async function probeBots() {
   state.botReach = state.botReach || {};

@@ -128,7 +128,13 @@ export function initDuet(deps) {
     const firstPos = new Map();
     if (wsHost) wsHost.querySelectorAll('a[data-ws-key]').forEach(a => firstPos.set(a.dataset.wsKey, a.getBoundingClientRect().top));
     if (wsHost && D.workstreams) {
-      wsHost.innerHTML = D.workstreams.map(w => `<a href="/console/w/${encodeURIComponent(w.name)}" data-route="workstream" data-ws-key="${esc(w.name)}"${state.activeView === 'workstream' && state.workstreamKey === w.name ? ' aria-current="page"' : ''} title="${esc(w.name)}">
+      const ordered = D.workstreams.slice().sort((a, b) => (b.last_at || 0) - (a.last_at || 0));
+      const cap = wsCap();
+      let wsShown = D.allWs ? ordered : ordered.slice(0, cap);
+      if (!D.allWs && state.activeView === 'workstream' && !wsShown.some(w => w.name === state.workstreamKey)) { const cur = ordered.find(w => w.name === state.workstreamKey); if (cur) wsShown = [...wsShown.slice(0, Math.max(0, cap - 1)), cur]; }
+      const wsMore = $('[data-workstreams-more]');
+      if (wsMore) { wsMore.textContent = D.allWs ? 'Show fewer' : 'Show all'; wsMore.setAttribute('aria-expanded', String(!!D.allWs)); wsMore.hidden = !D.allWs && ordered.length <= cap; }
+      wsHost.innerHTML = wsShown.map(w => `<a href="/console/w/${encodeURIComponent(w.name)}" data-route="workstream" data-ws-key="${esc(w.name)}"${state.activeView === 'workstream' && state.workstreamKey === w.name ? ' aria-current="page"' : ''} title="${esc(w.name)}">
         <span class="side-mark">${wsMark(w.state)}</span><span class="nav-text">${esc(w.name)}</span></a>`).join('')
         || `<span class="side-empty">${icon('layers')}</span>`;
       if (firstPos.size && !matchMedia('(prefers-reduced-motion: reduce)').matches) {
@@ -152,12 +158,23 @@ export function initDuet(deps) {
       if (more) { more.textContent = D.allSessions ? 'Show fewer' : 'Show all'; more.setAttribute('aria-expanded', String(!!D.allSessions)); more.hidden = !D.allSessions && tasks.length <= shown.length; }
       sess.innerHTML = shown.map(t => {
         const st = taskState(t);
-        return `<a href="/console/s/${encodeURIComponent(t.id)}" data-route="session" data-session-id="${esc(t.id)}"${state.activeView === 'session' && String(state.sessionId) === String(t.id) ? ' aria-current="page"' : ''} title="${esc(cleanTitle(t.title))}">
-          <span class="side-mark"><span class="sess-dot dot-${st}"></span></span><span class="nav-text">${esc(cleanTitle(t.title) || 'Session')}</span></a>`;
+        return `<a href="/console/s/${encodeURIComponent(t.id)}" data-route="session" data-session-id="${esc(t.id)}"${state.activeView === 'session' && String(state.sessionId) === String(t.id) ? ' aria-current="page"' : ''} title="${esc(sideName(t))}">
+          <span class="side-mark"><span class="sess-dot dot-${st}"></span></span><span class="nav-text">${esc(sideName(t))}</span></a>`;
       }).join('') || (D.tasks ? `<span class="side-empty">${icon('terminal')}</span>` : '');
     }
   }
 
+  // Workstreams and Sessions share the middle of the sidebar: Workstreams shows only as many rows as leave
+  // Sessions three, the most recently active first, and the rest sit behind its own Show all.
+  const SIDE_ROW = 38;
+  function wsCap() {
+    const box = $('.side-scroll');
+    if (!box || !box.clientHeight) return 8;
+    const heads = [...box.querySelectorAll('.side-head')].reduce((n, h) => n + h.offsetHeight, 0);
+    return Math.max(3, Math.floor((box.clientHeight - heads - 3 * SIDE_ROW - 28) / SIDE_ROW));
+  }
+  let resizeTimer = 0;
+  addEventListener('resize', () => { clearTimeout(resizeTimer); resizeTimer = setTimeout(() => { if (D.workstreams) renderSide(); }, 120); });
   const WS_WORD = { waiting: 'Waiting on you', running: 'Running', quiet: 'Quiet' };
   function wsMark(st) {
     const cls = st === 'waiting' ? 'pending' : st === 'running' ? 'running' : 'neutral';
@@ -173,7 +190,24 @@ export function initDuet(deps) {
     if (t.state === 'done' || t.state === 'closed') return 'done';
     return 'neutral';
   }
-  function cleanTitle(text) { return sessionName(text); }
+  // A title is the shared cleaner's, then masked here as a second line of defence: a typed password, token or
+  // key never shows, whatever the API sends.
+  const SECRET_RE = /\b(pass(?:word|wd|code)?|pwd|pw|passphrase|secret|token|api[ _-]?key)\b(\s*(?:is|are|=|:|-)\s*|\s+)["'`]?([^\s"'`,;]{3,})/gi;
+  function maskSecrets(text) {
+    return String(text ?? '')
+      .replace(SECRET_RE, (m, word, sep, value) => (/(?:is|are|=|:|-)/.test(sep) || /[0-9!@#$%^&*_+=-]/.test(value)) ? `${word} ••••` : m)
+      .replace(/\b(?:sk|pk|ghp|gho|xox[abp]|AKIA)[-_A-Za-z0-9]{12,}\b/g, '••••')
+      .replace(/\b[A-Za-z0-9_+/=-]{32,}\b/g, '••••');
+  }
+  function cleanTitle(text) { return maskSecrets(sessionName(text)); }
+  function sideName(t) { const n = cleanTitle(t.title); return n && !/^untitled/i.test(n) ? n : (cleanTitle(t.summary || '') || 'Session'); }
+  // Whole words only: a name that must be short is cut back to its last whole word.
+  function wordCut(text, max) {
+    const t = String(text || '').trim();
+    if (t.length <= max) return t;
+    const cut = t.slice(0, max + 1).replace(/\s+\S*$/, '');
+    return cut || t.slice(0, max);
+  }
 
   // ---- text ------------------------------------------------------------------------------------
   // Messages are the API's text. Only presentation is added: code in fences becomes a code block
@@ -265,6 +299,35 @@ export function initDuet(deps) {
   }
 
   // ---- thread ------------------------------------------------------------------------------------
+  // A status line is a mark plus one plain sentence: tool names, code, error dumps and receipts never show.
+  function plainSentence(text, max = 140) {
+    let t = maskSecrets(String(text ?? ''));
+    t = t.replace(/```[\s\S]*?```/g, ' ').replace(/^#{1,6}\s.*$/gm, ' ').replace(/\bERROR\b:?.*$/gim, ' ');
+    t = t.replace(/\b[a-z][a-z0-9]*(?:_[a-z0-9]+)+\b:?/g, ' ').replace(/[`*_]/g, '').replace(/\s+/g, ' ').trim();
+    t = t.replace(/^(?:none|nothing)\.\s*/i, '');
+    const m = t.match(/^[^.!?]*[.!?]/);
+    const s1 = (m ? m[0] : t).trim();
+    return s1.length > max || !/[.!?]$/.test(s1) && s1.length > 90 ? '' : s1;
+  }
+  // The bot's own receipt of a run is never part of its answer.
+  function stripReceipt(text) {
+    return String(text ?? '').split('\n').filter(line => !(
+      /^\s*Done via\b.*\bin\s+[\d.]+\s*s\b/i.test(line) || /WRITES PERFORMED:/i.test(line) ||
+      /^\s*Nothing was sent, created, changed or deleted\.?\s*$/i.test(line) ||
+      /^\s*[-•*]?\s*[a-z][a-z0-9]*(?:_[a-z0-9]+)+\s*:/i.test(line))).join('\n').replace(/\n{3,}/g, '\n\n').trim();
+  }
+  // Consecutive status lines of the bot's own (a limit, a failure to finish) stand as one.
+  const BOT_STATUS_RE = /(usage limit|hit a limit|can'?t run that right now|couldn'?t finish|something broke on my side|same limit)/i;
+  function collapseStatus(list) {
+    const out = [];
+    for (const m of list) {
+      const prev = out[out.length - 1];
+      if (prev && m.dir === 'out' && prev.dir === 'out' && !m.pending && !prev.pending && String(m.text).length < 260 && BOT_STATUS_RE.test(m.text) && BOT_STATUS_RE.test(prev.text)) { out[out.length - 1] = { ...m, stacked: true }; continue; }
+      out.push(m);
+    }
+    return out;
+  }
+  const STAMP_TONE = { Failed: 'failed', Approved: 'done', Declined: 'neutral', Cancelled: 'neutral', Expired: 'neutral', Waiting: 'pending' };
   const STATUS_STAMP = { failed: ['Failed', 'failed'], held: ['Held', 'pending'], queued: ['Queued', 'running'], sending: ['Sending', 'running'], quiet: ['Quiet', 'neutral'], pending: ['Waiting', 'pending'], running: ['Running', 'running'] };
   function stamp(status) {
     const s = STATUS_STAMP[status];
@@ -284,7 +347,9 @@ export function initDuet(deps) {
     const dry = '';
     const trouble = m.error || m.status === 'failed' || m.status === 'held' ? `<span class="msg-trouble" title="${esc(m.error || STATUS_STAMP[m.status]?.[0] || '')}"></span>` : '';
     if (m.dir === 'sys') {
-      return `<div class="msg msg-sys${m.status === 'pending' ? ' is-waiting' : ''}" title="${esc(when)}">${chan}<span class="msg-sys-kind">${esc(m.kind)}</span><span class="msg-sys-text">${esc(showTitle(m.text))}</span>${stamp(m.status)}</div>`;
+      const kind = m.kind ? `<span class="msg-stamp stamp-${STAMP_TONE[m.kind] || 'neutral'}">${esc(m.kind)}</span>` : '';
+      const said = plainSentence(m.text);
+      return `<div class="msg msg-sys${m.status === 'pending' ? ' is-waiting' : ''}" title="${esc(when)}">${chan}${kind}${said ? `<span class="msg-sys-text">${esc(said)}</span>` : ''}${stamp(m.status)}</div>`;
     }
     // One line per message in the compact view: who, when, and the first line; the message opens from it.
     const open = m.pending || m.sent ? ' is-open' : '';
@@ -294,7 +359,7 @@ export function initDuet(deps) {
       const photo = m.photos ? `<span class="msg-photo" role="img" aria-label="Photo">${icon('image')}</span>` : '';
       return `<div class="msg msg-in${open}" title="${esc(when)}"${m.sentId ? ` data-sent-id="${esc(m.sentId)}"` : ''}>${chan}${sum}<div class="msg-body"><div class="msg-body-in">${m.from && named(m.from) ? `<span class="msg-from">${esc(m.from)}</span>` : ''}<div class="bubble">${quote}${photo}${showText(m.text) ? renderFolded(m.text) : ''}</div>${m.sent ? sentMark(m.sent) : ''}${trouble}</div></div></div>`;
     }
-    return `<div class="msg msg-out${open}" title="${esc(when)}">${chan}${sum}<div class="msg-body"><div class="msg-body-in"><article class="card-msg${m.pending ? ' is-pending' : ''}">
+    return `<div class="msg msg-out${open}${m.stacked ? ' is-stack' : ''}" title="${esc(when)}">${chan}${sum}<div class="msg-body"><div class="msg-body-in"><article class="card-msg${m.pending ? ' is-pending' : ''}">
       ${m.pending ? '<span class="typing"><i></i><i></i><i></i></span>' : renderFolded(m.text)}
       ${dry || trouble ? `<footer class="msg-foot">${dry}${trouble}</footer>` : ''}
       ${m.pending ? '' : `<button class="code-btn msg-copy" type="button" data-msg-copy aria-label="Copy">${icon('copy')}</button>`}
@@ -339,6 +404,7 @@ export function initDuet(deps) {
   }
   const seen = new WeakMap(); // host -> ids already drawn there, so only what is new eases in
   function drawThread(host, list, opts = {}) {
+    list = collapseStatus(list.map(m => (m.dir === 'out' && !m.pending ? { ...m, text: stripReceipt(m.text) } : m)));
     const atBottom = host.scrollHeight - host.scrollTop - host.clientHeight < 80 || !host.dataset.drawn;
     const before = host.dataset.drawn ? (seen.get(host) || new Set()) : null;
     const more = list.length > D.shown ? `<div class="thread-more"><button class="button button-secondary button-small" type="button" data-thread-more>${icon('timers')}${list.length - D.shown}</button></div>` : '';
@@ -395,9 +461,15 @@ export function initDuet(deps) {
       return { id: `w${n}`, dir: 'sys', chan: '', at: i.at, kind: i.waiting ? '' : (i.kind || ''), text: i.text === '[withheld]' ? '' : i.text, status: i.waiting ? 'pending' : '' };
     });
   }
+  function chipName(s) {
+    const t = cleanTitle(s.title);
+    if (t && !/^untitled/i.test(t)) return wordCut(t, 30);
+    const first = (D.wsThread?.items || []).find(i => i.session === s.id && i.dir === 'in');
+    return wordCut(plainSentence(first?.text || '') || 'Session', 30);
+  }
   function sessChip(s) {
     const st = { waiting: 'pending', running: 'running' }[s.mark] || taskState(s);
-    return `<span class="ws-sess"><a href="/console/s/${encodeURIComponent(s.id)}" data-route="session" title="${esc(s.title)}"><span class="sess-dot dot-${st}"></span><span class="ws-sess-name">${esc(cleanTitle(s.title) || 'Session')}</span></a><button class="ws-move" type="button" data-move-session="${esc(s.id)}" aria-haspopup="menu" aria-expanded="false" aria-label="Move to another workstream">${icon('merge')}</button></span>`;
+    return `<span class="ws-sess"><a href="/console/s/${encodeURIComponent(s.id)}" data-route="session" title="${esc(s.title)}"><span class="sess-dot dot-${st}"></span><span class="ws-sess-name">${esc(chipName(s))}</span></a><button class="ws-move" type="button" data-move-session="${esc(s.id)}" aria-haspopup="menu" aria-expanded="false" aria-label="Move to another workstream">${icon('merge')}</button></span>`;
   }
   function renderWsSessions(data) {
     const host = $('#ws-sessions');
@@ -499,16 +571,21 @@ export function initDuet(deps) {
       host.innerHTML = `<div class="thread-empty">${icon('code')}</div>`;
       host.setAttribute('aria-busy', 'false');
       form.hidden = false;
+      $('#session').classList.add('is-new');
       if (!form.dataset.built) {
         form.dataset.built = '1';
         form.innerHTML = `<div class="composer-box">
           <input class="composer-repo" name="repo" aria-label="Repository" placeholder="owner/repo" required>
+          <div class="repo-chips" data-repo-chips></div>
           <textarea name="text" rows="1" aria-label="Change" placeholder="Change" required></textarea>
           <div class="composer-row"><span class="composer-spacer"></span><button class="send-btn" type="submit" aria-label="Start">${icon('send')}</button></div></div>`;
       }
+      const repos = lastRepos();
+      $('[data-repo-chips]', form).innerHTML = repos.map(r => `<button type="button" class="scope-chip repo-chip" data-repo-pick="${esc(r)}">${esc(r)}</button>`).join('');
       $('[name="repo"]', form).focus();
       return;
     }
+    $('#session').classList.remove('is-new');
     form.hidden = true;
     msgForm.hidden = false;
     composer('sessionmsg', '');
@@ -519,7 +596,7 @@ export function initDuet(deps) {
     }
     const task = !fetch && D.sessionTask && D.sessionId === String(id) ? D.sessionTask : await api(`/tasks/${encodeURIComponent(id)}`);
     D.sessionTask = task; D.sessionId = String(id);
-    $('#session-title').textContent = cleanTitle(task.title) || 'Session';
+    $('#session-title').textContent = sideName(task);
     const tmux = (D.requests || []).find(r => (task.runs || []).some(x => String(x.id) === String(r.id)) && r.tmux)?.tmux;
     const st = taskState(task);
     const wsName = task.workstream || (D.tasks || []).find(x => String(x.id) === String(task.id))?.workstream || '';
@@ -542,6 +619,9 @@ export function initDuet(deps) {
     drawThread(host, withSent(list, `s:${id}`), { emptyIcon: 'terminal' });
   }
   function sentence(kind) { const t = kind.replace(/_/g, ' '); return t ? t[0].toUpperCase() + t.slice(1) : ''; }
+
+  function lastRepos() { try { const a = JSON.parse(localStorage.getItem('console.repos') || '[]'); return Array.isArray(a) ? a.filter(x => typeof x === 'string').slice(0, 5) : []; } catch { return []; } }
+  function rememberRepo(repo) { try { localStorage.setItem('console.repos', JSON.stringify([repo, ...lastRepos().filter(r => r !== repo)].slice(0, 5))); } catch { /* not remembered */ } }
 
   // ---- composer ---------------------------------------------------------------------------------
   function composer(name, placeholder) {
@@ -572,7 +652,7 @@ export function initDuet(deps) {
       try {
         const res = await post('/code/change', { repo, change: text });
         if (!res.ok) { showNotice(res.error || 'Not started', 'error', 8000); return; }
-        area.value = ''; $('[name="repo"]', form).value = '';
+        rememberRepo(repo); area.value = ''; $('[name="repo"]', form).value = '';
         D.dirty = true; await load(true); renderSide();
         const task = (D.tasks || []).find(t => (t.runs || []).some(r => String(r.id) === String(res.request)));
         if (task) navigate(`/console/s/${encodeURIComponent(task.id)}`);
@@ -767,6 +847,8 @@ export function initDuet(deps) {
       openMsg.setAttribute('aria-expanded', String(on));
       return;
     }
+    const pick = t.closest('[data-repo-pick]');
+    if (pick) { const f = pick.closest('form'); $('[name="repo"]', f).value = pick.dataset.repoPick; $('textarea', f).focus(); return; }
     const retry = t.closest('[data-retry]');
     if (retry) { const id = retry.closest('.msg')?.dataset.sentId; if (id) retrySent(id); return; }
     const mic = t.closest('[data-mic]');
@@ -790,6 +872,7 @@ export function initDuet(deps) {
     }
     if (t.closest('[data-thread-more]')) { D.shown += 200; redraw(); }
     if (t.closest('[data-sessions-more]')) { D.allSessions = !D.allSessions; renderSide(); return; }
+    if (t.closest('[data-workstreams-more]')) { D.allWs = !D.allWs; renderSide(); return; }
     if (t.closest('[data-channels-more]')) { event.preventDefault(); D.allChannels = !D.allChannels; renderSide(); }
   });
 
@@ -812,7 +895,16 @@ export function initDuet(deps) {
   // ---- public -------------------------------------------------------------------------------------
   async function refresh(view, { throwOnError = false } = {}) {
     try {
+      if (view === 'workstream' || view === 'session') {
+        // These views read their own thread; the inbox and outbox (the heavy lists) fill in behind them.
+        await loadSide(); renderSide();
+        const heavy = load(true).then(() => { renderSide(); }).catch(() => {});
+        if (view === 'workstream') await renderWorkstream(); else await renderSession();
+        await heavy;
+        return;
+      }
       await load(true);
+      writeSideCache();
       renderSide();
       if (view === 'everything') renderEverything();
       if (view === 'channel') renderChannel();
@@ -854,7 +946,17 @@ export function initDuet(deps) {
       if (state.activeView === 'session' && a.dataset.sessionId === String(state.sessionId)) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current');
     });
   }
+  function sideCacheKey() { return `console.side.${new URL(location.href).searchParams.get('bot') || 'blatbot'}`; }
+  function readSideCache() { try { return JSON.parse(localStorage.getItem(sideCacheKey()) || 'null'); } catch { return null; } }
+  function writeSideCache() { try { localStorage.setItem(sideCacheKey(), JSON.stringify({ workstreams: D.workstreams, tasks: (D.tasks || []).slice(0, 60).map(t => ({ id: t.id, title: t.title, state: t.state, updated_at: t.updated_at, workstream: t.workstream, runs: [] })) })); } catch { /* no storage: the sidebar just fills from the network */ } }
+  async function loadSide() {
+    const [tasks, workstreams] = await Promise.all([api('/tasks'), api('/workstreams').catch(() => ({ workstreams: [] }))]);
+    D.tasks = Array.isArray(tasks) ? tasks : []; D.workstreams = Array.isArray(workstreams?.workstreams) ? workstreams.workstreams : [];
+    writeSideCache();
+  }
   async function boot() {
+    const cached = readSideCache();
+    if (cached && !D.workstreams) { D.workstreams = cached.workstreams || []; D.tasks = cached.tasks || []; renderSide(); }
     try { await load(true); renderSide(); } catch { /* the sidebar fills on the next event */ }
   }
   function setUser(name) {

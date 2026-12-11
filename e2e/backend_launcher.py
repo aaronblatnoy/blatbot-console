@@ -212,6 +212,19 @@ def _seed(store: Store) -> None:
         ws.set_task(store, club["id"], "Harbor Club", "rule")
         store.task_event(club["id"], "inbound", "[telegram group: Harbor Club Board | from: Priya Nair | your reply goes to the whole group] Can you draft the welcome note for new members?", chat_id="seed-chat-1")
         store.task_event(club["id"], "outbound", "To Priya Nair on Telegram: The welcome note is drafted: three short paragraphs, the dates first.", chat_id="seed-chat-1")
+        # Long and noisy words, as the real ones are: a message of a dozen sentences, a run's receipt and tool names, a
+        # failed run's dump, a title with a password in it (made up), and a session that still has no name.
+        long_text = " ".join(f"Sentence number {i} covers part of the plan for the welcome note in plain words." for i in range(1, 15))
+        store.task_event(club["id"], "outbound", f"To Priya Nair on Telegram: {long_text}", chat_id="seed-chat-1")
+        store.task_event(club["id"], "outbound", "To Priya Nair on Telegram: Done via Jev agent in 12.2s (1 tool call(s), 3 Jev judgment(s), 0 prose call(s)). WRITES PERFORMED: none. Nothing was sent, created, changed or deleted.\n- sjba_list_contact_requests: 3 found\nThe welcome note is ready for review.", chat_id="seed-chat-1")
+        store.task_event(club["id"], "failed", "Failed: none. Nothing was sent, created, changed or deleted. - apollo_emailer_campaigns_approve: ERROR: this call needs a value (an id that was never sent) so the run stopped", chat_id="seed-chat-1")
+        if os.environ.get("E2E_SEED_VARIANT") != "second":
+            office = store.create_task("Set up the brain for the team, password is hunter2xyz9 and then log in")
+            ws.set_task(store, office["id"], "Backoffice", "rule")
+            store.task_event(office["id"], "inbound", "Set up the brain for the team.", chat_id="seed-chat-2")
+            bare = store.create_task("Untitled task")
+            ws.set_task(store, bare["id"], "Backoffice", "rule")
+            store.task_event(bare["id"], "inbound", "Renew the domain for the club before Friday, and tell me the cost.", chat_id="seed-chat-2")
         if os.environ.get("E2E_SEED_VARIANT") == "second":
             # The second bot's own lines of work and sessions: nothing named like the first bot's.
             ws.rename(store, "Northwind", "Riverside")
