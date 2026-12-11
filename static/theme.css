@@ -556,8 +556,7 @@ body::after {
 /* ---- Finish pass (QA 2026-12-10) ---------------------------------------------------
    One gap between stacked blocks, values that line up across tiles and rows, neutral
    person and channel marks, dots instead of counts on menu items. */
-.stack > .stat-cards, .section > .stat-cards { margin-bottom: 0; }
-.section > .stat-cards + *, .section > .card + .card, .section > .tabs + .stat-cards { margin-top: 0; }
+.stack > .stat-cards { margin-bottom: 0; }
 .section > .card + .card, .section > .stat-cards + .card, .section > .stat-cards + .who-can-results { margin-top: var(--s6); }
 #memgraph-host:not(:empty), #dreams-host:not(:empty) { margin-bottom: var(--s6); }
 .stat-card { align-content: start; }
