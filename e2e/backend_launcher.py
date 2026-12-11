@@ -177,6 +177,13 @@ def _seed(store: Store) -> None:
         ws.set_task(store, club["id"], "Harbor Club", "rule")
         store.task_event(club["id"], "inbound", "[telegram group: Harbor Club Board | from: Priya Nair | your reply goes to the whole group] Can you draft the welcome note for new members?", chat_id="seed-chat-1")
         store.task_event(club["id"], "outbound", "To Priya Nair on Telegram: The welcome note is drafted: three short paragraphs, the dates first.", chat_id="seed-chat-1")
+        if os.environ.get("E2E_SEED_VARIANT") == "second":
+            # The second bot's own lines of work and sessions: nothing named like the first bot's.
+            ws.rename(store, "Northwind", "Riverside")
+            ws.rename(store, "Harbor Club", "Pinecrest")
+            with store._lock:
+                store._db.execute("UPDATE tasks SET title = 'Riverside ' || title")
+                store._db.commit()
 
     # Commander seed: the owner's two made-up verified handles, and the one person
     # who holds them, so the Roles/People pages can show the locked-state UI.

@@ -3,7 +3,7 @@ import { initMemGraph } from './memgraph.js';
 import { initGoals } from './goals.js?v=shell20261210a';
 import { initTerminal } from './terminal.js?v=terminal20261209b';
 import { initDreams } from './dreams.js';
-import { initDuet } from './duet.js?v=ws20261211a';
+import { initDuet } from './duet.js?v=bots20261211a';
 
 // Config comes from config.js, served beside this page. Every request this client
 // makes, including the live event stream, goes through these two values.
@@ -19,6 +19,18 @@ const SELECTED_BOT = (() => {
 const API = SELECTED_BOT ? SELECTED_BOT.api_base : CONFIG.apiBase;
 const EVENTS_URL = SELECTED_BOT ? SELECTED_BOT.events_url : CONFIG.eventsUrl;
 const BOT_TITLE = SELECTED_BOT ? SELECTED_BOT.title : 'Blatbot';
+const CURRENT_BOT = SELECTED_BOT?.slug || 'blatbot';
+// The chosen bot is in the address too (?bot=<slug>, absent for the server's own bot), so a link
+// opens the right bot; the browser also remembers the last choice.
+if (SELECTED_BOT) {
+  const u = new URL(location.href);
+  if (!u.searchParams.has('bot')) { u.searchParams.set('bot', SELECTED_BOT.slug); history.replaceState(null, '', u.pathname + u.search + u.hash); }
+}
+function withBot(path) {
+  const u = new URL(path, location.origin);
+  if (SELECTED_BOT) u.searchParams.set('bot', SELECTED_BOT.slug); else u.searchParams.delete('bot');
+  return u.pathname + u.search + u.hash;
+}
 
 const state = {
   overview: null,
@@ -95,13 +107,14 @@ const VIEW_PATHS = {
   settings: '/console/settings',
   proactive: '/console/proactive',
   goals: '/console/goals',
+  newbot: '/console/bots/new',
 };
 // Pages that live under another menu item: the menu marks the parent as current.
 const NAV_PARENT = { scopes: 'permissions' };
 const VIEW_TITLES = { everything: 'Everything', channel: 'Channel', workstream: 'Workstream', session: 'Session', overview: 'Overview', approvals: 'Approvals', runs: 'Runs', inbox: 'Event inbox', timers: 'Timers', memory: 'Memory',
-  permissions: 'Permissions', scopes: 'Every permission', outbox: 'Outbox', people: 'People', groups: 'Group chats', connections: 'Connections', bots: 'Bots', pages: 'Pages', settings: 'Settings', proactive: 'Proactive', goals: 'Goals' };
+  permissions: 'Permissions', scopes: 'Every permission', outbox: 'Outbox', people: 'People', groups: 'Group chats', connections: 'Connections', bots: 'Bot', newbot: 'New bot', pages: 'Pages', settings: 'Settings', proactive: 'Proactive', goals: 'Goals' };
 // The chat views sit in the new sidebar; every other view is the console as it was, with its own sidebar.
-const CHAT_VIEWS = new Set(['everything', 'channel', 'workstream', 'session']);
+const CHAT_VIEWS = new Set(['everything', 'channel', 'workstream', 'session', 'newbot']);
 // Approvals and Goals also open inside the chat shell (its sidebar stays); the same pages open
 // in the console as it was when they are reached from its own sidebar (the address then carries ?mode=console).
 const SHELL_PAGES = new Set(['approvals', 'goals']);
@@ -175,7 +188,7 @@ const memgraph = initMemGraph({ api, escapeHTML, icon, showNotice, state });
 const goalsView = initGoals({ api, post, escapeHTML, icon, relTime, formatTime, showNotice, state });
 // The Dreams card under the graph (the nightly memory review) lives in dreams.js.
 const dreams = initDreams({ api, post, escapeHTML, icon, showNotice });
-const duet = initDuet({ api, post, escapeHTML, icon, avatar: (...a) => avatar(...a), channelMark: (...a) => channelMark(...a), formatTime, showNotice, state, navigate: (...a) => navigate(...a), surfaceWord: (...a) => surfaceWord(...a) });
+const duet = initDuet({ botTitle: BOT_TITLE, api, post, escapeHTML, icon, avatar: (...a) => avatar(...a), channelMark: (...a) => channelMark(...a), formatTime, showNotice, state, navigate: (...a) => navigate(...a), surfaceWord: (...a) => surfaceWord(...a) });
 
 function escapeHTML(value = '') {
   return String(value).replace(/[&<>'"]/g, char => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', "'": '&#39;', '"': '&quot;' })[char]);
@@ -2374,7 +2387,7 @@ function navigate(path, { replace = false, shell = false } = {}) {
   const inConsole = !shell && document.body.dataset.side === 'settings';
   const bare = path.replace(/\/+$/, '');
   if (inConsole && (bare === VIEW_PATHS.approvals || bare === VIEW_PATHS.goals)) path = `${bare}?mode=console`;
-  history[replace ? 'replaceState' : 'pushState'](null, '', path);
+  history[replace ? 'replaceState' : 'pushState'](null, '', withBot(path));
   applyRoute();
   const heading = $(`[data-view="${state.activeView}"] h1`);
   if (heading && !$('dialog[open]')) {
@@ -2748,7 +2761,12 @@ document.querySelectorAll('.brand-avatar').forEach(img => {
 });
 // The tab icon is Blatbot's own picture. The page's own link covers the address that serves the API
 // itself; this covers the address where the API lives on another port.
-document.querySelectorAll('#favicon, #touch-icon').forEach(link => { link.href = `${HOME_API}/avatar`; });
+document.querySelectorAll('#favicon, #touch-icon').forEach(link => { link.href = `${API}/avatar`; });
+// The console's own rail names the one bot it is about: its picture on the Bot item.
+document.querySelectorAll('.nav-bot-avatar').forEach(img => {
+  img.addEventListener('error', () => { img.replaceWith(Object.assign(document.createElement('span'), { className: 'nav-bot-avatar is-mark', innerHTML: icon('system') })); }, { once: true });
+  img.src = `${API}/avatar`;
+});
 document.querySelectorAll('.wordmark, #nav-g-extra').forEach(el => { el.textContent = BOT_TITLE; });
 // The tab icon is the same picture; the brand mark stays only if the picture fails to load.
 
@@ -3415,13 +3433,66 @@ function botMark(b) {
   return `<span class="conn-logo conn-stamp" aria-hidden="true">${icon('system')}</span>`;
 }
 
-function chooseBot(b) {
+// Choosing a bot rescopes everything to it: nothing of the bot before stays on screen while the next
+// one loads, so its lists turn to skeleton marks at once and the page loads again for the new bot.
+function chooseBot(b, path = '') {
   try {
     if (!b || b.slug === 'blatbot') localStorage.removeItem(BOT_KEY);
     else localStorage.setItem(BOT_KEY, JSON.stringify({ slug: b.slug, title: b.title, api_base: b.api_base, events_url: b.events_url }));
-  } catch { /* storage off: stay on the server's own bot */ }
-  location.reload();
+  } catch { /* storage off: the address still carries the choice */ }
+  const skel = '<span class="side-skel"><i></i><i></i><i></i><i></i></span>';
+  $$('#side-workstreams, #side-sessions').forEach(el => { el.innerHTML = skel; });
+  $$('.chat-view .thread').forEach(el => { el.innerHTML = ''; });
+  const u = new URL(path || (document.body.dataset.side === 'main' ? VIEW_PATHS.everything : location.pathname), location.origin);
+  if (path === '' && document.body.dataset.side !== 'main') u.search = location.search;
+  if (!b || b.slug === 'blatbot') u.searchParams.delete('bot'); else u.searchParams.set('bot', b.slug);
+  location.href = u.pathname + u.search;
 }
+
+// ---- the bot switcher at the very top of the chat sidebar ---------------------------------------
+// The only place a bot is chosen. Each row is the bot's own picture and name; the current one is
+// marked; a bot whose console does not answer has an offline mark. One bot: no chevron, no menu.
+function botAvatarSrc(b) { return `${b.api_base || HOME_API}/avatar`; }
+function renderShellBots() {
+  const btn = $('#bot-switch'); const menu = $('#bot-menu');
+  if (!btn || !menu) return;
+  const bots = state.bots || [];
+  const many = bots.length > 1;
+  btn.classList.toggle('is-single', !many);
+  if (many) btn.setAttribute('aria-haspopup', 'menu'); else { btn.removeAttribute('aria-haspopup'); menu.hidden = true; btn.setAttribute('aria-expanded', 'false'); }
+  btn.setAttribute('aria-label', BOT_TITLE);
+  if (menu.hidden) return;
+  menu.innerHTML = bots.map(b => {
+    const off = state.botReach?.[b.slug] === false || (b.state && b.state !== 'ready');
+    return `<button type="button" class="bot-row${off ? ' is-offline' : ''}" role="menuitemradio" aria-checked="${b.slug === CURRENT_BOT}" data-bot-switch="${escapeHTML(b.slug)}">
+      <span class="bot-row-av"><img alt="" src="${escapeHTML(botAvatarSrc(b))}" data-bot-av></span><span class="bot-row-name">${escapeHTML(b.title)}</span>
+      ${off ? '<span class="bot-off" role="img" aria-label="Offline"></span>' : ''}${b.slug === CURRENT_BOT ? `<span class="bot-row-check">${icon('check')}</span>` : ''}</button>`;
+  }).join('') + `<div class="bot-menu-foot"><a class="bot-add" href="${VIEW_PATHS.newbot}" data-route="newbot" aria-label="New bot">${icon('plus')}</a></div>`;
+  menu.querySelectorAll('img[data-bot-av]').forEach(img => img.addEventListener('error', () => { img.replaceWith(Object.assign(document.createElement('span'), { className: 'bot-row-mark', innerHTML: icon('system') })); }, { once: true }));
+}
+async function probeBots() {
+  state.botReach = state.botReach || {};
+  await Promise.all((state.bots || []).map(async b => {
+    const ctl = new AbortController(); const t = setTimeout(() => ctl.abort(), 4000);
+    try { const r = await fetch(`${b.api_base || HOME_API}/health`, { signal: ctl.signal, headers: { Accept: 'application/json' } }); state.botReach[b.slug] = r.ok; }
+    catch { state.botReach[b.slug] = false; }
+    finally { clearTimeout(t); }
+  }));
+  if (!$('#bot-menu')?.hidden) { const f = document.activeElement?.dataset?.botSwitch; renderShellBots(); if (f) $(`#bot-menu [data-bot-switch="${CSS.escape(f)}"]`)?.focus(); }
+}
+function closeBotMenu() { const m = $('#bot-menu'); if (m && !m.hidden) { m.hidden = true; $('#bot-switch')?.setAttribute('aria-expanded', 'false'); } }
+document.addEventListener('click', event => {
+  const btn = event.target.closest('#bot-switch');
+  if (btn) {
+    if (btn.classList.contains('is-single')) return;
+    const m = $('#bot-menu'); m.hidden = !m.hidden; btn.setAttribute('aria-expanded', String(!m.hidden));
+    if (!m.hidden) { renderShellBots(); probeBots(); m.querySelector('[aria-checked="true"]')?.focus(); }
+    return;
+  }
+  if (!event.target.closest('#bot-menu')) closeBotMenu();
+  else if (event.target.closest('.bot-add')) closeBotMenu();
+});
+document.addEventListener('keydown', event => { if (event.key === 'Escape' && !$('#bot-menu')?.hidden) { closeBotMenu(); $('#bot-switch')?.focus(); } });
 
 const BOT_DOT = { ready: 'done', needs_login: 'pending', starting: 'running', down: 'failed' };
 function renderBotSwitcher() {
@@ -3440,12 +3511,13 @@ async function loadBotSwitcher() {
     duet.setUser((state.bots.find(b => b.slug === (SELECTED_BOT?.slug || 'blatbot')) || state.bots[0] || {}).owner);
     $$('[data-bot-title]').forEach(node => { node.textContent = BOT_TITLE; });
     renderNewBotChoices();
+    renderShellBots();
   } catch { return; }
   // A bot named in the address (?bot=gondroid) is opened; a remembered bot that is gone is dropped.
   const wanted = new URLSearchParams(location.search).get('bot');
   const pick = wanted && state.bots.find(b => b.slug === wanted);
-  if (pick && pick.slug !== (SELECTED_BOT?.slug || 'blatbot')) { chooseBot(pick); return; }
-  if (SELECTED_BOT && !state.bots.some(b => b.slug === SELECTED_BOT.slug)) { chooseBot(null); return; }
+  if (pick && pick.slug !== CURRENT_BOT) { chooseBot(pick, location.pathname); return; }
+  if (SELECTED_BOT && !state.bots.some(b => b.slug === SELECTED_BOT.slug)) { chooseBot(null, location.pathname); return; }
   renderBotSwitcher();
 }
 
@@ -3619,11 +3691,13 @@ function botRow(b) {
     <header class="title-bar conn-head" data-bot-toggle aria-expanded="${open}">${botMark(b)}<h2 class="conn-name">${escapeHTML(b.title)}</h2><span class="state state-${tone}">${escapeHTML(word)}</span></header>${detail}</article>`;
 }
 
+// The Bot page is about the bot chosen on the main screen only: its own card, open, and nothing of the others.
 function renderBots() {
   const host = $('#bots-list');
   if (!host) return;
   host.setAttribute('aria-busy', 'false');
-  host.innerHTML = (state.bots || []).map(botRow).join('');
+  state.openBots.add(CURRENT_BOT);
+  host.innerHTML = (state.bots || []).filter(b => b.slug === CURRENT_BOT).map(botRow).join('');
   terminal.mount();
 }
 
@@ -3661,7 +3735,6 @@ function watchBots() {
 }
 
 $('#refresh-bots')?.addEventListener('click', () => refreshBots());
-$('#add-bot')?.addEventListener('click', () => toggleBotDrawer());
 $('#bot-form')?.addEventListener('submit', async event => {
   event.preventDefault();
   const form = event.target;
@@ -3673,9 +3746,9 @@ $('#bot-form')?.addEventListener('submit', async event => {
     form.reset();
     for (const k of Object.keys(NEW_BOT)) delete NEW_BOT[k];
     renderNewBotChoices();
-    toggleBotDrawer(false);
     state.bots = result.instances || state.bots;
-    if (result.created) state.openBots.add(result.created.slug);
+    // A new bot is chosen at once and opens on its own Bot page, where it is set up.
+    if (result.created) { chooseBot(result.created, VIEW_PATHS.bots); return; }
     renderBots();
     watchBots();
   } catch (error) {
