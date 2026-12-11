@@ -26,6 +26,9 @@ export function initDuet(deps) {
   }
 
   function keyOf(name) { return String(name || '').trim() || 'Someone'; }
+  // A chat the API could not name (a bare id) is not shown as a channel or a label: names only.
+  const ID_LIKE = /^(?:\+?[\d\s().-]{7,}|[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}|[0-9a-f]{16,}|(?:tg|imessage|whatsapp|sms|email):\S+|Someone)$/i;
+  const named = name => !ID_LIKE.test(String(name || ''));
 
   // One list of messages, each tagged with the channel (the name the API gives its chat).
   function messages() {
@@ -33,9 +36,11 @@ export function initDuet(deps) {
     for (const lane of D.inbox?.lanes || []) {
       const chan = keyOf(lane.label);
       for (const e of lane.events || []) {
-        const head = String(e.preview || '').match(/^\[[^\]]*?\bgroup:[^\]]*?\|\s*from:\s*([^|\]]+?)\s*(?:\|[^\]]*)?\]\s*([\s\S]*)$/i);
-        out.push({ id: `in-${e.id}`, dir: e.kind === 'message' ? 'in' : 'sys', chan, at: Number(e.created_at) || 0, from: head ? head[1] : '',
-          text: head ? head[2] : (e.preview || ''), surface: e.surface || '', kind: e.kind_label || '', status: e.status, error: e.error || '' });
+        if (e.kind !== 'message') continue;
+        const { from, text } = unwrap(e.preview);
+        if (!text) continue;
+        out.push({ id: `in-${e.id}`, dir: 'in', chan, at: Number(e.created_at) || 0, from,
+          text, surface: e.surface || '', kind: e.kind_label || '', status: e.status, error: e.error || '' });
       }
     }
     for (const r of D.outbox?.rows || []) {
@@ -45,6 +50,15 @@ export function initDuet(deps) {
     return out.sort((a, b) => a.at - b.at);
   }
 
+  // A group message arrives wrapped in the gateway's routing header ("[telegram group: ... | from: X | ...]",
+  // "[inkbox:group_whatsapp conversation_id=... from=...]"). Only the sender's name and the words are shown.
+  function unwrap(raw) {
+    const text = String(raw || '');
+    const m = text.match(/^\[([^\]]*(?:group|conversation_id=|from[:=])[^\]]*)\]\s*([\s\S]*)$/i);
+    if (!m) return { from: '', text: /^\[(?:inkbox:|\w+ group:)/i.test(text) && !text.includes(']') ? '' : text };
+    const who = (m[1].match(/from:\s*([^|\]]+?)\s*(?:\||$)/i) || m[1].match(/from=(\S+)/i) || [])[1] || '';
+    return { from: named(who) ? who.trim() : '', text: m[2].trim() };
+  }
   function groupFor(name) { return (D.groups || []).find(g => keyOf(g.title) === name) || null; }
 
   function channels() {
@@ -59,7 +73,7 @@ export function initDuet(deps) {
       const c = map.get(keyOf(lane.label));
       if (c) c.open += (lane.counts?.pending || 0) + (lane.counts?.running || 0);
     }
-    const list = [...map.values()].map(c => ({ ...c, surface: [...c.surfaces.entries()].sort((a, b) => b[1] - a[1])[0]?.[0] || '', group: groupFor(c.name) }));
+    const list = [...map.values()].filter(c => named(c.name)).map(c => ({ ...c, surface: [...c.surfaces.entries()].sort((a, b) => b[1] - a[1])[0]?.[0] || '', group: groupFor(c.name) }));
     list.sort(D.sort === 'name' ? (a, b) => a.name.localeCompare(b.name) : (a, b) => b.last - a.last);
     return list;
   }
@@ -67,7 +81,7 @@ export function initDuet(deps) {
   // ---- marks -----------------------------------------------------------------------------------
   function chanMark(c) {
     if (c.group) return `<span class="side-mark">${icon('groups')}</span>`;
-    return `<span class="side-mark side-mark-person">${avatar(c.name)}</span>`;
+    return `<span class="side-mark">${icon('user')}</span>`;
   }
 
   // ---- sidebar ----------------------------------------------------------------------------------
@@ -81,8 +95,8 @@ export function initDuet(deps) {
       if (state.activeView === 'channel' && !list.some(c => c.name === state.channelKey)) { const cur = all.find(c => c.name === state.channelKey); if (cur) list.push(cur); }
       const rest = all.length - list.length;
       host.innerHTML = list.map(c => `<a href="/console/c/${encodeURIComponent(c.name)}" data-route="channel" data-channel-key="${esc(c.name)}"${state.activeView === 'channel' && state.channelKey === c.name ? ' aria-current="page"' : ''} title="${esc(c.name)}">
-        ${chanMark(c)}<span class="nav-text">${esc(c.name)}</span>${c.open ? `<span class="nav-count nav-count-live">${c.open}</span>` : ''}</a>`).join('')
-        + (rest > 0 || (D.allChannels && !q && all.length > 10) ? `<a href="#" class="side-more" data-channels-more aria-expanded="${!!D.allChannels}"><span class="side-mark">${icon(D.allChannels ? 'close' : 'more')}</span><span class="nav-text">${D.allChannels ? '' : rest}</span></a>` : '')
+        ${chanMark(c)}<span class="nav-text">${esc(c.name)}</span></a>`).join('')
+        + (rest > 0 || (D.allChannels && !q && all.length > 10) ? `<a href="#" class="side-more" data-channels-more aria-expanded="${!!D.allChannels}"><span class="nav-text">${D.allChannels ? 'Show fewer' : 'Show all'}</span></a>` : '')
         || (D.inbox ? `<span class="side-empty">${icon('chat')}</span>` : '');
     }
     const sess = $('#side-sessions');
@@ -93,7 +107,7 @@ export function initDuet(deps) {
       sess.innerHTML = shown.map(t => {
         const st = taskState(t);
         return `<a href="/console/s/${encodeURIComponent(t.id)}" data-route="session" data-session-id="${esc(t.id)}"${state.activeView === 'session' && String(state.sessionId) === String(t.id) ? ' aria-current="page"' : ''} title="${esc(t.title || '')}">
-          <span class="side-mark"><span class="sess-dot dot-${st}"></span></span><span class="nav-text">${esc(cleanTitle(t.title) || `T${t.id}`)}</span></a>`;
+          <span class="side-mark"><span class="sess-dot dot-${st}"></span></span><span class="nav-text">${esc(cleanTitle(t.title) || 'Session')}</span></a>`;
       }).join('') || (D.tasks ? `<span class="side-empty">${icon('terminal')}</span>` : '');
     }
   }
@@ -183,18 +197,18 @@ export function initDuet(deps) {
   }
   function msgHTML(m, { showChan = false } = {}) {
     const when = m.at ? `${formatTime(m.at)}${m.surface ? ` · ${surfaceWord(m.surface)}` : ''}` : '';
-    const chan = showChan && m.chan && !m.dry ? `<a class="msg-chan" href="/console/c/${encodeURIComponent(m.chan)}" data-route="channel">${m.surface ? channelMark(m.surface) : ''}<span>${esc(m.chan)}</span></a>` : '';
+    const chan = showChan && m.chan && !m.dry && named(m.chan) ? `<a class="msg-chan" href="/console/c/${encodeURIComponent(m.chan)}" data-route="channel">${esc(m.chan)}</a>` : '';
+    const dry = m.dry ? `<span class="msg-dry" title="Dry run" aria-label="Dry run">${icon('runs')}</span>` : '';
+    const trouble = m.error || m.status === 'failed' || m.status === 'held' ? `<span class="msg-trouble" title="${esc(m.error || STATUS_STAMP[m.status]?.[0] || '')}"></span>` : '';
     if (m.dir === 'sys') {
       return `<div class="msg msg-sys" title="${esc(when)}">${chan}<span class="msg-sys-kind">${esc(m.kind)}</span><span class="msg-sys-text">${esc(m.text)}</span>${stamp(m.status)}</div>`;
     }
     if (m.dir === 'in') {
-      return `<div class="msg msg-in" title="${esc(when)}">${chan}${m.from ? `<span class="msg-from">${avatar(m.from)}<span>${esc(m.from)}</span></span>` : ''}<div class="bubble">${renderText(m.text)}</div>${stamp(m.status)}${m.dry ? '<span class="msg-stamp stamp-neutral">Dry run</span>' : ''}</div>`;
+      return `<div class="msg msg-in" title="${esc(when)}">${chan}${m.from && named(m.from) ? `<span class="msg-from">${esc(m.from)}</span>` : ''}<div class="bubble">${renderText(m.text)}</div>${dry}${trouble}</div>`;
     }
-    const tools = m.tools != null ? `<span class="msg-stamp stamp-neutral">${m.tools} ${m.tools === 1 ? 'tool' : 'tools'}</span>` : '';
-    const secs = m.seconds != null ? `<span class="msg-stamp stamp-neutral">${m.seconds}s</span>` : '';
     return `<div class="msg msg-out" title="${esc(when)}">${chan}<article class="card-msg${m.pending ? ' is-pending' : ''}">
       ${m.pending ? '<span class="typing"><i></i><i></i><i></i></span>' : renderText(m.text)}
-      <footer class="msg-foot">${m.kind ? `<span class="msg-stamp stamp-neutral">${esc(m.kind)}</span>` : ''}${stamp(m.status)}${m.dry ? '<span class="msg-stamp stamp-neutral">Dry run</span>' : ''}${tools}${secs}${m.error ? `<span class="msg-stamp stamp-failed" title="${esc(m.error)}">Error</span>` : ''}</footer>
+      ${dry || trouble ? `<footer class="msg-foot">${dry}${trouble}</footer>` : ''}
       ${m.pending ? '' : `<button class="code-btn msg-copy" type="button" data-msg-copy aria-label="Copy">${icon('copy')}</button>`}
     </article></div>`;
   }
@@ -204,7 +218,7 @@ export function initDuet(deps) {
     return list.map(m => {
       let head = '';
       const d = m.at ? dayWord(m.at) : '';
-      if (d && d !== day) { day = d; lastChan = ''; head = `<div class="day-sep"><span>${esc(d)}</span></div>`; }
+      if (d && d !== day) { day = d; lastChan = ''; }
       const showChan = opts.showChan && m.chan !== lastChan;
       lastChan = m.chan;
       return head + msgHTML(m, { showChan });
@@ -234,7 +248,7 @@ export function initDuet(deps) {
     const list = [...messages().filter(m => m.chan === name), ...dryFor(name)].sort((a, b) => a.at - b.at);
     const c = channels().find(x => x.name === name) || { name, surface: '' };
     $('#channel-title').textContent = name;
-    $('#channel-mark').innerHTML = c.group ? icon('groups') : avatar(name);
+    $('#channel-mark').innerHTML = c.group ? icon('groups') : icon('user');
     document.title = `${name} · ${document.title.split(' · ').pop()}`;
     const g = groupFor(name);
     const more = $('#channel-more');
@@ -284,11 +298,11 @@ export function initDuet(deps) {
     }
     const task = await api(`/tasks/${encodeURIComponent(id)}`);
     D.sessionTask = task; D.sessionId = String(id);
-    $('#session-title').textContent = cleanTitle(task.title) || `T${id}`;
+    $('#session-title').textContent = cleanTitle(task.title) || 'Session';
     const tmux = (D.requests || []).find(r => (task.runs || []).some(x => String(x.id) === String(r.id)) && r.tmux)?.tmux;
     const st = taskState(task);
-    $('#session-meta').innerHTML = `<span class="msg-stamp stamp-${st}">${esc({ pending: 'Waiting', running: 'Running', failed: 'Failed', done: 'Done', neutral: 'Open' }[st])}</span><span class="badge">T${esc(task.id)}</span>${tmux ? `<button class="pill pill-tmux" type="button" data-copy-text="tmux attach -t ${esc(tmux)}" title="tmux attach -t ${esc(tmux)}">${icon('terminal')}${esc(tmux)}</button>` : ''}<a class="side-icon" href="/console/runs/${encodeURIComponent(task.id)}" data-route="runs" aria-label="Ledger">${icon('list')}</a>`;
-    const list = (task.events || []).map((e, i) => {
+    $('#session-meta').innerHTML = `<span class="sess-dot dot-${st}" aria-label="${esc({ pending: 'Waiting', running: 'Running', failed: 'Failed', done: 'Done', neutral: 'Open' }[st])}"></span>${tmux ? `<button class="side-icon" type="button" data-copy-text="tmux attach -t ${esc(tmux)}" aria-label="Copy the attach command">${icon('terminal')}</button>` : ''}<a class="side-icon" href="/console/runs/${encodeURIComponent(task.id)}" data-route="runs" aria-label="Ledger">${icon('list')}</a>`;
+    const list = (task.events || []).filter(e => e.kind === 'inbound' || e.kind === 'outbound').map((e, i) => {
       const kind = String(e.kind || '');
       let text = String(e.text || '');
       if (kind === 'inbound') return { id: `e${i}`, dir: 'in', chan: '', at: e.created_at, text };

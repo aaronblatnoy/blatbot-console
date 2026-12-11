@@ -248,3 +248,23 @@ body[data-side="main"] .pill-tmux { border: 0; }
   .msg-copy { opacity: 1; }
   body[data-side="main"] .side-icon[data-side-collapse] { display: none; }
 }
+
+/* ---- clean: one quiet surface, marks instead of chips ------------------------------ */
+.side-dot { width: 7px; height: 7px; border-radius: 50%; background: var(--waiting); margin-left: auto; font-size: 0; overflow: hidden; flex: none; }
+.side-list .side-more { color: var(--d-muted); font-size: 13.5px; }
+.side-list .side-more .nav-text { padding-left: 34px; }
+.side-list a { gap: 12px; }
+.side-foot { border-top: 0; }
+.side { border-right: 0; }
+.msg-chan { font-weight: 500; color: var(--d-faint); }
+.msg-from { color: var(--d-faint); font-size: 12px; }
+.msg-dry { display: inline-flex; color: var(--d-faint); }
+.msg-dry .ic { width: 14px; height: 14px; }
+.msg-trouble { width: 7px; height: 7px; border-radius: 50%; background: var(--failed); }
+.msg-in .msg-dry, .msg-in .msg-trouble { align-self: flex-end; }
+.msg-foot { margin-top: 8px; gap: 8px; }
+.thread-inner { gap: 18px; }
+.chan-bar-meta .sess-dot { margin-right: 6px; }
+.composer .composer-repo, .composer .composer-repo:focus { background: transparent; border: 0; border-bottom: 1px solid var(--d-line); border-radius: 0; box-shadow: none; outline: none; height: auto; padding: 4px 0 8px; }
+.composer textarea, .composer textarea:focus { background: transparent; border: 0; box-shadow: none; }
+.side-search input:focus-visible { outline: none; }
