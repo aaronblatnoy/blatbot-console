@@ -189,7 +189,7 @@ export function initDuet(deps) {
       const words = text.split(/\s+/);
       let lo = 1, hi = words.length - 1;
       while (lo < hi) { const mid = Math.ceil((lo + hi) / 2); el.textContent = words.slice(0, mid).join(' '); if (el.scrollWidth <= el.clientWidth + 1) lo = mid; else hi = mid - 1; }
-      let cut = words.slice(0, lo).join(' ').replace(/[\s,;:–—-]+$/, '');
+      let cut = words.slice(0, lo).join(' ').replace(/[\s,;:–—-]+$/, '').replace(/\s+(?:and|or|but|the|a|an|to|with|of|for|in|on|is|it)$/i, '').replace(/[\s,;:–—-]+$/, '');
       el.textContent = cut; el.dataset.shown = cut; el.classList.add('is-cut');
       if (!el.title) el.title = text;
     }
@@ -322,7 +322,8 @@ export function initDuet(deps) {
   function looksLikeData(text) { const t = String(text || '').trim(); return /^[[{]/.test(t) && /"[\w ]+"\s*:/.test(t) && t.length > 40; }
   function renderFolded(text) {
     if (WITHHELD.test(text)) return withheldMark();
-    if (looksLikeData(text)) return codeBlock('JSON', String(text).trim());
+    // A raw data answer (an API's JSON) is a closed JSON mark; its contents open from it.
+    if (looksLikeData(text)) return `<details class="data-fold"><summary>${icon('code')}<span>JSON</span></summary><pre><code>${esc(String(text).trim().replace(/\s*(?:…|\.\.\.)\s*$/, ''))}</code></pre></details>`;
     // A run-on list becomes its lead and items first, so the fold counts the lines it really draws.
     const shaped = showText(text).split('\n').map(line => {
       const ro = splitRunOn(line);
@@ -398,9 +399,9 @@ export function initDuet(deps) {
     }
     // One line per message in the compact view: who, when, and the first line; the message opens from it.
     const open = m.pending || m.sent ? ' is-open' : '';
-    const sum = `<button class="msg-sum" type="button" data-msg-open aria-expanded="${open ? 'true' : 'false'}">${whoMark(m)}<time>${esc(shortTime(m.at))}</time><span class="msg-first">${esc(firstLine(m))}</span>${WITHHELD.test(m.text) ? withheldMark() : looksLikeData(m.text) ? `<span class="msg-withheld" role="img" aria-label="Data">${icon('code')}</span>` : ''}</button>`;
+    const sum = `<button class="msg-sum" type="button" data-msg-open aria-expanded="${open ? 'true' : 'false'}">${whoMark(m)}<time>${esc(shortTime(m.at))}</time>${WITHHELD.test(m.text) ? withheldMark() : looksLikeData(m.text) ? `<span class="msg-withheld" role="img" aria-label="Data">${icon('code')}</span>` : ''}<span class="msg-first">${esc(firstLine(m))}</span></button>`;
     if (m.dir === 'in') {
-      const quote = m.quote ? `<span class="msg-quote">${esc(showTitle(m.quote))}</span>` : '';
+      const quote = m.quote ? `<span class="msg-quote">${esc(quoteLead(m.quote))}</span>` : '';
       const photo = m.photos ? `<span class="msg-photo" role="img" aria-label="Photo">${icon('image')}</span>` : '';
       return `<div class="msg msg-in${open}" title="${esc(when)}"${m.sentId ? ` data-sent-id="${esc(m.sentId)}"` : ''}>${chan}${sum}<div class="msg-body"><div class="msg-body-in">${m.from && named(m.from) ? `<span class="msg-from">${esc(m.from)}</span>` : ''}<div class="bubble">${quote}${photo}${showText(m.text) ? renderFolded(m.text) : ''}</div>${m.sent ? sentMark(m.sent) : ''}${trouble}</div></div></div>`;
     }
@@ -419,6 +420,10 @@ export function initDuet(deps) {
     return `<span class="msg-who">${src ? `<img class="msg-av" src="${esc(src)}" alt="" width="22" height="22">` : icon('chat')}</span>`;
   }
   // The first line of a message, plain: no markup, no list marks, no quote.
+  // The one-line quote of the message replied to ends on a whole word, never on dots or a dangling "and".
+  function quoteLead(text) {
+    return showTitle(text).replace(/\s*(?:…|\.{2,})\s*$/, '').replace(/[\s,;:]+(?:and|or|but|the|a|an|to|with|of|for|in|on)$/i, '').replace(/[\s,;:–—-]+$/, '');
+  }
   function firstLine(m) {
     if (m.pending || WITHHELD.test(m.text)) return '';
     if (looksLikeData(m.text)) return '';
@@ -1033,15 +1038,20 @@ export function initDuet(deps) {
     writeSideCache();
   }
   async function boot() {
+    try { const owner = localStorage.getItem(OWNER_KEY()); if (owner) setUser(owner); } catch { /* the bot list names the owner */ }
     const cached = readSideCache();
     if (cached && !D.workstreams) { D.workstreams = cached.workstreams || []; D.tasks = cached.tasks || []; renderSide(); }
     if (CHAT_VIEWS.has(state.activeView)) return; // its refresh asks for the sidebar with its own content
     try { await loadSide(); renderSide(); } catch { /* the sidebar fills on the next event */ }
   }
+  // The owner at the sidebar foot is drawn from the last known name at once (never a blank disc), then
+  // from the bot list when it arrives.
+  const OWNER_KEY = () => `console.owner.${new URL(location.href).searchParams.get('bot') || 'blatbot'}`;
   function setUser(name) {
     const n = String(name || '').trim();
     const av = $('#side-user-avatar');
     if (!n || !av) return;
+    try { localStorage.setItem(OWNER_KEY(), n); } catch { /* drawn again next visit */ }
     av.outerHTML = avatar(n).replace('class="avatar"', 'id="side-user-avatar" class="avatar"');
     $('#side-user-name').textContent = n.split(/\s+/)[0];
   }
