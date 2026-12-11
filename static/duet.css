@@ -126,7 +126,7 @@ body.side-closed .side { transform: translateX(-100%); }
 .msg-chan .chan { transform: scale(.9); }
 .bubble {
   max-width: min(78%, 560px); padding: 9px 16px; border-radius: 18px; background: var(--surface-3); color: var(--d-text);
-  font-size: 15px; line-height: 1.5; overflow-wrap: anywhere;
+  font-size: 15px; line-height: 1.5; overflow-wrap: break-word;
 }
 .bubble p + p { margin-top: 6px; }
 .msg-from { display: inline-flex; align-items: center; gap: 6px; color: var(--d-muted); font-size: 12px; }
@@ -134,7 +134,7 @@ body.side-closed .side { transform: translateX(-100%); }
 .card-msg blockquote, .bubble blockquote { margin: 8px 0; padding-left: 12px; border-left: 2px solid var(--d-accent); color: var(--d-text-2); }
 .card-msg {
   position: relative; padding: 16px 22px 12px; border-radius: 20px; background: var(--d-card); color: var(--d-text);
-  font-family: var(--sans); font-size: 15.5px; line-height: 1.6; overflow-wrap: anywhere;
+  font-family: var(--sans); font-size: 15.5px; line-height: 1.6; overflow-wrap: break-word;
 }
 .card-msg p + p, .card-msg p + ol, .card-msg p + ul, .card-msg ol + p, .card-msg ul + p { margin-top: 10px; }
 .card-msg ol, .card-msg ul { margin: 6px 0 0; padding-left: 26px; }
@@ -175,7 +175,7 @@ body.side-closed .side { transform: translateX(-100%); }
 .msg-sys { flex-direction: row; flex-wrap: wrap; align-items: center; justify-content: center; gap: 8px; color: var(--d-muted); font-size: 12.5px; padding: 0 8px; text-align: center; }
 .msg-sys .msg-chan { margin: 0; align-self: center; }
 .msg-sys-kind { font-weight: 600; color: var(--d-text-2); }
-.msg-sys-text { max-width: 640px; overflow-wrap: anywhere; }
+.msg-sys-text { max-width: 640px; overflow-wrap: break-word; }
 .typing { display: inline-flex; gap: 5px; padding: 6px 0; }
 .typing i { width: 7px; height: 7px; border-radius: 50%; background: var(--d-muted); animation: typing 1.2s infinite ease-in-out; }
 .typing i:nth-child(2) { animation-delay: .15s; }
@@ -621,3 +621,19 @@ body[data-density="compact"] .thread { padding-top: 10px; }
 @media (prefers-reduced-motion: reduce) { .bot-menu:not([hidden]) { animation: none; } }
 
 .bot-row.is-offline .bot-row-mark.is-placeholder { opacity: .9; filter: none; }
+
+/* ---- QA 2026-12-11: whole words, never dots ------------------------------------------------------ */
+.side .nav-text, .msg-first, .ws-sess-name, .chan-bar h1, .msg-quote, .move-menu button, .bot-row-name, .side-user-name { text-overflow: clip; }
+.msg-sys-text { display: inline; -webkit-line-clamp: unset; overflow: visible; max-width: 60ch; }
+.msg-sum time { color: var(--d-muted); }
+.msg-withheld { display: inline-flex; align-items: center; justify-content: center; width: 22px; height: 22px; flex: none; border-radius: 7px; background: var(--surface-3); color: var(--d-muted); }
+.msg-withheld .ic { width: 13px; height: 13px; }
+.card-msg > .msg-withheld { width: 28px; height: 28px; }
+.bubble { position: relative; }
+.bubble .fold-btn { position: absolute; top: 6px; right: 6px; margin: 0; width: 26px; height: 26px; opacity: 0; transition: opacity .15s var(--p-ease); }
+.bubble:hover .fold-btn, .bubble .fold-btn:focus-visible, .bubble .fold-btn.is-open { opacity: 1; }
+@media (hover: none) { .bubble .fold-btn { opacity: .75; } }
+.bubble:has(.fold-btn) { padding-right: 40px; }
+@media (max-width: 560px) { #session-meta .ws-chip span { display: none; } #session-meta .ws-chip { padding: 0 8px; } }
+/* a short bubble sizes against the thread column, not its own shrink-wrapped box, so it never splits a word */
+.msg-in > .msg-body { width: 100%; }

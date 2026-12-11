@@ -22,6 +22,9 @@ const EVENT_ICON = { created: 'plus', progress: 'chart', step: 'runs', blocked: 
   check: 'refresh', signal: 'inbox', note: 'notes', status: 'settings', off_track: 'stuck', on_track: 'check',
   linked: 'plug', unblocked: 'check', proposed: 'auto', declined: 'trash' };
 
+// A tool's own name (connection_add) reads as words.
+const plainWords = text => String(text || '').replace(/\b[a-z][a-z0-9]*(?:_[a-z0-9]+)+\b/g, m => m.replace(/_/g, ' '));
+
 export function initGoals(ctx) {
   const { api, post, icon, relTime, formatTime, showNotice } = ctx;
   const esc = ctx.escapeHTML;
@@ -69,7 +72,7 @@ export function initGoals(ctx) {
         <span class="prep-name">${esc(goal.title)}</span>
         <span class="goal-cell-meter">${meter(goal)}</span>
         <span class="prep-cell">${stamp(goal.status)}</span>
-        <span class="prep-held goal-step${goal.next_step ? '' : ' is-none'}" title="${esc(goal.next_step || '')}">${esc(goal.next_step ? stepLead(goal.next_step) : '–')}</span>
+        <span class="prep-held goal-step${goal.next_step ? '' : ' is-none'}" title="${esc(plainWords(goal.next_step || ''))}">${esc(goal.next_step ? plainWords(stepLead(goal.next_step)) : '–')}</span>
         <span class="prep-cell">${esc(ago(goal.last_check_at))}</span>
         <span class="prep-cell">${esc(goal.next_check_at && ['active', 'waiting', 'blocked'].includes(goal.status) ? relTime(goal.next_check_at) : '–')}</span>
         <span class="prep-cell end">${esc(due(goal.due_at))}</span>

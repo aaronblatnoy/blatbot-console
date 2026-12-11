@@ -1,9 +1,9 @@
 import { initPrepared } from './prepared.js';
 import { initMemGraph } from './memgraph.js';
-import { initGoals } from './goals.js?v=qa20261211d';
+import { initGoals } from './goals.js?v=qa2words1';
 import { initTerminal } from './terminal.js?v=qa2speed1';
 import { initDreams } from './dreams.js';
-import { initDuet } from './duet.js?v=qa2speed1';
+import { initDuet } from './duet.js?v=qa2words1';
 import { showText, foldAt, wholeSentences, dropClippedTail } from './clean.js';
 
 // Config comes from config.js, served beside this page. Every request this client
