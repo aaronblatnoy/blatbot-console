@@ -97,7 +97,7 @@ export function initDuet(deps) {
       if (r.shown_as === 'ask' || r.shown_as === 'quiet') {
         const body = bodyOf('out', r, r.preview || '');
         out.push({ id: `out-${r.id}`, dir: 'run', chan: keyOf(r.to), at: Number(r.sent_at || r.created_at) || 0,
-          state: r.shown_as === 'ask' ? 'pending' : 'neutral', title: lineTitle(body), text: body, ask: r.shown_as === 'ask' });
+          state: r.shown_as === 'ask' ? 'pending' : 'neutral', title: lineTitle(body), text: body.replace(/[\uE000-\uF8FF]/g, '').trim(), ask: r.shown_as === 'ask' });
         continue;
       }
       out.push({ id: `out-${r.id}`, dir: 'out', chan: keyOf(r.to), at: Number(r.sent_at || r.created_at) || 0,
