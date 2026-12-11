@@ -8,7 +8,7 @@
   <title>Blatbot console</title>
   <link rel="icon" id="favicon" type="image/jpeg" href="/console/api/avatar">
   <link rel="apple-touch-icon" id="touch-icon" href="/console/api/avatar">
-  <link rel="stylesheet" href="/static/console.css?v=duet20261210a">
+  <link rel="stylesheet" href="/static/console.css?v=bots20261211a">
   <link rel="stylesheet" href="/static/theme.css?v=duet20261210a">
   <link rel="stylesheet" href="/static/prepared.css?v=duet20261210a">
   <link rel="stylesheet" href="/static/memgraph.css?v=duet20261210a">
@@ -16,7 +16,7 @@
   <link rel="stylesheet" href="/static/goals.css?v=duet20261210a">
   <link rel="stylesheet" href="/static/vendor/xterm-5.5.0/xterm.css?v=duet20261210a">
   <link rel="stylesheet" href="/static/terminal.css?v=duet20261210a">
-  <link rel="stylesheet" href="/static/duet.css?v=ws20261211a">
+  <link rel="stylesheet" href="/static/duet.css?v=bots20261211a">
   <script src="/static/config.js"></script>
   <script src="/static/vendor/xterm-5.5.0/xterm.js"></script>
   <script src="/static/vendor/xterm-5.5.0/addon-fit.js"></script>
@@ -75,6 +75,7 @@
       <symbol id="i-files" viewBox="0 0 24 24"><path d="M3 6a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></symbol>
       <symbol id="i-web" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M3 12h18"/><path d="M12 3c2.5 2.6 3.8 5.6 3.8 9s-1.3 6.4-3.8 9c-2.5-2.6-3.8-5.6-3.8-9S9.5 5.6 12 3z"/></symbol>
       <symbol id="i-plug" viewBox="0 0 24 24"><path d="M9 3v5M15 3v5"/><path d="M6 8h12v3a6 6 0 0 1-12 0z"/><path d="M12 17v4"/></symbol>
+      <symbol id="i-chev" viewBox="0 0 24 24"><path d="M7 10l5 5 5-5"/></symbol>
       <symbol id="i-check" viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7"/></symbol>
       <symbol id="i-goal" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5"/><circle cx="12" cy="12" r="1.2"/></symbol>
       <symbol id="i-trash" viewBox="0 0 24 24"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13"/></symbol>
@@ -98,7 +99,10 @@
     <div class="side-top">
       <button class="side-icon" type="button" data-side-collapse aria-label="Hide sidebar"><svg class="ic"><use href="#i-panel"/></svg></button>
     </div>
-    <div class="side-title"><a class="brand-avatar-link" href="/console/" data-route="everything" aria-label="Blatbot"><img class="brand-avatar" alt="" width="64" height="64"><span class="wordmark">Blatbot</span></a></div>
+    <div class="side-title bot-switch">
+      <button id="bot-switch" class="bot-switch-btn is-single" type="button" aria-expanded="false" aria-controls="bot-menu"><img class="brand-avatar" alt="" width="64" height="64"><span class="wordmark">Blatbot</span><svg class="ic bot-chev" aria-hidden="true"><use href="#i-chev"/></svg></button>
+      <div id="bot-menu" class="bot-menu" role="menu" aria-label="Bots" hidden></div>
+    </div>
     <nav class="side-nav" aria-label="Main">
       <a href="/console/" data-route="everything"><svg class="ic"><use href="#i-layers"/></svg><span class="nav-text">Everything</span></a>
       <a href="/console/approvals" data-route="approvals"><svg class="ic"><use href="#i-tasks"/></svg><span class="nav-text">Approvals</span><span id="duet-waiting-count" class="side-dot" hidden></span></a>
@@ -129,10 +133,6 @@
       <a class="brand-avatar-link back-link" href="/console/" data-route="everything" aria-label="Back to chat"><svg class="ic back-arrow"><use href="#i-back"/></svg><img class="brand-avatar" alt="" width="64" height="64"><span class="wordmark">Blatbot</span></a>
     </div>
     <nav class="main-nav" aria-label="Console sections">
-      <div class="nav-group nav-bots" role="group" aria-labelledby="nav-g-bots">
-        <span class="nav-group-label" id="nav-g-bots">Bots</span>
-        <div id="nav-bots-list" class="nav-bots-list"></div>
-      </div>
       <div class="nav-group" role="group" aria-labelledby="nav-g-loop">
         <span class="nav-group-label" id="nav-g-loop">Agent loop</span>
         <a href="/console/overview" data-route="overview"><svg class="ic"><use href="#i-overview"/></svg><span class="nav-text">Overview</span></a>
@@ -153,7 +153,7 @@
         <span class="nav-group-label" id="nav-g-extra">Blatbot</span>
         <a href="/console/people" data-route="people"><svg class="ic"><use href="#i-people"/></svg><span class="nav-text">People</span></a>
         <a href="/console/connections" data-route="connections"><svg class="ic"><use href="#i-plug"/></svg><span class="nav-text">Connections</span></a>
-        <a href="/console/bots" data-route="bots"><svg class="ic"><use href="#i-system"/></svg><span class="nav-text">Bots</span></a>
+        <a href="/console/bots" data-route="bots"><img class="nav-bot-avatar" alt="" width="18" height="18"><span class="nav-text">Bot</span></a>
         <a href="/console/groups" data-route="groups"><svg class="ic"><use href="#i-groups"/></svg><span class="nav-text">Group chats</span></a>
         <a href="/console/pages" data-route="pages"><svg class="ic"><use href="#i-pages"/></svg><span class="nav-text">Pages</span></a>
         <a href="/console/settings" data-route="settings"><svg class="ic"><use href="#i-settings"/></svg><span class="nav-text">Settings</span></a>
@@ -193,6 +193,16 @@
       <div id="ws-sessions" class="ws-sessions"></div>
       <div id="ws-thread" class="thread" aria-live="polite" aria-busy="true"></div>
       <form class="composer" data-composer="workstream" autocomplete="off"></form>
+    </section>
+    <section id="newbot" class="section chat-view" data-view="newbot" aria-labelledby="newbot-title" hidden>
+      <header class="chan-bar"><button class="side-icon chan-side-toggle" type="button" data-side-open aria-label="Show sidebar"><svg class="ic"><use href="#i-panel"/></svg></button><span class="chan-bar-mark"><svg class="ic"><use href="#i-plus"/></svg></span><h1 id="newbot-title">New bot</h1></header>
+      <div class="newbot-body"><div class="card conn-add newbot-card">
+        <form id="bot-form" class="conn-form" autocomplete="off">
+          <input name="name" placeholder="Name" aria-label="Name" required minlength="2" maxlength="40" pattern="[A-Za-z][A-Za-z0-9 .'\-]{1,39}" spellcheck="false">
+          <button type="submit" class="button button-primary"><svg class="ic"><use href="#i-plus"/></svg>Create</button>
+          <details class="bot-more"><summary><svg class="ic"><use href="#i-settings"/></svg>Options</summary><input name="owner" placeholder="Owner" aria-label="Owner" maxlength="60" spellcheck="false"><div id="bot-form-choices" class="bot-choices"></div></details>
+        </form>
+      </div></div>
     </section>
     <section id="session" class="section chat-view" data-view="session" aria-labelledby="session-title" hidden>
       <header class="chan-bar"><button class="side-icon chan-side-toggle" type="button" data-side-open aria-label="Show sidebar"><svg class="ic"><use href="#i-panel"/></svg></button><span class="chan-bar-mark"><svg class="ic"><use href="#i-terminal"/></svg></span><h1 id="session-title">Session</h1><span id="session-meta" class="chan-bar-meta"></span></header>
@@ -440,19 +450,11 @@
     <section id="bots" class="section" data-view="bots" aria-labelledby="bots-title" hidden>
       <header class="page-bar">
         <span class="pb-icon"><svg class="ic"><use href="#i-system"/></svg></span>
-        <h1 id="bots-title">Bots</h1>
+        <h1 id="bots-title">Bot</h1>
         <div class="pb-actions">
           <button id="refresh-bots" class="button button-secondary" type="button" aria-label="Refresh"><svg class="ic"><use href="#i-refresh"/></svg></button>
-          <button id="add-bot" class="button button-primary" type="button" aria-expanded="false" aria-controls="bots-add"><svg class="ic"><use href="#i-plus"/></svg>New</button>
         </div>
       </header>
-      <div id="bots-add" class="conn-drawer" aria-hidden="true"><div class="conn-drawer-inner"><div class="card conn-add">
-        <form id="bot-form" class="conn-form" autocomplete="off">
-          <input name="name" placeholder="Name" aria-label="Name" required minlength="2" maxlength="40" pattern="[A-Za-z][A-Za-z0-9 .'\-]{1,39}" spellcheck="false">
-          <button type="submit" class="button button-primary"><svg class="ic"><use href="#i-plus"/></svg>Create</button>
-          <details class="bot-more"><summary><svg class="ic"><use href="#i-settings"/></svg>Options</summary><input name="owner" placeholder="Owner" aria-label="Owner" maxlength="60" spellcheck="false"><div id="bot-form-choices" class="bot-choices"></div></details>
-        </form>
-      </div></div></div>
       <div id="bots-list" class="stack" aria-live="polite" aria-busy="true"></div>
     </section>
 
@@ -586,6 +588,6 @@
     </fieldset>
   </template>
 
-  <script type="module" src="/static/console.js?v=ws20261211a"></script>
+  <script type="module" src="/static/console.js?v=bots20261211a"></script>
 </body>
 </html>

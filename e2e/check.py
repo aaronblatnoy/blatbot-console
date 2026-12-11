@@ -296,6 +296,8 @@ def main():
             for i in range(page.locator('#side a[href], #side button').count()):
                 el = page.locator('#side a[href], #side button').nth(i)
                 if not el.is_visible() or el.get_attribute('aria-label') == 'Settings' or el.get_attribute('data-side-collapse') is not None: continue
+                # the bot switcher chooses a bot (check 23); it is not a way out of the shell
+                if el.get_attribute('id') == 'bot-switch': continue
                 labels.append(el.get_attribute('aria-label') or el.inner_text().strip() or el.get_attribute('href'))
                 el.click(); page.wait_for_timeout(150)
                 side_is_shell()
@@ -483,6 +485,101 @@ def main():
             page.unroute('**/console/api/workstreams')
             page.set_viewport_size({'width': 1400, 'height': 900})
         check(22, 'With a long list only the middle scrolls and both section headings stay in reach, 1400 and 390', ws_scroll)
+
+        # ---- the bot switcher (only the chat shell chooses a bot) -------------------------------
+        SECOND = __import__('os').environ.get('E2E_SECOND_BASE', '')
+        def bot_switcher():
+            assert SECOND, 'no second backend'
+            def instances(route):
+                bots = [
+                    {'slug': 'blatbot', 'title': 'Blatbot', 'builtin': True, 'state': 'ready', 'owner': 'Taylor Reyes',
+                     'api_base': BACKEND + '/console/api', 'events_url': BACKEND + '/console/events'},
+                    {'slug': 'riverbot', 'title': 'Riverbot', 'builtin': True, 'state': 'ready', 'owner': 'Taylor Reyes',
+                     'api_base': SECOND + '/console/api', 'events_url': SECOND + '/console/events'},
+                    {'slug': 'downbot', 'title': 'Downbot', 'builtin': True, 'state': 'ready', 'owner': 'Taylor Reyes',
+                     'api_base': 'http://127.0.0.1:9/console/api', 'events_url': 'http://127.0.0.1:9/console/events'},
+                ]
+                route.fulfill(json={'instances': bots, 'options': {}, 'machine_key': ''})
+            page.route('**/console/api/instances', instances)
+            dry_hosts = []
+            def dry(route):
+                dry_hosts.append(route.request.url)
+                route.fulfill(json={'said': 'Dry answer.', 'run': {'ok': True, 'tool_calls': 0}, 'seconds': 0.1})
+            page.route('**/console/api/run/dry', dry)
+            page.set_viewport_size({'width': 1400, 'height': 900})
+            page.goto(FRONTEND + '/console/'); page.wait_for_selector('#side-workstreams a[data-ws-key]')
+            first = side_names(); assert 'Northwind' in first, first
+            first_sessions = [a.inner_text().strip() for a in page.locator('#side-sessions a').all()]
+            expect(page.locator('#bot-switch .bot-chev')).to_be_visible()
+            page.locator('#bot-switch').click()
+            expect(page.locator('#bot-menu')).to_be_visible()
+            expect(page.locator('#bot-menu .bot-row')).to_have_count(3)
+            expect(page.locator('#bot-menu [data-bot-switch=blatbot]')).to_have_attribute('aria-checked', 'true')
+            expect(page.locator('#bot-menu [data-bot-switch=downbot] .bot-off')).to_be_visible(timeout=8000)
+            expect(page.locator('#bot-menu .bot-add')).to_be_visible()
+            assert page.locator('#bot-menu').inner_text().strip().split() == ['Blatbot', 'Riverbot', 'Downbot'], page.locator('#bot-menu').inner_text()
+            page.wait_for_timeout(400); page.screenshot(path=str(SHOTS / 'bot-switcher-open-1400.png'))
+            page.locator('#bot-menu [data-bot-switch=riverbot]').click()
+            page.wait_for_function("new URL(location.href).searchParams.get('bot') === 'riverbot'")
+            page.wait_for_selector('#side-workstreams a[data-ws-key]')
+            names = side_names()
+            assert names and all(n in ('Riverside', 'Pinecrest') for n in names), names
+            assert not set(names) & set(first), (names, first)
+            expect(page.locator('#bot-switch .wordmark')).to_have_text('Riverbot')
+            page.wait_for_selector('#side-sessions a')
+            sessions = [a.inner_text().strip() for a in page.locator('#side-sessions a').all()]
+            assert not set(sessions) & set(first_sessions), (sessions, first_sessions)
+            assert page.title().endswith('Riverbot'), page.title()
+            # the composer goes to the chosen bot
+            page.locator('[data-composer=everything] textarea').fill('Hello there')
+            page.locator('[data-composer=everything] .send-btn').click()
+            expect(page.locator('#everything-thread')).to_contain_text('Dry answer.')
+            assert dry_hosts and dry_hosts[-1].startswith(SECOND), dry_hosts
+            # a workstream link keeps the bot
+            page.locator('#side-workstreams a[data-ws-key="Riverside"]').click()
+            page.wait_for_function("location.pathname === '/console/w/Riverside' && new URL(location.href).searchParams.get('bot') === 'riverbot'")
+            page.screenshot(path=str(SHOTS / 'bot-switched-1400.png'))
+            # the console behind the gear shows the chosen bot only, and has no bot switcher
+            page.locator('#side .side-foot a[aria-label=Settings]').click()
+            assert page.evaluate('document.body.dataset.side') == 'settings'
+            assert page.locator('.topbar #nav-bots-list, .topbar .nav-bots, .topbar [data-bot-switch]').count() == 0
+            expect(page.locator('.topbar .identity .wordmark')).to_have_text('Riverbot')
+            page.locator('.topbar a[data-route=bots]').click(); page.wait_for_selector('#bots-list .conn-row')
+            expect(page.locator('#bots-list .conn-row')).to_have_count(1)
+            expect(page.locator('#bots-list .conn-name')).to_have_text('Riverbot')
+            assert page.locator('#add-bot, #bots-add').count() == 0
+            assert new_bot_in_url() == 'riverbot'
+            # back to the first bot on the main screen; settings follows
+            page.locator('.topbar .back-link').click(); page.wait_for_selector('#bot-switch')
+            page.locator('#bot-switch').click(); page.locator('#bot-menu [data-bot-switch=blatbot]').click()
+            page.wait_for_function("!new URL(location.href).searchParams.get('bot')")
+            page.wait_for_selector('#side-workstreams a[data-ws-key]')
+            assert 'Northwind' in side_names() and 'Riverside' not in side_names()
+            page.locator('#side .side-foot a[aria-label=Settings]').click()
+            page.locator('.topbar a[data-route=bots]').click(); page.wait_for_selector('#bots-list .conn-row')
+            expect(page.locator('#bots-list .conn-row')).to_have_count(1)
+            expect(page.locator('#bots-list .conn-name')).to_have_text('Blatbot')
+            # phone width
+            page.set_viewport_size({'width': 390, 'height': 844})
+            page.goto(FRONTEND + '/console/'); page.wait_for_selector('#side-workstreams a[data-ws-key]')
+            page.locator('#everything [data-side-open]').click(); page.wait_for_timeout(350)
+            page.locator('#bot-switch').click(); expect(page.locator('#bot-menu')).to_be_visible()
+            page.wait_for_timeout(400); page.screenshot(path=str(SHOTS / 'bot-switcher-390.png'))
+            page.keyboard.press('Escape'); expect(page.locator('#bot-menu')).to_be_hidden()
+            page.set_viewport_size({'width': 1400, 'height': 900})
+            # one bot: its picture and name, no chevron and no menu
+            page.unroute('**/console/api/instances')
+            def single(route):
+                route.fulfill(json={'instances': [{'slug': 'blatbot', 'title': 'Blatbot', 'builtin': True, 'state': 'ready', 'api_base': BACKEND + '/console/api', 'events_url': BACKEND + '/console/events'}], 'options': {}, 'machine_key': ''})
+            page.route('**/console/api/instances', single)
+            page.goto(FRONTEND + '/console/'); page.wait_for_timeout(800)
+            expect(page.locator('#bot-switch .bot-chev')).to_be_hidden()
+            page.locator('#bot-switch').click(); expect(page.locator('#bot-menu')).to_be_hidden()
+            page.unroute('**/console/api/instances'); page.unroute('**/console/api/run/dry')
+            page.evaluate("localStorage.removeItem('console.bot')")
+        def new_bot_in_url():
+            return page.evaluate("new URL(location.href).searchParams.get('bot')")
+        check(23, 'The bot switcher rescopes the shell, the composer and settings to one bot; nothing of the other bot remains', bot_switcher)
         browser.close()
     print(f'{sum(results)}/{len(results)} checks passed')
     return 0 if all(results) else 1

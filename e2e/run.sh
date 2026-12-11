@@ -13,6 +13,8 @@ VENV="${E2E_PYTHON:-$HOME/scratch/pw-venv/bin/python}"
 export E2E_BACKEND_REPO="${E2E_BACKEND_REPO:-$HOME/blatbot/app}"
 
 BACKEND_PORT="${E2E_BACKEND_PORT:-18794}"
+# A second bot's backend, for the bot switcher check: same code, its own made-up store.
+SECOND_PORT="${E2E_SECOND_PORT:-$((BACKEND_PORT + 2))}"
 FRONTEND_PORT="${E2E_FRONTEND_PORT:-18795}"
 
 TAILNET_IP="$(tailscale ip -4 2>/dev/null | head -n1 || true)"
@@ -25,6 +27,7 @@ fi
 TMPDIR_RUN="$(mktemp -d /tmp/blatbot-console-e2e.XXXXXX)"
 DB_PATH="$TMPDIR_RUN/console.db"
 BACKEND_LOG="$TMPDIR_RUN/backend.log"
+SECOND_LOG="$TMPDIR_RUN/backend2.log"
 FRONTEND_LOG="$TMPDIR_RUN/frontend.log"
 
 FRONTEND_ORIGIN="http://127.0.0.1:${FRONTEND_PORT}"
@@ -33,6 +36,7 @@ BACKEND_LOOPBACK_BASE="http://127.0.0.1:${BACKEND_PORT}"
 
 cleanup() {
   [[ -n "${BACKEND_PID:-}" ]] && kill "$BACKEND_PID" 2>/dev/null || true
+  [[ -n "${SECOND_PID:-}" ]] && kill "$SECOND_PID" 2>/dev/null || true
   [[ -n "${FRONTEND_PID:-}" ]] && kill "$FRONTEND_PID" 2>/dev/null || true
   wait 2>/dev/null || true
 }
@@ -42,6 +46,9 @@ echo "Starting backend on 0.0.0.0:${BACKEND_PORT} (tailnet ${TAILNET_IP}), origi
 "$VENV" "$HERE/backend_launcher.py" 0.0.0.0 "$BACKEND_PORT" "$FRONTEND_ORIGIN" "$DB_PATH" \
   > "$BACKEND_LOG" 2>&1 &
 BACKEND_PID=$!
+E2E_SEED_VARIANT=second "$VENV" "$HERE/backend_launcher.py" 0.0.0.0 "$SECOND_PORT" "$FRONTEND_ORIGIN" "$TMPDIR_RUN/second.db" \
+  > "$SECOND_LOG" 2>&1 &
+SECOND_PID=$!
 
 echo "Starting frontend on 127.0.0.1:${FRONTEND_PORT} -> api ${BACKEND_TAILNET_BASE}/console/api"
 "$VENV" "$HERE/frontend_server.py" 127.0.0.1 "$FRONTEND_PORT" \
@@ -51,7 +58,7 @@ FRONTEND_PID=$!
 
 # wait for both to report ready
 for i in $(seq 1 50); do
-  grep -q READY "$BACKEND_LOG" 2>/dev/null && grep -q READY "$FRONTEND_LOG" 2>/dev/null && break
+  grep -q READY "$BACKEND_LOG" 2>/dev/null && grep -q READY "$FRONTEND_LOG" 2>/dev/null && grep -q READY "$SECOND_LOG" 2>/dev/null && break
   sleep 0.2
 done
 if ! grep -q READY "$BACKEND_LOG" 2>/dev/null; then
@@ -62,7 +69,7 @@ if ! grep -q READY "$FRONTEND_LOG" 2>/dev/null; then
 fi
 
 set +e
-"$VENV" "$HERE/check.py" "$FRONTEND_ORIGIN" "$BACKEND_TAILNET_BASE" "$BACKEND_LOOPBACK_BASE"
+E2E_SECOND_BASE="http://${TAILNET_IP}:${SECOND_PORT}" "$VENV" "$HERE/check.py" "$FRONTEND_ORIGIN" "$BACKEND_TAILNET_BASE" "$BACKEND_LOOPBACK_BASE"
 STATUS=$?
 set -e
 

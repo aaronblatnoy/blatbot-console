@@ -13,7 +13,7 @@ const FOLD_AT = 900;      // longer messages fold behind an expand control, at t
 const PREVIEW_CHARS = 240; // the API's short preview; a message longer than this has its whole text fetched
 
 export function initDuet(deps) {
-  const { api, post, escapeHTML, icon, avatar, channelMark, formatTime, showNotice, state, navigate, surfaceWord } = deps;
+  const { botTitle = 'Blatbot', api, post, escapeHTML, icon, avatar, channelMark, formatTime, showNotice, state, navigate, surfaceWord } = deps;
   const $ = (s, r = document) => r.querySelector(s);
   const $$ = (s, r = document) => [...r.querySelectorAll(s)];
   const D = { inbox: null, outbox: null, tasks: null, groups: null, requests: null, scopes: null, loadedAt: 0, dirty: true,
@@ -295,7 +295,7 @@ export function initDuet(deps) {
     const host = $('#everything-thread');
     if (!host) return;
     drawThread(host, [...messages(), ...dryFor('*')].sort((a, b) => a.at - b.at), { showChan: true });
-    composer('everything', 'Blatbot');
+    composer('everything', botTitle);
   }
 
   function renderChannel() {
