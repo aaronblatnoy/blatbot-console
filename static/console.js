@@ -4,6 +4,7 @@ import { initGoals } from './goals.js?v=shell20261210a';
 import { initTerminal } from './terminal.js?v=terminal20261209b';
 import { initDreams } from './dreams.js';
 import { initDuet } from './duet.js?v=premium20261211a';
+import { showText, foldAt, wholeSentences, dropClippedTail } from './clean.js';
 
 // Config comes from config.js, served beside this page. Every request this client
 // makes, including the live event stream, goes through these two values.
@@ -252,9 +253,36 @@ function cleanText(value) {
   const m = text.match(/^\s*\[telegram group:\s*([^|\]]+)(?:\|[^\]]*)?\]\s*/i);
   if (m) { group = m[1].trim(); text = text.slice(m[0].length); }
   text = text.replace(/^((?:[^:\n]{1,60}):\s*)?STATUS:\s*(OK|DONE|STOP|INCOMPLETE|FAILED)\b[\s.:]*/i, '$1');
+  // An inbox routing header ("[inkbox:group_whatsapp conversation_id=... from=...]") is for the gate, not a person.
+  text = text.replace(/^\s*\[inkbox:[^\]]*\]\s*/i, '');
+  // A goal check that answered in raw JSON shows its progress line, not the JSON.
+  const json = text.match(/^((?:[^:{\n]{1,60}):\s*)?\{\s*"progress"\s*:\s*"((?:[^"\\]|\\.)*)"/);
+  if (json) { try { text = (json[1] || '') + JSON.parse(`"${json[2]}"`); } catch { text = (json[1] || '') + json[2]; } }
   return { text: text.trim(), group };
 }
-const clean = value => cleanText(value).text;
+// What a row may show: no ids, no internal instruction, no private-use card markers (clean.js decides).
+const clean = value => showText(cleanText(value).text);
+
+// A row shows its lead, never a paragraph: whole sentences up to about max characters.
+function lead(text, max = 160) {
+  const t = dropClippedTail(String(text || '').replace(/\s+/g, ' ').trim());
+  if (t.length <= max) return t;
+  const { head } = foldAt(t, max);
+  if (head && head.length < t.length && head.length <= max * 1.5) return head;
+  // No sentence end near the limit: the last whole sentence before it, else the words that fit.
+  const ends = [...t.slice(0, max).matchAll(/[.!?][)"'\u201d\u2019]*(?=\s)/g)];
+  if (ends.length) { const last = ends[ends.length - 1]; return t.slice(0, last.index + last[0].length); }
+  return wholeSentences(t.slice(0, max), true);
+}
+// The lead at rest and the rest behind a More control, which ends on whole sentences.
+function foldedText(text, max = 160) {
+  const t = dropClippedTail(String(text || '').replace(/[ \t]+/g, ' ').trim());
+  const head = lead(t, max);
+  const flat = t.replace(/\s+/g, ' ');
+  if (!head || head.length >= flat.length) return escapeHTML(t);
+  const rest = flat.slice(head.length).trim();
+  return `${escapeHTML(head)} <details class="fold-more"><summary>More</summary><span class="fold-rest">${escapeHTML(rest)}</span></details>`;
+}
 function uniqueNames(list = []) {
   return [...new Set(list.map(person => typeof person === 'string' ? person : (person.display || person.key || '')).filter(Boolean))];
 }
@@ -497,8 +525,8 @@ function homeWaitingBlock() {
     const who = request.sender_name || request.sender || 'Someone';
     const ask = request.outcome?.ask?.question ? request.outcome.ask.question.replace(/^Asked you:\s*/, '') : '';
     return `<div class="row approval-row" data-request-id="${escapeHTML(request.id)}">
-      <div class="row-lead">${avatar(who)}<div class="row-main"><span class="row-title">${escapeHTML(clean(request.summary) || message.text || 'No summary')}</span>
-        <span class="row-meta">${channelMark(request.surface)}<span class="pill">${escapeHTML(who)}</span>${message.group ? `<span class="pill">${escapeHTML(message.group)}</span>` : ''}${ask ? `<span class="outcome-pill outcome-asked">${icon('approvals')}<span>${escapeHTML(ask)}</span></span>` : ''}</span></div></div>
+      <div class="row-lead">${avatar(who)}<div class="row-main"><span class="row-title">${escapeHTML(lead(clean(request.summary) || message.text || 'No summary', 160))}</span>
+        <span class="row-meta">${channelMark(request.surface)}<span class="pill">${escapeHTML(who)}</span>${message.group ? `<span class="pill">${escapeHTML(message.group)}</span>` : ''}${ask ? `<span class="outcome-pill outcome-asked" title="${escapeHTML(clean(ask))}">${icon('approvals')}<span>Needs your yes</span></span>` : ''}</span></div></div>
       <div class="row-actions"><button class="button button-primary button-small" type="button" data-decision="yes">Approve</button><button class="button button-secondary button-small" type="button" data-decision="no">Decline</button></div>
     </div>`;
   };
@@ -515,7 +543,7 @@ function homeStuckBlock() {
   return homeSection('stuck', 'Stuck', rows.length, `<div>${rows.length
     ? `<ul class="row-list">${rows.map(row => `<li class="row stuck-row">
           <div class="row-main">
-            <p class="row-title">${escapeHTML(clean(row.sentence))}</p>
+            <p class="row-title">${foldedText(clean(row.sentence), 150)}</p>
             ${row.since_text ? `<span class="row-meta">${escapeHTML(row.since_text)}</span>` : ''}
           </div>
           <div class="row-actions">${homeActionButtons(row.actions)}</div>
@@ -528,7 +556,7 @@ function homeRunningBlock() {
   return homeSection('running', 'Running', rows.length, `<div>${rows.length
     ? `<ul class="row-list">${rows.map(row => `<li class="row">
           <span class="state state-running">Running</span>
-          <div class="row-main"><p class="row-title">${escapeHTML(clean(row.sentence))}</p>${row.latest_step ? `<span class="row-meta">${escapeHTML(row.latest_step)}</span>` : ''}</div>
+          <div class="row-main"><p class="row-title">${foldedText(clean(row.sentence), 150)}</p>${row.latest_step ? `<span class="row-meta">${escapeHTML(row.latest_step)}</span>` : ''}</div>
           <span class="row-time">${escapeHTML(row.started_text || '')}</span>
         </li>`).join('')}</ul>`
     : '<p class="empty-line">Nothing is running.</p>'}</div>`, { link: 'runs', linkLabel: 'Runs', tone: 'running', icon: 'running' });
@@ -539,7 +567,7 @@ function homeDoneTodayBlock() {
   return homeSection('done', 'Done today', rows.length, `<div>${rows.length
     ? `<ul class="row-list">${rows.map(row => `<li class="row">
           <span class="state state-${HOME_OUTCOME_STATE[row.outcome] || 'neutral'}">${escapeHTML(HOME_OUTCOME_WORD[row.outcome] || row.outcome)}</span>
-          <div class="row-main"><p class="row-title">${escapeHTML(clean(row.sentence))}</p></div>
+          <div class="row-main"><p class="row-title">${foldedText(clean(row.sentence), 150)}</p></div>
           <span class="row-time">${escapeHTML(shortTimeText(row.time_text))}</span>
         </li>`).join('')}</ul>`
     : '<p class="empty-line">Nothing finished today yet.</p>'}</div>`, { link: 'runs', linkLabel: 'Runs', tone: 'done', icon: 'done' });
@@ -652,8 +680,8 @@ function requestCard(request, index) {
         </div>
       </div>
       <div class="request-body">
-        <p class="request-summary">${escapeHTML(summary)}</p>
-        ${request.outcome?.ask?.question ? `<p class="request-ask"><span class="pill tone-waiting">${request.outcome.ask.kind === 'permission' ? 'Needs your yes' : 'Needs your answer'}</span>${escapeHTML(request.outcome.ask.question.replace(/^Asked you:\s*/, ''))}</p>` : ''}
+        <p class="request-summary">${foldedText(summary, 180)}</p>
+        ${request.outcome?.ask?.question ? `<details class="request-ask"><summary><span class="pill tone-waiting">${request.outcome.ask.kind === 'permission' ? 'Needs your yes' : 'Needs your answer'}</span></summary><p>${escapeHTML(clean(request.outcome.ask.question.replace(/^Asked you:\s*/, '')))}</p></details>` : ''}
         ${request.scopes?.length ? `<div class="tag-line">${scopeLabelChips(request.scopes)}</div>` : ''}
         ${message.text && message.text !== summary ? `<details class="original-message"><summary>What they wrote</summary><blockquote>${escapeHTML(message.text)}</blockquote></details>` : ''}
       </div>
@@ -685,7 +713,7 @@ async function decide(requestId, decision, note) {
     if (note?.trim()) payload.note = note.trim();
     const result = await post('/requests/decide', payload);
     const actualState = result?.state || (decision === 'no' ? 'rejected' : 'approved');
-    showNotice(`Request #${requestId} ${stateWord(actualState).toLowerCase()}.`);
+    showNotice(`${stateWord(actualState)}.`);
   } catch (error) {
     const actual = error.payload?.state || error.payload?.current_state || error.payload?.request?.state;
     const detail = actual ? `${error.message} Current state: ${actual}.` : error.message;
@@ -1371,7 +1399,7 @@ function inboxLaneHTML(lane) {
   if (!events.length) return '';
   const row = event => `<li class="msg-row">
       ${statePill(event.status === 'pending' ? 'queued' : event.status)}
-      <span class="msg-main"><span class="msg-meta">${event.kind === 'timer' ? `<span class="chan chan-other">${icon('timers')}</span>` : channelMark(event.surface)}<span class="pill">${escapeHTML(event.kind_label)}</span>${event.where && event.where !== lane.label ? `<span class="pill">${escapeHTML(event.where)}</span>` : ''}</span><span class="msg-text">${escapeHTML(clean(event.preview) || (event.kind === 'timer' ? 'Checking back on its own' : 'No text'))}</span>${event.error ? `<span class="msg-error">${escapeHTML(event.error)}</span>` : ''}</span>
+      <span class="msg-main"><span class="msg-meta">${event.kind === 'timer' ? `<span class="chan chan-other">${icon('timers')}</span>` : channelMark(event.surface)}<span class="pill">${escapeHTML(event.kind_label)}</span>${event.where && event.where !== lane.label ? `<span class="pill">${escapeHTML(event.where)}</span>` : ''}</span><span class="msg-text">${foldedText(clean(event.preview) || (event.kind === 'timer' ? 'Checking back on its own' : 'No text'), 180)}</span>${event.error ? `<span class="msg-error">${escapeHTML(event.error)}</span>` : ''}</span>
       <time title="${escapeHTML(formatTime(event.created_at))}">${escapeHTML(relTime(event.created_at))}</time>
     </li>`;
   const isGroup = String(lane.lane || '').startsWith('tg:-');
@@ -1386,7 +1414,7 @@ function inboxLaneHTML(lane) {
 function outboxRowHTML(row) {
   return `<li class="msg-row${row.status === 'failed' ? ' is-failed' : row.status === 'held' ? ' is-held' : ''}">
     ${statePill(row.status)}
-    <span class="msg-main"><span class="msg-meta">${channelMark(row.surface)}<strong>${escapeHTML(row.to)}</strong>${row.kind_label ? `<span class="pill">${escapeHTML(row.kind_label)}</span>` : ''}${row.attempts > 1 ? `<span class="pill tone-waiting">${escapeHTML(row.attempts)} tries</span>` : ''}</span><span class="msg-text">${escapeHTML(clean(row.preview) || 'No text')}</span>${row.error ? `<span class="msg-error">${escapeHTML(row.error)}</span>` : ''}</span>
+    <span class="msg-main"><span class="msg-meta">${channelMark(row.surface)}<strong>${escapeHTML(row.to)}</strong>${row.kind_label ? `<span class="pill">${escapeHTML(row.kind_label)}</span>` : ''}${row.attempts > 1 ? `<span class="pill tone-waiting">${escapeHTML(row.attempts)} tries</span>` : ''}</span><span class="msg-text">${foldedText(clean(row.preview) || 'No text', 180)}</span>${row.error ? `<span class="msg-error">${escapeHTML(row.error)}</span>` : ''}</span>
     <time title="${escapeHTML(formatTime(row.sent_at || row.created_at))}">${escapeHTML(relTime(row.sent_at || row.created_at))}</time>
   </li>`;
 }
@@ -1578,7 +1606,7 @@ function activityRowHTML(row) {
   const attrs = row.kind === 'task' ? `data-task-id="${escapeHTML(row.id)}"` : `data-request-detail="${escapeHTML(row.id)}"`;
   return `<button class="row activity-row" type="button" ${attrs}>
     <span class="state state-${ACTIVITY_STATUS_CLASS[row.status]}">${ACTIVITY_STATUS_WORD[row.status]}</span>
-    <span class="row-main"><span class="row-title">${escapeHTML(row.title)}</span><span class="row-meta">${row.surface ? channelMark(row.surface) : ''}${row.kind === 'task' && row.runs ? `<span class="pill">${row.runs} ${row.runs === 1 ? 'run' : 'runs'}</span>` : ''}${row.where ? `<span class="pill">${escapeHTML(row.where)}</span>` : ''}${row.tmux ? `<span class="pill pill-tmux" title="tmux attach -t ${escapeHTML(row.tmux)}">${icon('terminal')}${escapeHTML(row.tmux)}</span>` : ''}${row.outcome && row.outcome.kind !== 'none' && row.outcome.text ? outcomePill(row.outcome) : ''}</span></span>
+    <span class="row-main"><span class="row-title">${escapeHTML(lead(row.title, 140))}</span><span class="row-meta">${row.surface ? channelMark(row.surface) : ''}${row.kind === 'task' && row.runs ? `<span class="pill">${row.runs} ${row.runs === 1 ? 'run' : 'runs'}</span>` : ''}${row.where ? `<span class="pill">${escapeHTML(row.where)}</span>` : ''}${row.tmux ? `<span class="pill pill-tmux" title="tmux attach -t ${escapeHTML(row.tmux)}">${icon('terminal')}${escapeHTML(row.tmux)}</span>` : ''}${row.outcome && row.outcome.kind !== 'none' && row.outcome.text ? outcomePill(row.outcome) : ''}</span></span>
     <span class="row-who">${row.who ? `${avatar(row.who.split(',')[0])}<span>${escapeHTML(row.who)}</span>` : ''}</span>
     <time class="row-time" datetime="${escapeHTML(row.at ? new Date(row.at * 1000).toISOString() : '')}">${escapeHTML(formatTime(row.at))}</time>
   </button>`;
@@ -1625,7 +1653,7 @@ function renderLedger(task) {
   const events = Array.isArray(task.events) ? task.events : [];
   const host = $('#ledger-content');
   const runs = Array.isArray(task.runs) ? task.runs : [];
-  const runsHTML = runs.length ? `<section class="ledger-runs card">${subBar('Runs in this session', 'runs', runs.length)}<ul class="msg-list">${runs.map(run => `<li class="msg-row">${statePill(run.state)}<span class="msg-main"><span class="msg-meta">${channelMark(run.surface)}<span class="badge">#${escapeHTML(run.id)}</span></span><span class="msg-text">${escapeHTML(clean(run.summary) || 'Run')}</span>${outcomeLine(run.outcome)}</span><time>${escapeHTML(relTime(run.created_at))}</time></li>`).join('')}</ul></section>` : '';
+  const runsHTML = runs.length ? `<section class="ledger-runs card">${subBar('Runs in this session', 'runs', runs.length)}<ul class="msg-list">${runs.map(run => `<li class="msg-row">${statePill(run.state)}<span class="msg-main"><span class="msg-meta">${channelMark(run.surface)}</span><span class="msg-text">${foldedText(clean(run.summary) || 'Run', 180)}</span>${outcomeLine(run.outcome)}</span><time>${escapeHTML(relTime(run.created_at))}</time></li>`).join('')}</ul></section>` : '';
   if (!events.length) { host.innerHTML = runsHTML || 'No ledger entries recorded.'; return; }
   host.innerHTML = runsHTML + events.map(event => {
     const when = event.created_at ? new Date(event.created_at * 1000).toISOString() : '';
@@ -2872,7 +2900,9 @@ function channelMark(surface) {
 function outcomePill(outcome) {
   if (!outcome || !outcome.text || outcome.kind === 'none') return '';
   const icons = { sent: 'outbox', quiet: 'runs', asked: 'approvals', deferred: 'approvals', failed: 'stuck' };
-  return `<span class="outcome-pill outcome-${escapeHTML(outcome.kind)}" title="${escapeHTML(outcome.text)}">${icon(icons[outcome.kind] || 'runs')}<span>${escapeHTML(outcome.text)}</span></span>`;
+  const text = clean(outcome.text);
+  const label = text.length > 48 ? (text.split(/[:.]/)[0].trim().slice(0, 48) || 'Outcome') : text;
+  return `<span class="outcome-pill outcome-${escapeHTML(outcome.kind)}" title="${escapeHTML(text)}">${icon(icons[outcome.kind] || 'runs')}<span>${escapeHTML(label)}</span></span>`;
 }
 function subBar(title, iconName, count) {
   return `<div class="sub-bar"><span class="tb-icon">${icon(iconName)}</span><h3>${escapeHTML(title)}</h3></div>`;
