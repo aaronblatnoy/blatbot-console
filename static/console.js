@@ -3,7 +3,7 @@ import { initMemGraph } from './memgraph.js';
 import { initGoals } from './goals.js?v=shell20261210a';
 import { initTerminal } from './terminal.js?v=terminal20261209b';
 import { initDreams } from './dreams.js';
-import { initDuet } from './duet.js?v=shell20261210a';
+import { initDuet } from './duet.js?v=ws20261211a';
 
 // Config comes from config.js, served beside this page. Every request this client
 // makes, including the live event stream, goes through these two values.
@@ -76,6 +76,7 @@ const state = {
 const VIEW_PATHS = {
   everything: '/console/',
   channel: '/console/c',
+  workstream: '/console/w',
   session: '/console/s',
   overview: '/console/overview',
   approvals: '/console/approvals',
@@ -97,10 +98,10 @@ const VIEW_PATHS = {
 };
 // Pages that live under another menu item: the menu marks the parent as current.
 const NAV_PARENT = { scopes: 'permissions' };
-const VIEW_TITLES = { everything: 'Everything', channel: 'Channel', session: 'Session', overview: 'Overview', approvals: 'Approvals', runs: 'Runs', inbox: 'Event inbox', timers: 'Timers', memory: 'Memory',
+const VIEW_TITLES = { everything: 'Everything', channel: 'Channel', workstream: 'Workstream', session: 'Session', overview: 'Overview', approvals: 'Approvals', runs: 'Runs', inbox: 'Event inbox', timers: 'Timers', memory: 'Memory',
   permissions: 'Permissions', scopes: 'Every permission', outbox: 'Outbox', people: 'People', groups: 'Group chats', connections: 'Connections', bots: 'Bots', pages: 'Pages', settings: 'Settings', proactive: 'Proactive', goals: 'Goals' };
 // The chat views sit in the new sidebar; every other view is the console as it was, with its own sidebar.
-const CHAT_VIEWS = new Set(['everything', 'channel', 'session']);
+const CHAT_VIEWS = new Set(['everything', 'channel', 'workstream', 'session']);
 // Approvals and Goals also open inside the chat shell (its sidebar stays); the same pages open
 // in the console as it was when they are reached from its own sidebar (the address then carries ?mode=console).
 const SHELL_PAGES = new Set(['approvals', 'goals']);
@@ -254,7 +255,7 @@ function scopeChips(scopes = []) {
 function routeFromPath(pathname = location.pathname) {
   const path = pathname.replace(/\/+$/, '') || '/console';
   if (path === '/console') return { view: 'everything', taskId: null };
-  for (const [prefix, view, key] of [['/console/c/', 'channel', 'channelKey'], ['/console/s/', 'session', 'sessionId']]) {
+  for (const [prefix, view, key] of [['/console/c/', 'channel', 'channelKey'], ['/console/w/', 'workstream', 'workstreamKey'], ['/console/s/', 'session', 'sessionId']]) {
     if (path.startsWith(prefix)) {
       let value = path.slice(prefix.length);
       try { value = decodeURIComponent(value); } catch { /* keep the raw value */ }
@@ -311,7 +312,7 @@ async function loadView(view = state.activeView, { force = false } = {}) {
   }
   try {
     const t = { throwOnError: true };
-    if (view === 'everything' || view === 'channel' || view === 'session') await duet.refresh(view, t);
+    if (CHAT_VIEWS.has(view)) await duet.refresh(view, t);
     if (view === 'overview') await refreshHome(t);
     if (view === 'approvals') await refreshApprovals(t);
     if (view === 'runs') await refreshActivity(t);
@@ -2348,13 +2349,14 @@ function applyRoute({ replaceUnknown = false } = {}) {
   state.activeView = route.view;
   state.taskId = route.taskId;
   state.channelKey = route.channelKey || '';
+  state.workstreamKey = route.workstreamKey || '';
   state.sessionId = route.sessionId || '';
   const inShell = CHAT_VIEWS.has(route.view) || (SHELL_PAGES.has(route.view) && new URLSearchParams(location.search).get('mode') !== 'console');
   document.body.dataset.side = inShell ? 'main' : 'settings';
   if (inShell) state.lastMainPath = location.pathname;
   $$('[data-view]').forEach(section => { section.hidden = section.dataset.view !== route.view; });
   const menuView = NAV_PARENT[route.view] || route.view;
-  $$('nav [data-route]:not([data-channel-key]):not([data-session-id])').forEach(link => {
+  $$('nav [data-route]:not([data-channel-key]):not([data-session-id]):not([data-ws-key])').forEach(link => {
     if (link.dataset.route === menuView) link.setAttribute('aria-current', 'page');
     else link.removeAttribute('aria-current');
   });
@@ -2364,7 +2366,7 @@ function applyRoute({ replaceUnknown = false } = {}) {
   const taskDialog = $('#task-dialog');
   if (!route.taskId && taskDialog.open) taskDialog.close();
   window.scrollTo({ top: 0, behavior: 'auto' });
-  if (route.view === 'channel' || route.view === 'session') state.invalidated[route.view] = true;
+  if (route.view === 'channel' || route.view === 'workstream' || route.view === 'session') state.invalidated[route.view] = true;
   loadView(route.view);
 }
 
