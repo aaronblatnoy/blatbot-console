@@ -341,7 +341,7 @@ export function initDuet(deps) {
     const list = (task.events || []).filter(e => e.kind === 'inbound' || e.kind === 'outbound').map((e, i) => {
       const kind = String(e.kind || '');
       let text = String(e.text || '');
-      if (kind === 'inbound') return { id: `e${i}`, dir: 'in', chan: '', at: e.created_at, text };
+      if (kind === 'inbound') { const u = unwrap(text); return { id: `e${i}`, dir: 'in', chan: '', at: e.created_at, from: u.from, text: u.text }; }
       if (kind === 'outbound') {
         const m = text.match(/^To (.+?) on ([A-Za-z]+): ([\s\S]*)$/);
         return { id: `e${i}`, dir: 'out', chan: m ? showTitle(m[1]) : '', at: e.created_at, text: m ? m[3] : text, surface: m ? m[2] : '' };
