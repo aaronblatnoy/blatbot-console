@@ -273,7 +273,7 @@ export function initGoals(ctx) {
     const waiting = open.filter(x => x.status !== 'active').length;
     const met = goals ? goals.filter(x => x.status === 'met').length : 0;
     return { title: 'Goals', icon: 'goal', route: 'goals', num: goals ? String(open.length) : '–', unit: 'open',
-      chips: [[`${waiting} waiting`, waiting ? 'waiting' : ''], [`${met} met`, met ? 'done' : '']] };
+      chips: [[`${waiting} waiting`, waiting ? 'waiting' : ''], [`${met} met`, met ? 'done' : '']], goals: goals || [] };
   }
   function ensureLoop(redraw) {
     if (g.loopBusy || Date.now() - g.loopAt < 30000) return;
