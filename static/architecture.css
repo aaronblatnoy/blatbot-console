@@ -44,5 +44,7 @@
   .arch-stack .loop-step.is-alert { border-color: rgba(255, 181, 71, .75); }
   .arch-step-marks { display: flex; flex-wrap: wrap; gap: 8px; color: var(--accent-hi); padding-top: 2px; }
   .arch-step-marks .ic { width: 16px; height: 16px; }
+  .arch-step-mark { display: inline-flex; }
+  .arch-step-mark.is-dim { opacity: .4; }
 }
 @media (prefers-reduced-motion: reduce) { .arch-detail { transition: none; } }
