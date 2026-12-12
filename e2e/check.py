@@ -1042,6 +1042,122 @@ def main():
                 page.unroute('**/console/api/inbox*')
         check(42, 'A message held for the usage limit carries a small held mark and no words', held_mark)
 
+        # ---- the Overview's architecture diagram (static/architecture.js) -----------------------
+        ARCH_SPEC = "import('/static/architecture.js?v=arch1').then(m => JSON.parse(JSON.stringify(m.ARCHITECTURE)))"
+        def open_overview(width=1400):
+            page.set_viewport_size({'width': width, 'height': 900})
+            page.goto(FRONTEND + '/console/overview')
+            page.wait_for_selector('.arch[data-arch-loaded]', state='attached', timeout=15000)
+        def open_part(node, width=1400):
+            where = '.arch-svg' if width > 760 else '.arch-stack'
+            page.locator(f'{where} [data-arch-node="{node}"]').click()
+            panel = page.locator('[data-arch-detail="wide"]' if width > 760 else f'[data-arch-detail="stack-{node}"]')
+            expect(panel).to_have_class(__import__('re').compile(r'\bis-open\b'))
+            page.wait_for_timeout(400)
+            return panel
+
+        def arch_built_in():
+            # A gateway that does not serve /architecture: the page never asks it, and draws its own description.
+            page.route('**/console/api/architecture', lambda route: route.fulfill(status=404, json={'error': 'not found'}))
+            try:
+                open_overview()
+                assert page.evaluate("document.querySelector('.arch').dataset.archSource") == 'built-in'
+                spec = page.evaluate(ARCH_SPEC)
+                for node in spec['nodes']:
+                    assert page.locator(f'.arch-svg a.node[data-arch-node="{node["id"]}"]').count() == 1, node['id']
+                    assert page.locator(f'.arch-stack [data-arch-node="{node["id"]}"]').count() == 1, node['id']
+                for edge in spec['edges']:
+                    assert page.locator(f'.arch-svg path#{edge[0]}').count() == 1, edge[0]
+                for group in ('decide', 'runs', 'memory'):
+                    panel = open_part(group)
+                    names = panel.locator('.arch-part-name').all_inner_texts()
+                    for key, name in spec['parts'][group]:
+                        if group == 'runs' and key == 'executor': continue   # named by the engine setting
+                        assert name in names, (group, name, names)
+                    href = page.locator(f'.arch-svg [data-arch-node={group}]').get_attribute('href')
+                    expect(panel.locator(f'a.arch-open[href="{href}"]')).to_have_count(1)
+                assert page.evaluate('location.pathname') == '/console/overview', 'a node opens its parts, never navigates'
+                page.keyboard.press('Escape')
+                expect(page.locator('[data-arch-detail="wide"]')).not_to_have_class(__import__('re').compile(r'\bis-open\b'))
+                # the edges carry moving dots
+                # A live redraw between the two readings replaces the dots, so a reading is taken up to five times.
+                moved = page.evaluate('''async () => {
+                  for (let round = 0; round < 5; round++) {
+                    const dots = [...document.querySelectorAll('.arch-svg circle.dot')];
+                    const at = dots.map(d => { const r = d.getBoundingClientRect(); return [r.x, r.y]; });
+                    await new Promise(r => setTimeout(r, 400));
+                    const moved = dots.filter((d, k) => { const r = d.getBoundingClientRect(); return d.isConnected && (Math.abs(r.x - at[k][0]) + Math.abs(r.y - at[k][1])) > 1; }).length;
+                    if (moved >= 4) return moved;
+                  }
+                  return 0;
+                }''')
+                assert page.locator('.arch-svg circle.dot').count() >= 8 and moved >= 4, f'dots move ({moved})'
+                page.screenshot(path=str(SHOTS / 'arch-built-in.png'))
+            finally:
+                page.unroute('**/console/api/architecture')
+        check(43, 'The architecture diagram draws every node and edge of its built-in description, lists its parts when the gateway does not, opens a node in place, and its dots move', arch_built_in)
+
+        def arch_grows():
+            import json as _json
+            def patch(path, change, empty):
+                def handler(route):
+                    resp = route.fetch()
+                    try: body = resp.json() if resp.ok else empty
+                    except Exception: body = empty
+                    change(body); route.fulfill(status=200, json=body)
+                page.route(path, handler)
+            feed = {'source': 'harbor_ledger', 'title': 'Harbor Ledger', 'available': True, 'on': True, 'failures': 0, 'last_error': '',
+                    'group': 'Work', 'icon': 'files', 'logo': '', 'connection': 'harbor', 'status': 'live', 'seen': 0, 'prepared': 0, 'outcomes': {}}
+            patch('**/console/api/prepared?limit=1', lambda b: b.setdefault('feeds', []).append(feed), {'feeds': []})
+            server = {'name': 'harbor-files', 'title': 'Harbor Files', 'status': 'connected', 'logo': '', 'tools': [], 'scopes': [], 'source': 'test', 'transport': 'stdio', 'env_keys': [], 'header_keys': []}
+            patch('**/console/api/connections', lambda b: b.setdefault('registry', {}).setdefault('servers', []).append(server), {'registry': {'servers': []}})
+            def add_contact(b):
+                bots = b.setdefault('instances', [])
+                if not bots: bots.append({'slug': 'blatbot', 'title': 'Blatbot', 'current': True, 'contacts': []})
+                for bot in bots: bot.setdefault('contacts', []).append({'kind': 'signal', 'title': 'Signal', 'missing': False})
+            patch('**/console/api/instances', add_contact, {'instances': []})
+            page.route('**/console/api/architecture', lambda route: route.fulfill(status=200, json={'parts': [
+                {'group': 'decide', 'key': 'judge_mood', 'name': 'Judge mood', 'active': True},
+                {'group': 'memory', 'key': 'pinned_files', 'name': 'Pinned files', 'active': True, 'count': 4}]}))
+            try:
+                open_overview()
+                assert page.evaluate("document.querySelector('.arch').dataset.archSource") == 'gateway'
+                for node, name in (('sources', 'Harbor Ledger'), ('tools', 'Harbor Files'), ('surfaces', 'Signal'), ('decide', 'Judge mood'), ('memory', 'Pinned files')):
+                    panel = open_part(node)
+                    assert name in panel.locator('.arch-part-name').all_inner_texts(), (node, name)
+                assert page.locator('.arch-svg [data-arch-node=decide] .node-num').text_content() == '1'
+            finally:
+                for path in ('**/console/api/prepared?limit=1', '**/console/api/connections', '**/console/api/instances', '**/console/api/architecture'):
+                    page.unroute(path)
+        check(44, 'A source, connection, contact line, graph node or memory layer added to what the gateway serves appears on the diagram with no code change', arch_grows)
+
+        def arch_no_sentences():
+            for width in (1400, 400):
+                open_overview(width)
+                lines = page.evaluate("""() => {
+                  const card = document.querySelector('.loop-card');
+                  const out = [...card.querySelectorAll('svg text')].map(t => t.textContent);
+                  out.push(...card.innerText.split('\\n'));
+                  return out.map(t => t.trim()).filter(Boolean);
+                }""")
+                bad = [t for t in lines if len(t.split()) > 4 or t.endswith('.') or t.endswith('?')]
+                assert not bad, (width, bad)
+        check(45, 'Nothing on the architecture diagram at rest is a sentence: names, values and marks only, at 1400 and 400', arch_no_sentences)
+
+        def arch_phone():
+            open_overview(400)
+            assert page.evaluate('document.documentElement.scrollWidth <= document.documentElement.clientWidth'), 'no sideways scroll'
+            expect(page.locator('.arch-svg')).to_be_hidden()
+            panel = open_part('tools', 400)
+            assert page.locator('.arch-stack [data-arch-node=tools]').get_attribute('aria-expanded') == 'true'
+            clipped = page.evaluate("""() => [...document.querySelectorAll('[data-arch-detail="stack-tools"] .arch-part-name')]
+                .filter(e => e.scrollWidth > e.clientWidth + 1).map(e => e.textContent)""")
+            assert not clipped, clipped
+            assert page.evaluate('document.documentElement.scrollWidth <= document.documentElement.clientWidth'), 'no sideways scroll when open'
+            page.screenshot(path=str(SHOTS / 'arch-400.png'), full_page=True)
+            page.set_viewport_size({'width': 1400, 'height': 900})
+        check(46, 'At 400 the diagram is the same parts as rows that open in place, nothing clipped and no sideways scroll', arch_phone)
+
         browser.close()
     print(f'{sum(results)}/{len(results)} checks passed')
     return 0 if all(results) else 1

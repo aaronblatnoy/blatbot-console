@@ -1,0 +1,48 @@
+/* The Overview's architecture diagram (architecture.js). The nodes, edges, dots and chips are the
+   loop's own styles in theme.css; this adds the open node, its parts below the diagram, and the
+   phone rows that open in place. Opacity, transform and grid rows only, so nothing re-wraps
+   while it moves. */
+
+.loop-svg a.node.is-open rect.node-bg { stroke: var(--accent-hi); }
+.loop-svg .arch-mark use { pointer-events: none; }
+
+/* The parts of the open node: a grid row that unfolds from 0fr to 1fr. */
+.arch-detail { display: grid; grid-template-rows: 0fr; opacity: 0;
+  transition: grid-template-rows .32s var(--ease), opacity .24s var(--ease); }
+.arch-detail.is-open { grid-template-rows: 1fr; opacity: 1; }
+.arch-detail-inner { overflow: hidden; min-height: 0; }
+.arch-detail[data-arch-detail="wide"] .arch-detail-inner { margin: 4px 8px 10px; }
+.arch-detail.is-open[data-arch-detail="wide"] .arch-detail-inner { border-top: 1px solid var(--line-soft); }
+.arch-detail-head { display: flex; align-items: center; gap: 10px; padding: 14px 4px 10px; }
+.arch-detail-head h3 { margin: 0; font: 600 15px var(--brand); color: var(--text); }
+.arch-open { margin-left: auto; display: inline-flex; align-items: center; gap: 4px; }
+.arch-open .ic { width: 14px; height: 14px; transform: rotate(-90deg); }
+.arch-close { width: 30px; height: 30px; flex: none; display: inline-grid; place-items: center; border-radius: 8px; border: 0;
+  background: rgba(255, 255, 255, .05); color: var(--text-2); cursor: pointer; }
+.arch-close:hover, .arch-close:focus-visible { background: rgba(255, 255, 255, .1); color: var(--text); }
+.arch-close .ic { width: 15px; height: 15px; }
+
+.arch-parts { list-style: none; margin: 0; padding: 0 4px 6px; display: grid; gap: 6px 12px;
+  grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); }
+.arch-part { display: grid; grid-template-columns: 30px minmax(0, 1fr) auto; align-items: center; gap: 10px;
+  min-height: 40px; padding: 5px 10px 5px 6px; border-radius: 10px; background: rgba(19, 26, 55, .7); border: 1px solid var(--line-soft); }
+.arch-part-mark { width: 30px; height: 30px; display: grid; place-items: center; border-radius: 8px;
+  background: rgba(143, 124, 255, .14); color: var(--accent-hi); }
+.arch-part-mark .ic { width: 16px; height: 16px; }
+.arch-part-name { color: var(--text); font-size: 13.5px; line-height: 1.3; overflow-wrap: anywhere; }
+.arch-part.is-dim .arch-part-mark { opacity: .45; }
+.arch-part.is-dim .arch-part-name { color: var(--muted); }
+.arch-part .pill { justify-self: end; }
+
+/* Wide: the parts sit under the diagram. Phone: under the row that was tapped. */
+.arch-stack .arch-detail .arch-detail-inner { margin: 0 2px; }
+.arch-stack .arch-parts { grid-template-columns: minmax(0, 1fr); padding-bottom: 10px; }
+@media (max-width: 760px) {
+  .arch-detail[data-arch-detail="wide"] { display: none; }
+  .arch-stack button.loop-step { width: 100%; font: inherit; color: inherit; text-align: left; cursor: pointer; }
+  .arch-stack button.loop-step[aria-expanded="true"] { border-color: var(--accent-hi); }
+  .arch-stack .loop-step.is-alert { border-color: rgba(255, 181, 71, .75); }
+  .arch-step-marks { display: flex; flex-wrap: wrap; gap: 8px; color: var(--accent-hi); padding-top: 2px; }
+  .arch-step-marks .ic { width: 16px; height: 16px; }
+}
+@media (prefers-reduced-motion: reduce) { .arch-detail { transition: none; } }

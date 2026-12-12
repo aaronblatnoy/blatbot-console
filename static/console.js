@@ -1,8 +1,9 @@
 import { initPrepared } from './prepared.js';
 import { initMemGraph } from './memgraph.js';
-import { initGoals } from './goals.js?v=qa2words1';
+import { initGoals } from './goals.js?v=arch1';
 import { initTerminal } from './terminal.js?v=qa2speed1';
 import { initDreams } from './dreams.js';
+import { initArchitecture } from './architecture.js?v=arch1';
 import { initDuet } from './duet.js?v=who4';
 import { showText, foldAt, wholeSentences, dropClippedTail } from './clean.js';
 
@@ -187,6 +188,13 @@ const terminal = initTerminal({
 const memgraph = initMemGraph({ api, escapeHTML, icon, showNotice, state });
 // The Goals view and the Overview diagram's Goals node live in goals.js.
 const goalsView = initGoals({ api, post, escapeHTML, icon, relTime, formatTime, showNotice, state });
+// The Overview's architecture diagram lives in architecture.js.
+const architecture = initArchitecture({
+  api, icon, kindIcon, state, escapeHTML,
+  path: route => VIEW_PATHS[route] || VIEW_PATHS.overview, pageTitle: route => VIEW_TITLES[route] || 'Open',
+  sourcesNode: () => prepared.loopNode(), sourceIcon: f => prepared.sourceIcon(f), goalsNode: () => goalsView.loopNode(),
+  timerCounts: () => timerCounts(), pendingRequests: () => pendingRequests(), recentFailures: kind => recentFailures(kind),
+});
 // The Dreams card under the graph (the nightly memory review) lives in dreams.js.
 const dreams = initDreams({ api, post, escapeHTML, icon, showNotice });
 const duet = initDuet({ botTitle: BOT_TITLE, apiBase: () => API, api, post, escapeHTML, icon, avatar: (...a) => avatar(...a), channelMark: (...a) => channelMark(...a), formatTime, showNotice, state, navigate: (...a) => navigate(...a), surfaceWord: (...a) => surfaceWord(...a) });
@@ -497,8 +505,7 @@ async function refreshLoopData() {
   if (groups) state.groups = groups.groups || state.groups;
   if (directory) { state.people = directory.people || state.people; state.contactKinds = directory.contact_kinds || state.contactKinds; }
   if (Array.isArray(settings)) state.settings = settings;
-  const slot = $('#loop-slot');
-  if (slot) slot.innerHTML = loopHTML();
+  drawLoop();
   updateMessagesBadge();
   updateNavCounts();
 }
@@ -639,12 +646,13 @@ function renderHome() {
   host.setAttribute('aria-busy', 'false');
   if (!state.overview) { host.innerHTML = '<div class="empty-state">Data is not available yet.</div>'; return; }
   host.innerHTML = `<section class="card loop-card" aria-labelledby="loop-title">
-      <header class="title-bar"><span class="tb-icon tone-flow">${icon('overview')}</span><h2 id="loop-title">How everything fits together</h2><span class="pill pill-live">${state.streamState === 'live' ? 'Live' : sentenceCase(state.streamState)}</span></header>
+      <header class="title-bar"><span class="tb-icon tone-flow">${icon('overview')}</span><h2 id="loop-title">Architecture</h2><span class="pill pill-live">${state.streamState === 'live' ? 'Live' : sentenceCase(state.streamState)}</span></header>
       <div id="loop-slot" class="loop-wrap">${loopHTML()}</div>
     </section>
     ${homeWaitingBlock()}
     <div class="overview-columns">${homeStuckBlock()}<div class="overview-side">${homeRunningBlock()}${homeComingUpBlock()}</div></div>
     ${homeDoneTodayBlock()}`;
+  architecture.bind($('#loop-slot'));
   updateWaitingCount();
   updateNavCounts();
 }
@@ -2968,119 +2976,31 @@ function updateNavCounts() {
 
 function settingValue(name) { return (state.settings || []).find(s => s.name === name); }
 
-// ---- Overview: the loop from the article, drawn with live counts ----------------------------
-function loopModel() {
-  const inbox = state.health?.inbox || state.inbox?.counts || {};
-  const outbox = state.health?.outbox || state.outbox?.counts || {};
-  const counts = state.overview?.counts || {};
-  const { followups, schedules: schedulesActive } = timerCounts();
-  const mem = state.memory;
-  const msgTotal = mem ? Object.values(mem.messages?.by_kind || {}).reduce((a, b) => a + b, 0) : null;
-  const waiting = pendingRequests().length;
-  const auto = settingValue('GATE_AUTO_MODE');
-  const roles = state.rolesSummary?.roles?.length;
-  const n = v => (v == null ? '–' : Number(v).toLocaleString());
-  // Red is only for something failing now: failures in the last day. With only all-time totals, the count is a neutral chip.
+// ---- Overview: the architecture, drawn from the gateway's own lists (architecture.js) ----------
+// Red is only for something failing now: failures in the last day.
+function recentFailures(kind) {
   const dayAgo = Date.now() / 1000 - 86400;
-  const failedChip = (total, rows, timeOf) => {
-    if (!total) return [];
-    if (!rows) return [[`${total} failed`, '']];
-    const recent = rows.filter(r => r.status === 'failed' && timeOf(r) > dayAgo).length;
-    return recent ? [[`${recent} failed`, 'failed']] : [];
-  };
-  const inboxRows = state.inbox?.lanes ? state.inbox.lanes.flatMap(l => l.events || []) : null;
-  const outboxRows = state.outbox?.rows || null;
-  const inboxFailed = failedChip(inbox.failed, inboxRows, r => r.finished_at || r.created_at || 0);
-  const outboxFailed = failedChip(outbox.failed, outboxRows, r => r.sent_at || r.created_at || 0);
-  return {
-    external: prepared.loopNode(),
-    goals: goalsView.loopNode(),
-    timers: { title: 'Timers', icon: 'timers', route: 'timers', num: n(schedulesActive + followups), unit: 'set', chips: [[pl(followups, 'follow-up'), followups ? 'running' : ''], [pl(schedulesActive, 'schedule'), '']] },
-    inbox: { title: 'Event inbox', icon: 'inbox', route: 'inbox', num: n((inbox.pending || 0) + (inbox.running || 0)), unit: 'open',
-      chips: [[`${n(inbox.done)} done`, 'done'], ...(inboxFailed.length ? inboxFailed : [[`${inbox.pending || 0} waiting`, inbox.pending ? 'waiting' : '']])] },
-    run: { title: 'Runs and sessions', icon: 'runs', route: 'runs', core: true, num: n(counts.running || 0), unit: 'running now',
-      chips: [[`${counts.done_today || 0} done today`, 'done'], [`${counts.stuck || 0} stuck`, counts.stuck ? 'failed' : '']] },
-    memory: { title: 'Memory', icon: 'memory', route: 'memory', num: n(msgTotal), unit: 'messages kept',
-      chips: [[mem ? pl(mem.notes?.total || 0, 'note') : '– notes', ''], [mem?.graph?.enabled ? 'Graph on' : 'Graph off', mem?.graph?.enabled ? 'done' : '']] },
-    permissions: { title: 'Permissions', icon: 'permissions', route: waiting ? 'approvals' : 'permissions', num: n(waiting), unit: 'waiting on you',
-      chips: [[roles == null ? '– roles' : pl(roles, 'role'), ''], [auto ? `Auto mode ${auto.value ? 'on' : 'off'}` : 'Auto mode', auto?.value ? 'done' : '']] },
-    outbox: { title: 'Outbox', icon: 'outbox', route: 'outbox', num: n(outbox.sent), unit: 'sent',
-      chips: [[`${(outbox.queued || 0) + (outbox.sending || 0)} queued`, (outbox.queued || outbox.sending) ? 'running' : ''], [`${outbox.held || 0} held`, outbox.held ? 'waiting' : ''], ...outboxFailed] },
-    people: { title: 'You and people', icon: 'people', route: 'people', num: n(state.people?.length || null), unit: state.people?.length === 1 ? 'person' : 'people', chips: [[pl(state.groups?.length || 0, 'group chat'), '']] },
-  };
+  const rows = kind === 'inbox' ? (state.inbox?.lanes ? state.inbox.lanes.flatMap(l => l.events || []) : null) : (state.outbox?.rows || null);
+  if (!rows) return 0;
+  const timeOf = kind === 'inbox' ? r => r.finished_at || r.created_at || 0 : r => r.sent_at || r.created_at || 0;
+  return rows.filter(r => r.status === 'failed' && timeOf(r) > dayAgo).length;
 }
 
-function loopNodeSVG(node, x, y, w, h) {
-  // Chips always sit inside the card: when they would not, zero-count neutral ones step aside, then the padding tightens.
-  const avail = w - 32;
-  const widthOf = (list, pad, gap) => list.reduce((sum, [t]) => sum + Math.round(t.length * 6.1 + pad), 0) + gap * Math.max(0, list.length - 1);
-  let list = node.chips, pad = 16, gap = 6;
-  if (widthOf(list, pad, gap) > avail) list = list.filter(([t, tone]) => tone || !/^0 /.test(t));
-  if (widthOf(list, pad, gap) > avail) { pad = 12; gap = 4; }
-  const chipX = [];
-  let cx = x + 16;
-  const chips = list.map(([text, tone]) => {
-    const cw = Math.round(text.length * 6.1 + pad);
-    const out = `<g class="chip${tone ? ` tone-${tone}` : ''}"><rect x="${cx}" y="${y + h - 32}" width="${cw}" height="20" rx="10"/><text x="${cx + cw / 2}" y="${y + h - 18.5}" text-anchor="middle">${escapeHTML(text)}</text></g>`;
-    chipX.push(cx); cx += cw + gap;
-    return out;
-  }).join('');
-  return `<a class="node${node.core ? ' is-core' : ''}" href="${VIEW_PATHS[node.route]}" data-route="${node.route}" aria-label="${escapeHTML(node.title)}: ${escapeHTML(node.num)} ${escapeHTML(node.unit)}">
-    <rect class="node-bg" x="${x}" y="${y}" width="${w}" height="${h}" rx="14"/>
-    <rect class="node-icon-bg" x="${x + 14}" y="${y + 14}" width="30" height="30" rx="9"/>
-    <use class="node-icon" href="#i-${node.icon}" x="${x + 20}" y="${y + 20}" width="18" height="18"/>
-    <text class="node-title" x="${x + 54}" y="${y + 34}">${escapeHTML(node.title)}</text>
-    <text x="${x + 16}" y="${y + 80}"><tspan class="node-num">${escapeHTML(node.num)}</tspan><tspan class="node-unit" dx="8">${escapeHTML(node.unit)}</tspan></text>
-    ${chips}
-  </a>`;
+// A redraw that would change nothing is skipped, so the moving dots never restart for nothing.
+function drawLoop() {
+  const slot = $('#loop-slot');
+  if (!slot) return;
+  const next = loopHTML();
+  if (slot._drawn !== next) { slot.innerHTML = next; slot._drawn = next; }
 }
 
 function loopHTML() {
-  const m = loopModel();
-  // External events come from the Proactive view's feed health; the diagram redraws when it arrives.
-  prepared.ensureLoop(() => { const slot = $('#loop-slot'); if (slot) slot.innerHTML = loopHTML(); });
-  goalsView.ensureLoop(() => { const slot = $('#loop-slot'); if (slot) slot.innerHTML = loopHTML(); });
-  const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
-  const edges = [
-    ['e-timers', 'M244 102 C 300 102 290 200 344 200', ['Due timers'], 300, 174, true, 'end'],
-    ['e-external', 'M244 240 H 344', [], 294, 232, true],
-    ['e-people', 'M244 378 C 300 378 290 282 344 282', ['Replies arrive', 'as events'], 306, 380, true, 'start'],
-    ['e-inbox', 'M568 240 H 668', ['Starts a run'], 618, 230, true],
-    ['e-settimer', 'M668 184 H 628 Q 612 184 612 168 V 70 Q 612 54 596 54 H 244', ['Sets follow-ups', 'and timers'], 428, 30, true],
-    ['e-memory', 'M792 118 V 160', ['Reads and writes back'], 804, 143, false, 'start'],
-    ['e-perm', 'M792 320 V 362', ['Acts within'], 804, 345, false, 'start'],
-    ['e-outbox', 'M916 240 H 1012', ['Sends, stays', 'quiet or defers'], 964, 216, true],
-    ['e-goals', 'M604 398 C 640 398 646 300 668 300', ['Heartbeat'], 610, 428, true, 'start'],
-    ['e-deliver', 'M1118 304 V 486 Q 1118 504 1100 504 H 150 Q 132 504 132 486 V 440', ['Delivers outcomes'], 560, 496, true],
-  ];
-  const edgeSVG = edges.map(([id, d, label, lx, ly, hot, anchor = 'middle']) => `<path id="${id}" class="edge${hot ? ' is-hot' : ' is-quiet'}" d="${d}" marker-end="url(#arrow)"${id === 'e-memory' ? ' marker-start="url(#arrowStart)"' : ''}/>
-    <text class="edge-label" x="${lx}" y="${ly}" text-anchor="${anchor}">${label.map((line, k) => `<tspan x="${lx}" dy="${k ? 14 : 0}">${escapeHTML(line)}</tspan>`).join('')}</text>
-    ${hot && !reduced ? `<circle class="dot" r="3.2"><animateMotion dur="${id === 'e-deliver' ? 6 : id === 'e-settimer' ? 4.2 : 2.8}s" repeatCount="indefinite"><mpath href="#${id}"/></animateMotion></circle>` : ''}`).join('');
-  const svg = `<svg class="loop-svg" viewBox="0 0 1240 520" role="group" aria-label="How everything fits together">
-    <defs>
-      <linearGradient id="flowGrad" gradientUnits="userSpaceOnUse" x1="0" y1="0" x2="1240" y2="0"><stop offset="0" stop-color="#8f7cff"/><stop offset="1" stop-color="#45d6c4"/></linearGradient>
-      <marker id="arrow" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 z" fill="#6f7bc0"/></marker>
-      <marker id="arrowStart" viewBox="0 0 10 10" refX="2" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 z" fill="#6f7bc0"/></marker>
-    </defs>
-    ${edgeSVG}
-    ${loopNodeSVG(m.timers, 20, 40, 224, 124)}
-    ${loopNodeSVG(m.external, 20, 178, 224, 124)}${prepared.loopLogos(m.external, 20, 178, 124)}
-    ${loopNodeSVG(m.people, 20, 316, 224, 124)}
-    ${loopNodeSVG(m.inbox, 344, 176, 224, 128)}
-    ${loopNodeSVG(m.memory, 668, 0, 248, 118)}
-    ${loopNodeSVG(m.run, 668, 160, 248, 160)}
-    ${loopNodeSVG(m.permissions, 668, 362, 248, 118)}
-    ${loopNodeSVG(m.outbox, 1012, 176, 212, 128)}
-    ${loopNodeSVG(m.goals, 396, 338, 208, 120)}
-  </svg>`;
-  const step = (node, link = true) => `<a class="loop-step${node.core ? ' is-core' : ''}" href="${VIEW_PATHS[node.route]}" data-route="${node.route}">
-      <span class="tb-icon">${icon(node.icon)}</span>
-      <span><span class="loop-step-title">${escapeHTML(node.title)}</span><span class="loop-step-sub">${node.chips.map(([t, tone]) => `<span class="pill${tone ? ` tone-${tone}` : ''}">${escapeHTML(t)}</span>`).join('')}</span></span>
-      <span class="loop-step-num">${escapeHTML(node.num)}</span>
-    </a>${link ? '<div class="loop-link" aria-hidden="true"></div>' : ''}`;
-  const loopBack = `<a class="loop-back" href="${VIEW_PATHS.timers}" data-route="timers"><span class="loop-back-mark" aria-hidden="true">${icon('timers')}</span><span>Sets follow-ups and timers, which come back through the inbox</span></a>`;
-  const stack = `<div class="loop-stack">${step(m.external)}${step(m.timers)}${step(m.inbox)}${step(m.memory)}${step(m.goals)}${step(m.run, false)}${loopBack}<div class="loop-link" aria-hidden="true"></div>${step(m.permissions)}${step(m.outbox)}${step(m.people, false)}</div>`;
-  return svg + stack;
+  // Feed health, goals and the architecture's own lists arrive after the first draw; each redraws it.
+  const redraw = drawLoop;
+  prepared.ensureLoop(redraw);
+  goalsView.ensureLoop(redraw);
+  architecture.ensure(redraw);
+  return architecture.html();
 }
 
 // ---- Approvals: deferred tool calls and access asks -----------------------------------------------

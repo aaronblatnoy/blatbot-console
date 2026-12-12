@@ -415,15 +415,8 @@ export function initPrepared(ctx) {
     return {
       title: 'External events', icon: 'plug', route: 'proactive',
       num: feeds ? String(live.length) : '–', unit: feeds ? `of ${all.length} sources live` : 'sources live',
-      tone: failing.length ? 'bad' : '', chips: [], feeds: kinds,
+      tone: failing.length ? 'bad' : '', chips: [], feeds: kinds, all: feeds,
     };
-  }
-  function loopLogos(node, x, y, h) {
-    return node.feeds.map((f, k) => {
-      const lx = x + 16 + k * 29;
-      const dim = !f.on || f.failures > 0 ? ' is-dim' : '';
-      return `<g class="ext-logo${dim}" pointer-events="none"><use href="#i-${esc(sourceIcon(f))}" x="${lx + 2}" y="${y + h - 33}" width="19" height="19"><title>${esc(f.title)}</title></use></g>`;
-    }).join('');
   }
   // The diagram asks for the live source health once it draws; it redraws itself when that arrives.
   function ensureLoop(redraw) {
@@ -434,5 +427,5 @@ export function initPrepared(ctx) {
       .finally(() => { prep.loopBusy = false; prep.loopAt = Date.now(); redraw(); });
   }
 
-  return { refresh, loopNode, loopLogos, ensureLoop, invalidate: () => { if (ctx.state.activeView === 'proactive') refresh(); } };
+  return { refresh, loopNode, sourceIcon, ensureLoop, invalidate: () => { if (ctx.state.activeView === 'proactive') refresh(); } };
 }
