@@ -16,41 +16,44 @@
 // The built-in description: every node, where it sits, where it leads, and the parts the gateway
 // cannot yet list. Coordinates are in the 1240 x 712 viewBox the diagram is drawn in.
 export const ARCHITECTURE = {
+  // Each node sits in a column (A to E, left to right) and a row (0 to 3, top to bottom). Rows are
+  // top-aligned; a node grows downward when its marks wrap, and the rows below move down with it.
   nodes: [
-    { id: 'timers', title: 'Timers', icon: 'timers', route: 'timers', box: [20, 30, 224, 120] },
-    { id: 'surfaces', title: 'Surfaces', icon: 'people', route: 'people', box: [20, 180, 224, 120], showMarks: true },
-    { id: 'sources', title: 'Watched sources', icon: 'external', route: 'proactive', box: [20, 330, 224, 120], showMarks: true },
-    { id: 'dream', title: 'Dream', icon: 'dream', route: 'memory', box: [284, 20, 196, 120] },
-    { id: 'inbox', title: 'Event inbox', icon: 'inbox', route: 'inbox', box: [284, 200, 196, 132] },
-    { id: 'decide', title: 'Decide', icon: 'split', route: 'settings', box: [520, 200, 196, 132], showMarks: true },
-    { id: 'goals', title: 'Goals', icon: 'goal', route: 'goals', box: [520, 390, 196, 120] },
-    { id: 'memory', title: 'Memory', icon: 'memory', route: 'memory', box: [756, 20, 236, 120], showMarks: true },
-    { id: 'runs', title: 'Runs and sessions', icon: 'runs', route: 'runs', box: [756, 180, 236, 172], core: true },
-    { id: 'permissions', title: 'Permissions', icon: 'permissions', route: 'permissions', box: [756, 390, 236, 120] },
-    { id: 'tools', title: 'Tools', icon: 'plug', route: 'connections', box: [756, 546, 236, 120], showMarks: true },
-    { id: 'speaking', title: 'Speaking', icon: 'bell', route: 'settings', box: [1032, 20, 188, 120] },
-    { id: 'outbox', title: 'Outbox', icon: 'outbox', route: 'outbox', box: [1032, 196, 188, 140] },
-    { id: 'asks', title: 'Asks', icon: 'approvals', route: 'approvals', box: [1032, 390, 188, 120] },
+    { id: 'timers', title: 'Timers', icon: 'timers', route: 'timers', col: 'A', row: 0 },
+    { id: 'surfaces', title: 'Surfaces', icon: 'people', route: 'people', col: 'A', row: 1, showMarks: true },
+    { id: 'sources', title: 'Watched sources', icon: 'external', route: 'proactive', col: 'A', row: 2, showMarks: true },
+    { id: 'dream', title: 'Dream', icon: 'dream', route: 'memory', col: 'B', row: 0 },
+    { id: 'inbox', title: 'Event inbox', icon: 'inbox', route: 'inbox', col: 'B', row: 1 },
+    { id: 'decide', title: 'Decide', icon: 'split', route: 'settings', col: 'C', row: 1, showMarks: true },
+    { id: 'goals', title: 'Goals', icon: 'goal', route: 'goals', col: 'C', row: 2 },
+    { id: 'memory', title: 'Memory', icon: 'memory', route: 'memory', col: 'D', row: 0, showMarks: true },
+    { id: 'runs', title: 'Runs and sessions', icon: 'runs', route: 'runs', col: 'D', row: 1, core: true },
+    { id: 'permissions', title: 'Permissions', icon: 'permissions', route: 'permissions', col: 'D', row: 2 },
+    { id: 'tools', title: 'Tools', icon: 'plug', route: 'connections', col: 'D', row: 3, showMarks: true },
+    { id: 'speaking', title: 'Speaking', icon: 'bell', route: 'settings', col: 'E', row: 0 },
+    { id: 'outbox', title: 'Outbox', icon: 'outbox', route: 'outbox', col: 'E', row: 1 },
+    { id: 'asks', title: 'Asks', icon: 'approvals', route: 'approvals', col: 'E', row: 2 },
   ],
-  // [id, from, to, path, seconds for one dot to travel it (0: a quiet edge, no dot), both ways]
+  // [id, from, to, seconds for one dot to travel it (0: a quiet edge, no dot), both ways]. The
+  // path is worked out from where the two nodes sit (edgePath below).
   edges: [
-    ['e-timers', 'timers', 'inbox', 'M244 90 C 266 90 262 220 284 220', 2.8],
-    ['e-surfaces', 'surfaces', 'inbox', 'M244 240 C 264 240 264 266 284 266', 2.8],
-    ['e-sources', 'sources', 'inbox', 'M244 390 C 266 390 262 312 284 312', 2.8],
-    ['e-decide', 'inbox', 'decide', 'M480 266 H 520', 2.4],
-    ['e-run', 'decide', 'runs', 'M716 266 H 756', 2.4],
-    ['e-recall', 'memory', 'decide', 'M756 110 H 640 Q 618 110 618 132 V 200', 0],
-    ['e-memory', 'memory', 'runs', 'M874 140 V 180', 0, true],
-    ['e-dream', 'dream', 'memory', 'M480 80 H 756', 4.2],
-    ['e-goals', 'goals', 'runs', 'M716 450 C 740 450 736 330 756 330', 3.2],
-    ['e-perm', 'runs', 'permissions', 'M874 352 V 390', 0],
-    ['e-tools', 'permissions', 'tools', 'M874 510 V 546', 0],
-    ['e-held', 'permissions', 'asks', 'M992 450 H 1032', 2.4],
-    ['e-ask', 'asks', 'outbox', 'M1126 390 V 336', 2.4],
-    ['e-send', 'runs', 'outbox', 'M992 266 H 1032', 2.4],
-    ['e-speak', 'speaking', 'outbox', 'M1126 140 V 196', 0],
-    ['e-settimer', 'runs', 'timers', 'M970 180 V 166 Q 970 156 980 156 H 1000 Q 1010 156 1010 146 V 16 Q 1010 6 1000 6 H 142 Q 132 6 132 16 V 30', 6],
-    ['e-deliver', 'outbox', 'surfaces', 'M1220 300 Q 1234 300 1234 314 V 686 Q 1234 700 1220 700 H 22 Q 8 700 8 686 V 254 Q 8 240 20 240', 6],
+    ['e-timers', 'timers', 'inbox', 2.8],
+    ['e-surfaces', 'surfaces', 'inbox', 2.8],
+    ['e-sources', 'sources', 'inbox', 2.8],
+    ['e-decide', 'inbox', 'decide', 2.4],
+    ['e-run', 'decide', 'runs', 2.4],
+    ['e-recall', 'memory', 'decide', 0],
+    ['e-memory', 'memory', 'runs', 0, true],
+    ['e-dream', 'dream', 'memory', 4.2],
+    ['e-goals', 'goals', 'runs', 3.2],
+    ['e-perm', 'runs', 'permissions', 0],
+    ['e-tools', 'permissions', 'tools', 0],
+    ['e-held', 'permissions', 'asks', 2.4],
+    ['e-ask', 'asks', 'outbox', 2.4],
+    ['e-send', 'runs', 'outbox', 2.4],
+    ['e-speak', 'speaking', 'outbox', 0],
+    ['e-settimer', 'runs', 'timers', 6],
+    ['e-deliver', 'outbox', 'surfaces', 6],
   ],
   // The parts a node is made of when the gateway does not list them itself.
   parts: {
@@ -66,6 +69,65 @@ export const ARCHITECTURE = {
     sources: [['webhooks', 'Webhooks']],
   },
 };
+
+// The grid: column x and width, node heights, and how marks wrap inside a node.
+const COLS = { A: [20, 224], B: [284, 196], C: [520, 196], D: [756, 236], E: [1032, 188] };
+const NODE_H = 120, CORE_H = 152, MARK_ROW = 26, ROW_GAP = 40, TOP = 30, FLOW_Y = 70;
+const VIEW_W = 1240;
+// How many 19px marks fit on one line of a node `w` wide (29px apart, 18px in from the left).
+const marksPerRow = w => Math.max(1, Math.floor((w - 32 + 10) / 29));
+
+// Where every node sits once its marks have wrapped: rows top-aligned, each row as tall as its
+// tallest node, the next row ROW_GAP below it.
+function place(m) {
+  const rowH = [];
+  for (const node of Object.values(m)) {
+    const [, w] = COLS[node.col];
+    const lines = node.showMarks ? Math.max(1, Math.ceil((node.marks || []).length / marksPerRow(w))) : 1;
+    node.h = (node.core ? CORE_H : NODE_H) + (lines - 1) * MARK_ROW;
+    rowH[node.row] = Math.max(rowH[node.row] || 0, node.h);
+  }
+  const rowY = [];
+  rowH.forEach((h, r) => { rowY[r] = r ? rowY[r - 1] + rowH[r - 1] + ROW_GAP : TOP; });
+  for (const node of Object.values(m)) {
+    const [x, w] = COLS[node.col];
+    node.box = [x, rowY[node.row], w, node.h];
+  }
+  const bottom = Math.max(...Object.values(m).map(n => n.box[1] + n.box[3]));
+  return bottom + 44;
+}
+
+// One edge's path, from where its two nodes sit. Flow inside a row runs straight at FLOW_Y below
+// the row's top; everything else bends with the same soft curves and rounded corners as before.
+function edgePath(id, m, height) {
+  const B = k => { const [x, y, w, h] = m[k].box; return { x, y, w, h, r: x + w, b: y + h, cx: x + w / 2 }; };
+  const curve = (x1, y1, x2, y2) => `M${x1} ${y1} C ${x1 + 22} ${y1} ${x2 - 22} ${y2} ${x2} ${y2}`;
+  const across = (a, b2) => `M${a.r} ${a.y + FLOW_Y} H ${b2.x}`;
+  const down = (a, b2) => `M${a.cx} ${a.b} V ${b2.y}`;
+  switch (id) {
+    case 'e-timers': { const a = B('timers'), b2 = B('inbox'); return curve(a.r, a.y + 60, b2.x, b2.y + 40); }
+    case 'e-surfaces': { const a = B('surfaces'), b2 = B('inbox'); return curve(a.r, a.y + FLOW_Y, b2.x, b2.y + FLOW_Y); }
+    case 'e-sources': { const a = B('sources'), b2 = B('inbox'); return curve(a.r, a.y + 60, b2.x, b2.b - 24); }
+    case 'e-decide': return across(B('inbox'), B('decide'));
+    case 'e-run': return across(B('decide'), B('runs'));
+    case 'e-send': return across(B('runs'), B('outbox'));
+    case 'e-recall': { const a = B('memory'), d = B('decide'); const y = a.y + 90;
+      return `M${a.x} ${y} H ${d.cx + 22} Q ${d.cx} ${y} ${d.cx} ${y + 22} V ${d.y}`; }
+    case 'e-memory': return down(B('memory'), B('runs'));
+    case 'e-dream': { const a = B('dream'), b2 = B('memory'); return `M${a.r} ${a.y + 60} H ${b2.x}`; }
+    case 'e-goals': { const a = B('goals'), b2 = B('runs'); return curve(a.r, a.y + 60, b2.x, b2.b - 22); }
+    case 'e-perm': return down(B('runs'), B('permissions'));
+    case 'e-tools': return down(B('permissions'), B('tools'));
+    case 'e-held': { const a = B('permissions'), b2 = B('asks'); return `M${a.r} ${a.y + 60} H ${b2.x}`; }
+    case 'e-ask': { const a = B('asks'), b2 = B('outbox'); return `M${a.cx} ${a.y} V ${b2.b}`; }
+    case 'e-speak': return down(B('speaking'), B('outbox'));
+    case 'e-settimer': { const a = B('runs'), t = B('timers'); const x = a.r - 22, up = a.y - 14, gap = (a.r + COLS.E[0]) / 2;
+      return `M${x} ${a.y} V ${up + 10} Q ${x} ${up} ${x + 10} ${up} H ${gap - 10} Q ${gap} ${up} ${gap} ${up - 10} V 16 Q ${gap} 6 ${gap - 10} 6 H ${t.cx + 10} Q ${t.cx} 6 ${t.cx} 16 V ${t.y}`; }
+    case 'e-deliver': { const o = B('outbox'), s2 = B('surfaces'); const x = VIEW_W - 6, y = height - 14, sy = s2.y + FLOW_Y;
+      return `M${o.r} ${o.b - 36} Q ${x} ${o.b - 36} ${x} ${o.b - 22} V ${y - 14} Q ${x} ${y} ${x - 14} ${y} H 22 Q 8 ${y} 8 ${y - 14} V ${sy + 14} Q 8 ${sy} 20 ${sy}`; }
+    default: return '';
+  }
+}
 
 // The order the phone layout lists the parts in: what starts work, then the flow.
 const STACK_ORDER = ['timers', 'surfaces', 'sources', 'dream', 'goals', 'inbox', 'decide', 'memory', 'runs', 'permissions', 'tools', 'asks', 'speaking', 'outbox'];
@@ -131,7 +193,7 @@ export function initArchitecture(ctx) {
     const live = parts.filter(p => p.state === 'live').length;
     const extra = [{ key: 'people', name: 'People', icon: 'user', value: n(state.people?.length ?? null) },
       { key: 'groups', name: 'Group chats', icon: 'groups', value: n(state.groups?.length ?? null) }];
-    return { num: n(live), unit: `of ${parts.length} live`, parts, extra, marks: dedupe(parts.filter(p => p.state === 'live')) };
+    return { num: n(live), unit: `of ${parts.length} live`, parts, extra, marks: parts };
   }
   function sources() {
     const node = ctx.sourcesNode();
@@ -139,10 +201,8 @@ export function initArchitecture(ctx) {
     const stateOf = f => (!f.available ? 'unset' : !f.on ? 'off' : (f.failures > 0 || f.last_error) ? 'failing' : 'live');
     const parts = feeds.map(f => ({ key: f.source, name: f.title, icon: ctx.sourceIcon(f), state: stateOf(f) }))
       .concat(fallback('sources').map(p => ({ ...p, state: on('GATE_INBOX') || !setting('GATE_INBOX') ? 'live' : 'off' })));
-    const marks = [];
-    for (const p of parts.filter(p => p.state !== 'unset')) if (!marks.some(m => m.icon === p.icon)) marks.push(p);
-    const live = feeds.filter(f => stateOf(f) === 'live').length;
-    return { num: node.all ? n(live) : '–', unit: node.all ? `of ${feeds.length} live` : 'live', parts, marks, tone: node.tone };
+    const live = parts.filter(p => p.state === 'live').length;
+    return { num: node.all ? n(live) : '–', unit: node.all ? `of ${parts.length} live` : 'live', parts, marks: parts, tone: node.tone };
   }
   function timers() {
     const { followups, schedules } = ctx.timerCounts();
@@ -173,7 +233,7 @@ export function initArchitecture(ctx) {
     const graphOn = !setting('GATE_DECIDE_GRAPH') || on('GATE_DECIDE_GRAPH');
     const parts = listed('decide') || fallback('decide', graphOn);
     const fast = setting('GATE_FAST_MODEL')?.value;
-    return { num: n(parts.length), unit: 'steps', parts, marks: dedupe(parts),
+    return { num: n(parts.length), unit: 'steps', parts, marks: parts,
       chips: [[graphOn ? 'Graph on' : 'Graph off', graphOn ? 'done' : ''], ...(fast ? [[String(fast), '']] : [])] };
   }
   function runs() {
@@ -197,7 +257,7 @@ export function initArchitecture(ctx) {
     const parts = (listed('memory') || fallback('memory').map(p => p.key === 'brain_graph' ? { ...p, state: mem?.graph?.enabled === false ? 'off' : 'on' } : p))
       .map(p => ({ ...p, value: p.value || (value[p.key] != null ? n(value[p.key]) : '') }));
     if (arch.workstreams) parts.push({ key: 'workstreams', name: 'Workstreams', icon: partIcon('workstreams'), state: 'on', value: n(arch.workstreams.length) });
-    return { num: n(total), unit: 'kept', parts, marks: dedupe(parts) };
+    return { num: n(total), unit: 'kept', parts, marks: parts };
   }
   function tools() {
     const servers = arch.connections?.registry?.servers;
@@ -206,7 +266,7 @@ export function initArchitecture(ctx) {
     const parts = servers.map(s => ({ key: s.name, name: s.title || s.name, icon: kindIcon(s.name, s.title), state: stateOf(s) }))
       .sort((a, b) => (a.state === 'live' ? 0 : 1) - (b.state === 'live' ? 0 : 1));
     const live = parts.filter(p => p.state === 'live');
-    return { num: n(live.length), unit: `of ${parts.length} connected`, parts, marks: dedupe(live) };
+    return { num: n(live.length), unit: `of ${parts.length} connected`, parts, marks: parts };
   }
   function permissions() {
     const roles = state.rolesSummary?.roles;
@@ -227,8 +287,7 @@ export function initArchitecture(ctx) {
     const parts = [{ key: 'calls', name: 'Held calls', icon: 'runs', value: n(waiting.length - access) },
       { key: 'access', name: 'Access asks', icon: 'permissions', value: n(access) },
       { key: 'schedules', name: 'Schedules', icon: 'schedule', value: n(held) }];
-    return { num: n(total), unit: 'waiting', parts, alert: total > 0,
-      chips: [[`${n(total)} waiting`, total ? 'waiting' : '']] };
+    return { num: n(total), unit: 'waiting', parts, alert: total > 0, chips: [] };
   }
   function speaking() {
     const outbox = state.health?.outbox || state.outbox?.counts || {};
@@ -270,18 +329,14 @@ export function initArchitecture(ctx) {
     return { num: n(d ? nights.length : null), unit: 'nights', parts, chips: [[enabled ? 'On' : 'Off', enabled ? 'done' : '']] };
   }
   const BUILD = { timers, surfaces, sources, dream, inbox, decide, goals, memory, runs, permissions, tools, speaking, outbox, asks };
-  function dedupe(parts) {
-    const out = [];
-    for (const p of parts.filter(p => p.state !== 'off' && p.state !== 'unset')) if (!out.some(m => m.icon === p.icon)) out.push(p);
-    return out;
-  }
-
   function model() {
     const out = {};
     for (const spec of ARCHITECTURE.nodes) {
       let data;
       try { data = BUILD[spec.id](); } catch { data = { num: '–', unit: '', parts: [] }; }
-      out[spec.id] = { ...spec, ...data };
+      // A chip that only repeats the value above it adds nothing.
+      const value = `${data.num} ${data.unit}`.trim();
+      out[spec.id] = { ...spec, ...data, chips: (data.chips || []).filter(([t]) => t.trim() !== value) };
     }
     return out;
   }
@@ -302,14 +357,18 @@ export function initArchitecture(ctx) {
       return out;
     }).join('');
   }
+  // One mark per part, wrapped onto further lines inside the node; a part that is off is dimmed.
   function marksSVG(marks, x, y, w) {
-    const room = Math.max(1, Math.floor((w - 32 + 10) / 29));
-    return (marks || []).slice(0, room).map((m, k) => `<g class="ext-logo arch-mark" pointer-events="none"><use href="#i-${esc(m.icon)}" x="${x + 18 + k * 29}" y="${y}" width="19" height="19"><title>${esc(m.name)}</title></use></g>`).join('');
+    const per = marksPerRow(w);
+    return (marks || []).map((m, k) => {
+      const dim = m.state === 'off' || m.state === 'unset' || m.state === 'failing' ? ' is-dim' : '';
+      return `<g class="ext-logo arch-mark${dim}" pointer-events="none"><use href="#i-${esc(m.icon)}" x="${x + 18 + (k % per) * 29}" y="${y + Math.floor(k / per) * MARK_ROW}" width="19" height="19"><title>${esc(m.name)}</title></use></g>`;
+    }).join('');
   }
   function nodeSVG(node) {
     const [x, y, w, h] = node.box;
     const cls = `node${node.core ? ' is-core' : ''}${node.alert ? ' is-alert' : ''}${node.tone === 'bad' ? ' is-bad' : ''}${arch.open === node.id ? ' is-open' : ''}`;
-    const foot = node.showMarks && (node.marks?.length || !node.chips) ? marksSVG(node.marks, x, y + h - 33, w) : chipsSVG(node.chips, x, y + h - 32, w);
+    const foot = node.showMarks ? marksSVG(node.marks, x, y + 87, w) : chipsSVG(node.chips, x, y + h - 32, w);
     return `<a class="${cls}" href="${esc(ctx.path(node.route))}" data-arch-node="${node.id}" aria-expanded="${arch.open === node.id}" aria-label="${esc(node.title)}: ${esc(node.num)} ${esc(node.unit)}">
     <rect class="node-bg" x="${x}" y="${y}" width="${w}" height="${h}" rx="14"/>
     <rect class="node-icon-bg" x="${x + 14}" y="${y + 14}" width="30" height="30" rx="9"/>
@@ -322,19 +381,21 @@ export function initArchitecture(ctx) {
   // An edge carries a moving dot while the part it starts from is on.
   function hot(edge, m) {
     const [, from] = edge;
-    if (from === 'dream') return m.dream.chips[0][0] === 'On';
+    if (from === 'dream') return m.dream.chips[0]?.[0] === 'On';
     if (from === 'goals') return m.goals.num !== '0' && m.goals.num !== '–';
     if (from === 'speaking') return m.speaking.num !== '0';
     return true;
   }
   function svg(m, reduced) {
+    const height = place(m);
     const edges = ARCHITECTURE.edges.map(edge => {
-      const [id, , , d, dur, both] = edge;
+      const [id, , , dur, both] = edge;
+      const d = edgePath(id, m, height);
       const moving = dur && hot(edge, m);
       return `<path id="${id}" class="edge ${moving ? 'is-hot' : 'is-quiet'}" d="${d}" marker-end="url(#arrow)"${both ? ' marker-start="url(#arrowStart)"' : ''}/>
     ${moving && !reduced ? `<circle class="dot" r="3.2"><animateMotion dur="${dur}s" repeatCount="indefinite"><mpath href="#${id}"/></animateMotion></circle>` : ''}`;
     }).join('');
-    return `<svg class="loop-svg arch-svg" viewBox="0 0 1240 712" role="group" aria-label="Architecture">
+    return `<svg class="loop-svg arch-svg" viewBox="0 0 ${VIEW_W} ${height}" role="group" aria-label="Architecture">
     <defs>
       <linearGradient id="flowGrad" gradientUnits="userSpaceOnUse" x1="0" y1="0" x2="1240" y2="0"><stop offset="0" stop-color="#8f7cff"/><stop offset="1" stop-color="#45d6c4"/></linearGradient>
       <marker id="arrow" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 z" fill="#6f7bc0"/></marker>
@@ -345,18 +406,17 @@ export function initArchitecture(ctx) {
   </svg>`;
   }
   // One part of a node: its mark, its name, and its state or value.
-  function partRow(p) {
+  function partRow(p, extra = false) {
     const dimmed = p.state === 'off' || p.state === 'unset';
     const [word, tone] = p.value && !dimmed ? [p.value, ''] : p.state ? STATE_WORD[p.state] || [p.state, ''] : [p.value, ''];
-    return `<li class="arch-part${dimmed ? ' is-dim' : ''}" data-arch-part="${esc(p.key)}"><span class="arch-part-mark" aria-hidden="true">${icon(p.icon)}</span><span class="arch-part-name" title="${esc(p.name)}">${esc(p.name)}</span>${word ? `<span class="pill${tone ? ` tone-${tone}` : ''}">${esc(word)}</span>` : ''}</li>`;
+    return `<li class="arch-part${dimmed ? ' is-dim' : ''}" data-arch-${extra ? 'extra' : 'part'}="${esc(p.key)}"><span class="arch-part-mark" aria-hidden="true">${icon(p.icon)}</span><span class="arch-part-name" title="${esc(p.name)}">${esc(p.name)}</span>${word ? `<span class="pill${tone ? ` tone-${tone}` : ''}">${esc(word)}</span>` : ''}</li>`;
   }
   function detailInner(node) {
     if (!node) return '';
-    const rows = [...(node.parts || []), ...(node.extra || [])];
     return `<div class="arch-detail-head"><span class="tb-icon">${icon(node.icon)}</span><h3>${esc(node.title)}</h3>
         <a class="button button-secondary button-small arch-open" href="${esc(ctx.path(node.route))}" data-route="${esc(node.route)}">${esc(ctx.pageTitle(node.route))}${icon('chev')}</a>
         <button type="button" class="icon-button arch-close" data-arch-close aria-label="Close">${icon('close')}</button></div>
-      <ul class="arch-parts">${rows.map(partRow).join('')}</ul>`;
+      <ul class="arch-parts">${(node.parts || []).map(p => partRow(p)).join('')}${(node.extra || []).map(p => partRow(p, true)).join('')}</ul>`;
   }
   function detail(m, id, where) {
     const node = id ? m[id] : null;
@@ -366,7 +426,7 @@ export function initArchitecture(ctx) {
     return `<div class="loop-stack arch-stack">${STACK_ORDER.map((id, k) => {
       const node = m[id];
       const sub = node.showMarks && node.marks?.length
-        ? `<span class="arch-step-marks" aria-hidden="true">${node.marks.slice(0, 8).map(p => icon(p.icon)).join('')}</span>`
+        ? `<span class="arch-step-marks" aria-hidden="true">${node.marks.map(p => `<span class="arch-step-mark${p.state === 'off' || p.state === 'unset' || p.state === 'failing' ? ' is-dim' : ''}">${icon(p.icon)}</span>`).join('')}</span>`
         : (node.chips || []).map(([t, tone]) => `<span class="pill${tone ? ` tone-${tone}` : ''}">${esc(t)}</span>`).join('');
       return `<button type="button" class="loop-step${node.core ? ' is-core' : ''}${node.alert ? ' is-alert' : ''}" data-arch-node="${id}" aria-expanded="${arch.open === id}">
         <span class="tb-icon">${icon(node.icon)}</span>

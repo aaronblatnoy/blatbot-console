@@ -1043,7 +1043,7 @@ def main():
         check(42, 'A message held for the usage limit carries a small held mark and no words', held_mark)
 
         # ---- the Overview's architecture diagram (static/architecture.js) -----------------------
-        ARCH_SPEC = "import('/static/architecture.js?v=arch1').then(m => JSON.parse(JSON.stringify(m.ARCHITECTURE)))"
+        ARCH_SPEC = "import('/static/architecture.js?v=arch2').then(m => JSON.parse(JSON.stringify(m.ARCHITECTURE)))"
         def open_overview(width=1400):
             page.set_viewport_size({'width': width, 'height': 900})
             page.goto(FRONTEND + '/console/overview')
@@ -1157,6 +1157,63 @@ def main():
             page.screenshot(path=str(SHOTS / 'arch-400.png'), full_page=True)
             page.set_viewport_size({'width': 1400, 'height': 900})
         check(46, 'At 400 the diagram is the same parts as rows that open in place, nothing clipped and no sideways scroll', arch_phone)
+
+        def arch_every_part_marked():
+            def thirteenth(route):
+                resp = route.fetch()
+                try: body = resp.json() if resp.ok else {'parts': []}
+                except Exception: body = {'parts': []}
+                parts = body.setdefault('parts', [])
+                decide = [p for p in parts if p.get('group') == 'decide']
+                if not decide:   # a gateway without the read: twelve steps as the description names them
+                    spec = page.evaluate(ARCH_SPEC)
+                    parts.extend({'group': 'decide', 'key': k, 'name': n, 'active': True} for k, n in spec['parts']['decide'])
+                parts.append({'group': 'decide', 'key': 'judge_extra', 'name': 'Judge extra', 'active': True})
+                route.fulfill(status=200, json=body)
+            page.route('**/console/api/architecture', thirteenth)
+            try:
+                open_overview()
+                marked = page.evaluate("""() => [...document.querySelectorAll('.arch-svg a.node')].map(a => ({
+                    id: a.dataset.archNode, marks: a.querySelectorAll('.arch-mark').length,
+                    inside: [...a.querySelectorAll('.arch-mark use')].every(u => { const m = u.getBBox(), b = a.querySelector('.node-bg').getBBox();
+                      return m.x >= b.x && m.y >= b.y && m.x + m.width <= b.x + b.width && m.y + m.height <= b.y + b.height; }) }))
+                    .filter(n => n.marks)""")
+                assert {n['id'] for n in marked} >= {'surfaces', 'sources', 'decide', 'memory', 'tools'}, marked
+                for node in marked:
+                    panel = open_part(node['id'])
+                    parts = panel.locator('[data-arch-part]').count()
+                    assert node['marks'] == parts, (node['id'], node['marks'], parts)
+                    assert node['inside'], (node['id'], 'a mark sits outside its node')
+                    page.keyboard.press('Escape')
+                assert next(n for n in marked if n['id'] == 'decide')['marks'] == 13, marked
+                # the grid holds: nodes in one row share their top, and no two nodes overlap
+                boxes = page.evaluate("""() => [...document.querySelectorAll('.arch-svg a.node .node-bg')].map(r => { const b = r.getBBox(); return [b.x, b.y, b.width, b.height]; })""")
+                for i, a in enumerate(boxes):
+                    for b in boxes[i + 1:]:
+                        assert a[0] + a[2] <= b[0] or b[0] + b[2] <= a[0] or a[1] + a[3] <= b[1] or b[1] + b[3] <= a[1], (a, b)
+                page.screenshot(path=str(SHOTS / 'arch-marks.png'))
+            finally:
+                page.unroute('**/console/api/architecture')
+        check(47, 'Every part a node lists has its own mark in the node at 1400, wrapping inside a node that grows (a 13th decide step gets a 13th mark), and no two nodes overlap', arch_every_part_marked)
+
+        def arch_no_repeated_chip():
+            for width in (1400, 400):
+                open_overview(width)
+                repeats = page.evaluate("""() => {
+                    const value = {};
+                    for (const a of document.querySelectorAll('.arch-svg a.node')) {
+                      value[a.dataset.archNode] = [...a.querySelectorAll('.node-num, .node-unit')].map(t => t.textContent.trim()).join(' ');
+                    }
+                    const out = [];
+                    for (const a of document.querySelectorAll('.arch-svg a.node'))
+                      for (const c of a.querySelectorAll('.chip text')) if (c.textContent.trim() === value[a.dataset.archNode]) out.push([a.dataset.archNode, c.textContent]);
+                    for (const b of document.querySelectorAll('.arch-stack .loop-step'))
+                      for (const c of b.querySelectorAll('.pill')) if (c.textContent.trim() === value[b.dataset.archNode]) out.push([b.dataset.archNode, c.textContent]);
+                    return out;
+                }""")
+                assert not repeats, (width, repeats)
+            page.set_viewport_size({'width': 1400, 'height': 900})
+        check(48, "No chip on the architecture diagram says its node's value again, at 1400 and 400", arch_no_repeated_chip)
 
         browser.close()
     print(f'{sum(results)}/{len(results)} checks passed')
