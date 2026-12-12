@@ -102,6 +102,7 @@ export function initArchitecture(ctx) {
     if (arch.busy || Date.now() - arch.at < 30000) return;
     arch.busy = true;
     const get = path => api(path).catch(() => undefined);
+    // A gateway that does not serve /architecture (an older one) answers 404: the built-in description stands in.
     Promise.all([get('/architecture'), state.bots?.length ? Promise.resolve({ instances: state.bots }) : get('/instances'), get('/connections'),
       get('/workstreams'), get('/learned'), get('/dreams'), get('/always-rules'), get('/suggestions')])
       .then(([live, bots, connections, workstreams, learned, dreams, always, suggestions]) => {

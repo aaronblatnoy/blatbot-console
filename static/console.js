@@ -505,8 +505,7 @@ async function refreshLoopData() {
   if (groups) state.groups = groups.groups || state.groups;
   if (directory) { state.people = directory.people || state.people; state.contactKinds = directory.contact_kinds || state.contactKinds; }
   if (Array.isArray(settings)) state.settings = settings;
-  const slot = $('#loop-slot');
-  if (slot) slot.innerHTML = loopHTML();
+  drawLoop();
   updateMessagesBadge();
   updateNavCounts();
 }
@@ -2987,9 +2986,17 @@ function recentFailures(kind) {
   return rows.filter(r => r.status === 'failed' && timeOf(r) > dayAgo).length;
 }
 
+// A redraw that would change nothing is skipped, so the moving dots never restart for nothing.
+function drawLoop() {
+  const slot = $('#loop-slot');
+  if (!slot) return;
+  const next = loopHTML();
+  if (slot._drawn !== next) { slot.innerHTML = next; slot._drawn = next; }
+}
+
 function loopHTML() {
   // Feed health, goals and the architecture's own lists arrive after the first draw; each redraws it.
-  const redraw = () => { const slot = $('#loop-slot'); if (slot) slot.innerHTML = loopHTML(); };
+  const redraw = drawLoop;
   prepared.ensureLoop(redraw);
   goalsView.ensureLoop(redraw);
   architecture.ensure(redraw);

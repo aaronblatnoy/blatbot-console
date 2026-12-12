@@ -1057,6 +1057,7 @@ def main():
             return panel
 
         def arch_built_in():
+            # A gateway that does not serve /architecture: the page never asks it, and draws its own description.
             page.route('**/console/api/architecture', lambda route: route.fulfill(status=404, json={'error': 'not found'}))
             try:
                 open_overview()
@@ -1079,11 +1080,17 @@ def main():
                 page.keyboard.press('Escape')
                 expect(page.locator('[data-arch-detail="wide"]')).not_to_have_class(__import__('re').compile(r'\bis-open\b'))
                 # the edges carry moving dots
-                moved = page.evaluate('''() => new Promise(done => {
-                  const dots = [...document.querySelectorAll('.arch-svg circle.dot')];
-                  const at = dots.map(d => { const r = d.getBoundingClientRect(); return [r.x, r.y]; });
-                  setTimeout(() => done(dots.filter((d, k) => { const r = d.getBoundingClientRect(); return d.isConnected && (Math.abs(r.x - at[k][0]) + Math.abs(r.y - at[k][1])) > 1; }).length), 400);
-                })''')
+                # A live redraw between the two readings replaces the dots, so a reading is taken up to five times.
+                moved = page.evaluate('''async () => {
+                  for (let round = 0; round < 5; round++) {
+                    const dots = [...document.querySelectorAll('.arch-svg circle.dot')];
+                    const at = dots.map(d => { const r = d.getBoundingClientRect(); return [r.x, r.y]; });
+                    await new Promise(r => setTimeout(r, 400));
+                    const moved = dots.filter((d, k) => { const r = d.getBoundingClientRect(); return d.isConnected && (Math.abs(r.x - at[k][0]) + Math.abs(r.y - at[k][1])) > 1; }).length;
+                    if (moved >= 4) return moved;
+                  }
+                  return 0;
+                }''')
                 assert page.locator('.arch-svg circle.dot').count() >= 8 and moved >= 4, f'dots move ({moved})'
                 page.screenshot(path=str(SHOTS / 'arch-built-in.png'))
             finally:
