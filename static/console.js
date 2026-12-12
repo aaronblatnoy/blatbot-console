@@ -3,7 +3,7 @@ import { initMemGraph } from './memgraph.js';
 import { initGoals } from './goals.js?v=arch1';
 import { initTerminal } from './terminal.js?v=qa2speed1';
 import { initDreams } from './dreams.js';
-import { initArchitecture } from './architecture.js?v=arch2';
+import { initArchitecture } from './architecture.js?v=arch3';
 import { initDuet } from './duet.js?v=who4';
 import { showText, foldAt, wholeSentences, dropClippedTail } from './clean.js';
 

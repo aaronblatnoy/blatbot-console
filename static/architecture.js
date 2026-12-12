@@ -76,9 +76,22 @@ const NODE_H = 120, CORE_H = 152, MARK_ROW = 26, ROW_GAP = 40, TOP = 30, FLOW_Y 
 const VIEW_W = 1240;
 // How many 19px marks fit on one line of a node `w` wide (29px apart, 18px in from the left).
 const marksPerRow = w => Math.max(1, Math.floor((w - 32 + 10) / 29));
+// For the sets that grow one connection at a time (Tools, Watched sources): one mark per kind
+// (each distinct icon once, in the order first met), lit when any part of that kind is live.
+// The count lives in the value; the opened node lists every part by name.
+function kindMarks(parts) {
+  const kinds = [];
+  for (const p of parts) {
+    let k = kinds.find(x => x.icon === p.icon);
+    if (!k) kinds.push(k = { key: `kind:${p.icon}`, icon: p.icon, names: [], state: 'off' });
+    k.names.push(p.name);
+    if (p.state === 'live' || p.state === 'on') k.state = 'live';
+  }
+  return kinds.map(k => ({ ...k, name: k.names.join(', ') }));
+}
 
-// Where every node sits once its marks have wrapped: rows top-aligned, each row as tall as its
-// tallest node, the next row ROW_GAP below it.
+// Where every node sits once its marks have wrapped: each row as tall as its tallest node, every
+// node in it that tall, the next row ROW_GAP below it.
 function place(m) {
   const rowH = [];
   for (const node of Object.values(m)) {
@@ -89,8 +102,11 @@ function place(m) {
   }
   const rowY = [];
   rowH.forEach((h, r) => { rowY[r] = r ? rowY[r - 1] + rowH[r - 1] + ROW_GAP : TOP; });
+  // Every node in a row takes the row's height: tops and bottoms line up, and the space between
+  // a node and the one below it is always ROW_GAP, never a band left by a taller row-mate.
   for (const node of Object.values(m)) {
     const [x, w] = COLS[node.col];
+    node.h = rowH[node.row];
     node.box = [x, rowY[node.row], w, node.h];
   }
   const bottom = Math.max(...Object.values(m).map(n => n.box[1] + n.box[3]));
@@ -202,7 +218,7 @@ export function initArchitecture(ctx) {
     const parts = feeds.map(f => ({ key: f.source, name: f.title, icon: ctx.sourceIcon(f), state: stateOf(f) }))
       .concat(fallback('sources').map(p => ({ ...p, state: on('GATE_INBOX') || !setting('GATE_INBOX') ? 'live' : 'off' })));
     const live = parts.filter(p => p.state === 'live').length;
-    return { num: node.all ? n(live) : '–', unit: node.all ? `of ${parts.length} live` : 'live', parts, marks: parts, tone: node.tone };
+    return { num: node.all ? n(live) : '–', unit: node.all ? `of ${parts.length} live` : 'live', parts, marks: kindMarks(parts), perKind: true, tone: node.tone };
   }
   function timers() {
     const { followups, schedules } = ctx.timerCounts();
@@ -266,7 +282,7 @@ export function initArchitecture(ctx) {
     const parts = servers.map(s => ({ key: s.name, name: s.title || s.name, icon: kindIcon(s.name, s.title), state: stateOf(s) }))
       .sort((a, b) => (a.state === 'live' ? 0 : 1) - (b.state === 'live' ? 0 : 1));
     const live = parts.filter(p => p.state === 'live');
-    return { num: n(live.length), unit: `of ${parts.length} connected`, parts, marks: parts };
+    return { num: n(live.length), unit: `of ${parts.length} connected`, parts, marks: kindMarks(parts), perKind: true };
   }
   function permissions() {
     const roles = state.rolesSummary?.roles;

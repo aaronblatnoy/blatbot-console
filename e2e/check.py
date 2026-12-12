@@ -1043,7 +1043,7 @@ def main():
         check(42, 'A message held for the usage limit carries a small held mark and no words', held_mark)
 
         # ---- the Overview's architecture diagram (static/architecture.js) -----------------------
-        ARCH_SPEC = "import('/static/architecture.js?v=arch2').then(m => JSON.parse(JSON.stringify(m.ARCHITECTURE)))"
+        ARCH_SPEC = "import('/static/architecture.js?v=arch3').then(m => JSON.parse(JSON.stringify(m.ARCHITECTURE)))"
         def open_overview(width=1400):
             page.set_viewport_size({'width': width, 'height': 900})
             page.goto(FRONTEND + '/console/overview')
@@ -1159,42 +1159,81 @@ def main():
         check(46, 'At 400 the diagram is the same parts as rows that open in place, nothing clipped and no sideways scroll', arch_phone)
 
         def arch_every_part_marked():
-            def thirteenth(route):
-                resp = route.fetch()
-                try: body = resp.json() if resp.ok else {'parts': []}
-                except Exception: body = {'parts': []}
+            # Surfaces, Decide and Memory: one mark per part. Tools and Watched sources, which grow one
+            # connection or source at a time: one mark per kind (distinct icon), the count in the value.
+            KIND_SERVER = {'calendar': 'harbor-calendar', 'mail': 'harbor-mail', 'school': 'harbor-school', 'chat': 'harbor-chat',
+                           'permissions': 'harbor-auth0', 'notes': 'harbor-notes', 'memory': 'harbor-memory', 'chart': 'harbor-analytics',
+                           'code': 'harbor-github', 'files': 'harbor-files', 'people': 'harbor-crm', 'web': 'harbor-web', 'plug': 'harbor-thing'}
+            FEED_ICONS = ['mail', 'calendar', 'school', 'code', 'chat', 'files', 'notes', 'people', 'web', 'chart', 'image', 'terminal', 'graph', 'dream']
+            extra_servers, extra_feeds = [], []
+            def patch(path, change, empty):
+                def handler(route):
+                    resp = route.fetch()
+                    try: body = resp.json() if resp.ok else empty
+                    except Exception: body = empty
+                    change(body); route.fulfill(status=200, json=body)
+                page.route(path, handler)
+            def thirteenth(body):
                 parts = body.setdefault('parts', [])
-                decide = [p for p in parts if p.get('group') == 'decide']
-                if not decide:   # a gateway without the read: twelve steps as the description names them
+                if not [p for p in parts if p.get('group') == 'decide']:
                     spec = page.evaluate(ARCH_SPEC)
                     parts.extend({'group': 'decide', 'key': k, 'name': n, 'active': True} for k, n in spec['parts']['decide'])
                 parts.append({'group': 'decide', 'key': 'judge_extra', 'name': 'Judge extra', 'active': True})
-                route.fulfill(status=200, json=body)
-            page.route('**/console/api/architecture', thirteenth)
-            try:
+            patch('**/console/api/architecture', thirteenth, {'parts': []})
+            patch('**/console/api/connections', lambda b: b.setdefault('registry', {}).setdefault('servers', []).extend(extra_servers), {'registry': {'servers': []}})
+            patch('**/console/api/prepared?limit=1', lambda b: b.setdefault('feeds', []).extend(extra_feeds), {'feeds': []})
+            def server(name):
+                return {'name': name, 'title': name.replace('-', ' ').title(), 'status': 'connected', 'logo': '', 'tools': [], 'scopes': [], 'source': 'test', 'transport': 'stdio', 'env_keys': [], 'header_keys': []}
+            def feed(key, ic):
+                return {'source': key, 'title': key.replace('_', ' ').title(), 'available': True, 'on': True, 'failures': 0, 'last_error': '',
+                        'group': 'Work', 'icon': ic, 'logo': '', 'connection': key, 'status': 'live', 'seen': 0, 'prepared': 0, 'outcomes': {}}
+            def read():
                 open_overview()
-                marked = page.evaluate("""() => [...document.querySelectorAll('.arch-svg a.node')].map(a => ({
+                nodes = page.evaluate("""() => [...document.querySelectorAll('.arch-svg a.node')].map(a => ({
                     id: a.dataset.archNode, marks: a.querySelectorAll('.arch-mark').length,
                     inside: [...a.querySelectorAll('.arch-mark use')].every(u => { const m = u.getBBox(), b = a.querySelector('.node-bg').getBBox();
                       return m.x >= b.x && m.y >= b.y && m.x + m.width <= b.x + b.width && m.y + m.height <= b.y + b.height; }) }))
                     .filter(n => n.marks)""")
-                assert {n['id'] for n in marked} >= {'surfaces', 'sources', 'decide', 'memory', 'tools'}, marked
-                for node in marked:
+                out = {}
+                for node in nodes:
                     panel = open_part(node['id'])
-                    parts = panel.locator('[data-arch-part]').count()
-                    assert node['marks'] == parts, (node['id'], node['marks'], parts)
-                    assert node['inside'], (node['id'], 'a mark sits outside its node')
+                    icons = panel.locator('[data-arch-part] .arch-part-mark use').evaluate_all("us => us.map(u => u.getAttribute('href').slice(3))")
+                    out[node['id']] = {'marks': node['marks'], 'inside': node['inside'], 'parts': len(icons), 'kinds': list(dict.fromkeys(icons))}
                     page.keyboard.press('Escape')
-                assert next(n for n in marked if n['id'] == 'decide')['marks'] == 13, marked
-                # the grid holds: nodes in one row share their top, and no two nodes overlap
+                return out
+            try:
+                first = read()
+                assert set(first) >= {'surfaces', 'sources', 'decide', 'memory', 'tools'}, first
+                for nid, n in first.items():
+                    assert n['inside'], (nid, 'a mark sits outside its node')
+                    want = len(n['kinds']) if nid in ('tools', 'sources') else n['parts']
+                    assert n['marks'] == want, (nid, n)
+                assert first['decide']['marks'] == 13, first['decide']
+                # a part of a kind already drawn adds no mark
+                have = [k for k in first['tools']['kinds'] if k in KIND_SERVER]
+                extra_servers.append(server(KIND_SERVER[have[0]] + '-two'))
+                extra_feeds.append(feed('harbor_extra_one', first['sources']['kinds'][0]))
+                second = read()
+                assert second['tools']['parts'] == first['tools']['parts'] + 1 and second['tools']['marks'] == first['tools']['marks'], (first['tools'], second['tools'])
+                assert second['sources']['parts'] == first['sources']['parts'] + 1 and second['sources']['marks'] == first['sources']['marks'], (first['sources'], second['sources'])
+                # a part of a new kind adds one
+                new_tool = next(k for k in KIND_SERVER if k not in second['tools']['kinds'])
+                new_feed = next(k for k in FEED_ICONS if k not in second['sources']['kinds'])
+                extra_servers.append(server(KIND_SERVER[new_tool]))
+                extra_feeds.append(feed('harbor_extra_two', new_feed))
+                third = read()
+                assert third['tools']['marks'] == second['tools']['marks'] + 1 and new_tool in third['tools']['kinds'], (new_tool, third['tools'])
+                assert third['sources']['marks'] == second['sources']['marks'] + 1 and new_feed in third['sources']['kinds'], (new_feed, third['sources'])
+                # the grid holds: no two nodes overlap
                 boxes = page.evaluate("""() => [...document.querySelectorAll('.arch-svg a.node .node-bg')].map(r => { const b = r.getBBox(); return [b.x, b.y, b.width, b.height]; })""")
                 for i, a in enumerate(boxes):
                     for b in boxes[i + 1:]:
                         assert a[0] + a[2] <= b[0] or b[0] + b[2] <= a[0] or a[1] + a[3] <= b[1] or b[1] + b[3] <= a[1], (a, b)
                 page.screenshot(path=str(SHOTS / 'arch-marks.png'))
             finally:
-                page.unroute('**/console/api/architecture')
-        check(47, 'Every part a node lists has its own mark in the node at 1400, wrapping inside a node that grows (a 13th decide step gets a 13th mark), and no two nodes overlap', arch_every_part_marked)
+                for path in ('**/console/api/architecture', '**/console/api/connections', '**/console/api/prepared?limit=1'):
+                    page.unroute(path)
+        check(47, 'Surfaces, Decide and Memory draw one mark per part (a 13th decide step gets a 13th); Tools and Watched sources one mark per kind, where a part of a drawn kind adds no mark and a new kind adds one; marks sit inside their node and no nodes overlap', arch_every_part_marked)
 
         def arch_no_repeated_chip():
             for width in (1400, 400):
@@ -1214,6 +1253,26 @@ def main():
                 assert not repeats, (width, repeats)
             page.set_viewport_size({'width': 1400, 'height': 900})
         check(48, "No chip on the architecture diagram says its node's value again, at 1400 and 400", arch_no_repeated_chip)
+
+        def arch_vertical_gaps():
+            open_overview(1400)
+            gaps = page.evaluate("""() => {
+                const boxes = [...document.querySelectorAll('.arch-svg a.node')].map(a => { const b = a.querySelector('.node-bg').getBBox(); return {id: a.dataset.archNode, x: b.x, y: b.y, w: b.width, h: b.height}; });
+                const out = [];
+                for (const a of boxes) {
+                  const below = boxes.filter(b => b !== a && b.y >= a.y + a.h && b.x < a.x + a.w && a.x < b.x + b.w).sort((p, q) => p.y - q.y)[0];
+                  if (below) out.push([a.id, below.id, below.y - (a.y + a.h)]);
+                }
+                const rows = {};
+                for (const b of boxes) (rows[b.y] = rows[b.y] || []).push(b.h);
+                return {gaps: out, rowHeights: Object.values(rows)};
+            }""")
+            row_gap = min(g for _, _, g in gaps['gaps'])
+            worst = max(gaps['gaps'], key=lambda g: g[2])
+            assert worst[2] <= row_gap + 4, (worst, row_gap, gaps['gaps'])
+            for heights in gaps['rowHeights']:
+                assert max(heights) - min(heights) <= 4, ('a node much taller than its row-mates', heights)
+        check(49, 'At 1400 the gap between a node and the node directly below it never exceeds the row gap by more than a few pixels, and the nodes of a row are as tall as each other', arch_vertical_gaps)
 
         browser.close()
     print(f'{sum(results)}/{len(results)} checks passed')
