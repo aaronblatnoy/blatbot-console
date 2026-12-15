@@ -1405,6 +1405,20 @@ document.addEventListener('click', async event => {
   }
 });
 
+document.addEventListener('click', async event => {
+  const button = event.target.closest('[data-not-wanted-undo]');
+  if (!button) return;
+  button.disabled = true;
+  try {
+    const out = await post('/suggestions/not-wanted/undo', { id: Number(button.dataset.notWantedUndo) });
+    if (state.suggestions) state.suggestions.not_wanted = out.not_wanted || [];
+    renderSuggestions();
+  } catch (error) {
+    button.disabled = false;
+    showNotice(error.message, 'error');
+  }
+});
+
 function renderKnowledgeAccess() {
   const host = $('#knowledge-access');
   if (!host) return;
@@ -1725,16 +1739,36 @@ function suggestionRowHTML(row) {
   </li>`;
 }
 
+// A family of work the owner left without acting (gate/notwanted.py): its name, the kind of action and who,
+// as values; the undo is the one control. Nothing of that family is prepared or suggested until it is undone.
+const NOT_WANTED_ACTION = { 'reply:acknowledge': 'Thank-you reply', 'reply:confirm': 'Confirming reply', reply: 'Reply',
+  'email:acknowledge': 'Thank-you email', 'email:confirm': 'Confirming email', email: 'Email', rsvp: 'Invite answer',
+  submit: 'Submission', post: 'Post', fix: 'Fix', agent: 'Build', other: 'Work', '*': 'Anything' };
+function notWantedRowHTML(m) {
+  const action = NOT_WANTED_ACTION[m.action] || String(m.action || '');
+  const who = (m.group || []).slice(0, 3).map(g => `<span class="pill">${icon('user')}${escapeHTML(g)}</span>`).join('');
+  return `<li class="row not-wanted" data-not-wanted-id="${Number(m.id)}">
+      <span class="tb-icon">${icon(m.source && /mail/.test(m.source) ? 'mail' : 'chat')}</span>
+      <div class="row-main"><span class="row-title">${escapeHTML(m.label || '')}</span>
+        <span class="tag-line"><span class="pill">${escapeHTML(action)}</span>${who}${Number(m.held) ? `<span class="pill tone-waiting">${icon('close')}${Number(m.held)}</span>` : ''}</span></div>
+      <button type="button" class="button button-quiet button-small" data-not-wanted-undo="${Number(m.id)}" aria-label="Undo for ${escapeHTML(m.label || '')}">${icon('undo')}Undo</button>
+    </li>`;
+}
+
 function renderSuggestions() {
   const host = $('#suggestions-content');
   if (!host) return;
   const data = state.suggestions;
   const rows = data?.rows || [];
-  // Times as values; off leads to the setting that turns it on.
+  // On follows what comes up (no fixed times); an older server still lists its times. Off leads to the
+  // setting that turns it on.
   const head = data ? `<div class="card-body tag-line">${data.enabled
-    ? (data.times || []).map(t => `<span class="pill">${icon('timers')}${escapeHTML(t)}</span>`).join('')
+    ? (data.mode === 'events' ? `<span class="pill tone-running">${icon('auto')}On</span>`
+      : (data.times || []).map(t => `<span class="pill">${icon('timers')}${escapeHTML(t)}</span>`).join(''))
     : `<a class="pill tone-failed" href="${VIEW_PATHS.settings}" data-route="settings">Off</a>`}</div>` : '';
-  host.innerHTML = head + (rows.length ? `<ul class="msg-list">${rows.slice(0, 30).map(suggestionRowHTML).join('')}</ul>` : '');
+  const marks = data?.not_wanted || [];
+  const left = marks.length ? subBar('Not wanted', 'archive') + `<ul class="row-list not-wanted-list">${marks.map(notWantedRowHTML).join('')}</ul>` : '';
+  host.innerHTML = head + (rows.length ? `<ul class="msg-list">${rows.slice(0, 30).map(suggestionRowHTML).join('')}</ul>` : '') + left;
   const badge = $('#suggestions-badge');
   if (badge) { const n = data?.pending || 0; badge.textContent = n; badge.className = `badge${n ? ' tone-running' : ''}`; }
 }

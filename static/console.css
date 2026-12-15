@@ -138,6 +138,13 @@ main { margin-left: var(--rail-w); padding: 36px 48px 72px; }
 .always-rules { list-style: none; margin: 0; padding: 0; }
 .always-rule { display: flex; align-items: center; gap: 12px; padding: 10px 20px; }
 .always-rule .row-main { flex: 1; min-width: 0; }
+/* Families of work left without acting (Suggestions card): the same row as an always rule, the same 20px sides
+   as the suggestion rows above them. */
+.not-wanted-list { list-style: none; margin: 0; padding: 0; }
+.not-wanted-list > .row.not-wanted { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 14px;
+  padding: 11px 20px; }
+.not-wanted-list > .row.not-wanted .row-main { min-width: 0; display: flex; flex-direction: column; gap: 6px; }
+.not-wanted .tag-line { display: flex; flex-wrap: wrap; gap: 6px; }
 .empty-state { padding: 32px 20px; color: var(--muted); text-align: center; }
 
 /* ---- Buttons: primary, secondary, quiet ------------------------------------- */

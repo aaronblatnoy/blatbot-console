@@ -17,6 +17,23 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import urlparse, parse_qs
 
 PORT = 8792
+
+# Suggestions follow what comes up (no fixed times); families of work left without acting are listed with an undo.
+NOT_WANTED = [
+    {"id": 1, "label": "Spring volunteer selection", "action": "reply:acknowledge", "source": "mail",
+     "group": ["river.example", "parkmail.example"], "held": 2, "origin": "prepared declined",
+     "created_at": time.time() - 3600},
+]
+
+
+def suggestions_model():
+    now = time.time()
+    return {"enabled": True, "times": [], "mode": "events", "pending": 1, "avoided_kinds": {}, "passes": [],
+            "not_wanted": NOT_WANTED,
+            "rows": [{"id": 41, "text": "Your budget review with Lee is tomorrow at 2pm; I will pull the numbers into a one-page prep.",
+                      "task": "Make me a one-page prep for the budget review.", "why": "the budget review on your calendar",
+                      "refs": [], "status": "pending", "created_at": now - 600, "decided_at": None, "request_id": None,
+                      "kind": "prep"}]}
 # STUB_EMPTY=1 serves the dashboard's empty case: nothing waiting, no schedules,
 # never synced -- for a screenshot (or a manual look) of Home with no data to show.
 EMPTY = os.getenv("STUB_EMPTY", "") not in ("", "0", "false", "False")
@@ -258,7 +275,13 @@ class Handler(BaseHTTPRequestHandler):
     def do_GET(self):
         parsed = urlparse(self.path)
         path, query = parsed.path, parse_qs(parsed.query)
-        if path == "/console/api/home":
+        if path in ("/console/api/inbox", "/console/api/outbox"):
+            self._send({"rows": [], "counts": {}})
+        elif path == "/console/api/followups":
+            self._send({"available": True, "rows": []})
+        elif path == "/console/api/suggestions":
+            self._send(suggestions_model())
+        elif path == "/console/api/home":
             self._send(home_model())
         elif path == "/console/api/overview":
             waiting = [r for r in REQUESTS if r["state"] == "pending"]
@@ -316,6 +339,14 @@ class Handler(BaseHTTPRequestHandler):
     def do_POST(self):
         path = self.path
         body = self._body()
+        if path == "/console/api/suggestions/not-wanted/undo":
+            before = len(NOT_WANTED)
+            NOT_WANTED[:] = [m for m in NOT_WANTED if m["id"] != int(body.get("id") or 0)]
+            if len(NOT_WANTED) == before:
+                self._send({"error": "no open mark with that id"}, 404)
+            else:
+                self._send({"ok": True, "not_wanted": NOT_WANTED})
+            return
         if path == "/console/api/people/sync":
             _sync_state["at"] = time.time()
             _sync_state["counts"] = {"imessage": 2, "sms": 1, "email": 1, "call": 0, "contact": 0}
