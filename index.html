@@ -17,7 +17,7 @@
   <link rel="stylesheet" href="/static/brain.css?v=brain4">
   <link rel="stylesheet" href="/static/goals.css?v=qa20261211d">
   <link rel="stylesheet" href="/static/todo.css?v=todo1">
-  <link rel="stylesheet" href="/static/architecture.css?v=counts1">
+  <link rel="stylesheet" href="/static/architecture.css?v=screens2">
   <link rel="stylesheet" href="/static/vendor/xterm-5.5.0/xterm.css?v=duet20261210a">
   <link rel="stylesheet" href="/static/terminal.css?v=duet20261210a">
   <link rel="stylesheet" href="/static/duet.css?v=todo1">
@@ -242,6 +242,10 @@
       <div id="home-content" class="overview-grid" aria-live="polite" aria-busy="true"></div>
     </section>
 
+    <section id="card" class="section" data-view="card" aria-labelledby="card-title" hidden>
+      <div id="card-content" class="stack" aria-live="polite" aria-busy="true"></div>
+    </section>
+
     <section id="approvals" class="section" data-view="approvals" aria-labelledby="approvals-title" hidden>
       <header class="page-bar">
         <button class="side-icon chan-side-toggle" type="button" data-side-open aria-label="Show sidebar"><svg class="ic"><use href="#i-panel"/></svg></button>
@@ -259,6 +263,7 @@
         <div class="pb-actions"><button id="refresh-activity" class="button button-secondary" type="button"><svg class="ic"><use href="#i-refresh"/></svg>Refresh</button></div>
       </header>
       <div id="runs-stats" class="stat-cards"></div>
+      <div id="runs-parts"></div>
       <div class="card">
         <header class="title-bar">
           <span class="tb-icon"><svg class="ic"><use href="#i-list"/></svg></span>
@@ -284,6 +289,7 @@
         <div class="pb-actions"><button id="refresh-inbox" class="button button-secondary" type="button"><svg class="ic"><use href="#i-refresh"/></svg>Refresh</button></div>
       </header>
       <div id="inbox-content" class="stack" aria-live="polite" aria-busy="true"></div>
+      <div id="inbox-parts"></div>
     </section>
 
     <section id="timers" class="section" data-view="timers" aria-labelledby="timers-title" hidden>
@@ -315,6 +321,7 @@
           </header>
           <div id="schedules-list" class="schedule-list" aria-live="polite" aria-busy="true"></div>
         </div>
+        <div id="timers-parts"></div>
       </div>
     </section>
 
@@ -325,6 +332,7 @@
         <div class="pb-actions"><button id="refresh-messages" class="button button-secondary" type="button"><svg class="ic"><use href="#i-refresh"/></svg>Refresh</button></div>
       </header>
       <div id="outbox-content" class="stack" aria-live="polite" aria-busy="true"></div>
+      <div id="outbox-parts"></div>
     </section>
 
     <section id="memory" class="section" data-view="memory" aria-labelledby="memory-title" hidden>
@@ -337,6 +345,7 @@
       <div id="viewas-host"></div>
       <div id="memgraph-host"></div>
       <div id="dreams-host"></div>
+      <div id="memory-parts"></div>
       <div id="memory-content" class="stack" aria-live="polite" aria-busy="true"></div>
     </section>
 
@@ -618,6 +627,6 @@
     </fieldset>
   </template>
 
-  <script type="module" src="/static/console.js?v=todo1"></script>
+  <script type="module" src="/static/console.js?v=screens3"></script>
 </body>
 </html>

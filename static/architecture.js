@@ -18,32 +18,34 @@
 // mark per kind of result that occurred today, a kind it names that this file does not know gets
 // a mark too; until the gateway serves it, the built-in kinds below are drawn with no counts.
 //
-// At rest a node shows its name, a value and marks; a click opens its parts below the diagram
-// (each part's name and state) with the way to its page. Every mark is its own button: a click
-// opens its node the same way with that part picked, and the pick shows what the part is (its
-// name, its values and state, for a decide step what it does and what does it, for a kind every
-// connection or source of that kind). A chip that names a set with its own page leads there.
-// Loaded by console.js.
+// At rest a node shows its name, a value and marks. A click on a node is a page change to that
+// node's own screen (2026-12-15: "when i click each card it needs to take me to a whole new
+// screen"): the console page for its primitive (Runs, Event inbox, Approvals, Connections ...), or,
+// for a node with no page of its own (Surfaces, Dream, Decide, Results, Speaking), its card screen
+// at /console/overview/<node>, drawn here by screen(). A mark leads to the same screen, on a card
+// screen with that part opened. Nothing opens under the diagram. Loaded by console.js.
 
 // The built-in description: every node, where it sits, where it leads, and the parts the gateway
 // cannot yet list. Coordinates are in the 1240 x 712 viewBox the diagram is drawn in.
 export const ARCHITECTURE = {
   // Each node sits in a column (A to E, left to right) and a row (0 to 3, top to bottom). Rows are
   // top-aligned; a node grows downward when its marks wrap, and the rows below move down with it.
+  // A click goes to the node's screen: the page `route` names, or with `screen` its own card screen
+  // (/console/overview/<id>), whose header leads on to `route`.
   nodes: [
     { id: 'timers', title: 'Timers', icon: 'timers', route: 'timers', col: 'A', row: 0 },
-    { id: 'surfaces', title: 'Surfaces', icon: 'people', route: 'people', col: 'A', row: 1, showMarks: true },
+    { id: 'surfaces', title: 'Surfaces', icon: 'people', route: 'bots', screen: true, col: 'A', row: 1, showMarks: true },
     { id: 'sources', title: 'Watched sources', icon: 'external', route: 'proactive', col: 'A', row: 2, showMarks: true },
-    { id: 'dream', title: 'Dream', icon: 'dream', route: 'memory', col: 'B', row: 0 },
+    { id: 'dream', title: 'Dream', icon: 'dream', route: 'memory', screen: true, col: 'B', row: 0 },
     { id: 'inbox', title: 'Event inbox', icon: 'inbox', route: 'inbox', col: 'B', row: 1 },
-    { id: 'decide', title: 'Decide', icon: 'split', route: 'settings', col: 'C', row: 1, showMarks: true },
+    { id: 'decide', title: 'Decide', icon: 'split', route: 'settings', screen: true, col: 'C', row: 1, showMarks: true },
     { id: 'goals', title: 'Goals', icon: 'goal', route: 'goals', col: 'C', row: 2 },
     { id: 'tools', title: 'Tools', icon: 'plug', route: 'connections', col: 'C', row: 3, showMarks: true },
     { id: 'memory', title: 'Memory', icon: 'memory', route: 'memory', col: 'D', row: 0, showMarks: true },
     { id: 'runs', title: 'Runs and sessions', icon: 'runs', route: 'runs', col: 'D', row: 1, core: true },
     { id: 'permissions', title: 'Permissions', icon: 'permissions', route: 'permissions', col: 'D', row: 2 },
-    { id: 'speaking', title: 'Speaking', icon: 'bell', route: 'settings', col: 'D', row: 3 },
-    { id: 'results', title: 'Results', icon: 'done', route: 'runs', col: 'E', row: 1, showMarks: true },
+    { id: 'speaking', title: 'Speaking', icon: 'bell', route: 'settings', screen: true, col: 'D', row: 3 },
+    { id: 'results', title: 'Results', icon: 'done', route: 'runs', screen: true, col: 'E', row: 1, showMarks: true },
     { id: 'asks', title: 'Asks', icon: 'approvals', route: 'approvals', col: 'E', row: 2 },
     { id: 'outbox', title: 'Outbox', icon: 'outbox', route: 'outbox', col: 'E', row: 3 },
   ],
@@ -198,8 +200,6 @@ const PART_ICON = {
 const STATE_WORD = { live: ['Live', 'done'], off: ['Off', ''], failing: ['Failing', 'failed'], unset: ['Not set up', ''], on: ['On', 'done'] };
 // What does a decide step, as the gateway says (decidegraph.STEPS): its chip and its mark.
 const BY = { jev: ['Jev', 'check'], writer: ['Reply writer', 'edit'], claude: ['Claude', 'runs'], code: ['Code', 'code'] };
-// The page that lists a node's parts, when it is not the node's own page.
-const PART_ROUTE = { surfaces: 'bots' };
 // A kind of result's name and mark, by its key.
 const RESULT_KIND = Object.fromEntries(ARCHITECTURE.results.map(([key, name, ic]) => [key, [name, ic]]));
 // Only a pull request's own address is ever a link.
@@ -208,12 +208,15 @@ const PR_LINK = /^https:\/\/github\.com\/[\w.-]+\/[\w.-]+\/pull\/\d+$/;
 export function initArchitecture(ctx) {
   const { api, icon, kindIcon, state } = ctx;
   const esc = ctx.escapeHTML;
-  const arch = { at: 0, busy: false, open: null, part: null, hover: null, sig: null, baseAt: 0, changed: {}, redraw: null, flowTimer: 0, live: null, bots: null, connections: null, workstreams: null, learned: null, dreams: null, always: null, suggestions: null, results: null };
+  const arch = { at: 0, busy: false, hover: null, folds: new Set(), sig: null, baseAt: 0, changed: {}, redraw: null, flowTimer: 0, live: null, bots: null, connections: null, workstreams: null, learned: null, dreams: null, always: null, suggestions: null, results: null };
   const n = v => (v == null || v === '' ? '–' : Number.isFinite(Number(v)) ? Number(v).toLocaleString() : String(v));
   const pl = (count, one, many = `${one}s`) => `${n(count)} ${Number(count) === 1 ? one : many}`;
   const setting = name => (state.settings || []).find(s => s.name === name);
   const on = name => Boolean(setting(name)?.value);
   const partIcon = (key, name) => PART_ICON[key] || kindIcon(key, name);
+  // A node's screen, and on a card screen the address that opens one of its parts.
+  const cardPath = id => `${ctx.path('overview')}/${id}`;
+  const where = (node, part = null) => (node.screen ? `${cardPath(node.id)}${part ? `?part=${encodeURIComponent(part)}` : ''}` : ctx.path(node.route));
   const fallback = (group, active = true) => (ARCHITECTURE.parts[group] || []).map(([key, name]) => ({ key, name, icon: partIcon(key, name), state: active ? 'on' : 'off' }));
   // A group the gateway lists in /architecture is drawn from it; otherwise from the description above.
   function listed(group) {
@@ -254,12 +257,16 @@ export function initArchitecture(ctx) {
     if (bot?.contacts?.length) {
       const split = { phone: [['sms', 'SMS'], ['voice', 'Voice']], imessage: [['imessage', 'iMessage']] };
       parts = bot.contacts.flatMap(c => (split[c.kind] || [[c.kind, c.title || c.kind]])
-        .map(([key, name]) => ({ key, name, icon: partIcon(key, name), state: (Array.isArray(c.missing) ? c.missing.length : c.missing) ? 'unset' : 'live' })));
+        .map(([key, name]) => {
+          // A line not set up leads to the Bot page, where its contact is added.
+          const unset = Array.isArray(c.missing) ? c.missing.length : c.missing;
+          return { key, name, icon: partIcon(key, name), state: unset ? 'unset' : 'live', ...(unset ? { to: 'bots' } : {}) };
+        }));
       parts.push({ key: 'console', name: 'Console', icon: partIcon('console'), state: 'live' });
     } else parts = fallback('surfaces').map(p => ({ ...p, state: 'live' }));
     const live = parts.filter(p => p.state === 'live').length;
-    const extra = [{ key: 'people', name: 'People', icon: 'user', value: n(state.people?.length ?? null) },
-      { key: 'groups', name: 'Group chats', icon: 'groups', value: n(state.groups?.length ?? null) }];
+    const extra = [{ key: 'people', name: 'People', icon: 'user', value: n(state.people?.length ?? null), to: 'people' },
+      { key: 'groups', name: 'Group chats', icon: 'groups', value: n(state.groups?.length ?? null), to: 'groups' }];
     return { num: n(live), unit: `of ${parts.length} live`, parts, extra, marks: parts };
   }
   function sources() {
@@ -278,7 +285,8 @@ export function initArchitecture(ctx) {
       { key: 'followups', name: 'Follow-ups', icon: 'followup', value: n(followups), to: 'timers' },
       { key: 'schedules', name: 'Schedules', icon: 'schedule', value: n(schedules), to: 'timers' },
       { key: 'suggestions', name: 'Suggestions', icon: 'auto', state: (sugg ? sugg.enabled : on('GATE_SUGGESTIONS')) ? 'on' : 'off' },
-      { key: 'meeting_links', name: 'Meeting links', icon: 'calendar', state: on('MEETING_LINKS') ? 'on' : 'off' },
+      // Off leads to Settings, where it is turned on.
+      { key: 'meeting_links', name: 'Meeting links', icon: 'calendar', state: on('MEETING_LINKS') ? 'on' : 'off', ...(on('MEETING_LINKS') ? {} : { to: 'settings' }) },
     ];
     return { num: n(followups + schedules), unit: 'set', parts, chips: [[pl(followups, 'follow-up'), followups ? 'running' : '', 'timers'], [pl(schedules, 'schedule'), '', 'timers']] };
   }
@@ -463,7 +471,7 @@ export function initArchitecture(ctx) {
     const [, from, to, dur] = edge;
     if (!dur || !hot(edge, m)) return false;
     const near = id => id && (from === id || to === id);
-    return flowed(from) || flowed(to) || near(arch.open) || near(arch.hover);
+    return flowed(from) || flowed(to) || near(arch.hover);
   }
 
   // ---- drawing -----------------------------------------------------------------------------
@@ -494,7 +502,6 @@ export function initArchitecture(ctx) {
   // on the owner or is wrong, never a zero or a normal state. The rest (done counts, quiet, a model's
   // name, a switch that is on) is in the node's opened panel, one click away.
   const resting = chips => (chips || []).filter(([t, tone]) => (tone === 'waiting' || tone === 'failed') && !/^0(\s|$)/.test(String(t).trim()));
-  const picked = (nodeId, key) => arch.open === nodeId && arch.part === key;
   // One mark per part, wrapped onto further lines inside the node; a part that is off is dimmed.
   // Each mark is a button: a hit area of 34 units around the 19-unit icon (28px or more on screen
   // from 1400px wide; it overlaps the next mark's by a few units, and the later mark takes that
@@ -504,8 +511,7 @@ export function initArchitecture(ctx) {
     const per = marksPerRow(w);
     return (node.marks || []).map((m, k) => {
       const mx = x + 18 + (k % per) * 29, my = y + Math.floor(k / per) * MARK_ROW;
-      const sel = picked(node.id, m.key);
-      return `<g class="ext-logo arch-mark${isDim(m) ? ' is-dim' : ''}${sel ? ' is-selected' : ''}" role="button" tabindex="0" data-arch-mark="${esc(m.key)}" data-arch-mark-node="${node.id}" aria-label="${esc(m.name)}" aria-expanded="${sel}">`
+      return `<g class="ext-logo arch-mark${isDim(m) ? ' is-dim' : ''}" role="link" tabindex="0" data-arch-mark="${esc(m.key)}" data-arch-mark-node="${node.id}" aria-label="${esc(m.name)}">`
         + `<rect class="arch-mark-hit" x="${mx - 7.5}" y="${my - 7.5}" width="34" height="34" rx="7" pointer-events="all"/>`
         + `<rect class="arch-mark-ring" x="${mx - 3.5}" y="${my - 2.5}" width="26" height="24" rx="6"/>`
         + `<use href="#i-${esc(m.icon)}" x="${mx}" y="${my}" width="19" height="19"/></g>`;
@@ -513,9 +519,9 @@ export function initArchitecture(ctx) {
   }
   function nodeSVG(node) {
     const [x, y, w, h] = node.box;
-    const cls = `node${node.core ? ' is-core' : ''}${node.alert ? ' is-alert' : ''}${node.tone === 'bad' ? ' is-bad' : ''}${arch.open === node.id ? ' is-open' : ''}`;
+    const cls = `node${node.core ? ' is-core' : ''}${node.alert ? ' is-alert' : ''}${node.tone === 'bad' ? ' is-bad' : ''}`;
     const foot = node.showMarks ? marksSVG(node, x, y + 87, w) : chipsSVG(resting(node.chips), x, y + h - 32, w);
-    return `<a class="${cls}" href="${esc(ctx.path(node.route))}" data-arch-node="${node.id}" aria-expanded="${arch.open === node.id}" aria-label="${esc(node.title)}: ${esc(node.num)} ${esc(node.unit)}">
+    return `<a class="${cls}" href="${esc(where(node))}" data-arch-node="${node.id}" aria-label="${esc(node.title)}: ${esc(node.num)} ${esc(node.unit)}">
     <rect class="node-bg" x="${x}" y="${y}" width="${w}" height="${h}" rx="14"/>
     <rect class="node-icon-bg" x="${x + 14}" y="${y + 14}" width="30" height="30" rx="9"/>
     <use class="node-icon" href="#i-${node.icon}" x="${x + 20}" y="${y + 20}" width="18" height="18"/>
@@ -570,26 +576,14 @@ export function initArchitecture(ctx) {
   // A part's state in words: a connection that is live is connected.
   const stateWord = (node, st) => (node?.id === 'tools' && st === 'live' ? ['Connected', 'done'] : STATE_WORD[st] || [st, '']);
   // One part of a node: its mark, its name, and its state or value.
-  function partRow(p, extra = false, node = null, selected = null) {
-    if (node?.id === 'results') return resultKindRow(p, selected);
+  function partRow(p, extra = false, node = null) {
     const dimmed = p.state === 'off' || p.state === 'unset';
     const [word, tone] = p.value && !dimmed ? [p.value, ''] : p.state ? stateWord(node, p.state) : [p.value, ''];
-    const sel = !extra && selected?.has(p.key);
     // A value whose set has its own page leads there, as its chip did at rest before (calm.css).
     const value = !word ? '' : p.to
       ? `<a class="pill pill-link${tone ? ` tone-${tone}` : ''}" href="${esc(chipHref(p.to))}" data-arch-chip="${esc(p.to)}">${esc(word)}</a>`
       : `<span class="pill${tone ? ` tone-${tone}` : ''}">${esc(word)}</span>`;
-    return `<li class="arch-part${dimmed ? ' is-dim' : ''}${sel ? ' is-selected' : ''}" data-arch-${extra ? 'extra' : 'part'}="${esc(p.key)}"><span class="arch-part-mark" aria-hidden="true">${icon(p.icon)}</span><span class="arch-part-name" title="${esc(p.name)}">${esc(p.name)}</span>${value}</li>`;
-  }
-  // A kind of result in the opened Results node: its mark, its name, its counts for today and the
-  // last 7 days; the whole row is a button that picks the kind (a kind with none today has no mark).
-  function resultKindRow(p, selected) {
-    const sel = selected?.has(p.key);
-    const pills = [p.value, p.also].filter(Boolean).map(v => `<span class="pill">${esc(v)}</span>`).join('');
-    return `<li class="arch-part arch-result-kind${sel ? ' is-selected' : ''}" data-arch-part="${esc(p.key)}" data-arch-today="${p.today == null ? '' : esc(String(p.today))}">`
-      + `<button type="button" class="arch-part-hit" data-arch-mark="${esc(p.key)}" data-arch-mark-node="results" aria-label="${esc(p.name)}" aria-expanded="${Boolean(sel)}"></button>`
-      + `<span class="arch-part-mark" aria-hidden="true">${icon(p.icon)}</span><span class="arch-part-name" title="${esc(p.name)}">${esc(p.name)}</span>`
-      + `<span class="arch-part-values">${pills}</span></li>`;
+    return `<li class="arch-part${dimmed ? ' is-dim' : ''}" data-arch-${extra ? 'extra' : 'part'}="${esc(p.key)}"><span class="arch-part-mark" aria-hidden="true">${icon(p.icon)}</span><span class="arch-part-name" title="${esc(p.name)}">${esc(p.name)}</span>${value}</li>`;
   }
   // When a result finished: the time today, the day before that.
   function when(at) {
@@ -611,77 +605,136 @@ export function initArchitecture(ctx) {
         + `<span class="arch-result-meta"><span class="arch-result-when">${esc(when(x.at))}</span>${from}${yes}${link}</span></li>`;
     }).join('')}</ul>`;
   }
-  // The mark the open node has picked, and the parts it stands for. In Results a kind can be picked
-  // from its row as well as its mark.
-  function pickedMark(node) {
-    if (!(node && arch.open === node.id && arch.part)) return null;
-    return (node.marks || []).find(mk => mk.key === arch.part) || (node.parts || []).find(p => p.pickable && p.key === arch.part) || null;
-  }
-  const pickedKeys = mark => new Set(mark ? (mark.kind ? mark.members.map(p => p.key) : [mark.key]) : []);
-  // What a picked mark is: its name; its value, state and (for a decide step) what does it as
-  // chips; for a decide step what it does in one line; for a kind every part of that kind with
-  // its state; and the way to the page that lists it when that is not the node's own page.
-  // A part the gateway serves no detail for shows its name and state only.
-  function pickInner(node, mark) {
-    if (!mark) return '';
+  // A part with more to it than its row: a decide step (what it does, what does it), a kind of
+  // result (its results), a kind of connection or source (each one of that kind). On a card screen
+  // its row is a fold: the words are there only once it is opened, by a click or by ?part= in the
+  // address (a mark on the map leads there).
+  const hasMore = (node, p) => Boolean(p.does || BY[p.by] || p.kind || (node.id === 'results' && p.rows?.length));
+  function moreInner(node, p) {
     const pill = ([word, tone]) => (word ? `<span class="pill${tone ? ` tone-${tone}` : ''}">${esc(word)}</span>` : '');
-    const chips = [];
-    const by = BY[mark.by];
-    if (by) chips.push(`<span class="pill arch-by" data-arch-by="${esc(mark.by)}">${icon(by[1])}${esc(by[0])}</span>`);
-    if (mark.kind) {
-      const live = mark.members.filter(p => p.state === 'live' || p.state === 'on').length;
-      chips.push(pill([`${n(live)} of ${n(mark.members.length)}`, '']));
-    } else if (mark.value) chips.push(pill([mark.value, '']));
-    if (mark.also) chips.push(pill([mark.also, '']));
-    if (mark.state && node.id !== 'results') chips.push(pill(stateWord(node, mark.state)));
-    const route = PART_ROUTE[node.id];
-    const link = route && route !== node.route
-      ? `<a class="button button-secondary button-small arch-open arch-pick-open" href="${esc(ctx.path(route))}" data-route="${esc(route)}">${esc(ctx.pageTitle(route))}${icon('chev')}</a>` : '';
-    const members = mark.kind
-      ? `<ul class="arch-pick-members">${mark.members.map(p => `<li class="arch-member${p.state === 'off' || p.state === 'unset' ? ' is-dim' : ''}" data-arch-member="${esc(p.key)}"><span class="arch-member-name">${esc(p.name)}</span>${pill(stateWord(node, p.state))}</li>`).join('')}</ul>` : '';
-    return `<div class="arch-pick-card" data-arch-pick="${esc(mark.key)}">
-        <span class="arch-part-mark${isDim(mark) ? ' is-dim' : ''}" aria-hidden="true">${icon(mark.icon)}</span>
-        <div class="arch-pick-main">
-          <div class="arch-pick-top"><h4 class="arch-pick-name">${esc(mark.name)}</h4><span class="arch-pick-chips">${chips.join('')}</span>${link}</div>
-          ${mark.does ? `<p class="arch-pick-line">${esc(mark.does)}</p>` : ''}
-          ${members}${node.id === 'results' ? resultRows(mark.rows) : ''}
-        </div>
-      </div>`;
+    const by = BY[p.by];
+    const chips = by ? `<span class="arch-pick-chips"><span class="pill arch-by" data-arch-by="${esc(p.by)}">${icon(by[1])}${esc(by[0])}</span></span>` : '';
+    const members = p.kind
+      ? `<ul class="arch-pick-members">${p.members.map(x => `<li class="arch-member${x.state === 'off' || x.state === 'unset' ? ' is-dim' : ''}" data-arch-member="${esc(x.key)}"><span class="arch-member-name">${esc(x.name)}</span>${pill(stateWord(node, x.state))}</li>`).join('')}</ul>` : '';
+    return `<div class="arch-more" data-arch-pick="${esc(p.key)}">${chips}${p.does ? `<p class="arch-pick-line">${esc(p.does)}</p>` : ''}${members}${node.id === 'results' ? resultRows(p.rows) : ''}</div>`;
   }
-  function detailInner(node) {
+  // A row's mark, name and value(s), as the opened panel drew them.
+  function rowInner(node, p) {
+    const dimmed = p.state === 'off' || p.state === 'unset';
+    let values;
+    if (node.id === 'results') values = `<span class="arch-part-values">${[p.value, p.also].filter(Boolean).map(v => `<span class="pill">${esc(v)}</span>`).join('')}</span>`;
+    else if (p.kind) {
+      const live = p.members.filter(x => x.state === 'live' || x.state === 'on').length;
+      values = `<span class="pill">${esc(`${n(live)} of ${n(p.members.length)}`)}</span>`;
+    } else {
+      const [word, tone] = p.value && !dimmed ? [p.value, ''] : p.state ? stateWord(node, p.state) : [p.value, ''];
+      values = word ? `<span class="pill${tone ? ` tone-${tone}` : ''}">${esc(word)}</span>` : '';
+    }
+    return `<span class="arch-part-mark${dimmed ? ' is-dim' : ''}" aria-hidden="true">${icon(p.icon)}</span><span class="arch-part-name" title="${esc(p.name)}">${esc(p.name)}</span>${values}`;
+  }
+  function screenRow(node, p, extra = false) {
+    if (node.id === 'results' && !hasMore(node, p)) return `<li class="arch-part arch-result-kind" data-arch-part="${esc(p.key)}">${rowInner(node, p)}</li>`;
+    if (extra || !hasMore(node, p)) return partRow(p, extra, node);
+    const open = arch.folds.has(`${node.id}:${p.key}`);
+    const dimmed = p.state === 'off' || p.state === 'unset';
+    return `<li class="arch-item${open ? ' is-open' : ''}" data-arch-part="${esc(p.key)}">
+        <button type="button" class="arch-part arch-fold${dimmed ? ' is-dim' : ''}" data-arch-fold="${esc(p.key)}" aria-expanded="${open}">${rowInner(node, p)}<span class="arch-fold-chev" aria-hidden="true">${icon('chev')}</span></button>
+        <div class="arch-unfold${open ? ' is-open' : ''}"><div class="arch-unfold-inner">${open ? moreInner(node, p) : ''}</div></div>
+      </li>`;
+  }
+  // The headings of the card screens' lists.
+  const SCREEN_HEAD = { surfaces: 'Lines', dream: 'Nights', decide: 'Steps', speaking: 'Topics', results: 'Kinds' };
+  // A node with no page of its own, as a whole screen: its name and value, the way on to the page
+  // it belongs with, and every part it is made of (what the panel under the map used to show).
+  let screenNode = null;
+  function screen(id) {
+    const m = model();
+    last = m;
+    const node = m[id];
+    screenNode = node || null;
     if (!node) return '';
-    const mark = pickedMark(node);
-    const selected = pickedKeys(mark);
-    const head = node.id === 'results' && node.approved != null ? `<span class="pill" data-arch-approved>${esc(n(node.approved))} approved</span>` : '';
-    return `<div class="arch-detail-head"><span class="tb-icon">${icon(node.icon)}</span><h3>${esc(node.title)}</h3>${head}
-        <a class="button button-secondary button-small arch-open" href="${esc(ctx.path(node.route))}" data-route="${esc(node.route)}">${esc(ctx.pageTitle(node.route))}${icon('chev')}</a>
-        <button type="button" class="icon-button arch-close" data-arch-close aria-label="Close">${icon('close')}</button></div>
-      <div class="arch-pick${mark ? ' is-open' : ''}"><div class="arch-pick-inner">${pickInner(node, mark)}</div></div>
-      <ul class="arch-parts">${(node.parts || []).map(p => partRow(p, false, node, selected)).join('')}${(node.extra || []).map(p => partRow(p, true, node)).join('')}</ul>`;
+    const approved = node.id === 'results' && node.approved != null ? `<span class="pill" data-arch-approved>${esc(n(node.approved))} approved</span>` : '';
+    const related = node.route;
+    return `<div class="arch arch-screen" data-arch-screen="${esc(id)}">
+      <header class="page-bar">
+        <span class="pb-icon">${icon(node.icon)}</span>
+        <h1 id="card-title">${esc(node.title)}</h1>
+        <span class="pill arch-screen-value"><b>${esc(node.num)}</b> ${esc(node.unit)}</span>${approved}
+        <div class="pb-actions"><a class="button button-secondary" href="${esc(ctx.path(related))}" data-route="${esc(related)}">${esc(ctx.pageTitle(related))}${icon('chev')}</a></div>
+      </header>
+      <section class="card">
+        <header class="title-bar"><span class="tb-icon">${icon(node.icon)}</span><h2>${esc(SCREEN_HEAD[id] || node.title)}</h2></header>
+        <ul class="arch-parts arch-screen-parts">${(node.parts || []).map(p => screenRow(node, p)).join('')}${(node.extra || []).map(p => screenRow(node, p, true)).join('')}</ul>
+      </section>
+    </div>`;
   }
-  function detail(m, id, where) {
-    const node = id ? m[id] : null;
-    return `<div class="arch-detail${node ? ' is-open' : ''}" data-arch-detail="${where}"${node ? ` data-node="${id}"` : ''}><div class="arch-detail-inner">${detailInner(node)}</div></div>`;
+  // The parts of a node that its own console page does not show elsewhere, as one card on that page
+  // (the Runs page: its engines; Memory: its layers): what the panel under the map used to show.
+  // Only the named keys; a value that led to this same page (or to a block on the map) is a plain pill here.
+  function partsCard(id, head, keys = null) {
+    const m = model();
+    const node = m[id];
+    if (!node) return '';
+    const here = to => !to || to.startsWith('#') || to.split('?')[0] === node.route;
+    const pick = list => (list || []).filter(p => !keys || keys.includes(p.key)).map(p => (here(p.to) ? { ...p, to: '' } : p));
+    const rows = [...pick(node.parts).map(p => partRow(p, false, node)), ...pick(node.extra).map(p => partRow(p, true, node))];
+    if (!rows.length) return '';
+    return `<section class="card arch arch-page-parts" data-arch-page="${esc(id)}">
+      <header class="title-bar"><span class="tb-icon">${icon(node.icon)}</span><h2>${esc(head)}</h2></header>
+      <ul class="arch-parts">${rows.join('')}</ul>
+    </section>`;
   }
-  // The phone rows: the whole row opens its node (a button under its content), and each mark and
-  // each chip that leads somewhere is its own control on top of it.
+  // The address named a part (?part=): that one row opens, the rest close.
+  function openPart(id, key) {
+    arch.folds = new Set(key ? [`${id}:${key}`] : []);
+  }
+  // A fold opens and closes in place: its height eases from 0fr to 1fr (grid rows), nothing re-wraps.
+  function bindScreen(host) {
+    if (host.dataset.archScreenBound) return;
+    host.dataset.archScreenBound = '1';
+    host.addEventListener('click', event => {
+      const chip = event.target.closest('[data-arch-chip]');
+      if (chip) {
+        if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+        event.preventDefault();
+        follow(chip.dataset.archChip);
+        return;
+      }
+      const fold = event.target.closest('[data-arch-fold]');
+      if (!fold || !screenNode) return;
+      const item = fold.closest('.arch-item');
+      const key = `${screenNode.id}:${fold.dataset.archFold}`;
+      const open = !arch.folds.has(key);
+      if (open) arch.folds.add(key); else arch.folds.delete(key);
+      const p = [...(screenNode.parts || [])].find(x => x.key === fold.dataset.archFold);
+      const inner = item.querySelector('.arch-unfold-inner');
+      if (open && p) inner.innerHTML = moreInner(screenNode, p);
+      fold.setAttribute('aria-expanded', String(open));
+      item.classList.toggle('is-open', open);
+      item.querySelector('.arch-unfold').classList.toggle('is-open', open);
+      // A partly open card screen keeps its address: Back and a reload come back to the same part.
+      const url = new URL(location.href);
+      const openKeys = [...arch.folds].filter(k => k.startsWith(`${screenNode.id}:`));
+      if (openKeys.length === 1) url.searchParams.set('part', openKeys[0].slice(screenNode.id.length + 1)); else url.searchParams.delete('part');
+      history.replaceState(history.state, '', url);
+    });
+  }
+  // The phone rows: the whole row is a link to its node's screen, and each mark and each chip that
+  // leads somewhere is its own control on top of it.
   function stack(m) {
     return `<div class="loop-stack arch-stack">${STACK_ORDER.map((id, k) => {
       const node = m[id];
       const sub = node.showMarks && node.marks?.length
-        ? `<span class="arch-step-marks">${node.marks.map(p => {
-          const sel = picked(id, p.key);
-          return `<button type="button" class="arch-step-mark${isDim(p) ? ' is-dim' : ''}${sel ? ' is-selected' : ''}" data-arch-mark="${esc(p.key)}" data-arch-mark-node="${id}" aria-label="${esc(p.name)}" aria-expanded="${sel}">${icon(p.icon)}</button>`;
-        }).join('')}</span>`
+        ? `<span class="arch-step-marks">${node.marks.map(p => `<a class="arch-step-mark${isDim(p) ? ' is-dim' : ''}" href="${esc(where(node, p.key))}" data-arch-mark="${esc(p.key)}" data-arch-mark-node="${id}" aria-label="${esc(p.name)}">${icon(p.icon)}</a>`).join('')}</span>`
         : resting(node.chips).map(([t, tone, target]) => (target
           ? `<a class="pill pill-link${tone ? ` tone-${tone}` : ''}" href="${esc(chipHref(target))}" data-arch-chip="${esc(target)}">${esc(t)}</a>`
           : `<span class="pill${tone ? ` tone-${tone}` : ''}">${esc(t)}</span>`)).join('');
-      return `<div class="loop-step${node.core ? ' is-core' : ''}${node.alert ? ' is-alert' : ''}" data-arch-node="${id}" aria-expanded="${arch.open === id}">
-        <button type="button" class="loop-step-hit" aria-expanded="${arch.open === id}" aria-label="${esc(node.title)}: ${esc(node.num)} ${esc(node.unit)}"></button>
+      return `<div class="loop-step${node.core ? ' is-core' : ''}${node.alert ? ' is-alert' : ''}" data-arch-node="${id}">
+        <a class="loop-step-hit" href="${esc(where(node))}" aria-label="${esc(node.title)}: ${esc(node.num)} ${esc(node.unit)}"></a>
         <span class="tb-icon">${icon(node.icon)}</span>
         <span><span class="loop-step-title">${esc(node.title)}</span><span class="loop-step-sub">${sub}</span></span>
         <span class="loop-step-num">${esc(node.num)}</span>
-      </div>${detail(m, arch.open === id ? id : null, `stack-${id}`)}${k < STACK_ORDER.length - 1 ? '<div class="loop-link" aria-hidden="true"></div>' : ''}`;
+      </div>${k < STACK_ORDER.length - 1 ? '<div class="loop-link" aria-hidden="true"></div>' : ''}`;
     }).join('')}</div>`;
   }
 
@@ -692,68 +745,9 @@ export function initArchitecture(ctx) {
     const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
     // Loaded once the diagram's own reads and the source health (its marks) have both answered.
     const loaded = arch.at && ctx.sourcesNode().all != null;
-    return `<div class="arch" data-arch-source="${arch.live ? 'gateway' : 'built-in'}"${loaded ? ' data-arch-loaded=""' : ''}>${svg(m, reduced)}${detail(m, arch.open, 'wide')}${stack(m)}</div>`;
+    return `<div class="arch" data-arch-source="${arch.live ? 'gateway' : 'built-in'}"${loaded ? ' data-arch-loaded=""' : ''}>${svg(m, reduced)}${stack(m)}</div>`;
   }
 
-  // Another mark of the open node: the pick moves without the panel closing. Its new content is
-  // in place before anything moves, then its height eases from the old to the new and the new
-  // content fades up, with the diagram's own timing; the rows under it keep their place.
-  function movePick(panel, node) {
-    const pick = panel.querySelector('.arch-pick');
-    if (!pick) return;
-    const mark = pickedMark(node);
-    const wasOpen = pick.classList.contains('is-open');
-    const before = pick.getBoundingClientRect().height;
-    const inner = pick.querySelector('.arch-pick-inner');
-    if (mark) inner.innerHTML = pickInner(node, mark);
-    pick.classList.toggle('is-open', Boolean(mark));
-    const keys = pickedKeys(mark);
-    for (const row of panel.querySelectorAll('[data-arch-part]')) row.classList.toggle('is-selected', keys.has(row.dataset.archPart));
-    if (!mark || !wasOpen || matchMedia('(prefers-reduced-motion: reduce)').matches || !pick.animate) return;
-    const after = pick.getBoundingClientRect().height;
-    const timing = { duration: 320, easing: 'cubic-bezier(.2, .7, .2, 1)' };
-    if (Math.abs(after - before) > 1) pick.animate([{ height: `${before}px` }, { height: `${after}px` }], timing);
-    inner.animate([{ opacity: 0.25 }, { opacity: 1 }], { ...timing, duration: 240 });
-  }
-  // A click on a node opens its parts below the diagram (on a phone, under its row); a click on a
-  // mark opens the same with that part picked, and a click on another mark of the open node moves
-  // the pick. A second click on the node or the picked mark, the close mark or Escape folds them.
-  // Only the detail is redrawn, so the dots keep moving.
-  function setOpen(host, id, part = null) {
-    const moving = Boolean(id) && arch.open === id;
-    arch.open = id;
-    arch.part = id ? part : null;
-    for (const el of host.querySelectorAll('[data-arch-node], .loop-step-hit')) {
-      const nodeId = el.dataset.archNode || el.closest('[data-arch-node]')?.dataset.archNode;
-      const isOpen = nodeId === id;
-      el.setAttribute('aria-expanded', String(isOpen));
-      if (el.dataset.archNode) el.classList.toggle('is-open', isOpen);
-    }
-    for (const el of host.querySelectorAll('[data-arch-mark]')) {
-      const sel = Boolean(id) && el.dataset.archMarkNode === id && el.dataset.archMark === arch.part;
-      el.classList.toggle('is-selected', sel);
-      el.setAttribute('aria-expanded', String(sel));
-    }
-    const fill = (panel, nodeId) => {
-      const inner = panel.querySelector('.arch-detail-inner');
-      clearTimeout(panel._fold);
-      if (nodeId) {
-        if (moving && panel.dataset.node === nodeId && panel.classList.contains('is-open')) movePick(panel, last[nodeId]);
-        else { inner.innerHTML = detailInner(last[nodeId]); panel.dataset.node = nodeId; }
-      } else if (panel.classList.contains('is-open')) {
-        // Once it has folded away, a closed panel keeps nothing: the page at rest is as it was.
-        panel._fold = setTimeout(() => { if (!panel.classList.contains('is-open')) { inner.innerHTML = ''; delete panel.dataset.node; } }, 400);
-      }
-      panel.classList.toggle('is-open', Boolean(nodeId));
-    };
-    syncDots(host);
-    const wide = host.querySelector('[data-arch-detail="wide"]');
-    if (wide) fill(wide, id);
-    for (const panel of host.querySelectorAll('[data-arch-detail^="stack-"]')) {
-      const nodeId = panel.dataset.archDetail.slice(6);
-      fill(panel, nodeId === id ? id : null);
-    }
-  }
   // A chip's way on: a page (through the console's own navigation) or a block on this page.
   function follow(target) {
     if (target.startsWith('#')) {
@@ -769,12 +763,14 @@ export function initArchitecture(ctx) {
     }
     ctx.navigate(chipHref(target));
   }
+  // A click on a node, a phone row or a mark is a page change to that node's screen, through the
+  // console's own navigation, so the address changes and Back returns to the map. With a modifier
+  // key the browser does what it does with a link (a new tab).
   function bind(host) {
     if (host.dataset.archBound) return;
     host.dataset.archBound = '1';
     host.addEventListener('click', event => {
-      if (event.target.closest('[data-arch-close]')) { setOpen(host, null); return; }
-      const mods = event.metaKey || event.ctrlKey || event.shiftKey || event.altKey;
+      const mods = event.metaKey || event.ctrlKey || event.shiftKey || event.altKey || event.button > 0;
       const chip = event.target.closest('[data-arch-chip]');
       if (chip) {
         if (mods && chip.tagName === 'A') return;
@@ -783,19 +779,18 @@ export function initArchitecture(ctx) {
         return;
       }
       const mark = event.target.closest('[data-arch-mark]');
-      if (mark) {
-        event.preventDefault();
-        const id = mark.dataset.archMarkNode, key = mark.dataset.archMark;
-        const again = arch.open === id && arch.part === key;
-        // A kind's row in the open panel picks it, and a second click unpicks it; the panel stays.
-        if (mark.classList.contains('arch-part-hit')) setOpen(host, id, again ? null : key);
-        else setOpen(host, again ? null : id, key);
+      const nodeEl = event.target.closest('[data-arch-node]');
+      const id = mark?.dataset.archMarkNode || nodeEl?.dataset.archNode;
+      const node = id && last?.[id];
+      if (!node) return;
+      const to = where(node, mark ? mark.dataset.archMark : null);
+      if (mods) {
+        // An SVG mark is not a link of its own: a modified click on it opens its screen in a new tab.
+        if (mark && mark.tagName !== 'A') { event.preventDefault(); window.open(to, '_blank', 'noopener'); }
         return;
       }
-      const node = event.target.closest('[data-arch-node]');
-      if (!node || mods) return;
       event.preventDefault();
-      setOpen(host, arch.open === node.dataset.archNode ? null : node.dataset.archNode);
+      ctx.navigate(to);
     });
     // A node under the pointer or the keyboard shows its marks and chips (architecture.css) and
     // animates its own edges.
@@ -805,8 +800,7 @@ export function initArchitecture(ctx) {
     host.addEventListener('focusin', event => hoverTo(event.target.closest?.('.arch-svg a.node')?.dataset.archNode || null));
     host.addEventListener('focusout', event => { if (!host.contains(event.relatedTarget)) hoverTo(null); });
     host.addEventListener('keydown', event => {
-      if (event.key === 'Escape' && arch.open) { setOpen(host, null); return; }
-      // The diagram's marks and chips are SVG: Enter and Space work them as a button's would.
+      // The diagram's marks and chips are SVG: Enter works them as a link's would.
       const el = event.target;
       if ((event.key === 'Enter' || event.key === ' ') && el instanceof SVGElement && el.matches('[data-arch-mark], [data-arch-chip]')) {
         event.preventDefault();
@@ -815,5 +809,5 @@ export function initArchitecture(ctx) {
     });
   }
 
-  return { html, ensure, bind, model };
+  return { html, ensure, bind, model, screen, openPart, bindScreen, partsCard, hasScreen: id => Boolean(ARCHITECTURE.nodes.find(x => x.id === id)?.screen) };
 }
