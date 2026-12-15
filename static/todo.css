@@ -30,6 +30,13 @@
 .todo-deps .ic { width: 15px; height: 15px; }
 .todo-deps-list { display: grid; gap: 6px; }
 .todo-dep { display: grid; grid-template-columns: 132px minmax(0, 1fr); align-items: center; gap: 10px; font-size: 12.5px; }
+.todo-add-btn { margin-left: auto; }
+.todo-add { display: flex; gap: 8px; padding: 10px 18px; border-bottom: 1px solid var(--line-soft); }
+.todo-add input { flex: 1; min-width: 0; height: 34px; padding: 0 12px; border-radius: 8px; border: 1px solid var(--line);
+  background: transparent; color: var(--text); font: inherit; font-size: 14px; }
+.todo-add input:focus { outline: none; border-color: var(--accent); }
+.todo-add .button { display: inline-flex; align-items: center; gap: 6px; }
+.todo-add .button .ic { width: 15px; height: 15px; }
 .todo-actions { display: flex; gap: 8px; padding-top: 6px; }
 .todo-actions .button { display: inline-flex; align-items: center; gap: 6px; }
 .todo-actions .button .ic { width: 15px; height: 15px; }

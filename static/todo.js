@@ -2,7 +2,7 @@
 // workstreams, then that workstream's open entries in rows that share columns with their heading: where it
 // stands, the to-do, whose it is (the assistant's or his), where it came from, what it waits on and when it is
 // due. A click opens a side panel that pushes the list over with the rest and his two controls: check it off,
-// or put it in another workstream. The log of closed entries opens from the header. Nothing here decides
+// or put it in another workstream. The log of closed entries opens from the header; + adds one to this workstream. Nothing here decides
 // anything: every value comes from /todos. Loaded by console.js.
 
 const STATE = {
@@ -18,7 +18,7 @@ const CLOSED_BY = { work: 'Done', owner: 'Checked off', lapsed: 'Lapsed' };
 export function initTodo(ctx) {
   const { api, post, icon, relTime, formatTime, showNotice, state } = ctx;
   const esc = ctx.escapeHTML;
-  const t = { list: null, data: null, name: '', panel: null, moving: false, closed: false, busy: false };
+  const t = { list: null, data: null, name: '', panel: null, moving: false, closed: false, busy: false, adding: false };
 
   const stamp = s => {
     const st = STATE[s] || STATE.todo;
@@ -68,7 +68,9 @@ export function initTodo(ctx) {
         <span class="prep-cell todo-deps">${e.depends_on && e.depends_on.some(d => d.state !== 'done') ? `${icon('split')}` : ''}</span>
         <span class="prep-cell end">${esc(t.closed ? (e.closed_at ? relTime(e.closed_at) : '–') : due(e.due_at))}</span>
       </div>`).join('');
-    card.innerHTML = `<header class="title-bar"><span class="tb-icon">${icon(t.closed ? 'archive' : 'tasks')}</span><h2>${esc(t.data.name)}</h2></header>
+    const addBtn = t.closed ? '' : `<button type="button" class="side-icon todo-add-btn" data-todo-adding aria-expanded="${t.adding}" aria-label="Add a to-do">${icon('plus')}</button>`;
+    const addForm = t.adding && !t.closed ? `<form class="todo-add" data-todo-add><input name="text" maxlength="300" autocomplete="off" aria-label="To do"${t.busy ? ' disabled' : ''}><button type="submit" class="button button-primary"${t.busy ? ' disabled' : ''}>${icon('plus')}<span>Add</span></button></form>` : '';
+    card.innerHTML = `<header class="title-bar"><span class="tb-icon">${icon(t.closed ? 'archive' : 'tasks')}</span><h2>${esc(t.data.name)}</h2>${addBtn}</header>${addForm}
       <div class="prep-table">
         <div class="prep-row prep-head todo-row" aria-hidden="true"><span></span><span>To do</span><span>Whose</span><span>From</span><span>After</span><span class="end">${t.closed ? 'Closed' : 'Due'}</span></div>
         ${rows || `<div class="prep-empty">${icon('check')}</div>`}
@@ -157,6 +159,7 @@ export function initTodo(ctx) {
   document.addEventListener('click', event => {
     const el = event.target;
     if (!el.closest || !el.closest('#todo')) return;
+    if (el.closest('[data-todo-adding]')) { t.adding = !t.adding; renderList(); if (t.adding) document.querySelector('.todo-add input')?.focus(); return; }
     if (el.closest('#todo-log')) { t.closed = !t.closed; t.panel = null; parts().layout?.classList.remove('is-open'); refresh(); return; }
     if (el.closest('[data-todo-done]')) { act('/todos/done', { id: t.panel }, 'Not checked off'); return; }
     if (el.closest('[data-todo-moving]')) { t.moving = true; renderPanel(); return; }
@@ -166,11 +169,22 @@ export function initTodo(ctx) {
     if (row) { const id = Number(row.dataset.todoOpen); if (t.panel === id) closePanel(); else openPanel(id); return; }
     if (el.closest('[data-todo-close]')) closePanel();
   });
+  document.addEventListener('submit', async event => {
+    const form = event.target.closest && event.target.closest('[data-todo-add]');
+    if (!form) return;
+    event.preventDefault();
+    const text = form.elements.text.value.trim();
+    if (!text || t.busy) return;
+    t.busy = true;
+    try { await post('/todos/add', { text, workstream: t.name }); t.adding = false; await refresh(); }
+    catch (error) { showNotice(`Not added: ${error.message}`, 'error', 8000); }
+    finally { t.busy = false; renderList(); }
+  });
   document.addEventListener('keydown', event => {
     const row = event.target.closest && event.target.closest('[data-todo-open]');
     if (row && (event.key === 'Enter' || event.key === ' ')) { event.preventDefault(); row.click(); return; }
     if (event.key === 'Escape' && state.activeView === 'todo') {
-      if (t.moving) { t.moving = false; renderPanel(); } else if (t.panel != null) closePanel();
+      if (t.adding) { t.adding = false; renderList(); } else if (t.moving) { t.moving = false; renderPanel(); } else if (t.panel != null) closePanel();
     }
   });
 
