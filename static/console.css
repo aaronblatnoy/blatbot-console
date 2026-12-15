@@ -405,6 +405,11 @@ input[type="range"] { accent-color: var(--accent); }
 .role-member-row { display: inline-flex; align-items: center; gap: 2px; padding-left: 10px; border-radius: 6px; background: var(--surface-2); border: 1px solid var(--line-soft); }
 .role-member-row .role-member-remove { height: 26px; padding: 0 8px; color: var(--muted); }
 .role-add-member { margin-top: 10px; }
+.role-chat-chip, .role-row:not(.is-open) .role-row-title .pill.role-chat-chip { display: inline-flex; align-items: center; gap: 5px; }
+.role-chat-chip .ic, .role-chat-mark .ic { width: 13px; height: 13px; }
+.role-chat-mark { display: inline-flex; align-items: center; margin-left: 5px; color: var(--muted); }
+.role-chat-row { gap: 6px; }
+.role-chat-row .tb-icon .ic { width: 14px; height: 14px; }
 .role-systems { display: grid; grid-template-columns: repeat(auto-fill, minmax(320px, 1fr)); gap: 4px 24px; }
 .role-system-row, .role-notes-row { display: flex; flex-direction: column; gap: 6px; padding: 10px 0; border-bottom: 1px solid var(--line-soft); }
 .role-system-head, .role-notes-head { display: flex; justify-content: space-between; }
