@@ -6,7 +6,7 @@ import { initBrainAccess } from './brainaccess.js?v=access6';
 import { initGoals } from './goals.js?v=counts2';
 import { initTerminal } from './terminal.js?v=links2';
 import { initDreams } from './dreams.js';
-import { initArchitecture } from './architecture.js?v=counts1';
+import { initArchitecture } from './architecture.js?v=goalsinbox1';
 import { initDuet } from './duet.js?v=who6';
 import { initApprovalCards } from './approvalcard.js?v=card1';
 import { showText, foldAt, wholeSentences, dropClippedTail } from './clean.js';
