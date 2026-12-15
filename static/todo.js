@@ -3,7 +3,8 @@
 // stands, the to-do, whose it is (the assistant's or his), where it came from, what it waits on and when it is
 // due. A click opens a side panel that pushes the list over with the rest and his two controls: check it off,
 // or put it in another workstream. The log of closed entries opens from the header; + adds one to this workstream. Nothing here decides
-// anything: every value comes from /todos. Loaded by console.js.
+// anything: every value comes from /todos. It follows the gateway's live updates (todo.changed) without a
+// reload: rows rise in, slide to their new place and fold away. Loaded by console.js.
 
 const STATE = {
   todo: { word: 'To do', tone: 'muted', mark: 'M12 8v4l2.5 1.5' },
@@ -57,6 +58,34 @@ export function initTodo(ctx) {
   }
 
   // ---- The list -----------------------------------------------------------------------------------------
+  // Rows move, never jump: what stays slides from where it was, what is new rises in, what closed folds away
+  // (FLIP on the row's id). Nothing animates under reduced motion.
+  const still = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
+  function positions() {
+    const at = new Map();
+    document.querySelectorAll('#todo-list-card [data-todo-open]').forEach(r => at.set(r.dataset.todoOpen, r.getBoundingClientRect().top));
+    return at;
+  }
+  function settle(before) {
+    if (!before || still()) return;
+    document.querySelectorAll('#todo-list-card [data-todo-open]').forEach(r => {
+      const was = before.get(r.dataset.todoOpen);
+      if (was === undefined) {
+        r.animate([{ opacity: 0, transform: 'translateY(6px)' }, { opacity: 1, transform: 'none' }], { duration: 240, easing: 'cubic-bezier(.2,.7,.2,1)' });
+        return;
+      }
+      const dy = was - r.getBoundingClientRect().top;
+      if (dy) r.animate([{ transform: `translateY(${dy}px)` }, { transform: 'none' }], { duration: 260, easing: 'cubic-bezier(.2,.7,.2,1)' });
+    });
+  }
+  function fold(id) {
+    const row = document.querySelector(`#todo-list-card [data-todo-open="${CSS.escape(String(id))}"]`);
+    if (!row || still()) return Promise.resolve();
+    const h = row.getBoundingClientRect().height;
+    return row.animate([{ opacity: 1, height: `${h}px` }, { opacity: 0, height: '0px', paddingTop: '0px', paddingBottom: '0px' }],
+      { duration: 220, easing: 'cubic-bezier(.4,0,.2,1)', fill: 'forwards' }).finished.catch(() => {});
+  }
+
   function renderList() {
     const card = document.getElementById('todo-list-card');
     if (!card || !t.data) return;
@@ -134,7 +163,8 @@ export function initTodo(ctx) {
     if (logBtn) logBtn.setAttribute('aria-pressed', String(t.closed));
     if (t.panel != null) { if (t.data.entries.some(x => x.id === t.panel)) renderPanel(); else closePanel(); }
   }
-  async function refresh({ throwOnError = false } = {}) {
+  async function refresh({ throwOnError = false, moving = false } = {}) {
+    const before = moving ? positions() : null;
     try {
       if (!t.list) t.list = await api('/todos');
       const wanted = state.todoKey || t.name || (t.list.workstreams[0] || {}).name || 'Unsorted';
@@ -143,6 +173,7 @@ export function initTodo(ctx) {
       t.data = await api(`/todos?workstream=${encodeURIComponent(wanted)}${t.closed ? '&closed=1' : ''}`);
       t.name = t.data.name;
       render();
+      settle(before);
     } catch (error) {
       if (throwOnError) throw error;
       showNotice(`To do not refreshed: ${error.message}`, 'error');
@@ -188,5 +219,16 @@ export function initTodo(ctx) {
     }
   });
 
-  return { refresh, invalidate: () => { t.list = null; if (state.activeView === 'todo') refresh(); } };
+  // The gateway's live updates (todo.changed: an entry added, changed or closed in one workstream). The list in
+  // view follows at once; a closed row folds away first. Changes come one after another, so they are joined.
+  let pending = null;
+  async function onEvent(ev) {
+    if (state.activeView !== 'todo' || !t.data) return;
+    if (ev && ev.workstream && ev.workstream !== t.data.name) return;
+    if (ev && ev.action === 'closed' && !t.closed) await fold(ev.id);
+    if (pending) return;
+    pending = Promise.resolve().then(() => refresh({ moving: true })).finally(() => { pending = null; });
+  }
+
+  return { refresh, onEvent, invalidate: () => { t.list = null; if (state.activeView === 'todo') refresh(); } };
 }

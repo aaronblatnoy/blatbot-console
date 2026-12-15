@@ -4,7 +4,7 @@ import { initMemGraph } from './memgraph.js?v=access4';
 import { initBrain } from './brain.js?v=access2';
 import { initBrainAccess } from './brainaccess.js?v=access6';
 import { initGoals } from './goals.js?v=counts2';
-import { initTodo } from './todo.js?v=todo2';
+import { initTodo } from './todo.js?v=todo3';
 import { initTerminal } from './terminal.js?v=links2';
 import { initDreams } from './dreams.js';
 import { initArchitecture } from './architecture.js?v=screens2';
@@ -2652,6 +2652,7 @@ function connectEvents() {
   source.addEventListener('request.state_changed', () => prepared.invalidate());
   source.addEventListener('learned.changed', () => prepared.invalidate());
   source.addEventListener('request.state_changed', () => goalsView.invalidate());
+  source.addEventListener('todo.changed', event => { try { todoView.onEvent(JSON.parse(event.data || '{}')); } catch { todoView.onEvent({}); } });
   source.addEventListener('settings.changed', () => prepared.invalidate());
   source.addEventListener('schedules.changed', () => { invalidateHome(); invalidateView('timers', refreshSchedules); invalidateView('approvals', refreshApprovals); });
   source.onerror = async () => {
