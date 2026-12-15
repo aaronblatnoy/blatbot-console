@@ -7,7 +7,7 @@ import { initGoals } from './goals.js?v=counts2';
 import { initTodo } from './todo.js?v=todo1';
 import { initTerminal } from './terminal.js?v=links2';
 import { initDreams } from './dreams.js';
-import { initArchitecture } from './architecture.js?v=screens1';
+import { initArchitecture } from './architecture.js?v=screens2';
 import { initDuet } from './duet.js?v=frame1';
 import { initApprovalCards } from './approvalcard.js?v=card1';
 import { showText, foldAt, wholeSentences, dropClippedTail } from './clean.js';
@@ -3458,6 +3458,8 @@ function drawPageParts() {
   if (!host) return;
   const next = architecture.partsCard(...spec);
   if (host._drawn !== next) { host.innerHTML = next; host._drawn = next; }
+  // A value that leads to another page goes there through the console's own navigation.
+  architecture.bindScreen(host);
 }
 async function refreshPageParts(view) {
   if (!PAGE_PARTS[view]) return;

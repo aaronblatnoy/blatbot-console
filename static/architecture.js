@@ -285,7 +285,8 @@ export function initArchitecture(ctx) {
       { key: 'followups', name: 'Follow-ups', icon: 'followup', value: n(followups), to: 'timers' },
       { key: 'schedules', name: 'Schedules', icon: 'schedule', value: n(schedules), to: 'timers' },
       { key: 'suggestions', name: 'Suggestions', icon: 'auto', state: (sugg ? sugg.enabled : on('GATE_SUGGESTIONS')) ? 'on' : 'off' },
-      { key: 'meeting_links', name: 'Meeting links', icon: 'calendar', state: on('MEETING_LINKS') ? 'on' : 'off' },
+      // Off leads to Settings, where it is turned on.
+      { key: 'meeting_links', name: 'Meeting links', icon: 'calendar', state: on('MEETING_LINKS') ? 'on' : 'off', ...(on('MEETING_LINKS') ? {} : { to: 'settings' }) },
     ];
     return { num: n(followups + schedules), unit: 'set', parts, chips: [[pl(followups, 'follow-up'), followups ? 'running' : '', 'timers'], [pl(schedules, 'schedule'), '', 'timers']] };
   }
@@ -669,12 +670,13 @@ export function initArchitecture(ctx) {
   }
   // The parts of a node that its own console page does not show elsewhere, as one card on that page
   // (the Runs page: its engines; Memory: its layers): what the panel under the map used to show.
-  // Only the named keys, values as plain pills (the page itself is where they lead).
+  // Only the named keys; a value that led to this same page (or to a block on the map) is a plain pill here.
   function partsCard(id, head, keys = null) {
     const m = model();
     const node = m[id];
     if (!node) return '';
-    const pick = list => (list || []).filter(p => !keys || keys.includes(p.key)).map(p => ({ ...p, to: '' }));
+    const here = to => !to || to.startsWith('#') || to.split('?')[0] === node.route;
+    const pick = list => (list || []).filter(p => !keys || keys.includes(p.key)).map(p => (here(p.to) ? { ...p, to: '' } : p));
     const rows = [...pick(node.parts).map(p => partRow(p, false, node)), ...pick(node.extra).map(p => partRow(p, true, node))];
     if (!rows.length) return '';
     return `<section class="card arch arch-page-parts" data-arch-page="${esc(id)}">

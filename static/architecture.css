@@ -128,7 +128,7 @@
 .arch-more { display: grid; gap: 8px; padding: 10px 10px 6px 46px; }
 .arch-more:empty { display: none; }
 .arch-page-parts .arch-parts { grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); }
-.section > [id$="-parts"]:not(:empty) { margin-top: var(--s6); }
+.section > [id$="-parts"]:not(:empty) { margin-block: var(--s6); }
 .stack > [id$="-parts"]:empty { display: none; }
 @media (max-width: 760px) {
   .arch-screen .card > .arch-parts, .arch-page-parts > .arch-parts { padding: 4px 10px 12px; }
