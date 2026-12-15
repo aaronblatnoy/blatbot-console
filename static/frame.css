@@ -366,6 +366,52 @@ body[data-side="main"][data-density="compact"] .msg-out .msg-body-in { display: 
 body[data-side="main"][data-density="compact"] .msg-out > .msg-chan { margin-left: 0; }
 body[data-side="main"][data-density="compact"] .card-msg { padding: 0; font-size: 14px; line-height: 1.55; }
 
+/* a message added live lands beside the thread's column, never wider than it */
+body[data-side="main"] .thread > :is(.msg, .day-sep) { max-width: var(--f-col); margin: 24px auto 0; }
+/* one speaker's run of messages reads as one group: tighter inside it, room between speakers */
+body[data-side="main"] .thread-inner > .msg-out + .msg-out, body[data-side="main"] .thread-inner > .msg-in + .msg-in { margin-top: -14px; }
+body[data-side="main"] .thread > .msg-out + .msg-out, body[data-side="main"] .thread > .msg-in + .msg-in { margin-top: 10px; }
+
+/* ---- a workstream, a session and an old channel address: the header's marks sit together at its end ----- */
+body[data-side="main"] .chan-bar-meta { margin-left: auto; gap: 4px; }
+body[data-side="main"] .chan-bar-meta ~ .density-btn, body[data-side="main"] .chan-bar-meta .density-btn { margin-left: 0; }
+body[data-side="main"] #session-meta:empty { display: none; }
+body[data-side="main"] #session-meta:empty ~ .density-btn { margin-left: auto; }
+body[data-side="main"] #session-meta .sess-dot { margin: 0 6px; }
+body[data-side="main"] #ws-mark { background: none; box-shadow: none; }
+body[data-side="main"] .ws-title { margin-left: -6px; padding: 2px 6px; border-radius: 7px; }
+/* the workstream's menu opens in the flow under the header and pushes the thread down */
+body[data-side="main"] .chan-menu { padding: 0 max(16px, calc((100% - var(--f-col)) / 2)) 8px; }
+body[data-side="main"] .ws-menu-row { margin: 0 0 0 auto; }
+body[data-side="main"] .ws-menu-row { padding: 4px; gap: 2px; border-radius: var(--f-r-md); }
+body[data-side="main"] .chan-menu-label { color: var(--f-muted); font-size: 13.125px; }
+body[data-side="main"] .seg { padding: 2px; border-radius: var(--f-r-md); background: var(--f-fill); }
+body[data-side="main"] .seg-btn { height: 26px; border-radius: 7px; font-size: 13.125px; color: var(--f-fg-2); }
+body[data-side="main"] .seg-btn[aria-pressed="true"] { background: var(--f-fill-2); color: var(--f-fg); box-shadow: 0 1px 2px rgba(0, 0, 0, .35); }
+/* the sessions of a workstream: one row of quiet chips in the column, a state mark and a name each */
+body[data-side="main"] .ws-sess-row { gap: 6px; }
+body[data-side="main"] .ws-sess a { padding: 0 2px 0 10px; gap: 8px; }
+body[data-side="main"] .ws-move { width: 26px; height: 26px; border-radius: 7px; }
+body[data-side="main"] .ws-sess-more { width: 30px; height: 30px; }
+
+/* a new session: the message box alone, in the middle, over the dot field */
+body[data-side="main"] #session.is-new .composer-session { position: relative; isolation: isolate; }
+body[data-side="main"] #session.is-new .composer-session::before {
+  content: ""; position: absolute; inset: 0; z-index: -1; pointer-events: none; background-color: var(--f-ring); opacity: .12;
+  -webkit-mask-image: url("/static/patterns/dot-matrix.svg"), radial-gradient(circle at 50% 45%, #000 0, rgba(0, 0, 0, .35) 32%, transparent 62%);
+  mask-image: url("/static/patterns/dot-matrix.svg"), radial-gradient(circle at 50% 45%, #000 0, rgba(0, 0, 0, .35) 32%, transparent 62%);
+  -webkit-mask-repeat: repeat, no-repeat; mask-repeat: repeat, no-repeat; -webkit-mask-size: auto, 100% 100%; mask-size: auto, 100% 100%;
+  -webkit-mask-composite: source-in; mask-composite: intersect;
+}
+body[data-side="main"] #session.is-new .composer-session .composer-box { animation: f-rise .45s var(--f-ease) .08s both; }
+body[data-side="main"] .composer .composer-repo, body[data-side="main"] .composer .composer-repo:focus { height: auto; padding: 2px 0 8px; border: 0; border-bottom: var(--f-hair) solid var(--f-line); border-radius: 0; background: transparent; box-shadow: none; font-size: 13.125px; color: var(--f-fg); }
+body[data-side="main"] .repo-chip, body[data-side="main"] .scope-chip { height: 26px; border-radius: 7px; border: var(--f-hair) solid var(--f-line); background: var(--f-fill); color: var(--f-fg-2); font-size: 12px; }
+body[data-side="main"] .scope-chip:hover { border-color: var(--f-lit); color: var(--f-fg); }
+@media (prefers-reduced-motion: reduce) { body[data-side="main"] #session.is-new .composer-session .composer-box { animation: none; } }
+@media (max-width: 760px) {
+  body[data-side="main"] .chan-menu { padding: 0 10px 8px; }
+}
+
 @keyframes f-arrive { from { opacity: 0; } to { opacity: 1; } }
 @keyframes f-rise { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
 @keyframes f-dot { 0%, 60%, 100% { opacity: .35; transform: translateY(0); } 30% { opacity: 1; transform: translateY(-1.5px); } }
