@@ -4,6 +4,7 @@ import { initMemGraph } from './memgraph.js?v=access4';
 import { initBrain } from './brain.js?v=access2';
 import { initBrainAccess } from './brainaccess.js?v=access6';
 import { initGoals } from './goals.js?v=counts2';
+import { initTodo } from './todo.js?v=todo1';
 import { initTerminal } from './terminal.js?v=links2';
 import { initDreams } from './dreams.js';
 import { initArchitecture } from './architecture.js?v=goalsinbox1';
@@ -113,17 +114,18 @@ const VIEW_PATHS = {
   settings: '/console/settings',
   proactive: '/console/proactive',
   goals: '/console/goals',
+  todo: '/console/todo',
   newbot: '/console/bots/new',
 };
 // Pages that live under another menu item: the menu marks the parent as current.
 const NAV_PARENT = { scopes: 'permissions' };
 const VIEW_TITLES = { everything: 'Everything', channel: 'Channel', workstream: 'Workstream', session: 'Session', overview: 'Overview', approvals: 'Approvals', runs: 'Runs', inbox: 'Event inbox', timers: 'Timers', memory: 'Memory',
-  permissions: 'Permissions', scopes: 'Every permission', outbox: 'Outbox', people: 'People', groups: 'Group chats', connections: 'Connections', bots: 'Bot', newbot: 'New bot', pages: 'Pages', settings: 'Settings', proactive: 'Proactive', goals: 'Goals' };
+  permissions: 'Permissions', scopes: 'Every permission', outbox: 'Outbox', people: 'People', groups: 'Group chats', connections: 'Connections', bots: 'Bot', newbot: 'New bot', pages: 'Pages', settings: 'Settings', proactive: 'Proactive', goals: 'Goals', todo: 'To do' };
 // The chat views sit in the new sidebar; every other view is the console as it was, with its own sidebar.
 const CHAT_VIEWS = new Set(['everything', 'channel', 'workstream', 'session', 'newbot']);
 // Approvals and Goals also open inside the chat shell (its sidebar stays); the same pages open
 // in the console as it was when they are reached from its own sidebar (the address then carries ?mode=console).
-const SHELL_PAGES = new Set(['approvals', 'goals']);
+const SHELL_PAGES = new Set(['approvals', 'goals', 'todo']);
 const SHELL_ROUTES = new Set([...CHAT_VIEWS, ...SHELL_PAGES]);
 // Every older address keeps working: each one moves to its new home.
 const OLD_PATHS = {
@@ -198,6 +200,8 @@ const brain = initBrain({ api, escapeHTML, icon, avatar: (...a) => avatar(...a),
   apiBase: () => API, focusNode: id => memgraph.focus(id), accessLine: (e, kind) => access.line(e, kind) });
 // The Goals view and the Overview diagram's Goals node live in goals.js.
 const goalsView = initGoals({ ownerName: () => duet.owner(), api, post, escapeHTML, icon, relTime, formatTime, showNotice, state });
+// The To do view: the to-do log one workstream at a time (todo.js).
+const todoView = initTodo({ ownerName: () => duet.owner(), api, post, escapeHTML, icon, relTime, formatTime, showNotice, state });
 // The Overview's architecture diagram lives in architecture.js.
 const architecture = initArchitecture({
   api, icon, kindIcon, state, escapeHTML,
@@ -319,7 +323,7 @@ function scopeChips(scopes = []) {
 function routeFromPath(pathname = location.pathname) {
   const path = pathname.replace(/\/+$/, '') || '/console';
   if (path === '/console') return { view: 'everything', taskId: null };
-  for (const [prefix, view, key] of [['/console/c/', 'channel', 'channelKey'], ['/console/w/', 'workstream', 'workstreamKey'], ['/console/s/', 'session', 'sessionId']]) {
+  for (const [prefix, view, key] of [['/console/c/', 'channel', 'channelKey'], ['/console/w/', 'workstream', 'workstreamKey'], ['/console/s/', 'session', 'sessionId'], ['/console/todo/', 'todo', 'todoKey']]) {
     if (path.startsWith(prefix)) {
       let value = path.slice(prefix.length);
       try { value = decodeURIComponent(value); } catch { /* keep the raw value */ }
@@ -423,6 +427,7 @@ async function loadView(view = state.activeView, { force = false } = {}) {
     if (view === 'pages') await refreshPages(t);
     if (view === 'proactive') await prepared.refresh(t);
     if (view === 'goals') await goalsView.refresh(t);
+    if (view === 'todo') await todoView.refresh(t);
     if (view === 'settings') await Promise.all([refreshSettings(t), refreshHealth(t)]);
     state.loaded[view] = true; state.invalidated[view] = false;
     if (state.networkTries?.[view]) {
@@ -2693,13 +2698,14 @@ function applyRoute({ replaceUnknown = false } = {}) {
   if (route.view === 'runs' && ['all', 'waiting', 'running', 'done', 'failed'].includes(show)) state.activityFilter = show;
   state.channelKey = route.channelKey || '';
   state.workstreamKey = route.workstreamKey || '';
+  state.todoKey = route.todoKey || '';
   state.sessionId = route.sessionId || '';
   const inShell = CHAT_VIEWS.has(route.view) || (SHELL_PAGES.has(route.view) && new URLSearchParams(location.search).get('mode') !== 'console');
   document.body.dataset.side = inShell ? 'main' : 'settings';
   if (inShell) state.lastMainPath = location.pathname;
   $$('[data-view]').forEach(section => { section.hidden = section.dataset.view !== route.view; });
   const menuView = NAV_PARENT[route.view] || route.view;
-  $$('nav [data-route]:not([data-channel-key]):not([data-session-id]):not([data-ws-key])').forEach(link => {
+  $$('nav [data-route]:not([data-channel-key]):not([data-session-id]):not([data-ws-key]):not([data-todo-ws])').forEach(link => {
     if (link.dataset.route === menuView) link.setAttribute('aria-current', 'page');
     else link.removeAttribute('aria-current');
   });
@@ -2717,7 +2723,7 @@ function applyRoute({ replaceUnknown = false } = {}) {
   const taskDialog = $('#task-dialog');
   if (!route.taskId && taskDialog.open) taskDialog.close();
   window.scrollTo({ top: 0, behavior: 'auto' });
-  if (route.view === 'channel' || route.view === 'workstream' || route.view === 'session') state.invalidated[route.view] = true;
+  if (route.view === 'channel' || route.view === 'workstream' || route.view === 'session' || route.view === 'todo') state.invalidated[route.view] = true;
   loadView(route.view);
 }
 

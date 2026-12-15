@@ -417,50 +417,50 @@ body[data-side="main"] .scope-chip:hover { border-color: var(--f-lit); color: va
    The page's header is the thread pages' 48px row; the content is one centred column. A card is the frame's
    card (hairline, lit top edge, no shadow); its title bar is a row with the mark in a tile, split from the
    body by a hairline. Buttons: the primary is the text colour filled, the rest a quiet fill or none. */
-body[data-side="main"] #approvals, body[data-side="main"] #goals { padding: 0 16px 48px; }
-body[data-side="main"] #approvals .page-bar, body[data-side="main"] #goals .page-bar {
+body[data-side="main"] #approvals, body[data-side="main"] :is(#goals, #todo) { padding: 0 16px 48px; }
+body[data-side="main"] #approvals .page-bar, body[data-side="main"] :is(#goals, #todo) .page-bar {
   height: 48px; margin: 0 -16px 8px; gap: 8px; border: 0; background: none; box-shadow: none;
   padding-left: max(16px, calc((100% + 32px - var(--f-col)) / 2)); padding-right: max(16px, calc((100% + 32px - var(--f-col)) / 2));
 }
-body[data-side="main"] #approvals .page-bar h1, body[data-side="main"] #goals .page-bar h1 { font-family: var(--f-sans); font-size: 15px; font-weight: 600; letter-spacing: -.012em; color: var(--f-fg); }
-body[data-side="main"] #approvals .pb-icon, body[data-side="main"] #goals .pb-icon {
+body[data-side="main"] #approvals .page-bar h1, body[data-side="main"] :is(#goals, #todo) .page-bar h1 { font-family: var(--f-sans); font-size: 15px; font-weight: 600; letter-spacing: -.012em; color: var(--f-fg); }
+body[data-side="main"] #approvals .pb-icon, body[data-side="main"] :is(#goals, #todo) .pb-icon {
   display: inline-flex; align-items: center; justify-content: center; width: 26px; height: 26px; flex: none; border-radius: 7px;
   background: var(--f-fill); box-shadow: inset 0 0 0 var(--f-hair) var(--f-line); color: var(--f-muted);
 }
-body[data-side="main"] #approvals .pb-icon .ic, body[data-side="main"] #goals .pb-icon .ic { width: 15px; height: 15px; }
-body[data-side="main"] #approvals-content, body[data-side="main"] #goal-layout { max-width: var(--f-col); margin: 0 auto; }
-body[data-side="main"] #goal-layout.is-open { max-width: calc(var(--f-col) + 440px); }
+body[data-side="main"] #approvals .pb-icon .ic, body[data-side="main"] :is(#goals, #todo) .pb-icon .ic { width: 15px; height: 15px; }
+body[data-side="main"] #approvals-content, body[data-side="main"] :is(#goal-layout, #todo-layout) { max-width: var(--f-col); margin: 0 auto; }
+body[data-side="main"] :is(#goal-layout, #todo-layout).is-open { max-width: calc(var(--f-col) + 440px); }
 
 /* buttons, as the frame draws them */
-body[data-side="main"] :is(#approvals, #goals, #newbot) .button {
+body[data-side="main"] :is(#approvals, #goals, #todo, #newbot) .button {
   height: 32px; padding: 0 12px; gap: 6px; border-radius: var(--f-r-md); border: var(--f-hair) solid transparent; box-shadow: none;
   font-family: var(--f-sans); font-size: 13.125px; font-weight: 600; letter-spacing: 0;
   transition: background-color .15s var(--f-ease), color .15s var(--f-ease), transform .15s var(--f-ease);
 }
-body[data-side="main"] :is(#approvals, #goals, #newbot) .button:active { transform: scale(.97); }
-body[data-side="main"] :is(#approvals, #goals, #newbot) .button-primary { background: var(--f-fg); color: var(--f-page); }
-body[data-side="main"] :is(#approvals, #goals, #newbot) .button-primary:hover { background: rgba(236, 239, 247, .8); }
-body[data-side="main"] :is(#approvals, #goals, #newbot) .button-secondary { background: var(--f-fill-2); color: var(--f-fg); }
-body[data-side="main"] :is(#approvals, #goals, #newbot) .button-secondary:hover { background: #262d40; }
-body[data-side="main"] :is(#approvals, #goals, #newbot) .button-quiet { background: none; color: var(--f-fg-2); }
-body[data-side="main"] :is(#approvals, #goals, #newbot) .button-quiet:hover { background: var(--f-hover); color: var(--f-fg); }
-body[data-side="main"] :is(#approvals, #goals) .pb-actions .button { width: 32px; padding: 0; justify-content: center; background: none; color: var(--f-muted); font-size: 0; }
-body[data-side="main"] :is(#approvals, #goals) .pb-actions .button:hover { background: var(--f-hover); color: var(--f-fg); }
-body[data-side="main"] :is(#approvals, #goals) .pb-actions .button .ic { width: 16px; height: 16px; }
+body[data-side="main"] :is(#approvals, #goals, #todo, #newbot) .button:active { transform: scale(.97); }
+body[data-side="main"] :is(#approvals, #goals, #todo, #newbot) .button-primary { background: var(--f-fg); color: var(--f-page); }
+body[data-side="main"] :is(#approvals, #goals, #todo, #newbot) .button-primary:hover { background: rgba(236, 239, 247, .8); }
+body[data-side="main"] :is(#approvals, #goals, #todo, #newbot) .button-secondary { background: var(--f-fill-2); color: var(--f-fg); }
+body[data-side="main"] :is(#approvals, #goals, #todo, #newbot) .button-secondary:hover { background: #262d40; }
+body[data-side="main"] :is(#approvals, #goals, #todo, #newbot) .button-quiet { background: none; color: var(--f-fg-2); }
+body[data-side="main"] :is(#approvals, #goals, #todo, #newbot) .button-quiet:hover { background: var(--f-hover); color: var(--f-fg); }
+body[data-side="main"] :is(#approvals, #goals, #todo) .pb-actions .button { width: 32px; padding: 0; justify-content: center; background: none; color: var(--f-muted); font-size: 0; }
+body[data-side="main"] :is(#approvals, #goals, #todo) .pb-actions .button:hover { background: var(--f-hover); color: var(--f-fg); }
+body[data-side="main"] :is(#approvals, #goals, #todo) .pb-actions .button .ic { width: 16px; height: 16px; }
 
 /* a section card: its title bar is a header row, the mark in a tile */
-body[data-side="main"] :is(#approvals, #goals) .card {
+body[data-side="main"] :is(#approvals, #goals, #todo) .card {
   background: var(--f-card); border: var(--f-hair) solid var(--f-line); border-top-color: var(--f-lit); border-radius: var(--f-r); box-shadow: none; overflow: hidden;
 }
-body[data-side="main"] :is(#approvals, #goals) .card > .title-bar, body[data-side="main"] #goals .prep-card > .title-bar {
+body[data-side="main"] :is(#approvals, #goals, #todo) .card > .title-bar, body[data-side="main"] :is(#goals, #todo) .prep-card > .title-bar {
   min-height: 52px; padding: 10px 16px; gap: 12px; background: none; border-bottom: var(--f-hair) solid var(--f-line); box-shadow: none;
 }
-body[data-side="main"] :is(#approvals, #goals) .title-bar h2 { font-family: var(--f-sans); font-size: 13.125px; font-weight: 600; letter-spacing: -.005em; color: var(--f-fg); }
-body[data-side="main"] :is(#approvals, #goals) .tb-icon {
+body[data-side="main"] :is(#approvals, #goals, #todo) .title-bar h2 { font-family: var(--f-sans); font-size: 13.125px; font-weight: 600; letter-spacing: -.005em; color: var(--f-fg); }
+body[data-side="main"] :is(#approvals, #goals, #todo) .tb-icon {
   width: 28px; height: 28px; border-radius: 7px; background: var(--f-page); box-shadow: inset 0 0 0 var(--f-hair) var(--f-line); color: var(--f-muted);
 }
-body[data-side="main"] :is(#approvals, #goals) .tb-icon.tone-waiting { color: var(--waiting); }
-body[data-side="main"] :is(#approvals, #goals) .tb-icon .ic { width: 15px; height: 15px; }
+body[data-side="main"] :is(#approvals, #goals, #todo) .tb-icon.tone-waiting { color: var(--waiting); }
+body[data-side="main"] :is(#approvals, #goals, #todo) .tb-icon .ic { width: 15px; height: 15px; }
 
 /* an ask: a card of its own inside the list */
 body[data-side="main"] #approvals .acard-list { gap: 12px; padding: 12px; }
@@ -485,50 +485,50 @@ body[data-side="main"] #approvals .decision-note textarea {
   border-radius: var(--f-r-md); border: var(--f-hair) solid var(--f-line); background: var(--f-card); color: var(--f-fg); font: inherit; font-size: 14px;
 }
 body[data-side="main"] #approvals .decision-note textarea:focus { outline: none; border-color: rgba(61, 150, 234, .6); box-shadow: 0 0 0 3px rgba(61, 150, 234, .15); }
-body[data-side="main"] #approvals .pill, body[data-side="main"] #goals .pill { border-radius: 6px; text-transform: none; letter-spacing: 0; font-weight: 500; }
+body[data-side="main"] #approvals .pill, body[data-side="main"] :is(#goals, #todo) .pill { border-radius: 6px; text-transform: none; letter-spacing: 0; font-weight: 500; }
 body[data-side="main"] #approvals .approval-empty { color: var(--f-muted); }
 
 /* goals: rows split by hairlines, their names in the text colour, the meter in the accent */
-body[data-side="main"] #goals .prep-card, body[data-side="main"] #goals .card { background: var(--f-card); }
-body[data-side="main"] #goals .prep-head { color: var(--f-muted); font-size: 11.25px; font-weight: 500; letter-spacing: 0; text-transform: none; border-bottom: var(--f-hair) solid var(--f-line); }
-body[data-side="main"] #goals .goal-row { min-height: 52px; border-top: 0; }
-body[data-side="main"] #goals .goal-row + .goal-row { box-shadow: inset 0 var(--f-hair) 0 var(--f-line); }
-body[data-side="main"] #goals .goal-row:hover { background: var(--f-hover); }
-body[data-side="main"] #goals .goal-row.is-open { background: var(--f-pick); }
-body[data-side="main"] #goals .goal-row:focus-visible { outline: 2px solid var(--f-ring); outline-offset: -2px; }
-body[data-side="main"] #goals .goal-meter i { height: 4px; background: var(--f-fill-2); }
-body[data-side="main"] #goals .goal-meter i b { background: var(--f-ring); }
-body[data-side="main"] #goals .goal-meter > span { color: var(--f-fg-2); font-family: var(--f-sans); font-weight: 500; font-size: 12px; }
-body[data-side="main"] #goals .prep-stamp, body[data-side="main"] #goals .stamp {
+body[data-side="main"] :is(#goals, #todo) .prep-card, body[data-side="main"] :is(#goals, #todo) .card { background: var(--f-card); }
+body[data-side="main"] :is(#goals, #todo) .prep-head { color: var(--f-muted); font-size: 11.25px; font-weight: 500; letter-spacing: 0; text-transform: none; border-bottom: var(--f-hair) solid var(--f-line); }
+body[data-side="main"] :is(#goals, #todo) :is(.goal-row, .todo-row) { min-height: 52px; border-top: 0; }
+body[data-side="main"] :is(#goals, #todo) :is(.goal-row, .todo-row) + .goal-row { box-shadow: inset 0 var(--f-hair) 0 var(--f-line); }
+body[data-side="main"] :is(#goals, #todo) :is(.goal-row, .todo-row):hover { background: var(--f-hover); }
+body[data-side="main"] :is(#goals, #todo) :is(.goal-row, .todo-row).is-open { background: var(--f-pick); }
+body[data-side="main"] :is(#goals, #todo) :is(.goal-row, .todo-row):focus-visible { outline: 2px solid var(--f-ring); outline-offset: -2px; }
+body[data-side="main"] :is(#goals, #todo) .goal-meter i { height: 4px; background: var(--f-fill-2); }
+body[data-side="main"] :is(#goals, #todo) .goal-meter i b { background: var(--f-ring); }
+body[data-side="main"] :is(#goals, #todo) .goal-meter > span { color: var(--f-fg-2); font-family: var(--f-sans); font-weight: 500; font-size: 12px; }
+body[data-side="main"] :is(#goals, #todo) .prep-stamp, body[data-side="main"] :is(#goals, #todo) .stamp {
   border-radius: 6px; text-transform: none; letter-spacing: 0; font-weight: 500; box-shadow: none;
 }
-body[data-side="main"] #goals .goal-spark path { stroke: var(--f-ring); }
-body[data-side="main"] #goals .prep-name { font-size: 14px; font-weight: 500; letter-spacing: -.006em; color: var(--f-fg); }
-body[data-side="main"] #goals .prep-logo, body[data-side="main"] #goals .prep-mark { color: var(--f-muted); }
-body[data-side="main"] #goals .prep-stamp { border: 0; box-shadow: none; border-radius: 6px; padding: 2px 8px 2px 6px; }
-body[data-side="main"] #goals .prep-stamp b { text-transform: none; letter-spacing: 0; font-weight: 500; font-size: 12px; }
-body[data-side="main"] :is(#approvals, #goals) :is(.tag, .scope-chip) {
+body[data-side="main"] :is(#goals, #todo) .goal-spark path { stroke: var(--f-ring); }
+body[data-side="main"] :is(#goals, #todo) .prep-name { font-size: 14px; font-weight: 500; letter-spacing: -.006em; color: var(--f-fg); }
+body[data-side="main"] :is(#goals, #todo) .prep-logo, body[data-side="main"] :is(#goals, #todo) .prep-mark { color: var(--f-muted); }
+body[data-side="main"] :is(#goals, #todo) .prep-stamp { border: 0; box-shadow: none; border-radius: 6px; padding: 2px 8px 2px 6px; }
+body[data-side="main"] :is(#goals, #todo) .prep-stamp b { text-transform: none; letter-spacing: 0; font-weight: 500; font-size: 12px; }
+body[data-side="main"] :is(#approvals, #goals, #todo) :is(.tag, .scope-chip) {
   height: 24px; display: inline-flex; align-items: center; padding: 0 8px; border-radius: 6px; border: var(--f-hair) solid var(--f-line);
   background: var(--f-fill); box-shadow: none; color: var(--f-fg-2); font-size: 12px; font-weight: 500; text-decoration: none;
 }
-body[data-side="main"] #goals a.tag:hover { background: var(--f-fill-2); color: var(--f-fg); }
-body[data-side="main"] #goals .rest-more .button { background: var(--f-fill); }
-body[data-side="main"] #goals .prep-side-scroll h3, body[data-side="main"] #goals .prep-block > h3 { font-family: var(--f-sans); font-size: 13.125px; font-weight: 600; color: var(--f-fg); }
-body[data-side="main"] #goals .prep-quote { border-left-color: var(--f-line); color: var(--f-fg); }
+body[data-side="main"] :is(#goals, #todo) a.tag:hover { background: var(--f-fill-2); color: var(--f-fg); }
+body[data-side="main"] :is(#goals, #todo) .rest-more .button { background: var(--f-fill); }
+body[data-side="main"] :is(#goals, #todo) .prep-side-scroll h3, body[data-side="main"] :is(#goals, #todo) .prep-block > h3 { font-family: var(--f-sans); font-size: 13.125px; font-weight: 600; color: var(--f-fg); }
+body[data-side="main"] :is(#goals, #todo) .prep-quote { border-left-color: var(--f-line); color: var(--f-fg); }
 
 /* the goal's side panel: pushes the list over, the frame's darkest level with a hairline at its edge */
-body[data-side="main"] #goals .prep-side-inner {
+body[data-side="main"] :is(#goals, #todo) .prep-side-inner {
   background: var(--f-frame); border: var(--f-hair) solid var(--f-line); border-top-color: var(--f-lit); border-radius: var(--f-r); box-shadow: none;
 }
-body[data-side="main"] #goals .prep-side-head { min-height: 48px; padding: 8px 8px 8px 16px; background: none; border-bottom: var(--f-hair) solid var(--f-line); }
-body[data-side="main"] #goals .prep-side-head .ic, body[data-side="main"] #goals .prep-side-head svg { color: var(--f-muted); }
-body[data-side="main"] #goals .prep-side-head h2 { font-family: var(--f-sans); font-size: 15px; font-weight: 600; letter-spacing: -.012em; }
-body[data-side="main"] #goals .goal-check:hover { background: var(--f-hover); }
-body[data-side="main"] #goals .goal-event + .goal-event { border-top: var(--f-hair) solid var(--f-line); }
+body[data-side="main"] :is(#goals, #todo) .prep-side-head { min-height: 48px; padding: 8px 8px 8px 16px; background: none; border-bottom: var(--f-hair) solid var(--f-line); }
+body[data-side="main"] :is(#goals, #todo) .prep-side-head .ic, body[data-side="main"] :is(#goals, #todo) .prep-side-head svg { color: var(--f-muted); }
+body[data-side="main"] :is(#goals, #todo) .prep-side-head h2 { font-family: var(--f-sans); font-size: 15px; font-weight: 600; letter-spacing: -.012em; }
+body[data-side="main"] :is(#goals, #todo) .goal-check:hover { background: var(--f-hover); }
+body[data-side="main"] :is(#goals, #todo) .goal-event + .goal-event { border-top: var(--f-hair) solid var(--f-line); }
 
 @media (max-width: 760px) {
-  body[data-side="main"] #approvals, body[data-side="main"] #goals { padding: 0 10px 32px; }
-  body[data-side="main"] #approvals .page-bar, body[data-side="main"] #goals .page-bar { margin: 0 -10px 6px; padding: 0 8px 0 10px; }
+  body[data-side="main"] #approvals, body[data-side="main"] :is(#goals, #todo) { padding: 0 10px 32px; }
+  body[data-side="main"] #approvals .page-bar, body[data-side="main"] :is(#goals, #todo) .page-bar { margin: 0 -10px 6px; padding: 0 8px 0 10px; }
   body[data-side="main"] #approvals .acard-list { padding: 8px; gap: 8px; }
 }
 

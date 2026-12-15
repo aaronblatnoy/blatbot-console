@@ -16,13 +16,14 @@
   <link rel="stylesheet" href="/static/dreams.css?v=duet20261210a">
   <link rel="stylesheet" href="/static/brain.css?v=brain4">
   <link rel="stylesheet" href="/static/goals.css?v=qa20261211d">
+  <link rel="stylesheet" href="/static/todo.css?v=todo1">
   <link rel="stylesheet" href="/static/architecture.css?v=counts1">
   <link rel="stylesheet" href="/static/vendor/xterm-5.5.0/xterm.css?v=duet20261210a">
   <link rel="stylesheet" href="/static/terminal.css?v=duet20261210a">
-  <link rel="stylesheet" href="/static/duet.css?v=who1">
+  <link rel="stylesheet" href="/static/duet.css?v=todo1">
   <link rel="stylesheet" href="/static/calm.css?v=counts1">
   <link rel="stylesheet" href="/static/approvalcard.css?v=card1">
-  <link rel="stylesheet" href="/static/frame.css?v=frame4">
+  <link rel="stylesheet" href="/static/frame.css?v=todo1">
   <script src="/static/config.js"></script>
 </head>
 <body>
@@ -119,6 +120,7 @@
       <span class="strip-bar" aria-hidden="true"></span>
       <a href="/console/" data-route="everything"><svg class="ic"><use href="#i-layers"/></svg><span class="nav-text">Everything</span></a>
       <a href="/console/approvals" data-route="approvals"><svg class="ic"><use href="#i-tasks"/></svg><span class="nav-text">Approvals</span><span id="duet-waiting-count" class="side-dot" hidden></span></a>
+      <a href="/console/todo" data-route="todo"><svg class="ic"><use href="#i-check"/></svg><span class="nav-text">To do</span></a>
       <a href="/console/goals" data-route="goals"><svg class="ic"><use href="#i-goal"/></svg><span class="nav-text">Goals</span></a>
     </nav>
     <div class="side-scroll">
@@ -497,6 +499,20 @@
       </div>
     </section>
 
+    <section id="todo" class="section" data-view="todo" aria-labelledby="todo-title" hidden>
+      <header class="page-bar">
+        <button class="side-icon chan-side-toggle" type="button" data-side-open aria-label="Show sidebar"><svg class="ic"><use href="#i-panel"/></svg></button>
+        <span class="pb-icon"><svg class="ic"><use href="#i-check"/></svg></span>
+        <h1 id="todo-title">To do</h1>
+        <div class="pb-actions"><button id="todo-log" class="button button-secondary" type="button" aria-pressed="false" aria-label="Log"><svg class="ic"><use href="#i-archive"/></svg></button></div>
+      </header>
+      <nav id="todo-tabs" class="todo-tabs" aria-label="Workstreams"></nav>
+      <div id="todo-layout" class="prep-layout">
+        <div id="todo-content" aria-live="polite" aria-busy="true"></div>
+        <aside id="todo-side" class="prep-side" aria-hidden="true" aria-label="Details"><div id="todo-side-body" class="prep-side-inner"></div></aside>
+      </div>
+    </section>
+
     <section id="pages" class="section" data-view="pages" aria-labelledby="pages-title" hidden>
       <header class="page-bar">
         <span class="pb-icon"><svg class="ic"><use href="#i-pages"/></svg></span>
@@ -602,6 +618,6 @@
     </fieldset>
   </template>
 
-  <script type="module" src="/static/console.js?v=chatroles1"></script>
+  <script type="module" src="/static/console.js?v=todo1"></script>
 </body>
 </html>
