@@ -525,7 +525,7 @@ export function initDuet(deps) {
       const photo = m.photos ? photosHTML(m) : '';
       return `<div class="msg msg-in${m.own === false ? ' is-other' : ''}${open}" title="${esc(when)}"${m.sentId ? ` data-sent-id="${esc(m.sentId)}"` : ''}>${chan}${sum}<div class="msg-body"><div class="msg-body-in">${m.from && named(m.from) ? `<span class="msg-from">${icon('user')}${esc(m.from)}</span>` : ''}<div class="bubble">${quote}${photo}${showText(m.text) ? renderFolded(m.text) : ''}</div>${m.sent ? sentMark(m.sent) : ''}${m.held ? `<span class="msg-held" role="img" aria-label="Held" title="Held">${icon('timers')}</span>` : ''}${trouble}</div></div></div>`;
     }
-    return `<div class="msg msg-out${open}${m.stacked ? ' is-stack' : ''}" title="${esc(when)}">${chan}${sum}<div class="msg-body"><div class="msg-body-in"><article class="card-msg${m.pending ? ' is-pending' : ''}">
+    return `<div class="msg msg-out${open}${m.stacked ? ' is-stack' : ''}" title="${esc(when)}">${chan}${sum}<div class="msg-body"><div class="msg-body-in">${botMark()}<article class="card-msg${m.pending ? ' is-pending' : ''}">
       ${m.pending ? '<span class="typing"><i></i><i></i><i></i></span>' : renderFolded(m.text)}
       ${dry || trouble ? `<footer class="msg-foot">${dry}${trouble}</footer>` : ''}
       ${m.pending ? '' : `<button class="code-btn msg-copy" type="button" data-msg-copy aria-label="Copy">${icon('copy')}</button>`}
@@ -538,6 +538,11 @@ export function initDuet(deps) {
     if (m.dir === 'in') return `<span class="msg-who">${icon('user')}</span>`;
     const src = $('#bot-switch .brand-avatar')?.getAttribute('src') || '';
     return `<span class="msg-who">${src ? `<img class="msg-av" src="${esc(src)}" alt="" width="22" height="22">` : icon('chat')}</span>`;
+  }
+  // The bot's picture beside what it said, in the comfortable view (the compact line carries its own).
+  function botMark() {
+    const src = $('#bot-switch .brand-avatar')?.getAttribute('src') || '';
+    return `<span class="msg-bot" aria-hidden="true">${src ? `<img src="${esc(src)}" alt="" width="24" height="24">` : icon('chat')}</span>`;
   }
   // The first line of a message, plain: no markup, no list marks, no quote.
   // The one-line quote of the message replied to ends on a whole word, never on dots or a dangling "and".

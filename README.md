@@ -88,6 +88,8 @@ Older addresses (`/console/requests`, `/tasks`, `/roles`, `/schedules`, `/health
 
 **Runner terminal.** The Agent tile on a bot card opens a terminal window inside the card: a live shell on that bot's machine as that bot, where `claude` is the same Claude Code its runs use (sign in, `/model`, `claude mcp add`). Code: `static/terminal.js` and `static/terminal.css`, with xterm.js 5.5.0 vendored in `static/vendor/xterm-5.5.0/` (no CDN). It asks the bot's `POST /console/api/terminal/ticket` for a one-time ticket and opens `/console/api/terminal/ws`; what changed is read back into the card when the agent exits or the terminal closes.
 
+**The frame (2026-12-15).** The owner asked for the chat shell to borrow the interface of an open-source assistant app (OpenBot, MIT) while keeping Blatbot's own name, picture and identity; the pages behind the Settings gear are unchanged. `static/frame.css`, loaded last and scoped to `body[data-side="main"]`, ports its frame and look into this repo's plain CSS: surfaces in levels (the frame darkest, then one page card inset 8px from the window, then cards on it), every line a hairline in the text colour seen through with a lit top edge on anything raised, no shadow in the page, one accent (Blatbot's electric blue) for focus, the picked row and the typing glow, Inter on a 15px base. The sidebar is a strip on the frame's tint (the bot's picture, then Everything, Approvals and Goals as an icon with its name under it and one bar at the strip's edge that slides to the open one, then the owner and the Settings gear at its foot) beside the section panel, the left half of the page card: the bot's name as its title (the switcher), the fold control, Workstreams and Sessions. Folding the sidebar shrinks the panel into the strip; on a phone the whole sidebar pushes the page over. In a thread the owner's words are quiet bubbles and the bot's are prose beside its picture (`.msg-bot`, shown once per run of its messages, with copy under it on hover); a status line is a small line in the bot's column; the message box is a flat card that glows only while something is typed in it; an empty thread shows the dot field (`static/patterns/dot-matrix.svg`). Motion: views fade in 150ms, new messages rise 8px in 200ms, the strip's bar slides in 250ms, the panel folds in 300ms; none of it under reduced motion. What was borrowed and its licence: `THIRD_PARTY_NOTICES.md`.
+
 ## Layout
 
 ```
@@ -104,7 +106,9 @@ static/
   brainaccess.js, .css   who can read the brain: access marks, readers, View as
   terminal.js, .css      the runner terminal on a bot card; vendor/xterm-5.5.0/ is its terminal library, served from here and fetched when a terminal first opens
   console.css, theme.css all styling: one dark surface, one button system, status colour only for status
-  calm.css               loaded last: what stays out at rest (zero and normal chips, ellipsis cuts, grey section labels)
+  calm.css               what stays out at rest (zero and normal chips, ellipsis cuts, grey section labels)
+  frame.css              loaded last, the chat shell only: the frame and look ported from OpenBot (MIT, THIRD_PARTY_NOTICES.md)
+  patterns/dot-matrix.svg  the empty thread's dot field (from the same source)
   config.js              where the API is (generated or copied; not tracked)
   config.example.js      a local-development default
   brand.svg              the bot's old mark; /static/brand.svg answers an SVG wrapping the tab-icon picture when icons/ has one (browsers still remember that address), else this file
