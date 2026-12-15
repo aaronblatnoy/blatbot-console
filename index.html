@@ -417,6 +417,7 @@
           <div class="people-switch" role="group" aria-label="People list">
             <button type="button" data-list-mode="people" aria-pressed="true">People <span id="people-count" class="seg-count">0</span></button>
             <button type="button" data-list-mode="unassigned" aria-pressed="false">Unassigned <span id="switch-unassigned-count" class="seg-count">0</span></button>
+            <button type="button" data-list-mode="review" aria-pressed="false">Review <span id="switch-review-dot" class="review-dot" hidden></span></button>
           </div>
           <div id="people-records">
             <div id="people-list" class="people-list" role="listbox" aria-label="People"></div>
@@ -424,6 +425,9 @@
           <div id="unassigned-block" class="unassigned-block">
             <div id="unassigned-list"></div>
             <span id="unassigned-count" hidden>0</span>
+          </div>
+          <div id="review-block" class="review-block">
+            <div id="review-list"></div>
           </div>
         </div>
         <div id="person-editor" class="editor-pane panel">
