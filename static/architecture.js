@@ -58,7 +58,7 @@ export const ARCHITECTURE = {
     ['e-recall', 'memory', 'decide', 0],
     ['e-memory', 'memory', 'runs', 0, true],
     ['e-dream', 'dream', 'memory', 4.2],
-    ['e-goals', 'goals', 'runs', 3.2],
+    ['e-goals', 'goals', 'inbox', 3.2],      // a goal's work enters as a goal event, like a timer's
     ['e-perm', 'runs', 'permissions', 0],
     ['e-tools', 'permissions', 'tools', 0],
     ['e-held', 'permissions', 'asks', 2.4],
@@ -167,7 +167,9 @@ function edgePath(id, m, height) {
       return `M${a.x} ${y} H ${d.cx + 22} Q ${d.cx} ${y} ${d.cx} ${y + 22} V ${d.y}`; }
     case 'e-memory': return down(B('memory'), B('runs'));
     case 'e-dream': { const a = B('dream'), b2 = B('memory'); return `M${a.r} ${a.y + 60} H ${b2.x}`; }
-    case 'e-goals': { const a = B('goals'), b2 = B('runs'); return curve(a.r, a.y + 60, b2.x, b2.b - 22); }
+    // Into the inbox from below: left from Goals, then up under the inbox's middle.
+    case 'e-goals': { const a = B('goals'), i = B('inbox'); const y = a.y + 60;
+      return `M${a.x} ${y} H ${i.cx + 12} Q ${i.cx} ${y} ${i.cx} ${y - 12} V ${i.b}`; }
     case 'e-perm': return down(B('runs'), B('permissions'));
     case 'e-tools': { const p = B('permissions'), t = B('tools'); const gx = (t.r + p.x) / 2, y1 = p.y + 92, y2 = t.y + 40;
       return `M${p.x} ${y1} H ${gx + 8} Q ${gx} ${y1} ${gx} ${y1 + 8} V ${y2 - 8} Q ${gx} ${y2} ${gx - 8} ${y2} H ${t.r}`; }
