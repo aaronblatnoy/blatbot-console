@@ -991,7 +991,25 @@ function renderPeople() {
   $('#unassigned-count').textContent = unassigned.length;
   $('#switch-unassigned-count').textContent = unassigned.length;
   $('#unassigned-list').innerHTML = unassigned.filter(c => !state.search || `${c.value} ${c.raw_value || ''} ${contactKind(c.kind).label}`.toLowerCase().includes(state.search.toLowerCase())).map(c => `<div class="unassigned-row" data-contact-id="${escapeHTML(c.id)}"><strong>${escapeHTML(c.raw_value || c.value)}</strong><span class="row-meta">${escapeHTML(contactKind(c.kind).label)}, seen ${escapeHTML(formatTime(c.last_seen))}</span><div class="unassigned-actions"><button type="button" class="button button-secondary button-small" data-assign ${selected ? '' : 'disabled'}>Assign to ${escapeHTML(selected ? personName(selected) : 'selected person')}</button><button type="button" class="button button-quiet button-small" data-new-contact-person>New person</button><button type="button" class="button button-quiet button-small is-danger" data-delete-unassigned>Delete</button></div></div>`).join('') || '<p class="empty-line">No unassigned contacts.</p>';
+  renderReview();
   $(`[data-person-key="${CSS.escape(state.selectedPerson || '')}"]`)?.scrollIntoView({block:'nearest'});
+}
+// The review list: records whose names match, and keys a source tied to someone that could not be put
+// there on an exact key. Names, keys and marks at rest; where it came from opens on a click.
+const linkMark = conflict => `<span class="review-tie${conflict ? ' is-conflict' : ''}" role="img" aria-label="${conflict ? 'Key on another person' : 'Same name'}"><svg viewBox="0 0 16 16" width="16" height="16"><path d="M6.5 9.5l3-3M5 11a2.1 2.1 0 0 1 0-3l1.5-1.5M11 5a2.1 2.1 0 0 1 0 3L9.5 9.5" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/></svg></span>`;
+const reviewKey = k => { const [kind, ...rest] = String(k).split(':'); const value = rest.join(':'); return `<span class="pill" title="${escapeHTML(contactKind(kind).label)}">${channelMark(kind.startsWith('telegram') ? 'telegram' : kind)}${escapeHTML(value)}</span>`; };
+function renderReview() {
+  const items = state.review || [];
+  const dot = $('#switch-review-dot'); if (dot) dot.hidden = !items.length;
+  const list = $('#review-list'); if (!list) return;
+  list.innerHTML = items.map(it => {
+    const who = it.people.map(p => `<span class="review-who">${avatar(p.display || '?')}${escapeHTML(p.display || '(unnamed)')}</span>`);
+    const offered = it.people.length === 1 ? (it.names || []).find(n => n && n !== it.people[0].display) : '';
+    const left = offered ? `<span class="review-who">${avatar(offered)}${escapeHTML(offered)}</span>` : '';
+    const pair = [left || who[0], ...(left ? who : who.slice(1))].join(linkMark(it.kind === 'conflict'));
+    const why = [it.source, it.detail, formatTime(it.created_at)].filter(Boolean).map(t => `<span class="pill">${escapeHTML(t)}</span>`).join('');
+    return `<div class="review-row" data-review-id="${escapeHTML(it.id)}" tabindex="0"><div class="review-pair">${pair}</div><div class="review-actions"><button type="button" class="button button-secondary button-small" data-review-link>Link</button><button type="button" class="button button-quiet button-small" data-review-dismiss aria-label="Dismiss">&times;</button></div>${it.keys.length ? `<div class="review-keys">${it.keys.map(reviewKey).join('')}</div>` : ''}<div class="review-why" hidden>${why}</div></div>`;
+  }).join('') || `<div class="empty-state empty-mark">${icon('user')}<span class="visually-hidden">Nothing to review</span></div>`;
 }
 // Where Blatbot met this person and when, from auto-indexing; nothing for a record made by hand.
 function personMet(p) {
@@ -1023,8 +1041,9 @@ function markPersonDirty() {
 }
 async function refreshPeople({throwOnError = false, external = false, localContacts = false} = {}) {
   try {
-    const [directory,summary] = await Promise.all([api('/people/directory'),api('/roles/summary')]);
+    const [directory,summary,review] = await Promise.all([api('/people/directory'),api('/roles/summary'),api('/people/review').catch(() => null)]);
     state.people = directory.people || []; state.unassigned = directory.unlinked || []; state.contactKinds = directory.contact_kinds || []; state.rolesSummary = summary;
+    state.review = review ? (review.items || []) : [];
     state.loaded.people = true; state.invalidated.people = false; renderPeople();
     if (state.personDirty) {
       if (localContacts) {
@@ -2978,6 +2997,13 @@ document.addEventListener('click',async event => {
       const unassigned = button.dataset.listMode === 'unassigned'; $('.people-pane').dataset.mode = button.dataset.listMode;
       $$('[data-list-mode]').forEach(b => b.setAttribute('aria-pressed',String(b === button))); if(unassigned) $('#unassigned-block').open = true;
     }
+    if(button.matches('[data-review-link],[data-review-dismiss]')) {
+      const id = button.closest('[data-review-id]')?.dataset.reviewId; if(!id) return;
+      const link = button.matches('[data-review-link]');
+      const result = await peoplePost(link ? '/people/review/link' : '/people/review/dismiss', {id}, e => !link || e.action === 'linked' || e.action === 'added');
+      if(link && result?.kept) state.selectedPerson = result.kept;
+      await refreshPeople(); return;
+    }
     if(button.matches('[data-discard-person],[data-reload-person]')) {state.personDirty = false; renderPersonEditor();}
     if(button.matches('[data-assign]')) await immediatePeople('/people/contact/move',{contact_id,person_id:state.selectedPerson},e => e.contact_id === contact_id && e.action === 'moved');
     if(button.matches('[data-new-contact-person]')) { const c = state.unassigned.find(c => c.id === contact_id); const id = await createPerson(c.raw_value || c.value); await immediatePeople('/people/contact/move',{contact_id,person_id:id},e => e.contact_id === contact_id && e.action === 'moved'); }
@@ -2990,6 +3016,10 @@ document.addEventListener('click',async event => {
   } catch(error) {showNotice(error.message,'error');}
 });
 
+$('#review-list')?.addEventListener('click', event => {
+  if (event.target.closest('button')) return;
+  const why = event.target.closest('[data-review-id]')?.querySelector('.review-why'); if (why) why.hidden = !why.hidden;
+});
 $('#sync-people')?.addEventListener('click', syncPeopleFromInkbox);
 $('#add-schedule')?.addEventListener('click', () => openScheduleEditor());
 // A plain toggle button rather than <details>/<summary>: re-rendering an already-open
