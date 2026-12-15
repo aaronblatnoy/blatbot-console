@@ -964,11 +964,13 @@ function addableRoleOptions(p) {
     .map(r => `<option value="${escapeHTML(r.name)}">${escapeHTML(roleLabel(r.name))}</option>`).join('');
 }
 function personRoleChips(p) {
-  const chips = (p.role_badges || []).map(rb => `<span class="tag person-role-chip${rb.locked ? ' person-role-chip-locked' : ''}">${escapeHTML(roleLabel(rb.name))}${rb.locked ? '' : `<button type="button" class="person-role-chip-remove" data-remove-person-role="${escapeHTML(rb.name)}" aria-label="Remove ${escapeHTML(roleLabel(rb.name))} from ${escapeHTML(personName(p))}">&times;</button>`}</span>`).join('');
+  const chips = (p.role_badges || []).map(rb => `<span class="tag person-role-chip${rb.locked ? ' person-role-chip-locked' : ''}">${escapeHTML(roleLabel(rb.name))}${chatMark(rb.chats)}${rb.locked || rb.hand === false ? '' : `<button type="button" class="person-role-chip-remove" data-remove-person-role="${escapeHTML(rb.name)}" aria-label="Remove ${escapeHTML(roleLabel(rb.name))} from ${escapeHTML(personName(p))}">&times;</button>`}</span>`).join('');
   const addControl = p.commander ? '' : `<span class="person-role-add"><select data-add-person-role aria-label="Add a role"><option value="">Add a role</option>${addableRoleOptions(p)}</select></span>`;
   return `<div class="person-role-chips">${chips || '<span class="muted">No roles.</span>'}${addControl}</div>`;
 }
 const personName = p => p?.display || '(unnamed)';
+// A role held through a bound group chat (the chat's name on hover); no text.
+const chatMark = chats => (chats || []).length ? `<span class="role-chat-mark" role="img" aria-label="${escapeHTML(chats.join(', '))}" title="${escapeHTML(chats.join(', '))}">${icon('groups')}</span>` : '';
 // A small generic contact card beside a name that came from Apple Contacts; no text.
 const contactMark = p => p?.display_source === 'apple' ? '<svg class="contact-mark" role="img" aria-label="Contact" viewBox="0 0 16 16" width="14" height="14"><rect x="1.5" y="3" width="13" height="10" rx="2" fill="none" stroke="currentColor" stroke-width="1.2"/><circle cx="6" cy="7" r="1.6" fill="currentColor"/><path d="M3.6 11c.4-1.4 1.4-2 2.4-2s2 .6 2.4 2M10 6.6h2.6M10 9h2.6" fill="none" stroke="currentColor" stroke-width="1.1" stroke-linecap="round"/></svg>' : '';
 const contactsOf = p => (p?.contacts || []).filter(c => c.kind !== 'name');
@@ -1302,9 +1304,33 @@ function roleMembersBlock(role) {
   const held = new Set((role.members || []).map(m => m.person_id));
   const addable = (state.people || []).filter(p => !held.has(p.id));
   return `<div class="role-members">
-    <ul class="role-member-list">${(role.members || []).length ? role.members.map(m => `<li class="role-member-row"><span class="role-member-name">${escapeHTML(m.name || m.person_id)}</span>${role.locked ? '' : `<button type="button" class="button button-quiet button-small role-member-remove" data-remove-role-member="${escapeHTML(m.person_id)}">Remove</button>`}</li>`).join('') : '<li class="muted">No members</li>'}</ul>
+    <ul class="role-member-list">${(role.members || []).length ? role.members.map(m => `<li class="role-member-row"><span class="role-member-name">${escapeHTML(m.name || m.person_id)}</span>${chatMark(m.chats)}${role.locked || m.hand === false ? '' : `<button type="button" class="button button-quiet button-small role-member-remove" data-remove-role-member="${escapeHTML(m.person_id)}">Remove</button>`}</li>`).join('') : '<li class="muted">No members</li>'}</ul>
     ${role.locked ? '' : `<div class="role-add-member"><select data-add-role-member aria-label="Add person to ${escapeHTML(roleLabel(role.name))}"><option value="">Add a person</option>${addable.map(p => `<option value="${escapeHTML(p.id)}">${escapeHTML(personName(p))}</option>`).join('')}</select></div>`}
   </div>`;
+}
+
+// Group chats bound to the role: everyone in one holds the role while they are in it.
+function roleChatChips(role) {
+  return (role.chats || []).map(c => `<span class="pill role-chat-chip">${icon('groups')}${escapeHTML(c.title || '')}</span>`).join('');
+}
+
+function roleChatsBlock(role) {
+  if (role.locked) return '';
+  const bound = new Set((role.chats || []).map(c => c.id));
+  const offer = (state.rolesSummary?.bindable_chats || []).filter(c => !bound.has(c.id));
+  return `<div class="role-chats">
+    <ul class="role-member-list">${(role.chats || []).map(c => `<li class="role-member-row role-chat-row"><span class="tb-icon">${icon('groups')}</span><span class="role-member-name">${escapeHTML(c.title || '')}</span><button type="button" class="button button-quiet button-small role-member-remove" data-unbind-role-chat="${escapeHTML(c.id)}" aria-label="Unbind ${escapeHTML(c.title || '')}">${icon('close')}</button></li>`).join('')}</ul>
+    ${offer.length ? `<div class="role-add-member"><select data-bind-role-chat aria-label="Bind a group chat to ${escapeHTML(roleLabel(role.name))}"><option value="">Add a group chat</option>${offer.map(c => `<option value="${escapeHTML(c.id)}">${escapeHTML(c.title || '')}</option>`).join('')}</select></div>` : ''}
+  </div>`;
+}
+
+async function bindRoleChat(name, chat, on) {
+  if (!chat) return;
+  try {
+    await post(on ? '/roles/chats/bind' : '/roles/chats/unbind', { name, chat });
+    state.roleOpen.add(name);
+    await refreshRoles();
+  } catch (error) { showNotice(`Could not change ${roleLabel(name)}: ${error.message}`, 'error'); await refreshRoles(); }
 }
 
 function roleDeleteBlock(role) {
@@ -1324,7 +1350,7 @@ function renderRoleRow(role) {
     : '';
   return `<div class="role-row${isOpen ? ' is-open' : ''}" role="button" tabindex="0" aria-expanded="${isOpen}" aria-label="${escapeHTML(roleLabel(role.name))} details" data-role-name="${escapeHTML(role.name)}">
     <div class="role-row-head">
-      <div class="role-row-title"><span class="tb-icon">${icon(role.locked ? 'approvals' : 'roles')}</span><h3>${escapeHTML(roleLabel(role.name))}</h3>${role.locked ? '<span class="pill tone-accent">Built in</span>' : ''}</div>
+      <div class="role-row-title"><span class="tb-icon">${icon(role.locked ? 'approvals' : 'roles')}</span><h3>${escapeHTML(roleLabel(role.name))}</h3>${role.locked ? '<span class="pill tone-accent">Built in</span>' : ''}${roleChatChips(role)}</div>
       <span class="pill role-member-count">${role.member_count} ${role.member_count === 1 ? 'member' : 'members'}</span>
       <button type="button" class="button button-secondary button-small role-row-toggle" data-toggle-role aria-expanded="${isOpen}">${isOpen ? 'Done' : 'Edit'}</button>
     </div>
@@ -1333,6 +1359,7 @@ function renderRoleRow(role) {
     ${isOpen ? `<div class="role-row-body">
       ${renameHTML}
       ${roleMembersBlock(role)}
+      ${roleChatsBlock(role)}
       ${role.locked ? '' : `<div class="role-systems">${(role.systems || []).map(roleSystemControl).join('')}</div>`}
       ${role.locked ? '' : roleNotesRow(role)}
       ${role.locked ? '' : roleMemoryRow(role)}
@@ -2787,6 +2814,8 @@ document.addEventListener('click', event => {
     if (state.roleOpen.has(name)) state.roleOpen.delete(name); else state.roleOpen.add(name);
     renderRolesPage();
   }
+  const unbindChatButton = event.target.closest('[data-unbind-role-chat]');
+  if (unbindChatButton) bindRoleChat(unbindChatButton.closest('[data-role-name]').dataset.roleName, unbindChatButton.dataset.unbindRoleChat, false);
   const removeRoleMemberButton = event.target.closest('[data-remove-role-member]');
   if (removeRoleMemberButton) removeRoleMemberByPerson(removeRoleMemberButton.closest('[data-role-name]').dataset.roleName, removeRoleMemberButton.dataset.removeRoleMember);
   const removePersonRoleButton = event.target.closest('[data-remove-person-role]');
@@ -2889,6 +2918,13 @@ document.addEventListener('change', event => {
   const notesFolder = event.target.closest('[data-role-note-folder]');
   if (notesFolder) {
     setRoleNotesFolders(notesFolder.closest('[data-role-name]').dataset.roleName);
+    return;
+  }
+  const bindChatSelect = event.target.closest('[data-bind-role-chat]');
+  if (bindChatSelect) {
+    const chat = bindChatSelect.value;
+    bindChatSelect.value = '';
+    bindRoleChat(bindChatSelect.closest('[data-role-name]').dataset.roleName, chat, true);
     return;
   }
   const addMemberSelect = event.target.closest('[data-add-role-member]');
