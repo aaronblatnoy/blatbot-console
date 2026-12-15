@@ -7,7 +7,7 @@ import { initGoals } from './goals.js?v=counts2';
 import { initTodo } from './todo.js?v=todo1';
 import { initTerminal } from './terminal.js?v=links2';
 import { initDreams } from './dreams.js';
-import { initArchitecture } from './architecture.js?v=goalsinbox1';
+import { initArchitecture } from './architecture.js?v=screens1';
 import { initDuet } from './duet.js?v=frame1';
 import { initApprovalCards } from './approvalcard.js?v=card1';
 import { showText, foldAt, wholeSentences, dropClippedTail } from './clean.js';
@@ -98,6 +98,8 @@ const VIEW_PATHS = {
   workstream: '/console/w',
   session: '/console/s',
   overview: '/console/overview',
+  // A node of the Overview's map with no page of its own: /console/overview/<node> (architecture.js screen()).
+  card: '/console/overview',
   approvals: '/console/approvals',
   runs: '/console/runs',
   inbox: '/console/inbox',
@@ -118,8 +120,8 @@ const VIEW_PATHS = {
   newbot: '/console/bots/new',
 };
 // Pages that live under another menu item: the menu marks the parent as current.
-const NAV_PARENT = { scopes: 'permissions' };
-const VIEW_TITLES = { everything: 'Everything', channel: 'Channel', workstream: 'Workstream', session: 'Session', overview: 'Overview', approvals: 'Approvals', runs: 'Runs', inbox: 'Event inbox', timers: 'Timers', memory: 'Memory',
+const NAV_PARENT = { scopes: 'permissions', card: 'overview' };
+const VIEW_TITLES = { everything: 'Everything', channel: 'Channel', workstream: 'Workstream', session: 'Session', overview: 'Overview', card: 'Overview', approvals: 'Approvals', runs: 'Runs', inbox: 'Event inbox', timers: 'Timers', memory: 'Memory',
   permissions: 'Permissions', scopes: 'Every permission', outbox: 'Outbox', people: 'People', groups: 'Group chats', connections: 'Connections', bots: 'Bot', newbot: 'New bot', pages: 'Pages', settings: 'Settings', proactive: 'Proactive', goals: 'Goals', todo: 'To do' };
 // The chat views sit in the new sidebar; every other view is the console as it was, with its own sidebar.
 const CHAT_VIEWS = new Set(['everything', 'channel', 'workstream', 'session', 'newbot']);
@@ -330,6 +332,11 @@ function routeFromPath(pathname = location.pathname) {
       return { view, taskId: null, [key]: value };
     }
   }
+  if (path.startsWith(`${VIEW_PATHS.overview}/`)) {
+    let cardId = path.slice(VIEW_PATHS.overview.length + 1);
+    try { cardId = decodeURIComponent(cardId); } catch { /* keep the raw id */ }
+    return { view: 'card', taskId: null, cardId };
+  }
   for (const prefix of ['/console/runs/', '/console/activity/', '/console/tasks/']) {
     if (path.startsWith(prefix)) {
       const encodedId = path.slice(prefix.length);
@@ -413,6 +420,7 @@ async function loadView(view = state.activeView, { force = false } = {}) {
     const t = { throwOnError: true };
     if (CHAT_VIEWS.has(view)) await duet.refresh(view, t);
     if (view === 'overview') await refreshHome(t);
+    if (view === 'card') await refreshCardScreen(t);
     if (view === 'approvals') await refreshApprovals(t);
     if (view === 'runs') await refreshActivity(t);
     if (view === 'inbox' || view === 'outbox') await refreshMessages(t);
@@ -430,6 +438,7 @@ async function loadView(view = state.activeView, { force = false } = {}) {
     if (view === 'todo') await todoView.refresh(t);
     if (view === 'settings') await Promise.all([refreshSettings(t), refreshHealth(t)]);
     state.loaded[view] = true; state.invalidated[view] = false;
+    refreshPageParts(view).catch(() => {});
     if (state.networkTries?.[view]) {
       state.networkTries[view] = 0;
       const notice = $('#notice');
@@ -2700,6 +2709,7 @@ function applyRoute({ replaceUnknown = false } = {}) {
   state.workstreamKey = route.workstreamKey || '';
   state.todoKey = route.todoKey || '';
   state.sessionId = route.sessionId || '';
+  state.cardId = route.cardId || '';
   const inShell = CHAT_VIEWS.has(route.view) || (SHELL_PAGES.has(route.view) && new URLSearchParams(location.search).get('mode') !== 'console');
   document.body.dataset.side = inShell ? 'main' : 'settings';
   if (inShell) state.lastMainPath = location.pathname;
@@ -2723,7 +2733,7 @@ function applyRoute({ replaceUnknown = false } = {}) {
   const taskDialog = $('#task-dialog');
   if (!route.taskId && taskDialog.open) taskDialog.close();
   window.scrollTo({ top: 0, behavior: 'auto' });
-  if (route.view === 'channel' || route.view === 'workstream' || route.view === 'session' || route.view === 'todo') state.invalidated[route.view] = true;
+  if (route.view === 'channel' || route.view === 'workstream' || route.view === 'session' || route.view === 'todo' || route.view === 'card') state.invalidated[route.view] = true;
   loadView(route.view);
 }
 
@@ -3382,19 +3392,85 @@ function drawLoop() {
   // A live redraw keeps keyboard focus on the same node or mark, so a read that lands while a
   // mark is focused never drops the focus to the page.
   const had = slot.contains(document.activeElement) ? document.activeElement : null;
-  const where = had?.closest('.arch-svg, .arch-stack, .arch-detail');
+  const where = had?.closest('.arch-svg, .arch-stack');
   const pick = had && where && (had.dataset.archMark != null
     ? `[data-arch-mark="${CSS.escape(had.dataset.archMark)}"][data-arch-mark-node="${CSS.escape(had.dataset.archMarkNode || '')}"]`
     : had.dataset.archNode != null ? `[data-arch-node="${CSS.escape(had.dataset.archNode)}"]` : '');
-  const scope = where ? (where.classList.contains('arch-svg') ? '.arch-svg' : where.classList.contains('arch-stack') ? '.arch-stack' : '.arch-detail') : '';
+  const scope = where ? (where.classList.contains('arch-svg') ? '.arch-svg' : '.arch-stack') : '';
   slot.innerHTML = next;
   slot._drawn = next;
   if (pick) slot.querySelector(`${scope} ${pick}`)?.focus({ preventScroll: true });
 }
 
+// Every place the map's model is drawn: the map, a card screen, and the card of parts on a page.
+function redrawArch() {
+  drawLoop();
+  drawCardScreen();
+  drawPageParts();
+}
+
+// ---- A card screen: a node of the map with no page of its own (architecture.js screen()) ----------
+async function refreshCardScreen({ throwOnError = false } = {}) {
+  const id = state.cardId;
+  if (!architecture.hasScreen(id)) { navigate(VIEW_PATHS.overview, { replace: true }); return; }
+  architecture.openPart(id, new URLSearchParams(location.search).get('part'));
+  drawCardScreen();
+  try {
+    // The same reads the map draws from: the overview counts, then the loop's own lists.
+    if (!state.overview) state.overview = await api('/overview');
+    await refreshLoopData();
+  } catch (error) {
+    if (throwOnError) throw error;
+  }
+  prepared.ensureLoop(redrawArch);
+  goalsView.ensureLoop(redrawArch);
+  architecture.ensure(redrawArch);
+  drawCardScreen();
+}
+function drawCardScreen() {
+  const host = $('#card-content');
+  if (!host || state.activeView !== 'card') return;
+  const next = architecture.screen(state.cardId);
+  host.setAttribute('aria-busy', 'false');
+  if (host._drawn !== next) {
+    // A live redraw keeps keyboard focus on the same row.
+    const had = host.contains(document.activeElement) ? document.activeElement.dataset.archFold : null;
+    host.innerHTML = next;
+    host._drawn = next;
+    if (had != null) host.querySelector(`[data-arch-fold="${CSS.escape(had)}"]`)?.focus({ preventScroll: true });
+  }
+  architecture.bindScreen(host);
+  const title = host.querySelector('h1')?.textContent;
+  if (title) document.title = `${title} · ${BOT_TITLE}`;
+}
+// The parts a node's own page shows nowhere else (the panel under the map used to): one card each.
+const PAGE_PARTS = {
+  runs: ['runs', 'Engines'],
+  memory: ['memory', 'Layers'],
+  timers: ['timers', 'Switches', ['meeting_links']],
+  inbox: ['inbox', 'Totals', ['lanes', 'done']],
+  outbox: ['outbox', 'Totals', ['sent', 'quiet']],
+};
+function drawPageParts() {
+  const spec = PAGE_PARTS[state.activeView];
+  if (!spec) return;
+  const host = $(`#${state.activeView}-parts`);
+  if (!host) return;
+  const next = architecture.partsCard(...spec);
+  if (host._drawn !== next) { host.innerHTML = next; host._drawn = next; }
+}
+async function refreshPageParts(view) {
+  if (!PAGE_PARTS[view]) return;
+  drawPageParts();
+  if (view === 'runs' && !state.overview) state.overview = await api('/overview').catch(() => null);
+  await refreshLoopData();
+  architecture.ensure(redrawArch);
+  drawPageParts();
+}
+
 function loopHTML() {
   // Feed health, goals and the architecture's own lists arrive after the first draw; each redraws it.
-  const redraw = drawLoop;
+  const redraw = redrawArch;
   prepared.ensureLoop(redraw);
   goalsView.ensureLoop(redraw);
   architecture.ensure(redraw);
