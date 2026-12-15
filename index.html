@@ -22,6 +22,7 @@
   <link rel="stylesheet" href="/static/duet.css?v=who1">
   <link rel="stylesheet" href="/static/calm.css?v=counts1">
   <link rel="stylesheet" href="/static/approvalcard.css?v=card1">
+  <link rel="stylesheet" href="/static/frame.css?v=frame1">
   <script src="/static/config.js"></script>
 </head>
 <body>
@@ -106,6 +107,7 @@
   <a class="skip-link" href="#main">Skip to console</a>
 
   <aside id="side" class="side" aria-label="Blatbot">
+    <span class="strip-mark" aria-hidden="true"><img class="brand-avatar" alt="" width="64" height="64"></span>
     <div class="side-top">
       <button class="side-icon" type="button" data-side-collapse aria-label="Hide sidebar"><svg class="ic"><use href="#i-panel"/></svg></button>
     </div>
@@ -114,6 +116,7 @@
       <div id="bot-menu" class="bot-menu" role="menu" aria-label="Bots" hidden></div>
     </div>
     <nav class="side-nav" aria-label="Main">
+      <span class="strip-bar" aria-hidden="true"></span>
       <a href="/console/" data-route="everything"><svg class="ic"><use href="#i-layers"/></svg><span class="nav-text">Everything</span></a>
       <a href="/console/approvals" data-route="approvals"><svg class="ic"><use href="#i-tasks"/></svg><span class="nav-text">Approvals</span><span id="duet-waiting-count" class="side-dot" hidden></span></a>
       <a href="/console/goals" data-route="goals"><svg class="ic"><use href="#i-goal"/></svg><span class="nav-text">Goals</span></a>
@@ -599,6 +602,6 @@
     </fieldset>
   </template>
 
-  <script type="module" src="/static/console.js?v=notwanted1"></script>
+  <script type="module" src="/static/console.js?v=frame1"></script>
 </body>
 </html>

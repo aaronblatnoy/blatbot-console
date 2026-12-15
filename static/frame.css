@@ -1,0 +1,376 @@
+/* The chat shell's frame, in the structure and look of an open-source assistant interface (MIT; see
+   THIRD_PARTY_NOTICES.md), worn in Blatbot's own colours, name and picture.
+
+   Loaded last and scoped to the chat shell (body[data-side="main"]): the pages behind the Settings gear keep
+   the console's own look, untouched.
+
+   The frame, as it is built there:
+   - Surfaces come in levels, darkest to lightest: the frame (the strip and the window's edge), the page
+     (one card inset 8px from the window, its left half the section panel), and cards on the page.
+   - Every line is the text colour seen through (a hairline), and a raised surface has a lit top edge.
+   - Nothing in the page has a shadow; a shadow only says how far something floats (menus).
+   - One accent, Blatbot's electric blue, marks only focus, the selected row and the typing glow.
+   - Inter on a 15px base; controls and rows 13px; labels and times 11px.
+   - Motion: views fade, new messages rise 8px in 200ms, the strip's open bar slides, the panel folds
+     into the strip in 300ms; opacity and transform only, none of it under reduced motion. */
+
+body[data-side="main"] {
+  --f-frame: #05070e;
+  --f-page: #0a0d17;
+  --f-card: #0f131f;
+  --f-fill: #161b29;
+  --f-fill-2: #1c2233;
+  --f-hover: rgba(236, 239, 247, .05);
+  --f-press: rgba(236, 239, 247, .075);
+  --f-fg: #eceff7;
+  --f-fg-2: #c4c9d9;
+  --f-muted: #949bb1;
+  --f-line: rgba(236, 239, 247, .10);
+  --f-lit: rgba(236, 239, 247, .19);
+  --f-ring: #3d96ea;
+  --f-pick: rgba(61, 150, 234, .15);
+  --f-hair: 1px;
+  --f-r: 12px;
+  --f-r-md: 9.6px;
+  --f-r-xl: 16.8px;
+  --f-ease: cubic-bezier(.23, 1, .32, 1);
+  --f-slide: cubic-bezier(.32, .72, 0, 1);
+  --f-strip: 76px;
+  --f-gap: 8px;
+  --f-panel-w: 268px;
+  --f-side-w: calc(var(--f-strip) + var(--f-gap) + var(--f-panel-w));
+  --f-col: 768px;
+  --f-sans: "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", "Helvetica Neue", Arial, sans-serif;
+  /* the shell's older names, pointed at the frame's levels so every older rule follows */
+  --d-side: var(--f-frame);
+  --d-main: var(--f-page);
+  --d-card: var(--f-card);
+  --d-code: var(--f-card);
+  --d-hover: var(--f-hover);
+  --d-active: var(--f-pick);
+  --d-line: var(--f-line);
+  --d-text: var(--f-fg);
+  --d-text-2: var(--f-fg-2);
+  --d-muted: var(--f-muted);
+  --d-faint: var(--f-muted);
+  --d-accent: var(--f-ring);
+  --d-accent-hi: #6cb1f2;
+  --col: var(--f-col);
+  background: var(--f-frame);
+  color: var(--f-fg);
+  font-family: var(--f-sans);
+  font-size: 15px;
+  -webkit-font-smoothing: antialiased;
+}
+@media (min-resolution: 2dppx) { body[data-side="main"] { --f-hair: .5px; } }
+
+body[data-side="main"] * { scrollbar-width: thin; scrollbar-color: var(--f-muted) transparent; }
+body[data-side="main"] ::-webkit-scrollbar { width: 5px; height: 5px; }
+body[data-side="main"] ::-webkit-scrollbar-thumb { background: var(--f-muted); border-radius: 5px; }
+body[data-side="main"] ::-webkit-scrollbar-track { background: transparent; }
+
+/* ---- the frame: a strip on the frame's tint, then one card holding the panel and the page ---------------- */
+body[data-side="main"] .side {
+  display: grid; grid-template-columns: var(--f-strip) var(--f-gap) minmax(0, 1fr); grid-template-rows: auto auto minmax(0, 1fr) auto;
+  width: var(--f-side-w); padding: var(--f-gap) 0; overflow: hidden;
+  background: var(--f-frame); box-shadow: none; border: 0; color: var(--f-fg-2); font-size: 13px;
+  transition: width .3s var(--f-slide), transform .3s var(--f-slide);
+}
+body[data-side="main"] .side::before {
+  content: ""; position: absolute; z-index: 0; top: var(--f-gap); bottom: var(--f-gap); left: calc(var(--f-strip) + var(--f-gap)); right: 0;
+  background: var(--f-page); border: var(--f-hair) solid var(--f-line); border-top-color: var(--f-lit); border-right: 0;
+  border-radius: var(--f-r) 0 0 var(--f-r);
+}
+body[data-side="main"] .side > * { position: relative; z-index: 1; }
+body[data-side="main"] main {
+  margin: var(--f-gap) var(--f-gap) var(--f-gap) var(--f-side-w); padding: 0;
+  min-height: calc(100dvh - 2 * var(--f-gap)); background: var(--f-page);
+  border: var(--f-hair) solid var(--f-line); border-top-color: var(--f-lit); border-radius: 0 var(--f-r) var(--f-r) 0;
+  transition: margin-left .3s var(--f-slide), border-radius .3s var(--f-slide);
+}
+body[data-side="main"] .startup-banner { margin-left: var(--f-side-w); }
+
+/* folded, the panel shrinks into the strip and the page starts 8px past it */
+body[data-side="main"].side-closed .side { transform: none; width: calc(var(--f-strip) + var(--f-gap)); }
+body[data-side="main"].side-closed main { margin-left: calc(var(--f-strip) + var(--f-gap)); border-radius: var(--f-r); }
+body[data-side="main"].side-closed .side > .side-top,
+body[data-side="main"].side-closed .side > .bot-switch,
+body[data-side="main"].side-closed .side > .side-scroll { visibility: hidden; transition: visibility 0s .3s; }
+
+/* ---- the strip: the bot's picture at the top, the sections with their names, the owner at the foot ------- */
+.strip-mark { display: none; }
+body[data-side="main"] .strip-mark {
+  grid-column: 1; grid-row: 1; display: flex; align-items: center; justify-content: center; height: 48px;
+}
+body[data-side="main"] .strip-mark img { width: 30px; height: 30px; border-radius: 50%; object-fit: cover; box-shadow: 0 0 0 var(--f-hair) var(--f-lit); }
+body[data-side="main"] .side-nav {
+  grid-column: 1; grid-row: 2 / 4; position: relative; display: flex; flex-direction: column; align-items: stretch; gap: 4px;
+  padding: 4px 6px; min-height: 0; overflow: visible;
+}
+body[data-side="main"] .side-nav a {
+  position: relative; display: flex; flex-direction: column; align-items: center; justify-content: flex-start; gap: 4px;
+  min-height: 60px; height: 60px; padding: 4px 0; border-radius: var(--f-r-md); background: none; box-shadow: none;
+  color: rgba(236, 239, 247, .72); font-size: 11.25px; font-weight: 500; letter-spacing: -.01em; line-height: 1.15; text-align: center;
+  transition: color .15s var(--f-ease);
+}
+body[data-side="main"] .side-nav a .ic {
+  box-sizing: content-box; width: 20px; height: 20px; padding: 8px; flex: none; border-radius: 10px; color: inherit; stroke-width: 1.6;
+  transition: background-color .15s var(--f-ease);
+}
+body[data-side="main"] .side-nav a:hover { background: none; color: var(--f-fg); }
+body[data-side="main"] .side-nav a:hover .ic { background: var(--f-hover); }
+body[data-side="main"] .side-nav a[aria-current="page"] { background: none; box-shadow: none; color: var(--f-fg); }
+body[data-side="main"] .side-nav a[aria-current="page"] .ic { background: var(--f-press); color: var(--f-fg); }
+body[data-side="main"] .side-nav .nav-text { flex: none; max-width: 100%; overflow: visible; white-space: nowrap; }
+body[data-side="main"] .side-nav .side-dot { position: absolute; top: 5px; right: calc(50% - 20px); margin: 0; }
+/* the one bar at the strip's edge beside the open section; it slides from one section to the next */
+.strip-bar { display: none; }
+body[data-side="main"] .strip-bar {
+  display: block; position: absolute; left: 0; top: 0; width: 3px; height: 20px; border-radius: 3px; background: var(--f-fg);
+  opacity: 0; transform: translateY(16px); pointer-events: none;
+  transition: transform .25s var(--f-slide), opacity .2s var(--f-ease);
+}
+body[data-side="main"] .side-nav:has(a[aria-current="page"]) .strip-bar { opacity: 1; }
+body[data-side="main"] .side-nav:has(a:nth-of-type(2)[aria-current="page"]) .strip-bar { transform: translateY(80px); }
+body[data-side="main"] .side-nav:has(a:nth-of-type(3)[aria-current="page"]) .strip-bar { transform: translateY(144px); }
+
+body[data-side="main"] .side-foot {
+  grid-column: 1; grid-row: 4; display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 4px 0; border: 0; box-shadow: none;
+}
+body[data-side="main"] .side-user { flex: none; justify-content: center; }
+body[data-side="main"] .side-user .avatar { width: 30px; height: 30px; box-shadow: 0 0 0 var(--f-hair) var(--f-lit); }
+body[data-side="main"] .side-user-name { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+body[data-side="main"] .side-icon {
+  width: 36px; height: 36px; border-radius: var(--f-r-md); color: rgba(236, 239, 247, .72);
+  transition: background-color .15s var(--f-ease), color .15s var(--f-ease);
+}
+body[data-side="main"] .side-icon .ic { width: 18px; height: 18px; stroke-width: 1.6; }
+body[data-side="main"] .side-icon:hover, body[data-side="main"] .side-icon[aria-expanded="true"], body[data-side="main"] .side-icon[aria-pressed="true"] { background: var(--f-hover); color: var(--f-fg); }
+
+/* ---- the panel: the bot's name as its title (the switcher), then Workstreams and Sessions --------------- */
+body[data-side="main"] .side > .side-top { z-index: 2; }
+body[data-side="main"] .side-top { grid-column: 3; grid-row: 1; justify-self: end; align-self: start; display: flex; align-items: center; height: 48px; padding: 0 6px 0 0; }
+body[data-side="main"] .side-top .side-icon { width: 32px; height: 32px; }
+body[data-side="main"] .bot-switch { grid-column: 3; grid-row: 1; padding: 6px 44px 4px 8px; }
+body[data-side="main"] .bot-switch-btn {
+  min-height: 36px; padding: 0 8px; gap: 6px; border-radius: var(--f-r-md); background: none; width: auto; max-width: 100%;
+}
+body[data-side="main"] .bot-switch-btn:hover:not(.is-single), body[data-side="main"] .bot-switch-btn[aria-expanded="true"] { background: var(--f-hover); }
+body[data-side="main"] .bot-switch-btn .brand-avatar, body[data-side="main"] .bot-switch-btn.no-photo::before { display: none; }
+body[data-side="main"] .bot-switch-btn .wordmark { flex: 0 1 auto; font-family: var(--brand); font-size: 16px; font-weight: 600; letter-spacing: -.02em; color: var(--f-fg); }
+body[data-side="main"] .bot-chev { width: 16px; height: 16px; color: var(--f-muted); }
+body[data-side="main"] .bot-menu {
+  margin: 4px 0 6px; padding: 4px; border: var(--f-hair) solid var(--f-line); border-top-color: var(--f-lit); border-radius: var(--f-r-xl);
+  background: var(--f-card); box-shadow: 0 10px 15px -3px rgba(0, 0, 0, .45), 0 4px 6px -4px rgba(0, 0, 0, .45);
+}
+body[data-side="main"] .bot-row { height: 36px; padding: 0 8px; border-radius: var(--f-r-md); font-size: 13px; color: var(--f-fg-2); }
+body[data-side="main"] .bot-row:hover, body[data-side="main"] .bot-row:focus-visible { background: var(--f-hover); color: var(--f-fg); }
+body[data-side="main"] .bot-row-av, body[data-side="main"] .bot-row-mark { width: 24px; height: 24px; background: var(--f-fill); }
+body[data-side="main"] .bot-row-check { color: var(--f-fg); }
+body[data-side="main"] .bot-menu-foot { border-top: var(--f-hair) solid var(--f-line); }
+
+body[data-side="main"] .side-scroll { grid-column: 3; grid-row: 2 / 5; min-height: 0; margin-left: 1px; padding: 0 0 12px; }
+body[data-side="main"] .side-scroll > .side-head {
+  margin: 0; padding: 10px 8px 2px 16px; background: var(--f-page); box-shadow: none;
+}
+body[data-side="main"] .side-scroll > .side-head-last { background: var(--f-page); box-shadow: 0 -8px 12px -6px var(--f-page); }
+body[data-side="main"] .side-head-title { font-family: var(--f-sans); font-size: 11.25px; font-weight: 500; letter-spacing: 0; color: rgba(236, 239, 247, .6); }
+body[data-side="main"] .side-head-actions .side-icon { width: 26px; height: 26px; }
+body[data-side="main"] .side-head-actions .side-icon .ic { width: 15px; height: 15px; }
+body[data-side="main"] .side-link { height: 26px; padding: 0 8px; border-radius: var(--f-r-md); font-size: 11.25px; font-weight: 500; color: var(--f-muted); }
+body[data-side="main"] .side-link:hover { background: var(--f-hover); color: var(--f-fg); }
+body[data-side="main"] .side-list { gap: 1px; padding: 0 8px; }
+body[data-side="main"] .side-list a {
+  min-height: 32px; padding: 0 8px; gap: 10px; border-radius: var(--f-r-md); box-shadow: none;
+  color: var(--f-fg-2); font-size: 13.125px; letter-spacing: -.003em;
+  transition: background-color .12s var(--f-ease), color .12s var(--f-ease);
+}
+body[data-side="main"] .side-list a:hover { background: var(--f-hover); color: var(--f-fg); }
+body[data-side="main"] .side-list a[aria-current="page"] { background: var(--f-pick); color: var(--f-fg); font-weight: 500; box-shadow: none; }
+body[data-side="main"] .side-list .side-more .nav-text { padding-left: 0; color: var(--f-muted); }
+body[data-side="main"] .side-mark { width: 16px; height: 16px; }
+body[data-side="main"] .side-skel i { background: var(--f-hover); border-radius: 6px; }
+body[data-side="main"] .side-empty { color: var(--f-muted); }
+
+/* the state marks: amber waits on the owner, blue runs, a ring is quiet */
+body[data-side="main"] .sess-dot { width: 7px; height: 7px; }
+body[data-side="main"] .sess-dot.dot-pending { box-shadow: 0 0 0 3px rgba(255, 181, 71, .14); }
+body[data-side="main"] .sess-dot.dot-neutral { background: transparent; box-shadow: inset 0 0 0 1.5px rgba(236, 239, 247, .32); }
+
+/* ---- the page's header: the view's mark and name on one 48px row --------------------------------------- */
+body[data-side="main"] .chan-bar {
+  height: 48px; gap: 8px; background: none; box-shadow: none; border: 0; -webkit-backdrop-filter: none; backdrop-filter: none;
+  padding-left: max(16px, calc((100% - var(--f-col)) / 2)); padding-right: max(16px, calc((100% - var(--f-col)) / 2));
+}
+body[data-side="main"] .chan-bar h1 { font-family: var(--f-sans); font-size: 15px; font-weight: 600; letter-spacing: -.012em; color: var(--f-fg); }
+body[data-side="main"] .chan-bar-mark { width: 26px; height: 26px; flex: none; align-items: center; justify-content: center; background: var(--f-fill); box-shadow: inset 0 0 0 var(--f-hair) var(--f-line); border-radius: 7px; color: var(--f-muted); }
+body[data-side="main"] .chan-bar-mark .ic { width: 15px; height: 15px; }
+body[data-side="main"] .chan-bar .side-icon { width: 32px; height: 32px; }
+body[data-side="main"] .chan-bar .side-icon .ic { width: 17px; height: 17px; }
+
+/* ---- the thread: one centred column, the owner's words as quiet bubbles, the bot's as prose ------------- */
+body[data-side="main"] .chat-view { height: calc(100dvh - 2 * var(--f-gap)); }
+body[data-side="main"] .chat-view:not([hidden]) { animation: f-arrive .15s ease-out both; }
+body[data-side="main"] .thread { padding: 12px 16px 24px; -webkit-mask-image: linear-gradient(180deg, transparent 0, #000 16px); mask-image: linear-gradient(180deg, transparent 0, #000 16px); }
+body[data-side="main"] .thread-inner { max-width: var(--f-col); gap: 24px; }
+body[data-side="main"] .msg.is-new { animation: f-rise .2s var(--f-ease) both; }
+
+body[data-side="main"] .bubble {
+  max-width: 80%; padding: 8px 12px; border-radius: var(--f-r-xl); background: var(--f-fill-2); box-shadow: none;
+  color: var(--f-fg); font-size: 15px; line-height: 1.5;
+}
+body[data-side="main"] .msg-in.is-other .bubble { border-radius: var(--f-r-xl); background: var(--f-fill); box-shadow: none; }
+
+body[data-side="main"] .msg-out .msg-body-in { display: grid; grid-template-columns: 24px minmax(0, 1fr); column-gap: 12px; align-items: start; }
+body[data-side="main"] .msg-out .msg-body-in > :not(.msg-bot) { grid-column: 2; }
+body[data-side="main"] .msg-bot { grid-column: 1; grid-row: 1; display: inline-flex; width: 24px; height: 24px; margin-top: 1px; border-radius: 50%; overflow: hidden; background: var(--f-fill); color: var(--f-muted); align-items: center; justify-content: center; }
+body[data-side="main"] .msg-bot img { width: 100%; height: 100%; object-fit: cover; }
+body[data-side="main"] .msg-bot .ic { width: 14px; height: 14px; }
+body[data-side="main"] .msg-out + .msg-out .msg-bot { visibility: hidden; }
+.msg-bot { display: none; }
+body[data-side="main"] .card-msg {
+  position: relative; max-width: none; padding: 0; border-radius: 0; background: none; box-shadow: none;
+  color: var(--f-fg); font-family: var(--f-sans); font-size: 15px; line-height: 1.7; letter-spacing: -.003em;
+}
+body[data-side="main"] .msg.is-stack .card-msg { box-shadow: none; }
+body[data-side="main"] .card-msg:has(.fold-btn) { padding-right: 36px; }
+body[data-side="main"] .card-msg p + p, body[data-side="main"] .card-msg p + ul, body[data-side="main"] .card-msg p + ol { margin-top: 1em; }
+body[data-side="main"] .card-msg li + li { margin-top: .35em; }
+body[data-side="main"] .card-msg strong { font-weight: 600; }
+body[data-side="main"] .card-msg a, body[data-side="main"] .bubble a { color: var(--f-fg); text-decoration: underline; text-decoration-color: rgba(236, 239, 247, .35); text-underline-offset: 3px; }
+body[data-side="main"] .card-msg a:hover, body[data-side="main"] .bubble a:hover { text-decoration-color: var(--f-fg); }
+body[data-side="main"] .card-msg code, body[data-side="main"] .bubble code { background: var(--f-fill); border-radius: 6px; font-size: .85em; }
+body[data-side="main"] .card-msg blockquote, body[data-side="main"] .bubble blockquote { border-left-color: var(--f-line); color: var(--f-fg-2); }
+/* copy sits under the bot's picture and shows while the reply is pointed at */
+body[data-side="main"] .card-msg .msg-copy { left: -36px; right: auto; top: 30px; bottom: auto; width: 24px; height: 24px; border-radius: 6px; }
+body[data-side="main"] .card-msg .fold-btn { top: 0; right: 0; width: 26px; height: 26px; border-radius: var(--f-r-md); background: var(--f-hover); }
+
+body[data-side="main"] .code-block { margin: 1em 0; border: var(--f-hair) solid var(--f-line); border-top-color: var(--f-lit); border-radius: var(--f-r); background: var(--f-card); }
+body[data-side="main"] .code-btn { border-radius: var(--f-r-md); color: var(--f-muted); }
+body[data-side="main"] .code-btn:hover { background: var(--f-hover); color: var(--f-fg); }
+body[data-side="main"] .data-fold > summary { border-radius: var(--f-r-md); background: var(--f-fill); }
+body[data-side="main"] .data-fold[open] > pre { background: var(--f-card); border: var(--f-hair) solid var(--f-line); }
+
+body[data-side="main"] .msg-chan { gap: 6px; margin-top: 0; color: var(--f-muted); font-size: 11.25px; font-weight: 500; letter-spacing: 0; }
+body[data-side="main"] .msg-out > .msg-chan { margin-left: 36px; }
+body[data-side="main"] .msg-from { color: var(--f-muted); font-size: 11.25px; font-weight: 500; }
+body[data-side="main"] .msg-quote { border-left: 2px solid var(--f-line); color: var(--f-muted); opacity: 1; }
+body[data-side="main"] .day-sep span { font-family: var(--f-sans); font-size: 11.25px; font-weight: 500; letter-spacing: 0; color: var(--f-muted); }
+
+/* a status line is a tool line: small, quiet, in the bot's column */
+body[data-side="main"] .msg-sys { justify-content: flex-start; gap: 8px; padding: 0 0 0 36px; color: var(--f-muted); font-size: 13.125px; text-align: left; }
+body[data-side="main"] .msg-sys .msg-chan { align-self: center; margin-left: 0; }
+body[data-side="main"] .msg-stamp { height: 20px; padding: 0 7px; border-radius: 6px; font-size: 11.25px; font-weight: 500; }
+body[data-side="main"] .stamp-neutral { background: var(--f-fill); color: var(--f-fg-2); }
+body[data-side="main"] .msg-run .run-sum { min-height: 32px; border-radius: var(--f-r-md); font-size: 13.125px; color: var(--f-fg-2); }
+body[data-side="main"] .msg-run .run-sum:hover, body[data-side="main"] .msg-sum:hover { background: var(--f-hover); color: var(--f-fg); }
+body[data-side="main"] .msg-run .run-sum time, body[data-side="main"] .msg-sum time { color: var(--f-muted); font-size: 11.25px; }
+body[data-side="main"] .msg-who, body[data-side="main"] .msg-withheld { background: var(--f-fill); color: var(--f-muted); }
+body[data-side="main"] .photo-thumb { border-radius: var(--f-r); background: var(--f-fill); box-shadow: inset 0 0 0 var(--f-hair) var(--f-line); }
+
+/* the bot is writing: three dots that lift and brighten in turn */
+body[data-side="main"] .typing { gap: 4px; padding: 8px 0; }
+body[data-side="main"] .typing i { width: 6px; height: 6px; background: var(--f-muted); animation: f-dot 1.2s cubic-bezier(.45, 0, .55, 1) infinite; }
+body[data-side="main"] .typing i:nth-child(2) { animation-delay: .15s; }
+body[data-side="main"] .typing i:nth-child(3) { animation-delay: .3s; }
+
+/* an empty thread: the dot field, fading from one corner */
+body[data-side="main"] .thread-empty { position: relative; isolation: isolate; margin: 8px auto; max-width: var(--f-col); height: calc(100% - 16px); border: var(--f-hair) solid var(--f-line); border-radius: var(--f-r); color: var(--f-muted); }
+body[data-side="main"] .thread-empty::before {
+  content: ""; position: absolute; inset: 0; z-index: -1; pointer-events: none; border-radius: inherit; background-color: var(--f-ring); opacity: .16;
+  -webkit-mask-image: url("/static/patterns/dot-matrix.svg"), radial-gradient(circle at 85% 15%, #000 0, rgba(0, 0, 0, .4) 30%, transparent 60%);
+  mask-image: url("/static/patterns/dot-matrix.svg"), radial-gradient(circle at 85% 15%, #000 0, rgba(0, 0, 0, .4) 30%, transparent 60%);
+  -webkit-mask-repeat: repeat, no-repeat; mask-repeat: repeat, no-repeat; -webkit-mask-size: auto, 100% 100%; mask-size: auto, 100% 100%;
+  -webkit-mask-composite: source-in; mask-composite: intersect;
+}
+body[data-side="main"] .thread-empty .ic { width: 32px; height: 32px; stroke-width: 1.4; }
+body[data-side="main"] .thread-skel i { border-radius: var(--f-r-xl); background: rgba(236, 239, 247, .06); }
+
+/* ---- the message box: a flat card at rest that glows only while something is typed in it --------------- */
+body[data-side="main"] .composer { padding: 4px 16px 16px; background: none; }
+body[data-side="main"] .composer-box {
+  max-width: var(--f-col); gap: 4px; padding: 12px 12px 10px 14px; border-radius: var(--f-r-xl);
+  border: var(--f-hair) solid var(--f-line); border-top-color: var(--f-lit); background: var(--f-card); box-shadow: none;
+  transition: border-color .15s ease-out, box-shadow .15s ease-out;
+}
+body[data-side="main"] .composer-box:focus-within { border-color: var(--f-line); border-top-color: var(--f-lit); box-shadow: none; }
+body[data-side="main"] .composer.has-text .composer-box:focus-within {
+  border-color: rgba(61, 150, 234, .6); box-shadow: 0 0 0 4px rgba(61, 150, 234, .15), 0 10px 15px -3px rgba(61, 150, 234, .2), 0 4px 6px -4px rgba(61, 150, 234, .2);
+}
+body[data-side="main"] .composer textarea { font-size: 15px; line-height: 1.5; color: var(--f-fg); }
+body[data-side="main"] .composer textarea::placeholder, body[data-side="main"] .composer-repo::placeholder { color: var(--f-muted); }
+body[data-side="main"] .composer-icon { width: 30px; height: 30px; border-radius: 50%; color: var(--f-muted); }
+body[data-side="main"] .composer-icon:hover, body[data-side="main"] .composer-icon[aria-expanded="true"] { background: var(--f-hover); color: var(--f-fg); }
+body[data-side="main"] .composer-icon .ic { width: 17px; height: 17px; }
+body[data-side="main"] .send-btn {
+  width: 30px; height: 30px; border-radius: 50%; background: var(--f-fg); color: var(--f-page); box-shadow: none;
+  transition: background-color .15s var(--f-ease), opacity .15s var(--f-ease), transform .15s var(--f-ease);
+}
+body[data-side="main"] .send-btn:hover { background: rgba(236, 239, 247, .8); }
+body[data-side="main"] .send-btn:active { transform: scale(.97); }
+body[data-side="main"] .send-btn .ic { width: 16px; height: 16px; stroke-width: 2.2; }
+body[data-side="main"] .composer:not(.has-text) .send-btn, body[data-side="main"] .send-btn:disabled { opacity: .5; box-shadow: none; }
+
+/* ---- the workstream's sessions, its menu and the move menu ---------------------------------------------- */
+body[data-side="main"] .ws-sessions { padding: 4px 16px 0; }
+body[data-side="main"] .ws-sess { border: var(--f-hair) solid var(--f-line); border-top-color: var(--f-lit); background: var(--f-card); box-shadow: none; border-radius: var(--f-r-md); }
+body[data-side="main"] .ws-sess a { height: 30px; font-size: 13.125px; color: var(--f-fg-2); }
+body[data-side="main"] .ws-sess a:hover { color: var(--f-fg); }
+body[data-side="main"] .ws-move:hover, body[data-side="main"] .ws-sess-more:hover { background: var(--f-hover); }
+body[data-side="main"] .ws-sess-more { border: var(--f-hair) solid var(--f-line); border-radius: var(--f-r-md); }
+body[data-side="main"] .ws-chip { height: 28px; border: var(--f-hair) solid var(--f-line); border-radius: var(--f-r-md); font-size: 13.125px; color: var(--f-fg-2); }
+body[data-side="main"] .ws-chip:hover { background: var(--f-hover); }
+body[data-side="main"] .ws-title:hover { background: var(--f-hover); }
+body[data-side="main"] .ws-title[contenteditable="true"] { background: var(--f-fill); box-shadow: 0 0 0 2px var(--f-ring); }
+body[data-side="main"] .chan-menu-row { border: var(--f-hair) solid var(--f-line); border-top-color: var(--f-lit); border-radius: var(--f-r); background: var(--f-card); }
+body[data-side="main"] .move-menu {
+  padding: 4px; border: var(--f-hair) solid var(--f-line); border-top-color: var(--f-lit); border-radius: var(--f-r-xl); background: var(--f-card);
+  box-shadow: 0 10px 15px -3px rgba(0, 0, 0, .45), 0 4px 6px -4px rgba(0, 0, 0, .45);
+}
+body[data-side="main"] .move-menu button { height: 32px; border-radius: var(--f-r-md); font-size: 13.125px; }
+body[data-side="main"] .move-menu button:hover, body[data-side="main"] .move-menu button:focus-visible { background: var(--f-hover); }
+
+/* ---- focus: one solid ring in the accent, outside the control ------------------------------------------ */
+body[data-side="main"] :is(a, button, [tabindex], summary):focus-visible { outline: 2px solid var(--f-ring); outline-offset: 2px; }
+body[data-side="main"] .side-nav a:focus-visible { outline: 0; }
+body[data-side="main"] .side-nav a:focus-visible .ic { box-shadow: 0 0 0 2px var(--f-ring); }
+
+/* ---- a phone: the page fills the screen; the sidebar pushes it over and never floats -------------------- */
+@media (max-width: 760px) {
+  body[data-side="main"] main, body[data-side="main"].side-closed main {
+    margin: 0; min-height: 100dvh; border: 0; border-radius: 0;
+  }
+  body[data-side="main"] .chat-view { height: 100dvh; }
+  body[data-side="main"] .side, body[data-side="main"].side-closed .side { width: min(86vw, 336px); transform: translateX(-100%); }
+  body[data-side="main"].side-open .side { transform: none; }
+  body[data-side="main"].side-closed .side > .side-top, body[data-side="main"].side-closed .side > .bot-switch, body[data-side="main"].side-closed .side > .side-scroll { visibility: visible; }
+  body[data-side="main"].side-open main { transform: translateX(min(86vw, 336px)); }
+  body[data-side="main"] .side::before { right: var(--f-gap); border-right: var(--f-hair) solid var(--f-line); border-radius: var(--f-r); }
+  body[data-side="main"] .side-scroll { margin-right: calc(var(--f-gap) + 1px); }
+  body[data-side="main"] .bot-switch { margin-right: var(--f-gap); }
+  body[data-side="main"] .side-top { margin-right: var(--f-gap); }
+  body[data-side="main"] .startup-banner { margin-left: 0; }
+  body[data-side="main"] .chan-bar { padding: 0 8px 0 10px; }
+  body[data-side="main"] .thread { padding: 8px 14px 18px; }
+  body[data-side="main"] .composer { padding: 4px 10px 10px; }
+  body[data-side="main"] .composer textarea { font-size: 16px; }
+  body[data-side="main"] .bubble { max-width: 86%; }
+  body[data-side="main"] .msg-out .msg-body-in { grid-template-columns: 22px minmax(0, 1fr); column-gap: 10px; }
+  body[data-side="main"] .msg-out > .msg-chan, body[data-side="main"] .msg-sys { margin-left: 0; padding-left: 32px; }
+  body[data-side="main"] .ws-sessions { padding: 4px 14px 0; }
+}
+
+/* ---- compact view: one line per message, the bot's picture in the line ----------------------------------- */
+body[data-side="main"][data-density="compact"] .msg-bot { display: none; }
+body[data-side="main"][data-density="compact"] .msg-out .msg-body-in { display: flex; }
+body[data-side="main"][data-density="compact"] .msg-out > .msg-chan { margin-left: 0; }
+body[data-side="main"][data-density="compact"] .card-msg { padding: 0; font-size: 14px; line-height: 1.55; }
+
+@keyframes f-arrive { from { opacity: 0; } to { opacity: 1; } }
+@keyframes f-rise { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
+@keyframes f-dot { 0%, 60%, 100% { opacity: .35; transform: translateY(0); } 30% { opacity: 1; transform: translateY(-1.5px); } }
+@media (prefers-reduced-motion: reduce) {
+  body[data-side="main"] .chat-view:not([hidden]), body[data-side="main"] .msg.is-new { animation: none; }
+  body[data-side="main"] .typing i { animation: none; }
+  body[data-side="main"] .side, body[data-side="main"] main, body[data-side="main"] .strip-bar, body[data-side="main"] .composer-box { transition: none; }
+}
