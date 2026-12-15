@@ -2,7 +2,7 @@ import { kindIcon, loadExtraRules } from './iconrules.js';
 import { initPrepared } from './prepared.js';
 import { initMemGraph } from './memgraph.js?v=access4';
 import { initBrain } from './brain.js?v=access2';
-import { initBrainAccess } from './brainaccess.js?v=access5';
+import { initBrainAccess } from './brainaccess.js?v=access6';
 import { initGoals } from './goals.js?v=counts2';
 import { initTerminal } from './terminal.js?v=links2';
 import { initDreams } from './dreams.js';

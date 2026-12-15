@@ -19,6 +19,8 @@ OPTIONS is refused.
   A8  Named people and chats send their ids
   A9  Forget takes a second click, and only then asks the gateway (with its confirm)
   A10 an overridden fact's Undo sends its change; the mark carries the override
+  A15 overrides only narrow: Named offers only the people and chats the rules already let read the fact, and
+      Team is off for a fact no team reads
   A11 the change list opens under View as's title bar with an Undo per change that can still be undone
   A13 a fact that recalls returned shows how many times as a value at rest; opened, who it was shown to and when
   A14 an opened fact shows its history (each version, the current one marked, with its dates); the entity's
@@ -37,7 +39,8 @@ from playwright.sync_api import sync_playwright
 
 FRONTEND = sys.argv[1]
 SHOTS = Path(sys.argv[2]) if len(sys.argv) > 2 else None
-READERS = {"people": [{"id": "p_dana", "name": "Dana Whitfield"}, {"id": "p_marcus", "name": "Marcus Webb"}],
+READERS = {"people": [{"id": "p_dana", "name": "Dana Whitfield"}, {"id": "p_marcus", "name": "Marcus Webb"},
+                      {"id": "p_nadia", "name": "Nadia Osei"}],
            "roles": [{"id": "friend", "name": "friend"}, {"id": "cobalt", "name": "cobalt"}],
            "teams": [{"id": "cobalt", "name": "cobalt"}],
            "chats": [{"id": "c-00000000000a", "name": "Spring Offsite"}]}
@@ -46,9 +49,9 @@ NOBODY = {"people": [], "roles": [], "teams": [], "chats": []}
 FACT = {"id": "fact-77", "rel": "PREFERS", "fact": "Dana prefers the main hall above 50 people.", "out": True,
         "other": {"id": "n2", "name": "the main hall"}, "valid": "2026-12-01T00:00:00Z", "invalid": "", "learned": "",
         "source": {"channel": "imessage", "at": ""},
-        "access": {"mark": "chat", "teams": [], "chats": [{"id": "c-00000000000a", "name": "Spring Offsite"}]}, "readers": CHAT_READERS, "shown": 3}
+        "access": {"mark": "chat", "teams": [], "chats": [{"id": "c-00000000000a", "name": "Spring Offsite"}]}, "readers": CHAT_READERS, "rule": CHAT_READERS, "shown": 3}
 OWNER_FACT = dict(FACT, id="fact-78", shown=0, fact="The deposit was paid from the personal account.",
-                  access={"mark": "owner", "teams": [], "chats": []}, readers=NOBODY,
+                  access={"mark": "owner", "teams": [], "chats": []}, readers=NOBODY, rule=NOBODY,
                   override={"mode": "owner", "team": "", "people": [], "chats": [], "audit": 41})
 GRAPH = {"nodes": [{"id": "n1", "name": "Dana Whitfield", "type": "person", "facts": 9, "seen": ""},
                    {"id": "n2", "name": "the main hall", "type": "topic", "facts": 4, "seen": ""}],
@@ -217,6 +220,9 @@ def main():
             first.locator(".ba-who").click()
             page.wait_for_timeout(400)
             first.locator('[data-ba-mode="readers"]').click()
+            offered = first.locator("[data-ba-chip]").evaluate_all("els => els.map(e => e.dataset.baChip)")
+            check(offered == ["people:p_dana", "people:p_marcus", "chats:c-00000000000a"], f"[{width}] A15 only the rule's readers offered {offered}", failures)
+            check(first.locator('[data-ba-mode="team"]').is_disabled(), f"[{width}] A15 no team to narrow to", failures)
             first.locator('[data-ba-chip="people:p_marcus"]').click()
             first.locator('[data-ba-chip="chats:c-00000000000a"]').click()
             first.locator("[data-ba-save]").click()

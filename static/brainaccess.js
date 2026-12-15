@@ -4,7 +4,9 @@
 // Every fact (the graph's side panel, View as) and every episode carries its access mark (owner only, a team's,
 // a chat's) and who can read it: people, roles, teams and group chats, as counts at rest and the names after a
 // click. The same fold holds the controls: who reads it (as the rules say, owner only, a team, named people and
-// chats), forget (a second click confirms) and undo. View as picks any reader and shows what that reader's recall
+// chats), forget (a second click confirms) and undo. An override only narrows (the owner, 2026-12-14: "Only
+// narrow"): the team and the people and chats on offer are those the rules already let read it (item.rule), and the
+// gateway refuses anyone else. View as picks any reader and shows what that reader's recall
 // returns for a search; with a role or a person picked, its memory grants open from the title bar, change only
 // after a review of what changes and for whom, and every change, here or on a fact, is listed with its undo.
 // The gateway answers all of it with the bot's own read rules and keeps the overrides and the change list
@@ -83,21 +85,33 @@ export function initBrainAccess(ctx) {
   function chip(kind, id, on, ic) {
     return `<button type="button" class="ba-chip" data-ba-chip="${kind}:${esc(id)}" aria-pressed="${on}">${icon(ic)}${esc(nameOf(kind, id) || id)}</button>`;
   }
+  // Who an override may keep: the readers the rules already let read it, a team the rules mark it with, and
+  // (so a choice made before overrides only narrowed can be taken off) whoever the open draft still names.
+  function choices(el, d) {
+    const rule = JSON.parse(el.dataset.baRule || '{}');
+    const marked = JSON.parse(el.dataset.baTeams || '[]');
+    const keep = (list, extra) => [...new Set([...(list || []), ...extra])];
+    return { teams: keep([...(rule.teams || []), ...marked], d.team ? [d.team] : []),
+      people: keep(rule.people, d.people), chats: keep(rule.chats, d.chats),
+      ok: { teams: new Set([...(rule.teams || []), ...marked]), people: new Set(rule.people || []), chats: new Set(rule.chats || []) } };
+  }
   function controls(el) {
     const o = JSON.parse(el.dataset.baOverride || 'null');
     const d = draft(el) || current(el);
     const forgotten = o && o.mode === 'forgotten';
-    const r = st.readers || { people: [], chats: [], teams: [] };
-    const seg = MODES.map(m => `<button type="button" class="ba-seg-btn" data-ba-mode="${m}" aria-pressed="${!forgotten && d.mode === m}"${forgotten ? ' disabled' : ''}>${SVG(MARKS[m === 'readers' ? 'readers' : m][1])}<span>${esc(MARKS[m][0])}</span></button>`).join('');
+    const c = choices(el, d);
+    const none = { team: !c.ok.teams.size, readers: !c.ok.people.size && !c.ok.chats.size };
+    const seg = MODES.map(m => `<button type="button" class="ba-seg-btn" data-ba-mode="${m}" aria-pressed="${!forgotten && d.mode === m}"${forgotten || (none[m] && d.mode !== m) ? ' disabled' : ''}>${SVG(MARKS[m === 'readers' ? 'readers' : m][1])}<span>${esc(MARKS[m][0])}</span></button>`).join('');
     let pick = '';
-    if (!forgotten && d.mode === 'team') pick = `<div class="ba-chips">${(r.teams || []).map(t => chip('teams', t.id, d.team === t.id, 'permissions')).join('')}</div>`;
+    if (!forgotten && d.mode === 'team') pick = `<div class="ba-chips">${c.teams.map(t => chip('teams', t, d.team === t, 'permissions')).join('')}</div>`;
     if (!forgotten && d.mode === 'readers') {
-      pick = `<div class="ba-chips">${(r.people || []).map(p => chip('people', p.id, d.people.includes(p.id), 'user')).join('')}</div>
-        <div class="ba-chips">${(r.chats || []).map(c => chip('chats', c.id, d.chats.includes(c.id), 'groups')).join('')}</div>`;
+      pick = `<div class="ba-chips">${c.people.map(p => chip('people', p, d.people.includes(p), 'user')).join('')}</div>
+        <div class="ba-chips">${c.chats.map(x => chip('chats', x, d.chats.includes(x), 'groups')).join('')}</div>`;
     }
     const changed = JSON.stringify(d) !== JSON.stringify(current(el));
-    const ready = d.mode !== 'team' || d.team;
-    const okReaders = d.mode !== 'readers' || d.people.length || d.chats.length;
+    const ready = d.mode !== 'team' || c.ok.teams.has(d.team);
+    const okReaders = d.mode !== 'readers' || ((d.people.length || d.chats.length)
+      && d.people.every(p => c.ok.people.has(p)) && d.chats.every(x => c.ok.chats.has(x)));
     const undo = o && o.audit ? `<button type="button" class="button button-quiet button-small" data-ba-undo="${o.audit}">${icon('undo')}${forgotten ? 'Restore' : 'Undo'}</button>` : '';
     const forget = forgotten ? '' : `<button type="button" class="button button-quiet button-small ba-forget" data-ba-forget>${icon('trash')}${el.dataset.baConfirm ? 'Forget?' : 'Forget'}</button>`;
     return `<div class="ba-ctl"><div class="ba-seg" role="group">${seg}</div>${pick}
@@ -143,12 +157,13 @@ export function initBrainAccess(ctx) {
     const a = item && item.access;
     if (!a || !item.id) return '';
     const r = item.readers || {};
+    const rule = item.rule || {};
     const o = item.override || null;
     const any = KINDS.some(([k]) => (r[k] || []).length);
     const seen = kind === 'fact' ? Number(item.shown || 0) : 0;
     readers().then(() => document.querySelectorAll('.ba-acc[data-ba-pending]').forEach(el => { el.removeAttribute('data-ba-pending'); fill(el); }));
     return `<div class="ba-acc${o && o.mode === 'forgotten' ? ' is-forgotten' : ''}" data-ba-pending data-ba-kind="${kind}" data-ba-id="${esc(item.id)}" data-ba-shown="${seen}"
-      data-ba-readers="${esc(JSON.stringify(r))}" data-ba-override="${esc(JSON.stringify(o))}">
+      data-ba-readers="${esc(JSON.stringify(r))}" data-ba-rule="${esc(JSON.stringify(rule))}" data-ba-teams="${esc(JSON.stringify(a.teams || []))}" data-ba-override="${esc(JSON.stringify(o))}">
       <div class="ba-line"><button type="button" class="ba-mark-btn" data-ba-toggle aria-expanded="false">${stampOf(shown(item), !!o)}</button>${any ? `<button type="button" class="ba-who" data-ba-toggle aria-expanded="false">${counts(r)}${icon('chev')}</button>` : ''}${seen ? `<button type="button" class="ba-seen" data-ba-toggle aria-expanded="false" title="Shown">${SVG(EYE)}<b>${seen}</b></button>` : ''}</div>
       <div class="ba-fold"><div class="ba-fold-in"></div></div></div>`;
   }
