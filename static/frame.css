@@ -82,6 +82,7 @@ body[data-side="main"] .side::before {
   border-radius: var(--f-r) 0 0 var(--f-r);
 }
 body[data-side="main"] .side > * { position: relative; z-index: 1; }
+body[data-side="main"] .side > .strip-mark { z-index: 2; }
 body[data-side="main"] main {
   margin: var(--f-gap) var(--f-gap) var(--f-gap) var(--f-side-w); padding: 0;
   min-height: calc(100dvh - 2 * var(--f-gap)); background: var(--f-page);
@@ -100,12 +101,12 @@ body[data-side="main"].side-closed .side > .side-scroll { visibility: hidden; tr
 /* ---- the strip: the bot's picture at the top, the sections with their names, the owner at the foot ------- */
 .strip-mark { display: none; }
 body[data-side="main"] .strip-mark {
-  grid-column: 1; grid-row: 1; display: flex; align-items: center; justify-content: center; height: 48px;
+  grid-column: 1; grid-row: 1; align-self: start; display: flex; align-items: center; justify-content: center; height: 48px;
 }
 body[data-side="main"] .strip-mark img { width: 30px; height: 30px; border-radius: 50%; object-fit: cover; box-shadow: 0 0 0 var(--f-hair) var(--f-lit); }
 body[data-side="main"] .side-nav {
-  grid-column: 1; grid-row: 2 / 4; position: relative; display: flex; flex-direction: column; align-items: stretch; gap: 4px;
-  padding: 4px 6px; min-height: 0; overflow: visible;
+  grid-column: 1; grid-row: 1 / 4; position: relative; display: flex; flex-direction: column; align-items: stretch; gap: 4px;
+  padding: 52px 6px 4px; min-height: 0; overflow: visible;
 }
 body[data-side="main"] .side-nav a {
   position: relative; display: flex; flex-direction: column; align-items: center; justify-content: flex-start; gap: 4px;
@@ -127,12 +128,12 @@ body[data-side="main"] .side-nav .side-dot { position: absolute; top: 5px; right
 .strip-bar { display: none; }
 body[data-side="main"] .strip-bar {
   display: block; position: absolute; left: 0; top: 0; width: 3px; height: 20px; border-radius: 3px; background: var(--f-fg);
-  opacity: 0; transform: translateY(16px); pointer-events: none;
+  opacity: 0; transform: translateY(64px); pointer-events: none;
   transition: transform .25s var(--f-slide), opacity .2s var(--f-ease);
 }
 body[data-side="main"] .side-nav:has(a[aria-current="page"]) .strip-bar { opacity: 1; }
-body[data-side="main"] .side-nav:has(a:nth-of-type(2)[aria-current="page"]) .strip-bar { transform: translateY(80px); }
-body[data-side="main"] .side-nav:has(a:nth-of-type(3)[aria-current="page"]) .strip-bar { transform: translateY(144px); }
+body[data-side="main"] .side-nav:has(a:nth-of-type(2)[aria-current="page"]) .strip-bar { transform: translateY(128px); }
+body[data-side="main"] .side-nav:has(a:nth-of-type(3)[aria-current="page"]) .strip-bar { transform: translateY(192px); }
 
 body[data-side="main"] .side-foot {
   grid-column: 1; grid-row: 4; display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 4px 0; border: 0; box-shadow: none;
@@ -530,6 +531,44 @@ body[data-side="main"] #goals .goal-event + .goal-event { border-top: var(--f-ha
   body[data-side="main"] #approvals .page-bar, body[data-side="main"] #goals .page-bar { margin: 0 -10px 6px; padding: 0 8px 0 10px; }
   body[data-side="main"] #approvals .acard-list { padding: 8px; gap: 8px; }
 }
+
+/* ---- a new bot: one card in the column, the name field and Create on one row, Options folding open -------- */
+body[data-side="main"] .newbot-body { padding: 8px 16px 40px; }
+body[data-side="main"] .newbot-card {
+  max-width: var(--f-col); margin: 8px auto 0; padding: 16px; background: var(--f-card);
+  border: var(--f-hair) solid var(--f-line); border-top-color: var(--f-lit); border-radius: var(--f-r); box-shadow: none;
+  animation: f-rise .2s var(--f-ease) both;
+}
+body[data-side="main"] #newbot .conn-form { gap: 8px; }
+body[data-side="main"] #newbot .conn-form input {
+  height: 36px; padding: 0 12px; border-radius: var(--f-r-md); border: var(--f-hair) solid var(--f-line); background: var(--f-page);
+  color: var(--f-fg); font-family: var(--f-sans); font-size: 14px; box-shadow: none; transition: border-color .15s var(--f-ease), box-shadow .15s var(--f-ease);
+}
+body[data-side="main"] #newbot .conn-form input:hover { border-color: rgba(236, 239, 247, .3); }
+body[data-side="main"] #newbot .conn-form input:focus { outline: none; border-color: var(--f-ring); box-shadow: 0 0 0 3px rgba(61, 150, 234, .25); }
+body[data-side="main"] #newbot .conn-form input::placeholder { color: var(--f-muted); }
+body[data-side="main"] #newbot .conn-form .button { height: 36px; }
+body[data-side="main"] #newbot .bot-more summary {
+  height: 28px; padding: 0 8px 0 6px; margin-left: -6px; border-radius: var(--f-r-md); color: var(--f-muted); font-size: 13.125px; font-weight: 500;
+}
+body[data-side="main"] #newbot .bot-more summary:hover { background: var(--f-hover); color: var(--f-fg); }
+body[data-side="main"] #newbot .bot-more[open] { animation: f-rise .2s var(--f-ease) both; }
+body[data-side="main"] #newbot .bot-choice-title { color: var(--f-muted); font-size: 11.25px; font-weight: 500; }
+body[data-side="main"] #newbot .bot-tile, body[data-side="main"] #newbot .bot-chip {
+  border-radius: var(--f-r-md); border: var(--f-hair) solid var(--f-line); background: var(--f-page); box-shadow: none; color: var(--f-fg-2);
+}
+body[data-side="main"] #newbot .bot-tile:hover, body[data-side="main"] #newbot .bot-chip:hover { background: var(--f-hover); color: var(--f-fg); }
+body[data-side="main"] #newbot :is(.bot-tile, .bot-chip).is-picked { border-color: var(--f-ring); background: var(--f-pick); color: var(--f-fg); box-shadow: none; }
+body[data-side="main"] #newbot .bot-choice-title, body[data-side="main"] #newbot .bot-more summary {
+  min-height: 28px; padding: 4px 10px; border-radius: 7px; background: var(--f-fill); box-shadow: none;
+  font-family: var(--f-sans); font-size: 12px; font-weight: 500; color: var(--f-fg-2);
+}
+body[data-side="main"] #newbot .bot-more summary { margin-left: 0; }
+body[data-side="main"] #newbot .bot-more summary:hover { background: var(--f-fill-2); color: var(--f-fg); }
+body[data-side="main"] #newbot .conn-tile { padding: 12px 8px; gap: 8px; font-size: 13.125px; }
+body[data-side="main"] #newbot .conn-stamp { width: 28px; height: 28px; border-radius: 7px; background: var(--f-card); box-shadow: inset 0 0 0 var(--f-hair) var(--f-line); color: var(--f-muted); }
+body[data-side="main"] #newbot .conn-tile.is-picked .conn-stamp { color: var(--f-fg); }
+@media (max-width: 760px) { body[data-side="main"] .newbot-body { padding: 8px 10px 28px; } }
 
 @keyframes f-arrive { from { opacity: 0; } to { opacity: 1; } }
 @keyframes f-rise { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
