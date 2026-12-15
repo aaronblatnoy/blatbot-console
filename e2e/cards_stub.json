@@ -1,0 +1,379 @@
+[
+ {
+  "id": 4,
+  "sender": "Sam Ortiz",
+  "sender_key": "telegram:7001",
+  "surface": "telegram",
+  "summary": "Run the tracker build again",
+  "title": "Run the tracker build again",
+  "scopes": [],
+  "original_message": "use the other server",
+  "result": "",
+  "state": "pending",
+  "subject": "",
+  "created_at": 1765579205.0,
+  "updated_at": 1797127345.4664042,
+  "revision": 0,
+  "outcome": {
+   "kind": "none",
+   "sends": [],
+   "text": ""
+  },
+  "tmux": "",
+  "card": {
+   "id": 4,
+   "kind": "other",
+   "state": "waiting",
+   "source": "telegram",
+   "headline": "Run the tracker build again",
+   "words": [],
+   "words_opened": [],
+   "trigger_line": "↩ You said to run the tracker build again on the other server · Fri 12/12 5:40 PM",
+   "trigger_opened": "Blatbot: The tracker build failed on the main server: its disk is full. · Fri 12/12 5:25 PM\nYou: why is it full? · Fri 12/12 5:28 PM\nBlatbot: Old build logs. Should I run the build again somewhere else? · Fri 12/12 5:33 PM\n↩ You: use the other server · Fri 12/12 5:40 PM",
+   "trigger": {
+    "mark": "↩",
+    "who": "You",
+    "where": "",
+    "when": "Fri 12/12 5:40 PM",
+    "words": "use the other server",
+    "context": "You said to run the tracker build again on the other server."
+   },
+   "conversation": [
+    {
+     "who": "Blatbot",
+     "when": "Fri 12/12 5:25 PM",
+     "at": 1765578300.0,
+     "words": "The tracker build failed on the main server: its disk is full.",
+     "bot": true,
+     "started": false
+    },
+    {
+     "who": "You",
+     "when": "Fri 12/12 5:28 PM",
+     "at": 1765578500.0,
+     "words": "why is it full?",
+     "bot": false,
+     "started": false
+    },
+    {
+     "who": "Blatbot",
+     "when": "Fri 12/12 5:33 PM",
+     "at": 1765578800.0,
+     "words": "Old build logs. Should I run the build again somewhere else?",
+     "bot": true,
+     "started": false
+    },
+    {
+     "who": "You",
+     "when": "Fri 12/12 5:40 PM",
+     "at": 1765579200.0,
+     "words": "use the other server",
+     "bot": false,
+     "started": true
+    }
+   ],
+   "question": "",
+   "answers": [],
+   "takes_words": false,
+   "buttons": [
+    {
+     "label": "Build",
+     "row": 0,
+     "does": "yes"
+    },
+    {
+     "label": "Skip",
+     "row": 0,
+     "does": "skip"
+    },
+    {
+     "label": "More",
+     "row": 0,
+     "does": "more"
+    }
+   ],
+   "always_allow": false,
+   "more": true,
+   "more_follow": [],
+   "telegram": {
+    "rest": "Run the tracker build again\n\n↩ You said to run the tracker build again on the other server · Fri 12/12 5:40 PM",
+    "opened": "Run the tracker build again\n\nBlatbot: The tracker build failed on the main server: its disk is full. · Fri 12/12 5:25 PM\nYou: why is it full? · Fri 12/12 5:28 PM\nBlatbot: Old build logs. Should I run the build again somewhere else? · Fri 12/12 5:33 PM\n↩ You: use the other server · Fri 12/12 5:40 PM"
+   },
+   "created_at": 1765579205.0,
+   "updated_at": 1797127345.4664042,
+   "sent_at": 1797127345.47044,
+   "revised": false
+  }
+ },
+ {
+  "id": 3,
+  "sender": "Sam Ortiz",
+  "sender_key": "telegram:7001",
+  "surface": "telegram",
+  "summary": "Run the tracker build again",
+  "title": "Run the tracker build again",
+  "scopes": [],
+  "original_message": "run the tracker build again",
+  "result": "",
+  "state": "pending",
+  "subject": "",
+  "created_at": 1765579205.0,
+  "updated_at": 1797127345.458785,
+  "revision": 0,
+  "outcome": {
+   "kind": "asked",
+   "sends": [],
+   "text": "Asked you: Which server should the tracker build run on?",
+   "ask": {
+    "question": "Which server should the tracker build run on?",
+    "kind": "input"
+   }
+  },
+  "tmux": "",
+  "card": {
+   "id": 3,
+   "kind": "question",
+   "state": "waiting",
+   "source": "telegram",
+   "headline": "Which server should the tracker build run on?",
+   "words": [],
+   "words_opened": [],
+   "trigger_line": "",
+   "trigger_opened": "",
+   "trigger": {
+    "mark": "↩",
+    "who": "You",
+    "where": "",
+    "when": "Fri 12/12 5:40 PM",
+    "words": "run the tracker build again",
+    "context": ""
+   },
+   "conversation": [],
+   "question": "Which server should the tracker build run on?",
+   "answers": [
+    "The main server",
+    "The backup server in the other region"
+   ],
+   "takes_words": true,
+   "buttons": [
+    {
+     "label": "main server",
+     "row": 0,
+     "does": "answer",
+     "answer": 0
+    },
+    {
+     "label": "backup server in the",
+     "row": 0,
+     "does": "answer",
+     "answer": 1
+    }
+   ],
+   "always_allow": false,
+   "more": false,
+   "more_follow": [],
+   "telegram": {
+    "rest": "Which server should the tracker build run on?",
+    "opened": ""
+   },
+   "created_at": 1765579205.0,
+   "updated_at": 1797127345.458785,
+   "sent_at": 1797127345.461528,
+   "revised": false
+  }
+ },
+ {
+  "id": 2,
+  "sender": "Sam Ortiz",
+  "sender_key": "telegram:7001",
+  "surface": "telegram",
+  "summary": "Reset the password",
+  "title": "Reset the password",
+  "scopes": [
+   "web"
+  ],
+  "original_message": "reset my tracker password and sign in",
+  "result": "",
+  "state": "pending",
+  "subject": "",
+  "created_at": 1797127345.4531462,
+  "updated_at": 1797127345.45355,
+  "revision": 0,
+  "outcome": {
+   "kind": "asked",
+   "sends": [],
+   "text": "Asked your yes before sending",
+   "ask": {
+    "question": "Asked your yes before sending",
+    "kind": "permission"
+   }
+  },
+  "tmux": "",
+  "card": {
+   "id": 2,
+   "kind": "web",
+   "state": "waiting",
+   "source": "telegram",
+   "headline": "Click Send Reset Link",
+   "words": [
+    "I would click Send Reset Link on the tracker sign-in page."
+   ],
+   "words_opened": [],
+   "trigger_line": "↩ reset my tracker password and sign in · 9:02 PM",
+   "trigger_opened": "",
+   "trigger": {
+    "mark": "↩",
+    "who": "You",
+    "where": "",
+    "when": "9:02 PM",
+    "words": "reset my tracker password and sign in",
+    "context": ""
+   },
+   "conversation": [],
+   "question": "",
+   "answers": [],
+   "takes_words": false,
+   "buttons": [
+    {
+     "label": "Run",
+     "row": 0,
+     "does": "yes"
+    },
+    {
+     "label": "Skip",
+     "row": 0,
+     "does": "skip"
+    },
+    {
+     "label": "Edit",
+     "row": 0,
+     "does": "edit"
+    }
+   ],
+   "always_allow": false,
+   "more": false,
+   "more_follow": [],
+   "telegram": {
+    "rest": "Click Send Reset Link\n\nI would click Send Reset Link on the tracker sign-in page.\n\n↩ reset my tracker password and sign in · 9:02 PM",
+    "opened": ""
+   },
+   "created_at": 1797127345.4531462,
+   "updated_at": 1797127345.45355,
+   "sent_at": 1797127345.457414,
+   "revised": false
+  }
+ },
+ {
+  "id": 1,
+  "sender": "Sam Ortiz",
+  "sender_key": "Sam Ortiz",
+  "surface": "imessage",
+  "summary": "Read the outline and send a reply.",
+  "title": "Read the outline and send a reply",
+  "scopes": [
+   "email_send",
+   "inbox_read"
+  ],
+  "original_message": "Dana Whitfield wrote: Could you review it today?",
+  "result": "",
+  "state": "pending",
+  "subject": "",
+  "created_at": 1797127345.4385018,
+  "updated_at": 1797127345.4463491,
+  "revision": 0,
+  "outcome": {
+   "kind": "asked",
+   "sends": [],
+   "text": "Asked your yes before sending to Review the outline. Could you review it today?. Dana Whitfield <dana@example.org>",
+   "ask": {
+    "question": "Asked your yes before sending to Review the outline. Could you review it today?. Dana Whitfield <dana@example.org>",
+    "kind": "permission"
+   }
+  },
+  "tmux": "",
+  "card": {
+   "id": 1,
+   "kind": "email",
+   "state": "waiting",
+   "source": "telegram",
+   "headline": "Reply to Dana Whitfield",
+   "words": [
+    "Re: Review the outline\nto Dana Whitfield, cc team@example.org",
+    "The outline looks good.\n\nBest,\nSam"
+   ],
+   "words_opened": [
+    "Re: Review the outline\nto Dana Whitfield, cc team@example.org",
+    "The outline looks good.\n\nBest,\nSam"
+   ],
+   "trigger_line": "↩ Dana Whitfield: Could you review it today?",
+   "trigger_opened": "↩ Dana Whitfield: Could you review it today?",
+   "trigger": {
+    "mark": "↩",
+    "who": "Dana Whitfield",
+    "where": "",
+    "when": "",
+    "words": "Review the outline\n\nCould you review it today?",
+    "context": ""
+   },
+   "conversation": [],
+   "question": "",
+   "answers": [],
+   "takes_words": false,
+   "buttons": [
+    {
+     "label": "Send",
+     "row": 0,
+     "does": "yes"
+    },
+    {
+     "label": "Skip",
+     "row": 0,
+     "does": "skip"
+    },
+    {
+     "label": "Edit",
+     "row": 0,
+     "does": "edit"
+    },
+    {
+     "label": "Always allow",
+     "row": 0,
+     "does": "always"
+    }
+   ],
+   "always_allow": true,
+   "more": false,
+   "more_follow": [],
+   "telegram": {
+    "rest": "Reply to Dana Whitfield\n\nRe: Review the outline\nto Dana Whitfield, cc team@example.org\n\nThe outline looks good.\n\nBest,\nSam\n\n↩ Dana Whitfield: Could you review it today?",
+    "opened": "Reply to Dana Whitfield\n\nRe: Review the outline\nto Dana Whitfield, cc team@example.org\n\nThe outline looks good.\n\nBest,\nSam\n\n↩ Dana Whitfield: Could you review it today?"
+   },
+   "created_at": 1797127345.4385018,
+   "updated_at": 1797127345.4463491,
+   "sent_at": 1797127345.452186,
+   "revised": false,
+   "email": {
+    "to_name": "Dana Whitfield",
+    "to": [
+     {
+      "name": "dana@example.org",
+      "address": "dana@example.org"
+     }
+    ],
+    "cc": [
+     {
+      "name": "team@example.org",
+      "address": "team@example.org"
+     }
+    ],
+    "bcc": [],
+    "recipients": "to Dana Whitfield, cc team@example.org",
+    "subject": "Re: Review the outline",
+    "body": "The outline looks good.\n\nBest,\nSam",
+    "email_kind": "reply",
+    "draft": false,
+    "attachments": []
+   }
+  }
+ }
+]

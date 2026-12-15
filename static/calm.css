@@ -1,0 +1,117 @@
+/* Calm: fewer things at once, in the console's own look (theme.css).
+
+   The owner asked (2026-11-17, 2026-12-12) for a console that is not overwhelming: the problem was
+   the number of things on screen, not the colours, and headers are never plain text.
+
+   So the colours, title bars, icon tiles, shadows, pills and the diagram's look stay as theme.css
+   draws them. What this sheet holds is the count: a chip never shows a zero or a normal state, and
+   nothing at rest is cut with an ellipsis (a value wraps whole or sits behind a click). */
+
+/* ---- A chip never says a normal state ----------------------------------------------------------
+   Done, sent, fired, finished, connected, ready, a live source and an active goal read as nothing at
+   all. The chip keeps its place, so the rows around it still line up, and the row it sits on opens
+   to its state as before. */
+.state.state-done, .prep-row:not(.goal-row) .prep-stamp.is-done, .goal-row .prep-stamp.is-running, .dr-stamp.is-done { visibility: hidden; }
+
+/* ---- Nothing is cut with an ellipsis: names and values wrap whole ----------------------------------- */
+.prep-cell, .prep-name, .prep-main b, .prep-main span, .prep-held, .prep-side-head h2, .prep-dry-head b,
+.dr-cell, .dr-side-head h2, .dr-kv span, .mg-hit b, .mg-side-head h2, .mg-other,
+.row-who, .person-name, .group-member-name, .stat-note, .conn-name, .bot-contact-value, .dialog-titles h2,
+.lane-head .who-line strong, .activity-row .row-who > span:last-child, .group-row-head .group-row-title {
+  overflow: visible; text-overflow: clip; white-space: normal; overflow-wrap: anywhere;
+}
+.row-title, .msg-text { -webkit-line-clamp: unset; display: block; overflow: visible; }
+.group-row-head { flex-wrap: wrap; }
+.outcome-pill { height: auto; max-width: 100%; }
+.outcome-pill span { overflow: visible; text-overflow: clip; white-space: normal; overflow-wrap: anywhere; }
+
+/* ---- No plaintext headers: a section's name inside a card sits on its own slim band -------------- */
+.conn-group-title, .bot-choice-title {
+  display: flex; align-items: center; min-height: 32px; margin: 0 0 8px; padding: 6px 12px; border-radius: 9px;
+  background: linear-gradient(90deg, rgba(143, 124, 255, .12), rgba(23, 32, 66, .5)); box-shadow: inset 0 0 0 1px rgba(143, 124, 255, .14);
+  font-family: var(--brand); font-size: 13px; font-weight: 600; color: var(--text);
+}
+.conn-group-title { margin: 4px 16px 8px; }
+
+/* ---- The chat views' header is their title bar: a band of its own, the view's mark in a tile ------ */
+.chan-bar { background: linear-gradient(180deg, rgba(23, 32, 66, .7), rgba(16, 22, 46, .45)); border-bottom: 1px solid var(--line-soft); }
+.chan-bar-mark { width: 28px; height: 28px; border-radius: 8px; align-items: center; justify-content: center; flex: none;
+  color: var(--accent-hi); background: rgba(143, 124, 255, .14); box-shadow: inset 0 0 0 1px rgba(143, 124, 255, .28); }
+.chan-bar-mark .ic { width: 16px; height: 16px; }
+
+/* ---- The rail's groups fold (console.js applyNavFolds): one open by default, the rest one click away -- */
+.nav-group-items, .nav-group-inner { display: contents; }
+.nav-group-dot, .nav-group-chev { display: none; }
+@media (min-width: 761px) {
+  .nav-group-label { display: flex; align-items: center; gap: 8px; width: 100%; min-height: 26px; margin: 0; border: 0; background: none;
+    font-family: inherit; text-align: left; cursor: pointer; border-radius: 8px; transition: color .15s var(--ease); }
+  .nav-group-label:hover { color: var(--text-2); }
+  .nav-group-label:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+  .nav-group-chev { display: block; width: 14px; height: 14px; margin-left: auto; transition: transform .26s var(--ease); }
+  .nav-group.is-folded .nav-group-chev { transform: rotate(-90deg); }
+  .nav-group-dot { display: block; width: 6px; height: 6px; border-radius: 50%; background: var(--waiting); }
+  .nav-group-dot[hidden] { display: none; }
+  .nav-group-dot.is-live { background: var(--running); }
+  .nav-group-dot.is-alert { background: var(--failed); }
+  .nav-group-items { display: grid; grid-template-rows: 1fr; opacity: 1;
+    transition: grid-template-rows .28s var(--ease), opacity .22s var(--ease); }
+  .nav-group.is-folded .nav-group-items { grid-template-rows: 0fr; opacity: 0; }
+  /* The picked item's bar sits 12px left of it: the clip leaves it that room. */
+  .nav-group-inner { display: flex; flex-direction: column; gap: 2px; min-height: 0; overflow: hidden; margin: 0 -12px; padding: 0 12px; }
+  .main-nav { gap: 10px; }
+}
+@media (prefers-reduced-motion: reduce) { .nav-group-items, .nav-group-chev { transition: none; } }
+
+/* ---- A block that opens in place (console.js foldBody): the title bar at rest, the rest a click away -- */
+.fold-body { display: grid; grid-template-rows: 1fr; opacity: 1; transition: grid-template-rows .3s var(--ease), opacity .22s var(--ease); }
+[data-fold].is-folded > .fold-body, [data-fold].is-folded > * > .fold-body { grid-template-rows: 0fr; opacity: 0; }
+.fold-inner { min-height: 0; overflow: hidden; }
+[data-fold] > .title-bar, [data-fold] > [data-fold-head] { cursor: pointer; }
+[data-fold].is-folded > .title-bar { border-bottom-color: transparent; }
+[data-fold].is-folded .fold-show { display: none; }
+.fold-chev { width: 30px; height: 30px; display: inline-grid; place-items: center; border: 0; border-radius: 8px; background: rgba(255, 255, 255, .05); color: var(--text-2); cursor: pointer; }
+.fold-chev:hover { background: rgba(255, 255, 255, .09); color: var(--text); }
+.fold-chev .ic { width: 16px; height: 16px; transition: transform .26s var(--ease); }
+[data-fold].is-folded .fold-chev .ic { transform: rotate(-90deg); }
+@media (prefers-reduced-motion: reduce) { .fold-body, .fold-chev .ic { transition: none; } }
+
+/* ---- A long list shows its first rows at rest; "Show all" draws the rest in place (console.js) ---- */
+.rest-limited:not(.rest-all) > .rest-hidden { display: none; }
+.rest-more { display: flex; justify-content: center; padding: 12px 16px 14px; list-style: none; }
+
+/* ---- A row at rest: mark, name, one value, at most one pill (console.js rowOpenAttrs) -------------- */
+[data-row-open] { cursor: pointer; }
+[data-row-open]:not(.is-open) .at-open, .activity-row .at-open { display: none !important; }
+[data-row-open]:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+[data-row-open]:hover { background: rgba(29, 39, 82, .35); }
+.detail-facts { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin: 0 0 14px; }
+.detail-facts .row-who { display: inline-flex; align-items: center; gap: 8px; }
+.activity-row { grid-template-columns: 112px minmax(0, 1fr) 150px; }
+@media (max-width: 760px) { .activity-row { grid-template-columns: 112px minmax(0, 1fr) 110px; } }
+/* What a card shows on hover or focus (a page's expiry and size, a group's members and reply mode). */
+.at-hover { display: contents; }
+@media (hover: hover) {
+  :is(.card, .stat-card, .row, .msg-row):not(:hover):not(:focus-within) .at-hover { visibility: hidden; }
+}
+.person-row:not(.is-selected) .person-role, .person-row:not(.is-selected) .person-impact { display: none; }
+/* Proactive's actions at rest: the source's mark, who, the outcome, when; the rest is in the row's panel. */
+.prep-act { grid-template-columns: 28px minmax(0, 1fr) 124px 62px; }
+.prep-act > .prep-mark:nth-child(2), .prep-act .prep-main > span, .prep-act > .prep-held,
+.prep-head.prep-act > span:nth-child(2), .prep-head.prep-act > span:nth-child(4) { display: none; }
+/* A goal at rest: its mark, its name, its progress and its status; the rest is in its panel. */
+@media (min-width: 761px) {
+  .goal-row { grid-template-columns: 28px minmax(0, 1fr) 124px 116px; min-width: 0; }
+  .goal-row > :nth-child(n+5) { display: none; }
+}
+/* A role at rest: its mark, its name and its member count; what it can reach shows once it is opened. */
+.role-row:not(.is-open) .role-knowledge-line, .role-row:not(.is-open) .role-row-title .pill { display: none; }
+/* A dropped goal is a settled state, like done: no stamp at rest; its panel names it. */
+.goal-row .prep-stamp.st-dropped { visibility: hidden; }
+/* A row of tiles with nothing to count is not drawn; an open task is the normal state of a task. */
+.stat-cards:not(:has(.stat-card)), .dispatch-strip:not(:has(.dispatch-cell)) { display: none; }
+.activity-row .state.state-neutral { visibility: hidden; }
+.spark-axis.at-hover { display: flex; }
+/* A filter's count shows when the filter is pointed at; at rest the filter is its words. */
+@media (hover: hover) {
+  .segmented:not(:hover):not(:focus-within) .seg-count, .people-switch:not(:hover):not(:focus-within) .seg-count { visibility: hidden; }
+}

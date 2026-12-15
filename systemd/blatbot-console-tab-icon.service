@@ -1,0 +1,11 @@
+[Unit]
+Description=Blatbot console tab icon: refresh the icon files from the bot's picture
+After=network-online.target
+
+[Service]
+Type=oneshot
+# AVATAR_URL (the gateway's avatar address on the tailnet) lives in this file on the server, never in git:
+#   mkdir -p ~/.config/blatbot-console && echo 'AVATAR_URL=http://100.x.y.z:8771/console/api/avatar' > ~/.config/blatbot-console/tab-icon.env
+EnvironmentFile=%h/.config/blatbot-console/tab-icon.env
+WorkingDirectory=%h/blatbot-console
+ExecStart=/usr/bin/env python3 %h/blatbot-console/tools/refresh-tab-icon.py

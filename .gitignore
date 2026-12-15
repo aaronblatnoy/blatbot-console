@@ -1,0 +1,9 @@
+__pycache__/
+*.pyc
+.DS_Store
+static/config.js
+
+tools/shots/
+
+# the tab icon files tools/refresh-tab-icon.py writes for serve.py
+/icons/
