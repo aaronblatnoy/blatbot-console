@@ -192,8 +192,11 @@ export function initBrain(ctx) {
   }
 
   // ---- the list --------------------------------------------------------------------------------------------------------
+  // The reader View as has picked (brainaccess.js), as the query every read here carries: '' for the owner's own view.
+  const asReader = () => (ctx.reader ? ctx.reader() : '');
   function query(cursor) {
     const p = new URLSearchParams({ limit: String(PAGE) });
+    for (const [k, v] of new URLSearchParams(asReader())) p.set(k, v);
     if (st.fact && st.tab === 'episodes') { p.set('fact', st.fact); return p; }
     for (const k of ['q', 'person', 'chat', 'since', 'until']) if (st[k]) p.set(k, st[k]);
     if (st.meaning && st.q && st.tab === 'episodes') p.set('meaning', '1');
@@ -369,7 +372,8 @@ export function initBrain(ctx) {
     const known = st.rows.find(r => r.id === id) || { who: { name: '' }, where: {} };
     if (!$('br-layout').classList.contains('is-open') || !$('br-side-body').querySelector('.br-words')) showPanel(waitPanel(episodeHead(known)));
     try {
-      const data = await api(`/memory/episode?ref=${encodeURIComponent(id)}`);
+      const as = asReader();
+      const data = await api(`/memory/episode?ref=${encodeURIComponent(id)}${as ? `&${as}` : ''}`);
       if (seq !== st.panelSeq) return;
       const e = data.episode;
       const before = data.before || [], after = data.after || [];
@@ -478,5 +482,11 @@ export function initBrain(ctx) {
   window.__brain = { open: () => st.open, rows: () => st.rows.length, next: () => st.next };
   // After an access change on the open episode (brainaccess.js), read it again.
   const reloadPanel = () => { const open = String(st.open || ''); if (open && !open.startsWith('f-')) openEpisode(open); };
-  return { refresh, showFact, available: () => !st.off, reloadPanel };
+  // Another reader picked in View as: the list is that reader's, read again in place.
+  function readerChanged() {
+    frame();
+    closePanel();
+    reload();
+  }
+  return { refresh, showFact, available: () => !st.off, reloadPanel, readerChanged };
 }

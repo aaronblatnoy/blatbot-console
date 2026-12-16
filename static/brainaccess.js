@@ -6,8 +6,11 @@
 // click. The same fold holds the controls: who reads it (as the rules say, owner only, a team, named people and
 // chats), forget (a second click confirms) and undo. An override only narrows (the owner, 2026-12-14: "Only
 // narrow"): the team and the people and chats on offer are those the rules already let read it (item.rule), and the
-// gateway refuses anyone else. View as picks any reader and shows what that reader's recall
-// returns for a search; with a role or a person picked, its memory grants open from the title bar, change only
+// gateway refuses anyone else. View as picks any reader and turns the whole Memory page into that reader's view:
+// the Episodes and Files lists and the Graph ask the gateway with the reader (as_kind, as_id) and show only what the
+// reader may read, and View as's own list shows what the reader can read, newest first, narrowed by a search when
+// one is typed. The owner (the first choice) is the full page again. With a role or a person picked, its memory
+// grants open from the title bar, change only
 // after a review of what changes and for whom, and every change, here or on a fact, is listed with its undo.
 // The gateway answers all of it with the bot's own read rules and keeps the overrides and the change list
 // (/memory/readers, /memory/viewas, /memory/access/*, /memory/grants*).
@@ -46,6 +49,14 @@ export function initBrainAccess(ctx) {
     return st.loading;
   }
   const nameOf = (kind, id) => ((st.readers || {})[kind] || []).find(r => r.id === id)?.name || '';
+  // The picked reader as the query the page's other reads carry ('' for the owner: the full view, unchanged).
+  const isOwner = () => !st.pick || st.pick.startsWith('owner:');
+  function reader() {
+    if (isOwner()) return '';
+    const [kind, ...rest] = st.pick.split(':');
+    return `as_kind=${encodeURIComponent(kind)}&as_id=${encodeURIComponent(rest.join(':'))}`;
+  }
+  const readerChanged = () => { if (ctx.readerChanged) ctx.readerChanged(); };
 
   // ---- one fact's or one episode's marks --------------------------------------------------------------------------
   function markTitle(a) {
@@ -241,7 +252,7 @@ export function initBrainAccess(ctx) {
       <div class="ba-pane" id="ba-pane"><div class="ba-pane-in" id="ba-pane-in"></div></div>
       <div class="ba-results" id="ba-results"></div>
     </section>`;
-    $('ba-reader').addEventListener('change', () => { st.pick = $('ba-reader').value; pickChanged(); run(); });
+    $('ba-reader').addEventListener('change', () => { st.pick = $('ba-reader').value; pickChanged(); run(); readerChanged(); });
     $('ba-q').addEventListener('input', () => { clearTimeout(st.timer); st.timer = setTimeout(() => { st.q = $('ba-q').value.trim(); run(); }, 350); });
     host.addEventListener('click', paneClick);
     return host;
@@ -258,9 +269,11 @@ export function initBrainAccess(ctx) {
     const r = await readers();
     const sel = $('ba-reader');
     sel.innerHTML = options(r);
+    const was = st.pick;
     if ([...sel.options].some(o => o.value === st.pick)) sel.value = st.pick; else st.pick = sel.value;
     pickChanged();
-    if (st.q) run();
+    if (st.q || !isOwner()) run(); else clearResults();
+    if (st.pick !== was) readerChanged();      // the picked reader is gone: the page is the full view again
   }
   function factRow(f) {
     const from = dateOf(f.valid) || dateOf(f.learned), to = dateOf(f.invalid);
@@ -268,11 +281,14 @@ export function initBrainAccess(ctx) {
       <div class="ba-meta">${from ? `<span class="mg-date">${esc(from)}</span>` : ''}${to ? `<span class="mg-date is-end">→ ${esc(to)}</span>` : ''}</div>
       ${line(f)}</article>`;
   }
+  function clearResults() { const el = $('ba-results'); if (el) { el.innerHTML = ''; el.classList.remove('has-rows'); } }
+  // What the picked reader can read: newest first with no search, the search's facts with one. The owner with no
+  // search has no list (the whole page is his).
   async function run() {
     const box = $('ba-results');
     if (!box) return;
     const seq = ++st.seq;
-    if (!st.q) { box.innerHTML = ''; box.classList.remove('has-rows'); return; }
+    if (!st.q && isOwner()) { clearResults(); return; }
     box.classList.add('has-rows');
     if (!box.querySelector('.ba-fact')) box.innerHTML = '<div class="mg-facts-wait"><span class="mg-spin"></span></div>';
     const [kind, ...rest] = st.pick.split(':');
@@ -301,6 +317,8 @@ export function initBrainAccess(ctx) {
   // ---- the panes under the title bar: memory grants of the picked role or person, and every change ------------
   function pickChanged() {
     const kind = st.pick.split(':')[0];
+    const pick = $('ba-reader') && $('ba-reader').closest('.ba-pick');
+    if (pick) pick.classList.toggle('is-as', !isOwner());
     const btn = $('ba-grants-btn');
     if (btn) btn.hidden = !(kind === 'role' || kind === 'person');
     st.grants = null; st.plan = null;
@@ -367,7 +385,7 @@ export function initBrainAccess(ctx) {
     if (t.matches('[data-ba-pane]')) { setPane(st.pane === t.dataset.baPane ? '' : t.dataset.baPane); return; }
     if (t.matches('[data-ba-change-undo]')) {
       try { await post('/memory/access/undo', { id: Number(t.dataset.baChangeUndo) }); } catch (error) { showNotice(`Not undone: ${error.message}`, 'error'); }
-      loadChanges(); if (st.q) run(); ctx.reloadGraph && ctx.reloadGraph(); return;
+      loadChanges(); if (st.q || !isOwner()) run(); ctx.reloadGraph && ctx.reloadGraph(); return;
     }
     const g = st.grants;
     if (!g) return;
@@ -386,10 +404,10 @@ export function initBrainAccess(ctx) {
       try {
         await post('/memory/grants/apply', { ...body, token: st.plan.token });
         st.readers = null; st.loading = null;
-        await loadGrants(); if (st.q) run();
+        await loadGrants(); run(); readerChanged();
       } catch (error) { showNotice(`Grants not changed: ${error.message}`, 'error'); }
     }
   }
 
-  return { refresh, line, stamp: stampOf };
+  return { refresh, line, stamp: stampOf, reader };
 }

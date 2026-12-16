@@ -27,6 +27,11 @@ OPTIONS is refused.
       summary opens from the panel's head
   A12 a role's memory grants open from the title bar; a change is reviewed before it is confirmed, and the
       confirm carries the review's token
+  A16 picking a reader turns the whole page into that reader's view with no search typed: the episodes, the
+      files, the graph and View as's own list are asked for with that reader (as_kind, as_id; View as with kind and
+      id) and drawn from the answers; a reader who reads nothing gets the dash in each; the picker carries the mark
+      and no words are added anywhere; the owner (the first choice) asks without a reader again and View as's list
+      is gone
 
   python e2e/check_access.py http://127.0.0.1:18795 [shot-dir]
 """
@@ -59,8 +64,20 @@ GRAPH = {"nodes": [{"id": "n1", "name": "Dana Whitfield", "type": "person", "fac
 EPISODE = {"id": "m-999", "kind": "message", "who": {"name": "Dana Whitfield", "role": "person"},
            "where": {"label": "Spring Offsite", "channel": "telegram", "chat": "c-00000000000a", "group": True},
            "at": 1797000000, "line": "Can we book the main hall?", "withheld": False, "files": 0}
+FILE = {"ref": "f-00000000000000aa", "name": "floor plan.pdf", "kind": "pdf", "mime": "application/pdf", "size": 1200,
+        "at": 1797000000, "who": {"name": "Dana Whitfield", "role": "person"}, "line": "",
+        "where": {"label": "Spring Offsite", "channel": "telegram", "chat": "c-00000000000a"},
+        "inline": True, "withheld": False, "thumb": False, "episode": "m-999"}
 asked = []
 posted = []
+
+
+def last_asked(path):
+    return next((q for p, q in reversed(asked) if p == path), None)
+
+
+def as_of(q):
+    return (q or {}).get("as_kind"), (q or {}).get("as_id")
 
 
 def answer(route):
@@ -72,17 +89,20 @@ def answer(route):
     asked.append((path, q))
     if path == "/memory/readers":
         return route.fulfill(json=READERS)
+    empty = q.get("as_kind") == "role" and q.get("as_id") == "cobalt"     # a reader who reads nothing
     if path == "/memory/viewas":
         facts = [FACT] if q.get("kind") == "person" else [FACT, OWNER_FACT] if q.get("kind") == "owner" else []
         return route.fulfill(json={"facts": facts, "reads": "some"})
     if path == "/memory/graph":
-        return route.fulfill(json=GRAPH)
+        return route.fulfill(json={"nodes": [], "links": [], "total": {"nodes": 0, "facts": 0}} if empty else GRAPH)
+    if path == "/memory/files":
+        return route.fulfill(json={"files": [] if empty else [FILE], "next": ""})
     if path == "/memory/graph/facts":
         return route.fulfill(json={"id": "n1", "name": "Dana Whitfield", "type": "person", "withheld": 0, "facts": [FACT, OWNER_FACT]})
     if path == "/memory/graph/search":
         return route.fulfill(json={"results": [{"id": "n1", "name": "Dana Whitfield", "type": "person", "facts": 9}]})
     if path == "/memory/episodes":
-        return route.fulfill(json={"episodes": [EPISODE], "next": ""})
+        return route.fulfill(json={"episodes": [] if empty else [EPISODE], "next": ""})
     if path == "/memory/episode":
         return route.fulfill(json={"episode": dict(EPISODE, text="Can we book the main hall?", files=[], facts=[],
                                                    access=FACT["access"], readers=CHAT_READERS), "before": [], "after": []})
@@ -142,11 +162,61 @@ def main():
             page.goto(f"{FRONTEND}/console/memory")
             page.wait_for_selector("#ba-card", timeout=15000)
             page.wait_for_timeout(600)
+            # A16: one reader's whole page, with nothing typed.
+            texts = lambda: page.evaluate("[...document.querySelectorAll('#brain-host .title-bar, #memgraph-host .title-bar, #ba-card .title-bar')].map(e => e.innerText.replace(/\\s+/g, ' ').trim())")
+            bars = texts()
+            check(as_of(last_asked("/memory/episodes")) == (None, None) and as_of(last_asked("/memory/graph")) == (None, None),
+                  f"[{width}] A16 the owner's page asks with no reader", failures)
+            check(page.locator("#ba-results .ba-fact").count() == 0, f"[{width}] A16 no View as list for the owner at rest", failures)
+            n = len(asked)
+            page.select_option("#ba-reader", "person:p_dana")
+            page.wait_for_selector("#ba-results .ba-fact", timeout=5000)
+            page.wait_for_timeout(500)
+            fresh = asked[n:]
+            got = {p: q for p, q in fresh if p in ("/memory/episodes", "/memory/graph", "/memory/viewas")}
+            check(as_of(got.get("/memory/episodes")) == ("person", "p_dana"), f"[{width}] A16 episodes asked as the reader {got.get('/memory/episodes')}", failures)
+            check(as_of(got.get("/memory/graph")) == ("person", "p_dana"), f"[{width}] A16 graph asked as the reader {got.get('/memory/graph')}", failures)
+            check(got.get("/memory/viewas") == {"kind": "person", "id": "p_dana"}, f"[{width}] A16 View as asked with no search {got.get('/memory/viewas')}", failures)
+            check(page.locator("#ba-results .ba-fact").count() == 1 and page.locator("#brain-host [data-br-ep]").count() == 1,
+                  f"[{width}] A16 the reader's list and episodes drawn", failures)
+            check(page.locator(".ba-pick.is-as").count() == 1, f"[{width}] A16 the picker carries the mark", failures)
+            check(texts() == bars, f"[{width}] A16 no words added to the title bars {texts()}", failures)
+            if SHOTS:
+                page.screenshot(path=str(SHOTS / f"page-as-reader-{width}.png"), full_page=True)
+            page.locator('#brain-host [data-br-tab="files"]').click()
+            page.wait_for_selector("#brain-host [data-br-file]", timeout=5000)
+            check(as_of(last_asked("/memory/files")) == ("person", "p_dana"), f"[{width}] A16 files asked as the reader {last_asked('/memory/files')}", failures)
+            # A reader who reads nothing: the dash in the list, the files and the graph.
+            page.select_option("#ba-reader", "role:cobalt")
+            page.wait_for_selector("#brain-host .br-none", timeout=5000)
+            page.wait_for_selector("#mg-state.is-none", timeout=5000)
+            page.wait_for_timeout(300)
+            check(page.locator("#brain-host .br-none").inner_text().strip() == "–" and page.locator("#mg-state").inner_text().strip() == "–",
+                  f"[{width}] A16 nothing to read is the dash", failures)
+            check(as_of(last_asked("/memory/files")) == ("role", "cobalt"), f"[{width}] A16 files read again for the new reader", failures)
+            page.locator('#brain-host [data-br-tab="episodes"]').click()
+            # Back to the owner: the full page, and no View as list.
+            n = len(asked)
+            page.select_option("#ba-reader", "owner:")
+            page.wait_for_selector("#brain-host [data-br-ep]", timeout=5000)
+            page.wait_for_timeout(500)
+            fresh = dict((p, q) for p, q in asked[n:] if p in ("/memory/episodes", "/memory/graph"))
+            check(as_of(fresh.get("/memory/episodes")) == (None, None) and as_of(fresh.get("/memory/graph")) == (None, None),
+                  f"[{width}] A16 the owner asks with no reader again {fresh}", failures)
+            check(page.locator("#ba-results .ba-fact").count() == 0 and page.locator(".ba-pick.is-as").count() == 0
+                  and page.locator("#mg-state.is-none").count() == 0, f"[{width}] A16 the full page again", failures)
+            if SHOTS:
+                page.screenshot(path=str(SHOTS / f"page-as-owner-{width}.png"), full_page=True)
             # A3: the reader picker and a search as one reader.
             labels = page.eval_on_selector_all("#ba-reader optgroup", "els => els.map(e => e.label)")
             check(labels == ["People", "Roles", "Teams", "Group chats"], f"[{width}] A3 reader groups {labels}", failures)
             page.select_option("#ba-reader", "person:p_dana")
             page.fill("#ba-q", "main hall")
+            # The reader's list is already drawn with no search: wait for the search's own answer.
+            for _ in range(50):
+                if (last_asked("/memory/viewas") or {}).get("q") == "main hall":
+                    break
+                page.wait_for_timeout(100)
             page.wait_for_selector("#ba-results .ba-fact", timeout=5000)
             last = [q for p, q in asked if p == "/memory/viewas"][-1]
             check(last == {"kind": "person", "id": "p_dana", "q": "main hall"}, f"[{width}] A3 asked {last}", failures)

@@ -27,7 +27,7 @@ export function initMemGraph(ctx) {
     built: false, loading: false, unavailable: false, nodes: [], byId: new Map(), links: [], linkKeys: new Set(),
     hidden: new Set(), selected: null, hover: null, panel: null, factsFor: '', alpha: 0, needsFit: false,
     cam: { x: 0, y: 0, k: 1 }, goal: null, w: 0, h: 0, dpr: 1, dirty: true, raf: 0, last: { id: '', t: 0 },
-    searchSeq: 0, searchTimer: 0, colors: {}, expanding: new Set(),
+    searchSeq: 0, searchTimer: 0, colors: {}, expanding: new Set(), loadSeq: 0,
   };
 
   // ---- The frame: built once; the canvas and the panel are redrawn inside it ----------------------------
@@ -68,31 +68,37 @@ export function initMemGraph(ctx) {
     const el = $('mg-state');
     if (!el) return;
     el.className = `mg-state${kind ? ` is-${kind}` : ''}`;
-    el.innerHTML = kind === 'loading' ? '<span class="mg-spin"></span>' : kind === 'off' ? `<span class="mg-off">${icon('graph')}</span>` : '';
+    el.innerHTML = kind === 'loading' ? '<span class="mg-spin"></span>' : kind === 'off' ? `<span class="mg-off">${icon('graph')}</span>`
+      : kind === 'none' ? '<span class="mg-none">–</span>' : '';
   }
 
   // ---- Loading and merging ------------------------------------------------------------------------------
-  async function refresh({ throwOnError = false } = {}) {
+  // The reader View as has picked (brainaccess.js), as the query every graph read carries: '' for the owner's view.
+  const asReader = () => { const a = ctx.reader ? ctx.reader() : ''; return a ? `&${a}` : ''; };
+  async function refresh({ throwOnError = false, force = false } = {}) {
     const host = frame();
-    if (!host || mg.loading) return;
+    if (!host || (mg.loading && !force)) return;
     mg.loading = true;
+    const seq = ++mg.loadSeq;
     if (!mg.built) setState('loading');
     try {
-      const view = await api(`/memory/graph?limit=${DEFAULT_NODES}`);
+      const view = await api(`/memory/graph?limit=${DEFAULT_NODES}${asReader()}`);
+      if (seq !== mg.loadSeq) return;
       mg.unavailable = false;
       reset();
       merge(view, { warm: true });
       mg.built = true;
       mg.needsFit = true;
-      setState('');
+      setState(mg.nodes.length ? '' : 'none');
       closePanel();
       resize();
       if (mg.needsFit && mg.w) { mg.needsFit = false; fit(null, { animate: false }); }
     } catch (error) {
+      if (seq !== mg.loadSeq) return;
       mg.unavailable = true;
       if (!mg.built) setState('off');
       if (throwOnError && error.status !== 503) showNotice(`Graph not loaded: ${error.message}`, 'error');
-    } finally { mg.loading = false; }
+    } finally { if (seq === mg.loadSeq) mg.loading = false; }
   }
 
   function reset() {
@@ -132,6 +138,7 @@ export function initMemGraph(ctx) {
       mg.alpha = 0.12;
       for (let i = 0; i < 40 && mg.alpha > 0.004; i++) tick();
     }
+    if (mg.nodes.length && $('mg-state') && $('mg-state').classList.contains('is-none')) setState('');
     mg.dirty = true;
     kick();
     return added;
@@ -487,7 +494,7 @@ export function initMemGraph(ctx) {
     if (mg.expanding.has(node.id)) return;
     mg.expanding.add(node.id);
     try {
-      const view = await api(`/memory/graph?center=${encodeURIComponent(node.id)}&limit=${EXPAND_NODES}`);
+      const view = await api(`/memory/graph?center=${encodeURIComponent(node.id)}&limit=${EXPAND_NODES}${asReader()}`);
       merge(view, { near: node });
     } catch (error) { showNotice(`Graph not expanded: ${error.message}`, 'error'); } finally { mg.expanding.delete(node.id); }
   }
@@ -498,7 +505,7 @@ export function initMemGraph(ctx) {
     const seq = ++mg.searchSeq;
     if (q.length < 2) { showFound([]); return; }
     try {
-      const out = await api(`/memory/graph/search?q=${encodeURIComponent(q)}`);
+      const out = await api(`/memory/graph/search?q=${encodeURIComponent(q)}${asReader()}`);
       if (seq === mg.searchSeq) showFound(out.results || []);
     } catch { if (seq === mg.searchSeq) showFound([]); }
   }
@@ -513,7 +520,7 @@ export function initMemGraph(ctx) {
   async function jump(id) {
     $('mg-search').value = ''; showFound([]);
     try {
-      const view = await api(`/memory/graph?center=${encodeURIComponent(id)}&limit=${EXPAND_NODES}`);
+      const view = await api(`/memory/graph?center=${encodeURIComponent(id)}&limit=${EXPAND_NODES}${asReader()}`);
       const near = mg.byId.get(id) || null;
       merge(view, { near: near || { x: mg.cam.x, y: mg.cam.y } });
       const group = (view.nodes || []).map(n => mg.byId.get(n.id)).filter(Boolean);
@@ -557,7 +564,7 @@ export function initMemGraph(ctx) {
 
   async function loadFacts(id) {
     try {
-      const data = await api(`/memory/graph/facts?id=${encodeURIComponent(id)}`);
+      const data = await api(`/memory/graph/facts?id=${encodeURIComponent(id)}${asReader()}`);
       if (mg.panel !== id) return;
       mg.factsFor = id;
       $('mg-side-body').innerHTML = panelHead(data.name, data.type) + '<div class="mg-about" id="mg-about"><div class="mg-about-in" id="mg-about-in"></div></div>' + `<div class="mg-side-scroll">${data.facts.map(factRow).join('') || '<div class="mg-none">–</div>'}</div>`;
@@ -602,5 +609,7 @@ export function initMemGraph(ctx) {
 
   // After an access change on a fact in the side panel (brainaccess.js), read the facts again.
   const reloadPanel = () => { if (mg.panel) loadFacts(mg.panel); };
-  return { refresh, focus, reloadPanel };
+  // Another reader picked in View as: the graph is that reader's, read again (a load already under way gives way).
+  const readerChanged = () => { $('mg-search') && ($('mg-search').value = ''); showFound([]); refresh({ force: true }); };
+  return { refresh, focus, reloadPanel, readerChanged };
 }
