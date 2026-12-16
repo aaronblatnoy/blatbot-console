@@ -6,6 +6,10 @@
 .ba-pick { position: relative; display: inline-flex; align-items: center; height: 32px; flex: 0 1 220px; min-width: 150px; margin-left: auto; }
 .ba-pick .ic { position: absolute; left: 10px; width: 15px; height: 15px; color: var(--muted); pointer-events: none; }
 #ba-reader { width: 100%; height: 32px; padding: 0 10px 0 33px; border-radius: var(--r-control); border: 1px solid var(--line-soft); background: var(--field); color: var(--text); font: 500 13px var(--sans); }
+/* A reader picked: the whole page is that reader's view; the picker itself carries the mark. */
+.ba-pick.is-as #ba-reader { border-color: var(--accent); background: color-mix(in srgb, var(--accent) 14%, var(--field)); }
+.ba-pick.is-as .ic { color: var(--accent-hi, var(--accent)); }
+#ba-reader { transition: border-color .2s var(--ease), background-color .2s var(--ease); }
 .ba-card .mg-search { margin-left: 0; }
 #ba-q { width: 100%; height: 32px; padding: 0 10px 0 33px; }
 

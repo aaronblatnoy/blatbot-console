@@ -1,8 +1,8 @@
 import { kindIcon, loadExtraRules } from './iconrules.js';
 import { initPrepared } from './prepared.js';
-import { initMemGraph } from './memgraph.js?v=access4';
-import { initBrain } from './brain.js?v=access2';
-import { initBrainAccess } from './brainaccess.js?v=access6';
+import { initMemGraph } from './memgraph.js?v=viewas1';
+import { initBrain } from './brain.js?v=viewas1';
+import { initBrainAccess } from './brainaccess.js?v=viewas1';
 import { initGoals } from './goals.js?v=counts2';
 import { initTodo } from './todo.js?v=todo3';
 import { initTerminal } from './terminal.js?v=links2';
@@ -194,12 +194,14 @@ const terminal = initTerminal({
 });
 // Who can read the brain (each fact's and episode's access mark and readers, and View as) lives in brainaccess.js.
 const access = initBrainAccess({ api, post, escapeHTML, icon, showNotice, ownerName: () => duet.owner(),
-  reloadGraph: () => memgraph.reloadPanel(), reloadEpisode: () => brain.reloadPanel() });
+  reloadGraph: () => memgraph.reloadPanel(), reloadEpisode: () => brain.reloadPanel(),
+  readerChanged: () => { brain.readerChanged(); memgraph.readerChanged(); } });
 // The memory graph inside the Memory view lives in memgraph.js.
-const memgraph = initMemGraph({ api, escapeHTML, icon, showNotice, state, factEpisodes: (id, text) => brain.showFact(id, text), accessLine: f => access.line(f) });
+const memgraph = initMemGraph({ api, escapeHTML, icon, showNotice, state, factEpisodes: (id, text) => brain.showFact(id, text), accessLine: f => access.line(f),
+  reader: () => access.reader() });
 // The brain's episodes and files (read whole, found and fetched) sit above the graph, in brain.js.
 const brain = initBrain({ api, escapeHTML, icon, avatar: (...a) => avatar(...a), channelMark: (...a) => channelMark(...a), showNotice, state,
-  apiBase: () => API, focusNode: id => memgraph.focus(id), accessLine: (e, kind) => access.line(e, kind) });
+  apiBase: () => API, focusNode: id => memgraph.focus(id), accessLine: (e, kind) => access.line(e, kind), reader: () => access.reader() });
 // The Goals view and the Overview diagram's Goals node live in goals.js.
 const goalsView = initGoals({ ownerName: () => duet.owner(), api, post, escapeHTML, icon, relTime, formatTime, showNotice, state });
 // The To do view: the to-do log one workstream at a time (todo.js).
