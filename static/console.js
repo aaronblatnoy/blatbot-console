@@ -608,7 +608,7 @@ document.addEventListener('click', event => {
 // its first rows and the rest one click away. Nothing is removed: every row and value is still
 // drawn, only folded. What each page folds is named here.
 const REST_FOLD = {
-  memory: ['User instructions', 'Past messages', 'User notes', 'Who can read it', 'Graph memory', 'Task progress'],
+  memory: ['User instructions', 'Past messages', 'User notes', 'Who can read it', 'Graph memory', 'Task progress', 'Workstreams'],
   proactive: ['Settings', 'Sources', 'Learned', 'Downgraded'],
   timers: ['Suggestions'],
   goals: ['Heartbeat'],
@@ -704,6 +704,33 @@ document.addEventListener('click', event => {
   more.closest('.rest-more')?.remove();
 });
 new MutationObserver(queueRest).observe(document.getElementById('main'), { childList: true, subtree: true });
+
+// A count or a state on a page opens the section it counts: the section opens in place (its own fold
+// eases open) and the page scrolls to it. The address carries it (?open=<section>), so a reload or a
+// link comes back to the same section; a page reached from another page opens its section there.
+function revealFold(key, view = state.activeView, tries = 0) {
+  const box = document.querySelector(`#main [data-fold="${CSS.escape(key)}"]`);
+  if (!box) { if (tries < 40) setTimeout(() => revealFold(key, view, tries + 1), 100); return; }
+  if (state.activeView !== view) return;
+  const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  if (box.classList.contains('is-folded')) toggleFold(box);
+  const behavior = reduce ? 'auto' : 'smooth';
+  box.scrollIntoView({ behavior, block: 'start' });
+  // The section grows as it opens, so the first scroll can stop short of it: settle once it has opened.
+  setTimeout(() => { if (state.activeView === view && Math.abs(box.getBoundingClientRect().top) > 24) box.scrollIntoView({ behavior, block: 'start' }); }, reduce ? 0 : 420);
+  box.querySelector(':scope > .title-bar [data-fold-toggle]')?.focus({ preventScroll: true });
+  const url = new URL(location.href);
+  url.searchParams.set('open', key.slice(view.length + 1));
+  history.replaceState(history.state, '', url);
+}
+function openFromAddress(view) {
+  const want = new URLSearchParams(location.search).get('open');
+  if (want && REST_FOLD[view]?.includes(want)) revealFold(restKey(view, want), view);
+}
+document.addEventListener('click', event => {
+  const go = event.target.closest('[data-open-section]');
+  if (go) revealFold(restKey(state.activeView, go.dataset.openSection));
+});
 
 // A row at rest is its mark, its name, one value and at most one pill (a state that is not normal).
 // The rest of what it shows is marked .at-open: a row with its own opened view (a dialog, a panel)
@@ -2745,6 +2772,7 @@ function applyRoute({ replaceUnknown = false } = {}) {
   window.scrollTo({ top: 0, behavior: 'auto' });
   if (route.view === 'channel' || route.view === 'workstream' || route.view === 'session' || route.view === 'todo' || route.view === 'card') state.invalidated[route.view] = true;
   loadView(route.view);
+  openFromAddress(route.view);
 }
 
 function navigate(path, { replace = false, shell = false } = {}) {
@@ -3300,15 +3328,17 @@ function sparkBars(values, variant = '') {
   const bars = values.map((v, i) => { const h = v ? Math.max(3, (v / max) * 32) : 1.5; return `<rect x="${(i * w + w * 0.15).toFixed(2)}" y="${(34 - h).toFixed(2)}" width="${(w * 0.7).toFixed(2)}" height="${h.toFixed(2)}" rx="1"${i === values.length - 1 ? ' class="is-now"' : ''}><title>${v}</title></rect>`; }).join('');
   return `<svg class="spark${variant ? ` ${variant}` : ''}" viewBox="0 0 100 34" preserveAspectRatio="none" role="img" aria-label="${escapeHTML(values.join(', '))}">${bars}</svg>`;
 }
-function statCard({ label, icon: iconName = 'chart', value = null, unit = '', tone = '', pill = '', pillTone = '', chart = '', axis = null, href = '', route = '', foot = '' }) {
+function statCard({ label, icon: iconName = 'chart', value = null, unit = '', tone = '', pill = '', pillTone = '', chart = '', axis = null, href = '', route = '', foot = '', open = '' }) {
   // A tile that counts nothing is not drawn (2026-12-12): a zero is the absence of a thing, like a zero chip.
   if ((value === 0 || value === '0') && !chart && !pill && !foot) return '';
   const tag = href ? 'a' : 'div';
-  return `<${tag} class="stat-card"${href ? ` href="${escapeHTML(href)}" data-route="${escapeHTML(route)}"` : ''}>
+  // A card that counts a section of its page opens that section: a button laid over the whole card, so the card keeps its size.
+  const hit = open ? `<button type="button" class="stat-hit" data-open-section="${escapeHTML(open)}" aria-label="${escapeHTML(label)}"></button>` : '';
+  return `<${tag} class="stat-card${open ? ' is-go' : ''}"${href ? ` href="${escapeHTML(href)}" data-route="${escapeHTML(route)}"` : ''}>
     <div class="stat-card-head"><span class="tb-icon${tone ? ` tone-${tone}` : ''}">${icon(iconName)}</span><span class="stat-card-label">${escapeHTML(label)}</span></div>
     ${value === null ? '' : `<div class="stat-card-value"${tone && (Number(value) || value === 'On') ? ` style="color:var(--${tone === 'accent' ? 'accent-hi' : tone})"` : ''}>${escapeHTML(typeof value === 'number' ? value.toLocaleString() : value)}${unit ? `<small>${escapeHTML(unit)}</small>` : ''}</div>`}
     ${chart}${axis ? `<div class="spark-axis at-hover"><span>${escapeHTML(axis[0])}</span><span>${escapeHTML(axis[1])}</span></div>` : ''}
-    ${foot || pill ? `<div class="stat-card-foot">${pill ? `<span class="pill${pillTone ? ` tone-${pillTone}` : ''}">${escapeHTML(pill)}</span>` : ''}${foot}</div>` : ''}
+    ${foot || pill ? `<div class="stat-card-foot">${pill ? `<span class="pill${pillTone ? ` tone-${pillTone}` : ''}">${escapeHTML(pill)}</span>` : ''}${foot}</div>` : ''}${hit}
   </${tag}>`;
 }
 
@@ -3461,12 +3491,20 @@ const PAGE_PARTS = {
   inbox: ['inbox', 'Totals', ['lanes', 'done']],
   outbox: ['outbox', 'Totals', ['sent', 'quiet']],
 };
+// What a click on each Layers tile opens: a section of this page, or the page that lists the thing.
+// A tile with nothing to open (saved texts: only a count is served) stays as it is.
+function memoryLayerGo() {
+  const go = { task_ledger: { open: 'Task progress' }, brain_graph: { open: 'Graph memory' }, notes_vault: { open: 'User notes' },
+    owner_context: { open: 'User instructions' }, learned_notes: { to: 'proactive?open=Learned' } };
+  if (state.memoryWorkstreams?.length) go.workstreams = { open: 'Workstreams' };
+  return go;
+}
 function drawPageParts() {
   const spec = PAGE_PARTS[state.activeView];
   if (!spec) return;
   const host = $(`#${state.activeView}-parts`);
   if (!host) return;
-  const next = architecture.partsCard(...spec);
+  const next = architecture.partsCard(...spec, null, state.activeView === 'memory' ? memoryLayerGo() : null);
   if (host._drawn !== next) { host.innerHTML = next; host._drawn = next; }
   // A value that leads to another page goes there through the console's own navigation.
   architecture.bindScreen(host);
@@ -3546,8 +3584,11 @@ function renderApprovals() {
 // ---- Memory ------------------------------------------------------------------------------------
 async function refreshMemory({ throwOnError = false } = {}) {
   try {
-    state.memory = await api('/memory');
+    const [memory, workstreams] = await Promise.all([api('/memory'), api('/workstreams').catch(() => null)]);
+    state.memory = memory;
+    state.memoryWorkstreams = Array.isArray(workstreams?.workstreams) ? workstreams.workstreams : null;
     renderMemory();
+    drawPageParts();
   } catch (error) {
     if (throwOnError) throw error;
     showNotice(`Memory not refreshed: ${error.message}`, 'error');
@@ -3559,6 +3600,7 @@ function barList(entries, variant = '') {
   return `<div class="bar-list">${entries.map(([label, n]) => `<div class="bar-item"><span>${escapeHTML(label)}</span><span class="bar-track"><span class="bar-fill${variant ? ` ${variant}` : ''}" style="width:${Math.max(2, (n / max) * 100).toFixed(1)}%"></span></span><span class="num">${Number(n).toLocaleString()}</span></div>`).join('')}</div>`;
 }
 
+const WS_STATES = { waiting: ['Waiting', 'pending'], running: ['Running', 'running'], quiet: ['Quiet', 'neutral'] };
 function renderMemory() {
   const host = $('#memory-content');
   if (!host) return;
@@ -3573,12 +3615,13 @@ function renderMemory() {
   const taskTotal = tasks.reduce((a, [, v]) => a + v, 0);
   const reported = Object.entries(m.reported?.by_kind || {}).sort((a, b) => b[1] - a[1]);
   const paragraphs = m.instructions?.paragraphs || [];
+  const workstreams = (state.memoryWorkstreams || []).slice().sort((a, b) => (b.last_at || 0) - (a.last_at || 0));
   host.innerHTML = `<div class="stat-cards">
-      ${statCard({ label: 'User instructions', icon: 'instructions', value: paragraphs.length, unit: paragraphs.length === 1 ? 'paragraph' : 'paragraphs', pill: m.instructions?.updated_at ? relTime(m.instructions.updated_at) : '' })}
-      ${statCard({ label: 'User notes', icon: 'notes', value: m.notes?.total || 0, unit: m.notes?.total === 1 ? 'note' : 'notes' })}
-      ${statCard({ label: 'Past messages', icon: 'archive', value: msgTotal, unit: pl(m.messages?.chats || 0, 'chat'), chart: sparkBars(m.messages?.per_day || [], 'flow'), axis: ['14 days ago', 'Today'] })}
-      ${statCard({ label: 'Task progress', icon: 'tasks', value: taskTotal, unit: taskTotal === 1 ? 'task' : 'tasks', pill: pl(m.tasks?.ledger_entries || 0, 'ledger line') })}
-      ${statCard({ label: 'Graph memory', icon: 'graph', value: m.graph?.enabled ? 'On' : 'Off', tone: m.graph?.enabled ? 'done' : 'failed', pill: m.graph?.pending_writes ? `${m.graph.pending_writes} queued` : '' })}
+      ${statCard({ open: 'User instructions', label: 'User instructions', icon: 'instructions', value: paragraphs.length, unit: paragraphs.length === 1 ? 'paragraph' : 'paragraphs', pill: m.instructions?.updated_at ? relTime(m.instructions.updated_at) : '' })}
+      ${statCard({ open: 'User notes', label: 'User notes', icon: 'notes', value: m.notes?.total || 0, unit: m.notes?.total === 1 ? 'note' : 'notes' })}
+      ${statCard({ open: 'Past messages', label: 'Past messages', icon: 'archive', value: msgTotal, unit: pl(m.messages?.chats || 0, 'chat'), chart: sparkBars(m.messages?.per_day || [], 'flow'), axis: ['14 days ago', 'Today'] })}
+      ${statCard({ open: 'Task progress', label: 'Task progress', icon: 'tasks', value: taskTotal, unit: taskTotal === 1 ? 'task' : 'tasks', pill: pl(m.tasks?.ledger_entries || 0, 'ledger line') })}
+      ${statCard({ open: 'Graph memory', label: 'Graph memory', icon: 'graph', value: m.graph?.enabled ? 'On' : 'Off', tone: m.graph?.enabled ? 'done' : 'failed', pill: m.graph?.pending_writes ? `${m.graph.pending_writes} queued` : '' })}
     </div>
     <div class="memory-grid">
       <div class="memory-col">
@@ -3619,6 +3662,10 @@ function renderMemory() {
         ${subBar('Latest', 'tasks', (m.tasks?.latest || []).length)}
         <div class="row-list">${(m.tasks?.latest || []).map(t => `<button type="button" class="row" data-task-id="${escapeHTML(t.id)}">${statePill(t.state)}<span class="row-main"><span class="row-title">${escapeHTML(clean(t.title) || 'Untitled task')}</span></span><span class="row-time">${escapeHTML(relTime(t.updated_at))}</span></button>`).join('')}</div>
       </section>
+      ${workstreams.length ? `<section class="card memory-ws">
+        <header class="title-bar"><span class="tb-icon">${icon('layers')}</span><h2>Workstreams</h2></header>
+        <div class="row-list">${workstreams.map(w => { const [word, tone] = WS_STATES[w.state] || WS_STATES.quiet; return `<a class="row" href="${VIEW_PATHS.workstream}/${encodeURIComponent(w.name)}" data-route="workstream"><span class="state state-${tone}">${word}</span><span class="row-main"><span class="row-title">${escapeHTML(clean(w.name))}</span></span><span class="row-time">${escapeHTML(relTime(w.last_at))}</span></a>`; }).join('')}</div>
+      </section>` : ''}
       </div>
     </div>`;
 }

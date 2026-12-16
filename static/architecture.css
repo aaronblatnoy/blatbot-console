@@ -140,3 +140,10 @@
    and its gap are 26px), and the way on to a page points onward. */
 .arch-screen-parts > .arch-part { padding-right: 36px; }
 .arch-screen .pb-actions .ic { width: 14px; height: 14px; transform: rotate(-90deg); }
+
+/* A tile that opens something (Memory's Layers): the whole tile is the control. It keeps the tile's
+   size and columns; only its shade and outline change. */
+.arch-go { width: 100%; margin: 0; font: inherit; color: inherit; text-align: left; text-decoration: none; cursor: pointer; outline: none;
+  transition: border-color .15s var(--ease), background-color .15s var(--ease); }
+.arch-go:hover { border-color: var(--mark-line); background: rgba(29, 39, 82, .7); }
+.arch-go:focus-visible { border-color: var(--mark-hi); box-shadow: 0 0 0 1px var(--mark-hi); }

@@ -93,6 +93,10 @@ if [[ -z "${E2E_CHECK:-}" ]]; then
   "$VENV" "$HERE/check_access.py" "$FRONTEND_ORIGIN"
   ACCESS=$?
   [[ $STATUS -eq 0 ]] && STATUS=$ACCESS
+  # The memory check answers the Memory page's reads with invented data in the browser (check_memory_open.py).
+  "$VENV" "$HERE/check_memory_open.py" "$FRONTEND_ORIGIN"
+  MEMOPEN=$?
+  [[ $STATUS -eq 0 ]] && STATUS=$MEMOPEN
   # The approval card check answers the waiting asks with made-up cards (check_cards.py).
   "$VENV" "$HERE/check_cards.py" "$FRONTEND_ORIGIN"
   CARDS=$?
