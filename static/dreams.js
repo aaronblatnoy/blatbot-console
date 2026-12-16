@@ -39,9 +39,7 @@ export function initDreams(ctx) {
     </div>`;
     host.addEventListener('click', onClick);
     host.addEventListener('keydown', event => {
-      if (event.key === 'Escape' && dr.panel) { closePanel(); return; }
-      const row = event.target.closest('[data-dr-night]');
-      if (row && (event.key === 'Enter' || event.key === ' ')) { event.preventDefault(); openNight(Number(row.dataset.drNight)); }
+      if (event.key === 'Escape' && dr.panel) closePanel();
     });
     return host;
   }
@@ -53,6 +51,11 @@ export function initDreams(ctx) {
     try {
       dr.data = await api('/dreams?limit=30');
       render();
+      if (!dr.addressRead) {
+        dr.addressRead = true;
+        const q = new URLSearchParams(location.search);
+        if (Number(q.get('night'))) openNight(Number(q.get('night')), Object.hasOwn(KINDS, q.get('kind')) ? q.get('kind') : '');
+      }
       if (dr.panel && dr.panel.kind === 'night') await loadNight(dr.panel.id, { quiet: true });
       if (dr.data.running) schedulePoll();
     } catch (error) {
@@ -69,7 +72,8 @@ export function initDreams(ctx) {
   // ---- The card: one row per night, its changes as chips by kind --------------------------------------------------
   const stamp = (label, tone) => `<span class="dr-stamp is-${tone}"><b>${esc(label)}</b></span>`;
   const when = ts => ts ? new Intl.DateTimeFormat(undefined, { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' }).format(new Date(ts * 1000)) : '–';
-  function chips(byKind, { compact = false } = {}) {
+  // Each chip is a button of its own: it opens its night at that kind's changes.
+  function chips(byKind, nightId, { compact = false } = {}) {
     const out = [];
     for (const [kind, meta] of Object.entries(KINDS)) {
       const s = byKind[kind];
@@ -78,7 +82,7 @@ export function initDreams(ctx) {
       const back = (s.undone || 0) + (s.dismissed || 0) + (s.failed || 0);
       if (!live && !back) continue;
       const proposed = s.proposed ? ' is-proposed' : '';
-      out.push(`<span class="dr-chip${proposed}" data-kind="${kind}">${icon(meta.ic)}${compact ? '' : `<b>${esc(meta.name)}</b>`}<span>${live}</span>${back ? `<i>${back}</i>` : ''}</span>`);
+      out.push(`<button type="button" class="dr-chip${proposed}" data-kind="${kind}" data-dr-night="${nightId}" data-dr-kind="${kind}">${icon(meta.ic)}${compact ? '' : `<b>${esc(meta.name)}</b>`}<span>${live}</span>${back ? `<i>${back}</i>` : ''}</button>`);
     }
     return out.join('') || '<span class="dr-none">–</span>';
   }
@@ -90,32 +94,39 @@ export function initDreams(ctx) {
       <span class="dr-next" title="${esc(when(d.next))}">${icon('timers')}<span>${esc(d.time)}</span></span>
       <button type="button" class="button button-secondary button-small" data-dr-dry${dr.dry === 'loading' ? ' disabled' : ''}>${icon('search')}Dry run</button>
       <button type="button" class="button button-small" data-dr-start${running ? ' disabled' : ''}>${icon('dream')}Dream now</button>`;
+    // A redraw replaces the buttons: the one that had the keyboard gets it back.
+    const had = document.activeElement?.closest?.('#dr-table') ? document.activeElement.dataset : null;
     const rows = (d.dreams || []).map(n => {
       const [label, tone] = OUTCOME[n.outcome] || [n.outcome, 'muted'];
       const open = dr.panel && dr.panel.kind === 'night' && dr.panel.id === n.id ? ' is-open' : '';
       const read = n.read || {};
-      return `<div class="dr-row dr-night${open}" data-dr-night="${n.id}" tabindex="0" role="button" aria-label="${esc(n.date)}">
+      return `<div class="dr-row dr-night${open}" data-dr-row="${n.id}">
+        <button type="button" class="dr-hit" data-dr-night="${n.id}" aria-label="${esc(`${n.date} ${n.time}`)}"${open ? ' aria-expanded="true"' : ' aria-expanded="false"'}></button>
         <span class="dr-mark">${icon(n.trigger === 'night' ? 'dream' : 'refresh')}</span>
         <span class="dr-date"><b>${esc(n.date)}</b><span>${esc(n.time)}</span></span>
         <span class="dr-cell num">${esc(read.requests ?? '–')}</span>
         <span class="dr-cell num">${esc(read.facts ?? '–')}</span>
-        <span class="dr-chips">${chips(n.chips)}</span>
+        <span class="dr-chips">${chips(n.chips, n.id)}</span>
         <span class="dr-cell end">${stamp(label, tone)}</span>
       </div>`;
     }).join('');
     $('dr-table').innerHTML = `<div class="dr-row dr-night dr-head" aria-hidden="true"><span></span><span>Night</span><span class="num">Requests</span><span class="num">Facts</span><span>Changes</span><span class="end"></span></div>
       ${rows || '<div class="dr-empty">–</div>'}`;
+    if (had?.drNight) $('dr-table').querySelector(`[data-dr-night="${had.drNight}"]${had.drKind ? `[data-dr-kind="${had.drKind}"]` : ':not([data-dr-kind])'}`)?.focus({ preventScroll: true });
   }
 
   // ---- The side panel: pushes the card over, never floats ----------------------------------------------------------
   function openPanel(panel) {
     dr.panel = panel;
+    if (panel.kind !== 'night') dr.focusKind = '';
+    writeAddress();
     $('dr-layout').classList.add('is-open');
     $('dr-side').setAttribute('aria-hidden', 'false');
     render();
   }
   function closePanel() {
-    dr.panel = null; dr.detail = null;
+    dr.panel = null; dr.detail = null; dr.kind = ''; dr.focusKind = '';
+    writeAddress();
     const layout = $('dr-layout'); if (!layout) return;
     layout.classList.remove('is-open');
     $('dr-side').setAttribute('aria-hidden', 'true');
@@ -125,7 +136,8 @@ export function initDreams(ctx) {
     <button type="button" class="dr-close" data-dr-close aria-label="Close"><span aria-hidden="true">&times;</span></button></header>`;
   const wait = () => '<div class="dr-wait"><div class="dr-progress"><i></i></div></div>';
 
-  async function openNight(id) {
+  async function openNight(id, kind = '') {
+    dr.kind = kind; dr.focusKind = kind;
     openPanel({ kind: 'night', id });
     $('dr-side-body').innerHTML = head('', '') + wait();
     await loadNight(id);
@@ -147,16 +159,39 @@ export function initDreams(ctx) {
   }
   function renderNight() {
     const { dream, changes } = dr.detail;
+    // A redraw of the same night (a live refresh, an undo) keeps the list where it was scrolled to.
+    const kept = document.querySelector('#dr-side-body .dr-side-scroll')?.scrollTop || 0;
     const [label, tone] = OUTCOME[dream.outcome] || [dream.outcome, 'muted'];
     const groups = Object.keys(KINDS).map(kind => {
       const list = changes.filter(c => c.kind === kind);
       if (!list.length) return '';
-      return `<div class="dr-group"><h3>${icon(KINDS[kind].ic)}${esc(KINDS[kind].name)}</h3>${list.map(changeRow).join('')}</div>`;
+      return `<div class="dr-group" data-dr-group="${kind}"><h3>${icon(KINDS[kind].ic)}${esc(KINDS[kind].name)}</h3>${list.map(changeRow).join('')}</div>`;
     }).join('');
     const errors = (dream.errors || []).length
       ? `<details class="dr-more"><summary>${icon('stuck')}Errors</summary>${dream.errors.map(e => `<p class="dr-plain">${esc(e)}</p>`).join('')}</details>` : '';
     $('dr-side-body').innerHTML = head(`${dream.date} ${dream.time}`, `<span class="dr-sub">${stamp(label, tone)}${dream.mode === 'propose' ? stamp('Propose', 'waiting') : ''}</span>`)
       + `<div class="dr-side-scroll">${readGrid(dream.read)}${groups || '<div class="dr-empty">–</div>'}${errors}</div>`;
+    if (kept) document.querySelector('#dr-side-body .dr-side-scroll').scrollTop = kept;
+    showKind();
+  }
+  // A chip opened this night at one kind of change: that group comes to the top of the panel's list, once.
+  function showKind() {
+    const kind = dr.kind;
+    if (!kind) return;
+    dr.kind = '';
+    const scroller = document.querySelector('#dr-side-body .dr-side-scroll');
+    const group = scroller?.querySelector(`[data-dr-group="${kind}"]`);
+    if (!scroller || !group) return;
+    const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
+    scroller.scrollTo({ top: scroller.scrollTop + group.getBoundingClientRect().top - scroller.getBoundingClientRect().top - 4, behavior: reduce ? 'auto' : 'smooth' });
+  }
+  // The address carries the open night (?night=<id>&kind=<kind>) so a reload comes back to it.
+  function writeAddress() {
+    const url = new URL(location.href);
+    const night = dr.panel && dr.panel.kind === 'night' ? dr.panel.id : '';
+    if (night) url.searchParams.set('night', night); else url.searchParams.delete('night');
+    if (night && dr.focusKind) url.searchParams.set('kind', dr.focusKind); else url.searchParams.delete('kind');
+    if (url.href !== location.href) history.replaceState(history.state, '', url);
   }
 
   function factBox(f, { struck = false } = {}) {
@@ -252,11 +287,13 @@ export function initDreams(ctx) {
     const undo = t.closest('[data-dr-undo]'); if (undo) { act('/dreams/undo', Number(undo.dataset.drUndo)); return; }
     const apply = t.closest('[data-dr-apply]'); if (apply) { act('/dreams/apply', Number(apply.dataset.drApply)); return; }
     const dismiss = t.closest('[data-dr-dismiss]'); if (dismiss) { act('/dreams/dismiss', Number(dismiss.dataset.drDismiss)); return; }
-    const row = t.closest('[data-dr-night]');
-    if (row && !row.classList.contains('dr-head')) {
-      const id = Number(row.dataset.drNight);
-      if (dr.panel && dr.panel.kind === 'night' && dr.panel.id === id) closePanel(); else openNight(id);
-    }
+    const hit = t.closest('[data-dr-night]');
+    if (!hit) return;
+    const id = Number(hit.dataset.drNight), kind = hit.dataset.drKind || '';
+    const same = dr.panel && dr.panel.kind === 'night' && dr.panel.id === id;
+    if (same && kind) { dr.kind = kind; dr.focusKind = kind; showKind(); writeAddress(); }
+    else if (same) closePanel();
+    else openNight(id, kind);
   }
 
   return { refresh };

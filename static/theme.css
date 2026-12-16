@@ -647,3 +647,19 @@ input[type="number"]::-webkit-inner-spin-button, input[type="number"]::-webkit-o
 .goal-row .prep-name { white-space: normal; overflow: visible; text-overflow: clip; line-height: 1.35; }
 .msg-meta:has(.fold-more) { display: block; }
 .msg-text { -webkit-line-clamp: unset; display: block; overflow: visible; }
+
+/* A stat card that opens the section it counts: one button over the whole card, so the card keeps its size. */
+.stat-card.is-go { transition: transform .15s var(--ease), border-color .15s var(--ease); }
+.stat-card.is-go:hover { transform: translateY(-1px); border-color: var(--line); }
+.stat-hit { position: absolute; inset: 0; margin: 0; padding: 0; border: 0; border-radius: inherit; background: transparent; cursor: pointer; transition: background-color .15s var(--ease); }
+.stat-hit:hover { background: rgba(143, 124, 255, .07); }
+.stat-hit:focus-visible { outline: 2px solid var(--accent-hi); outline-offset: 2px; }
+/* A section a count leads to stops just under the top edge when the page scrolls to it. */
+[data-fold] { scroll-margin-top: 16px; }
+/* Workstreams on Memory: link rows that read like the button rows beside them. */
+.memory-ws a.row { color: inherit; text-decoration: none; }
+.memory-ws a.row:hover { background: rgba(29, 39, 82, .55); }
+.memory-ws a.row:focus-visible { outline: 2px solid var(--accent-hi); outline-offset: -2px; }
+@media (prefers-reduced-motion: reduce) { .stat-card.is-go, .stat-hit { transition: none; } }
+/* A quiet workstream has no mark of its own: its row keeps the column, as the Runs rows do. */
+.memory-ws .state.state-neutral { visibility: hidden; }
