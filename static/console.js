@@ -260,12 +260,12 @@ const STATE_WORDS = {
   pending: 'Waiting on you', running: 'Running', done: 'Done',
   failed: 'Failed', open: 'Open', approved: 'Approved', rejected: 'Declined', closed: 'Closed',
   interrupted: 'Interrupted', queued: 'Queued', sending: 'Sending', sent: 'Sent', held: 'Held',
-  fired: 'Fired', cancelled: 'Cancelled',
+  delivered: 'Delivered', fired: 'Fired', cancelled: 'Cancelled',
 };
 // A task state of the form waiting_<who> is a task waiting on the owner.
 const WAITING_STATE = /^waiting_[a-z]+$/;
 const STATE_CLASS = { open: 'neutral', approved: 'running', rejected: 'neutral', closed: 'neutral',
-  queued: 'running', sending: 'running', sent: 'done', held: 'pending', fired: 'done', cancelled: 'neutral' };
+  queued: 'running', sending: 'running', sent: 'done', delivered: 'done', held: 'pending', fired: 'done', cancelled: 'neutral' };
 function stateWord(value) { return WAITING_STATE.test(value) ? 'Waiting on you' : STATE_WORDS[value] || String(value || '').replace(/_/g, ' ').replace(/^./, c => c.toUpperCase()); }
 function statePill(value) {
   return `<span class="state state-${escapeHTML((WAITING_STATE.test(value) ? 'pending' : STATE_CLASS[value]) || value || 'neutral')}">${escapeHTML(stateWord(value))}</span>`;
@@ -1704,10 +1704,19 @@ function inboxLaneHTML(lane) {
   </article>`;
 }
 
+// An item on the Claude Code session surface: when it was sent, delivered and acted on, as marks (values only).
+function sessionTimes(row) {
+  const s = row.session;
+  if (!s) return '';
+  return [['Sent', s.sent_at], ['Delivered', s.delivered_at], ['Acted', s.acted_at]]
+    .filter(([, at]) => at)
+    .map(([word, at]) => `<span class="pill" title="${escapeHTML(formatTime(at))}">${word} ${escapeHTML(relTime(at))}</span>`).join('');
+}
+
 function outboxRowHTML(row) {
   return `<li class="msg-row${row.status === 'failed' ? ' is-failed' : row.status === 'held' ? ' is-held' : ''}"${rowOpenAttrs}>
     ${statePill(row.status)}
-    <span class="msg-main"><span class="msg-meta">${channelMark(row.surface)}<strong>${escapeHTML(row.to)}</strong><span class="at-open">${row.kind_label ? `<span class="pill">${escapeHTML(row.kind_label)}</span>` : ''}${row.attempts > 1 ? `<span class="pill tone-waiting">${escapeHTML(row.attempts)} tries</span>` : ''}</span></span><span class="msg-text at-open">${foldedText(clean(row.preview) || 'No text', 180)}</span>${row.error ? `<span class="msg-error at-open">${escapeHTML(row.error)}</span>` : ''}</span>
+    <span class="msg-main"><span class="msg-meta">${channelMark(row.surface)}<strong>${escapeHTML(row.to)}</strong><span class="at-open">${row.kind_label ? `<span class="pill">${escapeHTML(row.kind_label)}</span>` : ''}${row.attempts > 1 ? `<span class="pill tone-waiting">${escapeHTML(row.attempts)} tries</span>` : ''}${sessionTimes(row)}</span></span><span class="msg-text at-open">${foldedText(clean(row.preview) || 'No text', 180)}</span>${row.error ? `<span class="msg-error at-open">${escapeHTML(row.error)}</span>` : ''}</span>
     <time title="${escapeHTML(formatTime(row.sent_at || row.created_at))}">${escapeHTML(relTime(row.sent_at || row.created_at))}</time>
   </li>`;
 }
@@ -1765,7 +1774,7 @@ function renderOutbox() {
   if (!host) return;
   host.setAttribute('aria-busy', 'false');
   const counts = state.outbox?.counts || {};
-  const rank = { failed: 0, held: 1, sending: 2, queued: 3, sent: 4 };
+  const rank = { failed: 0, held: 1, sending: 2, queued: 3, sent: 4, delivered: 4 };
   const rows = [...(state.outbox?.rows || [])].sort((a, b) => (rank[a.status] ?? 5) - (rank[b.status] ?? 5) || b.id - a.id);
   const shown = rows.filter(row => state.outboxStatus === 'all' || row.status === state.outboxStatus);
   const trouble = (counts.failed || 0) + (counts.held || 0);
@@ -1785,7 +1794,7 @@ function renderOutbox() {
     </div>
     <section class="card">
       <header class="title-bar"><span class="tb-icon">${icon('outbox')}</span><h2>Outcomes delivered</h2>
-        <div class="tb-actions">${segmentedHTML('Outbox status', [['all', 'All'], ['queued', 'Queued'], ['sending', 'Sending'], ['held', 'Held'], ['failed', 'Failed'], ['sent', 'Sent']], state.outboxStatus, { all: rows.length, ...countBy(rows, 'status') })}</div></header>
+        <div class="tb-actions">${segmentedHTML('Outbox status', [['all', 'All'], ['queued', 'Queued'], ['sending', 'Sending'], ['held', 'Held'], ['failed', 'Failed'], ['sent', 'Sent'], ['delivered', 'Delivered']], state.outboxStatus, { all: rows.length, ...countBy(rows, 'status') })}</div></header>
       ${shown.length ? `<ul class="msg-list">${shown.slice(0, 40).map(outboxRowHTML).join('')}</ul>` : '<p class="empty-line">Nothing here.</p>'}
     </section>`;
 }
