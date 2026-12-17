@@ -10,7 +10,10 @@ installed, else Chromium), at 1400 and 390, and holds:
   G2  per page: no visible element computes a background, text, border or outline colour, or a
       gradient, that is one of the old indigo or violet values this change replaced in the stylesheets
       (OLD below, read from the CSS before the change);
-  G3  per page at 390: nothing scrolls sideways.
+  G3  per page at 390: nothing scrolls sideways;
+  G4  Connections, at 1400 and 390: each group heading's left and right edges are its rows' edges (within 1px);
+  G5  Overview and Memory at 1400x900, scrolled to the bottom: the side menu is still in the window, full height,
+      its status pill and keyboard button at its foot.
 
 It starts its own stub backend and frontend on free ports and stops them after. Every request but
 GET, HEAD and OPTIONS is refused, so it changes nothing.
@@ -128,6 +131,37 @@ def main():
                         finally:
                             context.close()
                     check(f'{name} @ {width}: dark menu, page and cards; no old indigo or violet' + ('; no sideways scroll' if width == 390 else ''), one)
+            for width in (1400, 390):
+                def aligned(width=width):
+                    context, page = page_at(width, '/console/connections')
+                    try:
+                        page.wait_for_selector('.conn-group-title')
+                        groups = page.evaluate("""() => [...document.querySelectorAll('#connections-list .conn-group')].map(g => {
+                            const e = el => { const b = el.getBoundingClientRect(); return [b.left, b.right]; };
+                            return { head: e(g.querySelector('.conn-group-title')), rows: [...g.querySelectorAll(':scope > .conn-row')].map(e) }; })""")
+                        assert groups, 'no groups drawn'
+                        for g in groups:
+                            assert g['rows'], g
+                            for r in g['rows']:
+                                assert abs(g['head'][0] - r[0]) <= 1 and abs(g['head'][1] - r[1]) <= 1, (g['head'], r)
+                    finally:
+                        context.close()
+                check(f'Connections @ {width}: each group heading shares its rows\' left and right edges', aligned)
+
+            for route in ('/console/overview', '/console/memory'):
+                def scrolled(route=route):
+                    context, page = page_at(1400, route)
+                    try:
+                        page.evaluate('window.scrollTo(0, document.documentElement.scrollHeight)')
+                        page.wait_for_timeout(300)
+                        m = page.evaluate("""() => { const r = s => document.querySelector(s).getBoundingClientRect();
+                            return { y: scrollY, menu: [r('.topbar').top, r('.topbar').bottom], live: r('#stream-pill').bottom, key: r('.key-button').bottom, vh: innerHeight }; }""")
+                        assert m['y'] > 0, ('page did not scroll', m)
+                        assert m['menu'][0] <= 8.5 and m['menu'][1] >= m['vh'] - 8.5, ('menu not full height', m)
+                        assert m['vh'] - 60 <= m['live'] <= m['vh'] and m['vh'] - 60 <= m['key'] <= m['vh'], ('foot controls not at the foot', m)
+                    finally:
+                        context.close()
+                check(f'{route} scrolled to the bottom @ 1400x900: the side menu stays, full height, its foot in view', scrolled)
             browser.close()
     finally:
         for proc in (web, stub):

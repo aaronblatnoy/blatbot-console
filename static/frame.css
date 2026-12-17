@@ -702,6 +702,8 @@ body:not([data-side="main"]) .key-button .ic { width: 18px; height: 18px; stroke
 .f-skin .pb-actions .button:is([id^="refresh"], [aria-label]):hover, .f-skin .pb-actions .button[aria-pressed="true"] { background: var(--f-hover); color: var(--f-fg); }
 .f-skin .pb-actions .button .ic { width: 16px; height: 16px; }
 .f-skin.f-wide { --f-col: 1180px; }
+/* a tab strip spans its column, so its edges are the cards' edges under it */
+.f-skin .tabs { display: flex; width: 100%; }
 
 /* buttons, as the frame draws them: the primary is the text colour filled, the rest a quiet fill */
 .f-skin .button {
