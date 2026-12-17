@@ -28,15 +28,15 @@
 /* ---- No plaintext headers: a section's name inside a card sits on its own slim band -------------- */
 .conn-group-title, .bot-choice-title {
   display: flex; align-items: center; min-height: 32px; margin: 0 0 8px; padding: 6px 12px; border-radius: 9px;
-  background: linear-gradient(90deg, rgba(143, 124, 255, .12), rgba(23, 32, 66, .5)); box-shadow: inset 0 0 0 1px rgba(143, 124, 255, .14);
-  font-family: var(--brand); font-size: 13px; font-weight: 600; color: var(--text);
+  background: var(--f-fill); box-shadow: inset 0 0 0 1px var(--f-line);
+  font-family: var(--f-sans); font-size: 13px; font-weight: 600; color: var(--text);
 }
 .conn-group-title { margin: 4px 16px 8px; }
 
 /* ---- The chat views' header is their title bar: a band of its own, the view's mark in a tile ------ */
-.chan-bar { background: linear-gradient(180deg, rgba(23, 32, 66, .7), rgba(16, 22, 46, .45)); border-bottom: 1px solid var(--line-soft); }
+.chan-bar { background: linear-gradient(180deg, rgba(28, 34, 51, .7), rgba(28, 34, 51, .45)); border-bottom: 1px solid var(--line-soft); }
 .chan-bar-mark { width: 28px; height: 28px; border-radius: 8px; align-items: center; justify-content: center; flex: none;
-  color: var(--accent-hi); background: rgba(143, 124, 255, .14); box-shadow: inset 0 0 0 1px rgba(143, 124, 255, .28); }
+  color: var(--f-muted); background: var(--f-fill); box-shadow: inset 0 0 0 1px var(--f-line); }
 .chan-bar-mark .ic { width: 16px; height: 16px; }
 
 /* ---- The rail's groups fold (console.js applyNavFolds): one open by default, the rest one click away -- */
@@ -83,7 +83,7 @@
 [data-row-open] { cursor: pointer; }
 [data-row-open]:not(.is-open) .at-open, .activity-row .at-open { display: none !important; }
 [data-row-open]:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
-[data-row-open]:hover { background: rgba(29, 39, 82, .35); }
+[data-row-open]:hover { background: rgba(236, 239, 247, 0.21); }
 .detail-facts { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin: 0 0 14px; }
 .detail-facts .row-who { display: inline-flex; align-items: center; gap: 8px; }
 .activity-row { grid-template-columns: 112px minmax(0, 1fr) 150px; }

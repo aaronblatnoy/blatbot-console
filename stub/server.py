@@ -247,6 +247,57 @@ def results_model():
             "results": out}
 
 
+
+# Made-up rows for the pages behind the gear that the console draws from these reads (invented names only).
+def _extra_reads():
+    now = time.time()
+    tool = lambda name, read=True: {"name": name, "read": read}
+    conns = {
+        "added": [
+            {"name": "notes", "title": "Notes", "key": "notes", "logo": "", "status": "connected", "removable": True,
+             "where": "https://notes.example.com/mcp", "error": "", "tools": [tool("notes_search"), tool("notes_write", False)]},
+            {"name": "tracker", "title": "Tracker", "key": "tracker", "logo": "", "status": "failed", "removable": True,
+             "where": "https://tracker.example.com/mcp", "error": "The key was refused.", "tools": [tool("tracker_list")]},
+        ],
+        "builtin": [
+            {"name": "mail", "title": "Mail", "key": "mail", "logo": "", "status": "connected", "removable": False, "tools": [tool("mail_read"), tool("mail_draft", False)]},
+            {"name": "calendar", "title": "Calendar", "key": "calendar", "logo": "", "status": "connected", "removable": False, "tools": [tool("calendar_read")]},
+            {"name": "files", "title": "Files", "key": "files", "logo": "", "status": "pending", "removable": False, "tools": []},
+        ],
+        "catalog": [{"key": "wiki", "title": "Wiki", "auth": "secret", "secret_label": "Key", "connected": False},
+                    {"key": "chat", "title": "Team chat", "auth": "oauth", "connected": False}],
+    }
+    instances = {
+        "instances": [{
+            "slug": "blatbot", "title": "Blatbot", "state": "ready", "builtin": True, "owner": "Sam Rivera", "current": True,
+            "machine": "local", "machine_title": "This machine", "agent": "claude", "agent_title": "Claude Code", "model": "opus",
+            "memory": "graph", "memory_title": "Graph memory", "missing": [], "signin": "", "signed_in": True, "login_command": "",
+            "healthy": True, "unit_state": "active", "api_base": None,
+            "contacts": [
+                {"kind": "email", "title": "Email", "logo": "", "value": "bot@example.com", "fields": [], "where": "", "missing": False},
+                {"kind": "sms", "title": "Text", "logo": "", "value": "+1 555 010 0199", "fields": [], "where": "", "missing": False},
+                {"kind": "telegram", "title": "Telegram", "logo": "", "value": "", "fields": [], "where": "", "missing": True},
+            ],
+        }],
+        "options": {
+            "machine": [{"key": "local", "title": "This machine", "logo": "", "available": True, "default": True}],
+            "agent": [{"key": "claude", "title": "Claude Code", "logo": "", "available": True, "default": True, "models": ["opus", "sonnet"], "default_model": "opus", "keys": []}],
+            "memory": [{"key": "graph", "title": "Graph memory", "logo": "", "available": True, "default": True}],
+        },
+    }
+    member = lambda name, handle, bot=False: {"name": name, "handle": handle, "person_id": handle, "is_blatbot": bot, "named": True}
+    groups = {"groups": [
+        {"chat_id": "g1", "channel": "telegram", "title": "Garden club", "member_count": 3, "response_mode": "mention", "updated_at": now - 3600,
+         "members": [member("Lee Park", "lee"), member("Dana Cho", "dana"), member("Blatbot", "bot", True)]},
+        {"chat_id": "g2", "channel": "imessage", "title": "Book circle", "member_count": 4, "response_mode": "silent", "updated_at": now - 86400,
+         "members": [member("Sam Rivera", "sam"), member("Ari Lane", "ari")]},
+        {"chat_id": "g3", "channel": "sms", "title": "Studio crew", "member_count": 2, "response_mode": "mention", "updated_at": now - 7200, "members": []},
+    ]}
+    page = lambda title, age, kb: {"title": title, "url": "https://pages.example.com/p/" + title.lower().replace(" ", "-"), "token": None,
+                                   "created_at": now - age, "expires_at": now - age + 30 * 86400, "bytes": kb * 1024}
+    pages = {"audience": "owner", "days": 30, "pages": [page("Spring planning notes", 3600, 12), page("Trip budget", 86400, 8), page("Reading list", 3 * 86400, 5)]}
+    return {"/console/api/connections": conns, "/console/api/instances": instances, "/console/api/groups": groups, "/console/api/pages": pages}
+
 class Handler(BaseHTTPRequestHandler):
     def _send(self, payload, status=200):
         body = json.dumps(payload).encode("utf-8")
@@ -275,7 +326,10 @@ class Handler(BaseHTTPRequestHandler):
     def do_GET(self):
         parsed = urlparse(self.path)
         path, query = parsed.path, parse_qs(parsed.query)
-        if path in ("/console/api/inbox", "/console/api/outbox"):
+        extra = _extra_reads()
+        if path in extra:
+            self._send(extra[path])
+        elif path in ("/console/api/inbox", "/console/api/outbox"):
             self._send({"rows": [], "counts": {}})
         elif path == "/console/api/followups":
             self._send({"available": True, "rows": []})

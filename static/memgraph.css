@@ -33,7 +33,7 @@
 .mg-hit span { color: var(--muted); font-size: 12px; font-variant-numeric: tabular-nums; }
 
 /* ---- The canvas ----------------------------------------------------------------------------------------- */
-.mg-stage { position: relative; height: clamp(420px, 64vh, 680px); background: radial-gradient(circle at 50% 45%, #111a3a 0%, var(--field) 70%); overflow: hidden; }
+.mg-stage { position: relative; height: clamp(420px, 64vh, 680px); background: radial-gradient(circle at 50% 45%, var(--f-fill) 0%, var(--field) 70%); overflow: hidden; }
 .mg-stage canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; cursor: grab; outline: none; }
 .mg-stage canvas:active { cursor: grabbing; }
 .mg-state { position: absolute; inset: 0; display: none; place-items: center; pointer-events: none; }
@@ -48,7 +48,7 @@
 .mg-side-inner { width: 400px; max-height: calc(100vh - 40px); display: flex; flex-direction: column; background: var(--surface); border: 1px solid var(--line-soft); border-radius: var(--r-panel); overflow: hidden; opacity: 0; transform: translateX(16px); transition: opacity .25s var(--ease), transform .3s var(--ease); }
 .mg-layout.is-open .mg-side-inner { opacity: 1; transform: none; }
 #mg-side-body { display: flex; flex-direction: column; min-height: 0; max-height: calc(100vh - 40px); }
-.mg-side-head { display: flex; align-items: center; gap: 12px; padding: 14px 16px; background: linear-gradient(180deg, #1a2350, #151d42); border-bottom: 1px solid var(--line-soft); }
+.mg-side-head { display: flex; align-items: center; gap: 12px; padding: 14px 16px; background: linear-gradient(180deg, var(--f-fill-2), var(--f-fill-2)); border-bottom: 1px solid var(--line-soft); }
 .mg-side-head > div { min-width: 0; flex: 1; display: grid; gap: 3px; }
 .mg-side-head h2 { margin: 0; font: 600 15px var(--brand); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .mg-dot { width: 14px; height: 14px; border-radius: 50%; flex: none; box-shadow: 0 0 0 3px rgba(255, 255, 255, .06); }
@@ -69,7 +69,7 @@
 .mg-fact + .mg-fact { border-top: 1px solid var(--line-soft); }
 .mg-fact.is-ended { opacity: .62; }
 .mg-fact-top { display: flex; align-items: center; gap: 8px; min-width: 0; }
-.mg-rel { flex: none; height: 22px; display: inline-flex; align-items: center; padding: 0 8px; border-radius: 6px; background: rgba(143, 124, 255, .13); color: var(--accent-hi); font: 600 11px var(--sans); letter-spacing: .02em; white-space: nowrap; }
+.mg-rel { flex: none; height: 22px; display: inline-flex; align-items: center; padding: 0 8px; border-radius: 6px; background: var(--f-fill); color: var(--f-fg-2); font: 600 11px var(--sans); letter-spacing: .02em; white-space: nowrap; }
 .mg-arrow { color: var(--muted); flex: none; font-size: 13px; }
 .mg-other { display: inline-flex; align-items: center; gap: 7px; min-width: 0; height: 24px; padding: 0 8px 0 6px; border-radius: 7px; border: 1px solid transparent; background: none; color: var(--text); font: 600 12.5px var(--sans); }
 .mg-other:hover { background: var(--surface-2); border-color: var(--line); }
