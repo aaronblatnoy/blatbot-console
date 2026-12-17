@@ -14,7 +14,9 @@
    - Motion: views fade, new messages rise 8px in 200ms, the strip's open bar slides, the panel folds
      into the strip in 300ms; opacity and transform only, none of it under reduced motion. */
 
-body[data-side="main"] {
+:root {
+  /* the frame's levels, lines, radii and motion: defined once here, worn by the chat shell and by any
+     console page that opts in with the .f-skin class (see "a console page in the frame's language" below) */
   --f-frame: #05070e;
   --f-page: #0a0d17;
   --f-card: #0f131f;
@@ -39,8 +41,14 @@ body[data-side="main"] {
   --f-gap: 8px;
   --f-panel-w: 268px;
   --f-side-w: calc(var(--f-strip) + var(--f-gap) + var(--f-panel-w));
-  --f-col: 768px;
+  /* the reading column; worn as --f-col inside the shell and inside an .f-skin page only (older pages read
+     --f-col with their own fallback) */
+  --f-column: 768px;
   --f-sans: "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", "Helvetica Neue", Arial, sans-serif;
+}
+@media (min-resolution: 2dppx) { :root { --f-hair: .5px; } }
+
+body[data-side="main"] {
   /* the shell's older names, pointed at the frame's levels so every older rule follows */
   --d-side: var(--f-frame);
   --d-main: var(--f-page);
@@ -55,6 +63,7 @@ body[data-side="main"] {
   --d-faint: var(--f-muted);
   --d-accent: var(--f-ring);
   --d-accent-hi: #6cb1f2;
+  --f-col: var(--f-column);
   --col: var(--f-col);
   background: var(--f-frame);
   color: var(--f-fg);
@@ -62,7 +71,6 @@ body[data-side="main"] {
   font-size: 15px;
   -webkit-font-smoothing: antialiased;
 }
-@media (min-resolution: 2dppx) { body[data-side="main"] { --f-hair: .5px; } }
 
 body[data-side="main"] * { scrollbar-width: thin; scrollbar-color: var(--f-muted) transparent; }
 body[data-side="main"] ::-webkit-scrollbar { width: 5px; height: 5px; }
@@ -577,4 +585,178 @@ body[data-side="main"] #newbot .conn-tile.is-picked .conn-stamp { color: var(--f
   body[data-side="main"] .chat-view:not([hidden]), body[data-side="main"] .msg.is-new { animation: none; }
   body[data-side="main"] .typing i { animation: none; }
   body[data-side="main"] .side, body[data-side="main"] main, body[data-side="main"] .strip-bar, body[data-side="main"] .composer-box { transition: none; }
+}
+
+/* ---- a console page in the frame's language: .f-skin on a page's section ------------------------------------
+   The pages behind the Settings gear keep the console's rail; a page that carries .f-skin wears the chat shell's
+   own levels inside it: the window's edge in the frame's darkest tint, the page one card inset 8px with a lit top
+   edge, a 48px header row with the page's mark in a tile, one centred column of cards. A card is the frame's card
+   (hairline, lit top edge, a 1px lift); its header is a row with the mark in a tile; its rows are split by
+   hairlines and shade on hover. Controls: fields on the page level with a hairline and the accent ring on focus,
+   switches and sliders fill with the accent, chips are quiet fills. Folds ease open and shut. Shared classes, for
+   any page to adopt: .f-skin (the page), .f-row (a row), .f-fold + .f-fold-body (words behind a click),
+   .f-switch, .f-range, .f-field, .f-chip, .f-quiet. */
+body:not([data-side="main"]) main:has(> .f-skin:not([hidden])) { padding: var(--f-gap); background: var(--f-frame); min-height: 100dvh; }
+.f-skin { --f-col: var(--f-column); }
+.f-skin:not([hidden]) {
+  max-width: none; min-height: calc(100dvh - 2 * var(--f-gap)); padding: 0 16px 48px;
+  background: var(--f-page); border: var(--f-hair) solid var(--f-line); border-top-color: var(--f-lit); border-radius: var(--f-r);
+  color: var(--f-fg); font-family: var(--f-sans); font-size: 14px; -webkit-font-smoothing: antialiased;
+  animation: f-arrive .15s ease-out both;
+}
+.f-skin > :not(.page-bar) { max-width: var(--f-col); margin-left: auto; margin-right: auto; }
+
+/* the header row: the page's mark in a tile, its name, its actions as quiet icons */
+.f-skin > .page-bar {
+  position: sticky; top: 0; z-index: 3; min-height: 48px; height: 48px; margin: 0 -16px 8px; gap: 8px; flex-wrap: nowrap;
+  padding: 0 max(16px, calc((100% + 32px - var(--f-col)) / 2)); border: 0; border-radius: var(--f-r) var(--f-r) 0 0;
+  background: var(--f-page); box-shadow: 0 var(--f-hair) 0 var(--f-line);
+}
+.f-skin > .page-bar h1 { font-family: var(--f-sans); font-size: 15px; font-weight: 600; letter-spacing: -.012em; color: var(--f-fg); }
+.f-skin .pb-icon {
+  width: 26px; height: 26px; flex: none; border-radius: 7px; background: var(--f-fill); box-shadow: inset 0 0 0 var(--f-hair) var(--f-line); color: var(--f-muted);
+}
+.f-skin .pb-icon .ic { width: 15px; height: 15px; stroke-width: 1.8; }
+.f-skin .pb-actions .button {
+  width: 32px; height: 32px; padding: 0; justify-content: center; gap: 0; border: 0; border-radius: var(--f-r-md);
+  background: none; box-shadow: none; color: var(--f-muted); font-size: 0;
+  transition: background-color .15s var(--f-ease), color .15s var(--f-ease);
+}
+.f-skin .pb-actions .button:hover { background: var(--f-hover); color: var(--f-fg); }
+.f-skin .pb-actions .button .ic { width: 16px; height: 16px; }
+
+/* cards, their header rows and their tiles */
+.f-skin .stack, .f-skin .settings-list { gap: 12px; }
+.f-skin .system-block { margin-bottom: 12px; }
+.f-skin .card {
+  background: var(--f-card); border: var(--f-hair) solid var(--f-line); border-top-color: var(--f-lit); border-radius: var(--f-r);
+  box-shadow: 0 1px 2px rgba(0, 0, 0, .3); overflow: hidden;
+}
+.f-skin .card > .title-bar, .f-skin .card > summary.title-bar {
+  min-height: 52px; padding: 10px 12px 10px 16px; gap: 12px; flex-wrap: nowrap; background: var(--f-card); box-shadow: none;
+  border-bottom: var(--f-hair) solid var(--f-line); transition: background-color .15s var(--f-ease);
+}
+.f-skin [data-fold] > .title-bar, .f-skin .card > summary.title-bar { cursor: pointer; }
+.f-skin [data-fold] > .title-bar:hover, .f-skin .card > summary.title-bar:hover { background: #131826; }
+.f-skin .card.is-folded > .title-bar, .f-skin details.card:not([open]) > summary.title-bar { border-bottom-color: transparent; }
+.f-skin .title-bar h2 { font-family: var(--f-sans); font-size: 13.125px; font-weight: 600; letter-spacing: -.005em; color: var(--f-fg); }
+.f-skin .tb-icon { width: 28px; height: 28px; border-radius: 7px; background: var(--f-page); box-shadow: inset 0 0 0 var(--f-hair) var(--f-line); color: var(--f-muted); }
+.f-skin .tb-icon .ic { width: 15px; height: 15px; }
+.f-skin .tb-icon.tone-waiting { color: var(--waiting); }
+.f-skin .tb-icon.tone-failed { color: var(--failed); }
+.f-skin .fold-chev, .f-skin .card > summary.title-bar::after { flex: none; }
+.f-skin .fold-chev {
+  width: 28px; height: 28px; border: 0; border-radius: var(--f-r-md); background: none; box-shadow: none; color: var(--f-muted);
+  transition: background-color .15s var(--f-ease), color .15s var(--f-ease);
+}
+.f-skin .fold-chev:hover { background: var(--f-hover); color: var(--f-fg); }
+.f-skin .fold-chev .ic { width: 16px; height: 16px; }
+.f-skin .card > summary.title-bar::after { width: 6px; height: 6px; margin-right: 10px; border-color: var(--f-muted); }
+.f-skin .card > summary.title-bar h2 { flex: 1; }
+
+/* the status strip: values on the card, names small and quiet above them */
+.f-skin .stat-strip .stat { border-color: var(--f-line); }
+.f-skin .stat-strip dt { font-family: var(--f-sans); font-size: 11.25px; font-weight: 500; letter-spacing: 0; text-transform: none; color: var(--f-muted); }
+.f-skin .stat-strip .stat { padding: 12px 16px; }
+.f-skin .stat-strip dd { font-family: var(--f-sans); font-size: 14px; font-weight: 500; color: var(--f-fg); }
+.f-skin .stat-strip dd.is-warn { color: var(--waiting); }
+.f-skin .stat-strip dd.is-bad { color: var(--failed); }
+.f-skin .stat-strip .stat-note { color: var(--f-muted); font-size: 12px; }
+
+/* a row: a name column that takes the room and a control column of one fixed width, hairlines between */
+.f-row {
+  display: grid; grid-template-columns: minmax(0, 1fr) 300px; gap: 24px; align-items: start; padding: 12px 16px;
+  border: 0; transition: background-color .12s var(--f-ease);
+}
+.f-row + .f-row { border-top: 0; box-shadow: inset 0 var(--f-hair) 0 var(--f-line); }
+.f-row:hover { background: rgba(236, 239, 247, .025); }
+.f-row .setting-copy { min-height: 32px; display: flex; flex-direction: column; justify-content: center; }
+.f-row .setting-label { flex-wrap: nowrap; min-height: 32px; font-family: var(--f-sans); font-size: 14px; font-weight: 500; letter-spacing: -.006em; color: var(--f-fg); gap: 8px; }
+.f-row .setting-value { gap: 8px; }
+.f-row .setting-meta { gap: 6px; }
+.f-row .setting-save-state { color: var(--f-muted); font-size: 11.25px; }
+.f-row.is-serious .setting-label { color: var(--f-fg); }
+
+/* words behind a click: the name is the handle, a small chevron turns, the words ease open and shut */
+.f-fold > summary { width: fit-content; max-width: 100%; margin-left: -6px; padding: 0 6px; border-radius: 7px; transition: background-color .15s var(--f-ease), color .15s var(--f-ease); }
+.f-fold > summary:hover { color: var(--f-fg); background: var(--f-hover); }
+.f-fold > summary::after { border-color: var(--f-muted); }
+.f-fold[open] > summary { color: var(--f-fg); }
+.f-fold-body { display: grid; grid-template-rows: 1fr; }
+.f-fold-body > * { min-height: 0; overflow: hidden; }
+.f-fold::details-content {
+  display: block; opacity: 0; block-size: 0; overflow: hidden;
+  transition: block-size .24s var(--f-ease), opacity .2s var(--f-ease), content-visibility .24s allow-discrete;
+}
+.f-fold[open]::details-content { opacity: 1; block-size: auto; }
+@supports (interpolate-size: allow-keywords) { .f-fold { interpolate-size: allow-keywords; } }
+.f-skin .f-fold .setting-help, .f-fold[open] .setting-help {
+  display: block; margin: 4px 0 2px; max-width: 64ch; animation: none; color: var(--f-muted); font-size: 13.125px; line-height: 1.55;
+}
+
+/* fields: the page level, a hairline, the accent ring on focus */
+.f-field, body .f-skin :is(input, select, textarea).f-field:not([type="range"]) {
+  min-height: 32px; padding: 0 10px; border: var(--f-hair) solid var(--f-line); border-radius: var(--f-r-md);
+  background-color: var(--f-page); box-shadow: none; color: var(--f-fg); font-family: var(--f-sans); font-size: 13.125px;
+  transition: border-color .15s var(--f-ease), box-shadow .15s var(--f-ease);
+}
+textarea.f-field { padding: 6px 10px; line-height: 1.5; }
+.f-field:hover, body .f-skin .f-field:not([type="range"]):hover { border-color: rgba(236, 239, 247, .22); }
+.f-field:focus, .f-field:focus-visible, body .f-skin .f-field:not([type="range"]):focus { outline: none; border-color: var(--f-ring); box-shadow: 0 0 0 3px rgba(61, 150, 234, .25); }
+
+/* a switch: a quiet track that fills with the accent */
+.f-switch { height: 32px; gap: 10px; color: var(--f-fg-2); font-size: 13.125px; cursor: pointer; }
+.f-switch .toggle-track { width: 32px; height: 18px; background: var(--f-fill-2); box-shadow: inset 0 0 0 var(--f-hair) var(--f-line); transition: background-color .18s var(--f-ease); }
+.f-switch .toggle-track span { top: 2px; left: 2px; width: 14px; height: 14px; background: var(--f-fg-2); box-shadow: 0 1px 2px rgba(0, 0, 0, .35); transition: transform .2s var(--f-ease), background-color .18s var(--f-ease); }
+.f-switch input:checked + .toggle-track { background: var(--f-ring); box-shadow: none; }
+.f-switch input:checked + .toggle-track span { transform: translateX(14px); background: #fff; }
+.f-switch input:focus-visible + .toggle-track { outline: 2px solid var(--f-ring); outline-offset: 2px; }
+
+/* a slider: a thin track and a light thumb that the accent rings while it is held or pointed at */
+.f-range { grid-template-columns: minmax(0, 1fr) 84px; gap: 12px; }
+.f-range input[type="range"] { -webkit-appearance: none; appearance: none; height: 20px; background: transparent; cursor: pointer; }
+.f-skin .f-range input[type="range"]::-webkit-slider-runnable-track { height: 4px; border-radius: 2px; background: var(--f-fill-2); }
+.f-skin .f-range input[type="range"]::-webkit-slider-thumb {
+  -webkit-appearance: none; width: 14px; height: 14px; margin-top: -5px; border-radius: 50%; background: var(--f-fg);
+  box-shadow: 0 1px 2px rgba(0, 0, 0, .45); transition: box-shadow .15s var(--f-ease);
+}
+.f-skin .f-range input[type="range"]:hover::-webkit-slider-thumb, .f-skin .f-range input[type="range"]:focus-visible::-webkit-slider-thumb { box-shadow: 0 0 0 4px rgba(61, 150, 234, .3), 0 1px 2px rgba(0, 0, 0, .45); }
+.f-skin .f-range input[type="range"]::-moz-range-track { height: 4px; border-radius: 2px; background: var(--f-fill-2); }
+.f-skin .f-range input[type="range"]::-moz-range-thumb { width: 14px; height: 14px; border: 0; border-radius: 50%; background: var(--f-fg); }
+.f-range input[type="number"] { text-align: right; font-variant-numeric: tabular-nums; }
+
+/* chips and quiet buttons */
+.f-chip, .f-skin .pill {
+  height: 22px; display: inline-flex; align-items: center; padding: 0 8px; border: 0; border-radius: 6px; background: var(--f-fill); box-shadow: none;
+  color: var(--f-fg-2); font-family: var(--f-sans); font-size: 11.25px; font-weight: 500; letter-spacing: 0; text-transform: none;
+}
+.f-chip.tone-accent { background: var(--f-pick); color: #9ccbf5; }
+.f-skin .tag { height: 20px; padding: 0 7px; border: 0; border-radius: 6px; background: rgba(255, 181, 71, .12); color: var(--waiting); font-size: 11.25px; font-weight: 500; letter-spacing: 0; text-transform: none; }
+.f-quiet, .f-skin .button-quiet, .f-skin .button-secondary {
+  height: 28px; padding: 0 10px; border: 0; border-radius: var(--f-r-md); background: var(--f-fill); box-shadow: none;
+  color: var(--f-fg-2); font-family: var(--f-sans); font-size: 12px; font-weight: 500;
+  transition: background-color .15s var(--f-ease), color .15s var(--f-ease), transform .15s var(--f-ease);
+}
+.f-quiet:hover, .f-skin .button-quiet:hover, .f-skin .button-secondary:hover { background: var(--f-fill-2); color: var(--f-fg); }
+.f-quiet:active, .f-skin .button-quiet:active, .f-skin .button-secondary:active { transform: scale(.97); }
+
+/* Advanced: a card of its own; the groups inside it sit as cards on the page level */
+.f-skin .advanced-body { gap: 12px; padding: 12px; background: var(--f-page); }
+.f-skin .advanced-settings .settings-group + .settings-group { margin-top: 0; }
+.f-skin .advanced-settings[open] > summary { margin-bottom: 0; }
+.f-skin .advanced-link { margin: 0; }
+
+/* focus: one solid ring in the accent */
+.f-skin :is(a, button, summary, [tabindex]):focus-visible { outline: 2px solid var(--f-ring); outline-offset: 2px; }
+
+@media (max-width: 760px) {
+  body:not([data-side="main"]) main:has(> .f-skin:not([hidden])) { padding: 0; }
+  .f-skin:not([hidden]) { min-height: 100dvh; padding: 0 10px 32px; border: 0; border-radius: 0; }
+  .f-skin > .page-bar { margin: 0 -10px 6px; padding: 0 8px 0 10px; border-radius: 0; }
+  .f-row { grid-template-columns: minmax(0, 1fr); gap: 6px; padding: 12px 14px; }
+  .f-skin .stat-strip dd { font-size: 14px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .f-skin:not([hidden]) { animation: none; }
+  .f-fold::details-content, .f-row, .f-switch .toggle-track, .f-switch .toggle-track span { transition: none; }
 }

@@ -101,6 +101,10 @@ if [[ -z "${E2E_CHECK:-}" ]]; then
   "$VENV" "$HERE/check_cards.py" "$FRONTEND_ORIGIN"
   CARDS=$?
   [[ $STATUS -eq 0 ]] && STATUS=$CARDS
+  # The Settings page check answers the settings reads with made-up settings in the browser (check_settings_style.py).
+  "$VENV" "$HERE/check_settings_style.py" "$FRONTEND_ORIGIN"
+  SETSTYLE=$?
+  [[ $STATUS -eq 0 ]] && STATUS=$SETSTYLE
 fi
 set -e
 
