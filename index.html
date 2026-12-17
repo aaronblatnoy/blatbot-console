@@ -8,22 +8,22 @@
   <title>Blatbot console</title>
   <link rel="icon" id="favicon" type="image/png" sizes="64x64" href="/favicon.png?v=3">
   <link rel="apple-touch-icon" id="touch-icon" sizes="180x180" href="/apple-touch-icon.png?v=3">
-  <link rel="stylesheet" href="/static/console.css?v=chatroles1">
-  <link rel="stylesheet" href="/static/theme.css?v=textepisode1">
-  <link rel="stylesheet" href="/static/prepared.css?v=duet20261210a">
-  <link rel="stylesheet" href="/static/memgraph.css?v=viewas1">
+  <link rel="stylesheet" href="/static/console.css?v=gearpages1">
+  <link rel="stylesheet" href="/static/theme.css?v=gearpages1">
+  <link rel="stylesheet" href="/static/prepared.css?v=gearpages1">
+  <link rel="stylesheet" href="/static/memgraph.css?v=gearpages1">
   <link rel="stylesheet" href="/static/brainaccess.css?v=viewas1">
-  <link rel="stylesheet" href="/static/dreams.css?v=memopen1">
-  <link rel="stylesheet" href="/static/brain.css?v=textepisode1">
-  <link rel="stylesheet" href="/static/goals.css?v=qa20261211d">
-  <link rel="stylesheet" href="/static/todo.css?v=todo2">
-  <link rel="stylesheet" href="/static/architecture.css?v=memopen1">
+  <link rel="stylesheet" href="/static/dreams.css?v=gearpages1">
+  <link rel="stylesheet" href="/static/brain.css?v=gearpages1">
+  <link rel="stylesheet" href="/static/goals.css?v=gearpages1">
+  <link rel="stylesheet" href="/static/todo.css?v=gearpages1">
+  <link rel="stylesheet" href="/static/architecture.css?v=gearpages1">
   <link rel="stylesheet" href="/static/vendor/xterm-5.5.0/xterm.css?v=duet20261210a">
-  <link rel="stylesheet" href="/static/terminal.css?v=duet20261210a">
-  <link rel="stylesheet" href="/static/duet.css?v=todo1">
-  <link rel="stylesheet" href="/static/calm.css?v=counts1">
-  <link rel="stylesheet" href="/static/approvalcard.css?v=card1">
-  <link rel="stylesheet" href="/static/frame.css?v=gearmenu1">
+  <link rel="stylesheet" href="/static/terminal.css?v=gearpages1">
+  <link rel="stylesheet" href="/static/duet.css?v=gearpages1">
+  <link rel="stylesheet" href="/static/calm.css?v=gearpages1">
+  <link rel="stylesheet" href="/static/approvalcard.css?v=gearpages1">
+  <link rel="stylesheet" href="/static/frame.css?v=gearpages1">
   <script src="/static/config.js"></script>
 </head>
 <body>
@@ -232,7 +232,7 @@
       <form class="composer composer-session" data-composer="session" autocomplete="off" hidden></form>
       <form class="composer" data-composer="sessionmsg" autocomplete="off" hidden></form>
     </section>
-    <section id="overview" class="section" data-view="overview" hidden aria-labelledby="overview-title">
+    <section id="overview" class="section f-skin f-wide" data-view="overview" hidden aria-labelledby="overview-title">
       <header class="page-bar">
         <span class="pb-icon"><svg class="ic"><use href="#i-overview"/></svg></span>
         <h1 id="overview-title">Overview</h1>
@@ -242,11 +242,11 @@
       <div id="home-content" class="overview-grid" aria-live="polite" aria-busy="true"></div>
     </section>
 
-    <section id="card" class="section" data-view="card" aria-labelledby="card-title" hidden>
+    <section id="card" class="section f-skin f-wide" data-view="card" aria-labelledby="card-title" hidden>
       <div id="card-content" class="stack" aria-live="polite" aria-busy="true"></div>
     </section>
 
-    <section id="approvals" class="section" data-view="approvals" aria-labelledby="approvals-title" hidden>
+    <section id="approvals" class="section f-skin" data-view="approvals" aria-labelledby="approvals-title" hidden>
       <header class="page-bar">
         <button class="side-icon chan-side-toggle" type="button" data-side-open aria-label="Show sidebar"><svg class="ic"><use href="#i-panel"/></svg></button>
         <span class="pb-icon tone-waiting"><svg class="ic"><use href="#i-approvals"/></svg></span>
@@ -256,7 +256,7 @@
       <div id="approvals-content" class="stack" aria-live="polite" aria-busy="true"></div>
     </section>
 
-    <section id="runs" class="section" data-view="runs" aria-labelledby="runs-title" hidden>
+    <section id="runs" class="section f-skin f-wide" data-view="runs" aria-labelledby="runs-title" hidden>
       <header class="page-bar">
         <span class="pb-icon"><svg class="ic"><use href="#i-runs"/></svg></span>
         <h1 id="runs-title">Runs</h1>
@@ -282,7 +282,7 @@
       </div>
     </section>
 
-    <section id="inbox" class="section" data-view="inbox" aria-labelledby="inbox-title" hidden>
+    <section id="inbox" class="section f-skin f-wide" data-view="inbox" aria-labelledby="inbox-title" hidden>
       <header class="page-bar">
         <span class="pb-icon"><svg class="ic"><use href="#i-inbox"/></svg></span>
         <h1 id="inbox-title">Event inbox</h1>
@@ -292,7 +292,7 @@
       <div id="inbox-parts"></div>
     </section>
 
-    <section id="timers" class="section" data-view="timers" aria-labelledby="timers-title" hidden>
+    <section id="timers" class="section f-skin f-wide" data-view="timers" aria-labelledby="timers-title" hidden>
       <header class="page-bar">
         <span class="pb-icon"><svg class="ic"><use href="#i-timers"/></svg></span>
         <h1 id="timers-title">Timers</h1>
@@ -325,7 +325,7 @@
       </div>
     </section>
 
-    <section id="outbox" class="section" data-view="outbox" aria-labelledby="outbox-title" hidden>
+    <section id="outbox" class="section f-skin f-wide" data-view="outbox" aria-labelledby="outbox-title" hidden>
       <header class="page-bar">
         <span class="pb-icon"><svg class="ic"><use href="#i-outbox"/></svg></span>
         <h1 id="outbox-title">Outbox</h1>
@@ -335,7 +335,7 @@
       <div id="outbox-parts"></div>
     </section>
 
-    <section id="memory" class="section" data-view="memory" aria-labelledby="memory-title" hidden>
+    <section id="memory" class="section f-skin f-wide" data-view="memory" aria-labelledby="memory-title" hidden>
       <header class="page-bar">
         <span class="pb-icon"><svg class="ic"><use href="#i-memory"/></svg></span>
         <h1 id="memory-title">Memory</h1>
@@ -349,7 +349,7 @@
       <div id="memory-content" class="stack" aria-live="polite" aria-busy="true"></div>
     </section>
 
-    <section id="permissions" class="section" data-view="permissions" aria-labelledby="permissions-title" hidden>
+    <section id="permissions" class="section f-skin f-wide" data-view="permissions" aria-labelledby="permissions-title" hidden>
       <header class="page-bar">
         <span class="pb-icon"><svg class="ic"><use href="#i-permissions"/></svg></span>
         <h1 id="permissions-title">Permissions</h1>
@@ -395,7 +395,7 @@
       </div>
     </section>
 
-    <section id="scopes" class="section" data-view="scopes" aria-labelledby="scopes-title" hidden>
+    <section id="scopes" class="section f-skin f-wide" data-view="scopes" aria-labelledby="scopes-title" hidden>
       <header class="page-bar">
         <span class="pb-icon"><svg class="ic"><use href="#i-permissions"/></svg></span>
         <h1 id="scopes-title">Permissions</h1>
@@ -413,7 +413,7 @@
       </div>
     </section>
 
-    <section id="people" class="section" data-view="people" aria-labelledby="people-title" hidden>
+    <section id="people" class="section f-skin f-wide" data-view="people" aria-labelledby="people-title" hidden>
       <header class="page-bar">
         <span class="pb-icon"><svg class="ic"><use href="#i-people"/></svg></span>
         <h1 id="people-title">People</h1>
@@ -450,7 +450,7 @@
       </div>
     </section>
 
-    <section id="groups" class="section" data-view="groups" aria-labelledby="groups-title" hidden>
+    <section id="groups" class="section f-skin f-wide" data-view="groups" aria-labelledby="groups-title" hidden>
       <header class="page-bar">
         <span class="pb-icon"><svg class="ic"><use href="#i-groups"/></svg></span>
         <h1 id="groups-title">Group chats</h1>
@@ -459,7 +459,7 @@
       <div id="groups-list" class="group-cards" aria-live="polite" aria-busy="true"></div>
     </section>
 
-    <section id="connections" class="section" data-view="connections" aria-labelledby="connections-title" hidden>
+    <section id="connections" class="section f-skin f-wide" data-view="connections" aria-labelledby="connections-title" hidden>
       <header class="page-bar">
         <span class="pb-icon"><svg class="ic"><use href="#i-plug"/></svg></span>
         <h1 id="connections-title">Connections</h1>
@@ -472,7 +472,7 @@
       <div id="connections-list" class="stack" aria-live="polite" aria-busy="true"></div>
     </section>
 
-    <section id="bots" class="section" data-view="bots" aria-labelledby="bots-title" hidden>
+    <section id="bots" class="section f-skin f-wide" data-view="bots" aria-labelledby="bots-title" hidden>
       <header class="page-bar">
         <span class="pb-icon"><svg class="ic"><use href="#i-system"/></svg></span>
         <h1 id="bots-title">Bot</h1>
@@ -483,7 +483,7 @@
       <div id="bots-list" class="stack" aria-live="polite" aria-busy="true"></div>
     </section>
 
-    <section id="proactive" class="section" data-view="proactive" aria-labelledby="proactive-title" hidden>
+    <section id="proactive" class="section f-skin f-wide" data-view="proactive" aria-labelledby="proactive-title" hidden>
       <header class="page-bar">
         <span class="pb-icon"><svg class="ic"><use href="#i-auto"/></svg></span>
         <h1 id="proactive-title">Proactive</h1>
@@ -495,7 +495,7 @@
       </div>
     </section>
 
-    <section id="goals" class="section" data-view="goals" aria-labelledby="goals-title" hidden>
+    <section id="goals" class="section f-skin" data-view="goals" aria-labelledby="goals-title" hidden>
       <header class="page-bar">
         <button class="side-icon chan-side-toggle" type="button" data-side-open aria-label="Show sidebar"><svg class="ic"><use href="#i-panel"/></svg></button>
         <span class="pb-icon"><svg class="ic"><use href="#i-goal"/></svg></span>
@@ -508,7 +508,7 @@
       </div>
     </section>
 
-    <section id="todo" class="section" data-view="todo" aria-labelledby="todo-title" hidden>
+    <section id="todo" class="section f-skin" data-view="todo" aria-labelledby="todo-title" hidden>
       <header class="page-bar">
         <button class="side-icon chan-side-toggle" type="button" data-side-open aria-label="Show sidebar"><svg class="ic"><use href="#i-panel"/></svg></button>
         <span class="pb-icon"><svg class="ic"><use href="#i-check"/></svg></span>
@@ -522,7 +522,7 @@
       </div>
     </section>
 
-    <section id="pages" class="section" data-view="pages" aria-labelledby="pages-title" hidden>
+    <section id="pages" class="section f-skin f-wide" data-view="pages" aria-labelledby="pages-title" hidden>
       <header class="page-bar">
         <span class="pb-icon"><svg class="ic"><use href="#i-pages"/></svg></span>
         <h1 id="pages-title">Pages</h1>
@@ -627,6 +627,6 @@
     </fieldset>
   </template>
 
-  <script type="module" src="/static/console.js?v=settingsstyle1"></script>
+  <script type="module" src="/static/console.js?v=gearpages1"></script>
 </body>
 </html>

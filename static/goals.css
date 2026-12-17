@@ -5,7 +5,7 @@
   cursor: pointer; transition: background .15s var(--ease); }
 .goal-row:hover { background: rgba(255, 255, 255, .03); }
 .goal-row:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
-.goal-row.is-open { background: rgba(143, 124, 255, .09); }
+.goal-row.is-open { background: var(--f-pick); }
 .prep-head.goal-row { cursor: default; background: none; }
 
 /* The meter: a thin track with the value beside it. Neutral; only an off-track standing goal is marked. */

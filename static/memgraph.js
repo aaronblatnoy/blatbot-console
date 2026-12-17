@@ -6,7 +6,7 @@
 // Loaded by console.js, which hands over its helpers; nothing here touches another view.
 
 const TYPES = [
-  ['person', 'Person', '--accent', '#8f7cff'],
+  ['person', 'Person', '--accent', '#3d96ea'],
   ['org', 'Organization', '--flow', '#45d6c4'],
   ['agent', 'Agent', '--waiting', '#ffb547'],
   ['chat', 'Chat', '--running', '#7aa8ff'],
@@ -38,10 +38,10 @@ export function initMemGraph(ctx) {
     // The kinds' colours are read where the graph is drawn, so the graph keeps its own key.
     const css = getComputedStyle(host);
     for (const [key, , v, fallback] of TYPES) mg.colors[key] = (css.getPropertyValue(v) || '').trim() || fallback;
-    mg.colors.bg = (css.getPropertyValue('--field') || '').trim() || '#0b1022';
-    mg.colors.text = (css.getPropertyValue('--text') || '').trim() || '#edf0fb';
-    mg.colors.line = (css.getPropertyValue('--line') || '').trim() || '#27315c';
-    mg.colors.accentHi = (css.getPropertyValue('--accent-hi') || '').trim() || '#ab9dff';
+    mg.colors.bg = (css.getPropertyValue('--field') || '').trim() || '#0a0d17';
+    mg.colors.text = (css.getPropertyValue('--text') || '').trim() || '#eceff7';
+    mg.colors.line = (css.getPropertyValue('--line') || '').trim() || '#22252f';
+    mg.colors.accentHi = (css.getPropertyValue('--accent-hi') || '').trim() || '#6cb1f2';
     host.innerHTML = `<div class="mg-layout" id="mg-layout">
       <section class="card mg-card">
         <header class="title-bar">
@@ -265,14 +265,14 @@ export function initMemGraph(ctx) {
       if (!list.length) return;
       c.beginPath();
       for (const l of list) { const [ax, ay] = toScreen(l.s.x, l.s.y); const [bx, by] = toScreen(l.t.x, l.t.y); c.moveTo(ax, ay); c.lineTo(bx, by); }
-      c.strokeStyle = `rgba(150, 160, 215, ${alpha})`; c.lineWidth = width; c.stroke();
+      c.strokeStyle = `rgba(236, 239, 247, ${alpha * 0.75})`; c.lineWidth = width; c.stroke();
     };
     stroke(batches[0], 0.7, 0.085 * (mg.selected ? 0.5 : 1));
     stroke(batches[1], 1.1, 0.17 * (mg.selected ? 0.5 : 1));
     for (const l of lit) {
       const [ax, ay] = toScreen(l.s.x, l.s.y); const [bx, by] = toScreen(l.t.x, l.t.y);
       c.beginPath(); c.moveTo(ax, ay); c.lineTo(bx, by);
-      c.strokeStyle = l.live ? 'rgba(171, 157, 255, 0.7)' : 'rgba(171, 157, 255, 0.32)';
+      c.strokeStyle = l.live ? 'rgba(108, 177, 242, 0.7)' : 'rgba(108, 177, 242, 0.32)';
       c.lineWidth = 0.9 + Math.min(1.8, Math.log2(l.n + 1) * 0.4); c.stroke();
     }
 
@@ -291,7 +291,7 @@ export function initMemGraph(ctx) {
       c.lineWidth = 1.4; c.strokeStyle = mg.colors.bg; c.stroke();
       if (n.id === mg.selected || n.id === mg.hover) {
         c.beginPath(); c.arc(sx, sy, r + 3.5, 0, 6.2832);
-        c.lineWidth = 2; c.strokeStyle = n.id === mg.selected ? mg.colors.accentHi : 'rgba(237, 240, 251, 0.7)'; c.stroke();
+        c.lineWidth = 2; c.strokeStyle = n.id === mg.selected ? mg.colors.accentHi : 'rgba(236, 239, 247, 0.7)'; c.stroke();
       }
       c.globalAlpha = 1;
       if (inFocus && (r >= 8.5 || n.id === mg.selected || n.id === mg.hover || (near && near.size < 28 && near.has(n.id)))) labels.push(n);
@@ -312,7 +312,7 @@ export function initMemGraph(ctx) {
       const x = n.sx - w / 2, y = n.sy + n.sr + 3;
       if (!must && placed.some(p => x < p[0] + p[2] + 3 && x + w + 3 > p[0] && y < p[1] + p[3] + 1 && y + h > p[1])) continue;
       placed.push([x, y, w, h]);
-      c.lineWidth = 3.5; c.strokeStyle = 'rgba(9, 13, 29, 0.88)'; c.lineJoin = 'round';
+      c.lineWidth = 3.5; c.strokeStyle = 'rgba(10, 13, 23, 0.88)'; c.lineJoin = 'round';
       c.fillStyle = must ? '#ffffff' : mg.colors.text;
       lines.forEach((l, i) => { c.strokeText(l.t, n.sx, y + i * LABEL_LINE); c.fillText(l.t, n.sx, y + i * LABEL_LINE); });
     }

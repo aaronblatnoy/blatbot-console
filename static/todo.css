@@ -6,7 +6,7 @@
   cursor: pointer; transition: background .15s var(--ease); }
 .todo-row:hover { background: rgba(255, 255, 255, .03); }
 .todo-row:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
-.todo-row.is-open { background: rgba(143, 124, 255, .09); }
+.todo-row.is-open { background: var(--f-pick); }
 .prep-head.todo-row { cursor: default; background: none; }
 
 .todo-tabs { display: flex; gap: 4px; overflow-x: auto; scrollbar-width: none; margin: 0 auto 10px; max-width: var(--f-col, 960px); }

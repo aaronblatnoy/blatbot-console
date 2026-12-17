@@ -37,9 +37,9 @@
 .arch-parts { list-style: none; margin: 0; padding: 0 4px 6px; display: grid; gap: 6px 12px;
   grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); }
 .arch-part { display: grid; grid-template-columns: 30px minmax(0, 1fr) auto; align-items: center; gap: 10px;
-  min-height: 40px; padding: 5px 10px 5px 6px; border-radius: 10px; background: rgba(19, 26, 55, .7); border: 1px solid var(--line-soft); }
+  min-height: 40px; padding: 5px 10px 5px 6px; border-radius: 10px; background: rgba(28, 34, 51, .7); border: 1px solid var(--line-soft); }
 .arch-part-mark { width: 30px; height: 30px; display: grid; place-items: center; border-radius: 8px;
-  background: rgba(143, 124, 255, .14); color: var(--accent-hi); }
+  background: var(--f-fill); color: var(--f-muted); }
 .arch-part-mark .ic { width: 16px; height: 16px; }
 .arch-part-name { color: var(--text); font-size: 13.5px; line-height: 1.3; overflow-wrap: anywhere; }
 .arch-part.is-dim .arch-part-mark { opacity: .45; }
@@ -60,7 +60,7 @@
 .arch-result-title { color: var(--text); font-size: 13px; line-height: 1.35; overflow-wrap: anywhere; min-width: 0; flex: 1 1 220px; }
 .arch-result-meta { display: inline-flex; align-items: center; gap: 8px; flex: none; color: var(--text-2); font-size: 12.5px; }
 .arch-result-when { font-variant-numeric: tabular-nums; white-space: nowrap; }
-.arch-result-yes, .arch-result-link { display: inline-grid; place-items: center; width: 28px; height: 28px; border-radius: 7px; color: var(--accent-hi); }
+.arch-result-yes, .arch-result-link { display: inline-grid; place-items: center; width: 28px; height: 28px; border-radius: 7px; color: var(--f-muted); }
 .arch-result-yes .ic, .arch-result-link .ic { width: 15px; height: 15px; }
 .arch-result-link:hover, .arch-result-link:focus-visible { outline: none; background: var(--mark-fill, rgba(36, 135, 222, .1)); box-shadow: inset 0 0 0 1px var(--mark-hi); }
 
@@ -73,7 +73,7 @@
     background: transparent; cursor: pointer; outline: none; }
   .arch-stack .loop-step:has(> .loop-step-hit:focus-visible) { border-color: var(--mark-hi); box-shadow: 0 0 0 1px var(--mark-hi); }
   .arch-stack .loop-step.is-alert { border-color: rgba(255, 181, 71, .75); }
-  .arch-step-marks { display: flex; flex-wrap: wrap; gap: 8px; color: var(--accent-hi); padding-top: 2px; }
+  .arch-step-marks { display: flex; flex-wrap: wrap; gap: 8px; color: var(--f-muted); padding-top: 2px; }
   .arch-step-marks .ic { width: 16px; height: 16px; }
   /* 16px marks 8px apart, each a 28px button: the negative margin keeps the spacing as it was. */
   .arch-step-mark { position: relative; display: inline-grid; place-items: center; width: 28px; height: 28px; margin: -6px;
@@ -145,5 +145,5 @@
    size and columns; only its shade and outline change. */
 .arch-go { width: 100%; margin: 0; font: inherit; color: inherit; text-align: left; text-decoration: none; cursor: pointer; outline: none;
   transition: border-color .15s var(--ease), background-color .15s var(--ease); }
-.arch-go:hover { border-color: var(--mark-line); background: rgba(29, 39, 82, .7); }
+.arch-go:hover { border-color: var(--mark-line); background: rgba(236, 239, 247, 0.42); }
 .arch-go:focus-visible { border-color: var(--mark-hi); box-shadow: 0 0 0 1px var(--mark-hi); }

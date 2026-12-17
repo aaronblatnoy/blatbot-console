@@ -10,16 +10,16 @@
   border: 1px solid var(--line); box-shadow: var(--shadow-2);
   transition: box-shadow .18s var(--ease), border-color .18s var(--ease);
 }
-.acard.is-selected:focus-visible, .acard:focus-visible { border-color: rgba(143,124,255,.6); box-shadow: var(--shadow-2), var(--glow); }
+.acard.is-selected:focus-visible, .acard:focus-visible { border-color: rgba(61, 150, 234, .6); box-shadow: var(--shadow-2), var(--glow); }
 
 /* Its title bar: the kind's mark in a tile, the headline (the card's first line, bold on Telegram). */
 .acard-bar {
   display: flex; align-items: center; gap: var(--s3); min-height: 52px; padding: 10px 16px;
-  background: linear-gradient(180deg, #1d2756, #172045); border-bottom: 1px solid var(--line-soft);
+  background: linear-gradient(180deg, var(--f-line-solid), var(--f-fill-2)); border-bottom: 1px solid var(--line-soft);
 }
 .acard-mark {
   display: inline-flex; align-items: center; justify-content: center; flex: none; width: 30px; height: 30px; border-radius: 9px;
-  color: var(--accent-hi); background: rgba(143,124,255,.14); box-shadow: inset 0 0 0 1px rgba(143,124,255,.28);
+  color: var(--f-muted); background: var(--f-fill); box-shadow: inset 0 0 0 1px var(--f-line);
 }
 .acard-mark .ic { width: 16px; height: 16px; }
 .acard-mark.kind-email, .acard-mark.kind-message { color: var(--flow); background: rgba(69,214,196,.12); box-shadow: inset 0 0 0 1px rgba(69,214,196,.26); }
@@ -42,7 +42,7 @@
   display: grid; max-width: 72ch; border-radius: 10px; overflow: hidden;
   background: var(--field); box-shadow: inset 0 0 0 1px var(--line-soft), 0 1px 0 rgba(255,255,255,.03);
 }
-.acard-mail-head { display: grid; gap: 2px; padding: 10px 14px; border-bottom: 1px solid var(--line-soft); background: rgba(23,32,66,.55); }
+.acard-mail-head { display: grid; gap: 2px; padding: 10px 14px; border-bottom: 1px solid var(--line-soft); background: rgba(28, 34, 51, .55); }
 .acard-mail-subject { font-weight: 600; color: var(--text); overflow-wrap: anywhere; }
 .acard-mail-to { color: var(--text-2); font-size: 13px; white-space: pre-wrap; overflow-wrap: anywhere; }
 .acard-mail-body { padding: 12px 14px 14px; line-height: 1.6; color: var(--text); }
@@ -53,7 +53,7 @@
 .acard-trig-mark .ic { width: 12px; height: 12px; }
 .acard-trig-mark {
   display: inline-flex; align-items: center; justify-content: center; flex: none; width: 20px; height: 20px; margin-top: 1px; border-radius: 6px;
-  font-style: normal; font-size: 12px; color: var(--accent-hi); background: rgba(143,124,255,.12); box-shadow: inset 0 0 0 1px rgba(143,124,255,.22);
+  font-style: normal; font-size: 12px; color: var(--f-muted); background: var(--f-fill); box-shadow: inset 0 0 0 1px var(--f-line);
 }
 
 /* More: the conversation as a thread, the rest whole, the machinery last. It opens with an animation. */
@@ -69,11 +69,11 @@
 .acard-thread { list-style: none; display: grid; gap: 10px; padding: 12px; border-radius: 10px; background: var(--field); box-shadow: inset 0 0 0 1px var(--line-soft); }
 .acard-msg { display: grid; grid-template-columns: 28px minmax(0, 1fr); gap: 10px; align-items: start; }
 .acard-msg .avatar, .acard-msg-mark { width: 28px; height: 28px; border-radius: 50%; }
-.acard-msg-mark { object-fit: cover; box-shadow: 0 0 0 1px rgba(143,124,255,.5); }
-.acard-msg-mark.is-mark { display: inline-flex; align-items: center; justify-content: center; color: var(--accent-hi); background: rgba(143,124,255,.16); }
+.acard-msg-mark { object-fit: cover; box-shadow: 0 0 0 1px var(--f-lit); }
+.acard-msg-mark.is-mark { display: inline-flex; align-items: center; justify-content: center; color: var(--f-muted); background: var(--f-fill); }
 .acard-msg-mark.is-mark .ic { width: 15px; height: 15px; }
 .acard-msg-body { min-width: 0; padding: 8px 12px; border-radius: 4px 12px 12px 12px; background: var(--surface); box-shadow: inset 0 0 0 1px var(--line-soft); }
-.acard-msg.is-bot .acard-msg-body { background: linear-gradient(180deg, rgba(143,124,255,.12), rgba(143,124,255,.06)); box-shadow: inset 0 0 0 1px rgba(143,124,255,.2); }
+.acard-msg.is-bot .acard-msg-body { background: var(--f-fill); box-shadow: inset 0 0 0 1px var(--f-line); }
 .acard-msg.is-start .acard-msg-body { box-shadow: inset 0 0 0 1px rgba(255,181,71,.35); }
 .acard-msg-head { display: flex; align-items: baseline; gap: 8px; flex-wrap: wrap; font-size: 12.5px; }
 .acard-msg-head b { color: var(--text); font-weight: 600; }
@@ -88,7 +88,7 @@
 .acard .decision-note textarea { flex: 1; min-height: 72px; resize: vertical; }
 
 /* The buttons, named for what they do, in the card's order. */
-.acard-actions { display: flex; flex-wrap: wrap; gap: 8px; padding: 12px 16px; border-top: 1px solid var(--line-soft); background: rgba(11,16,34,.45); }
+.acard-actions { display: flex; flex-wrap: wrap; gap: 8px; padding: 12px 16px; border-top: 1px solid var(--line-soft); background: rgba(28, 34, 51, .45); }
 .acard-actions .acard-more { margin-left: auto; }
 .acard-answer { max-width: 100%; white-space: normal; height: auto; min-height: 34px; text-align: left; }
 

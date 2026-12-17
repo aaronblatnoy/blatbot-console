@@ -1,13 +1,13 @@
 import { kindIcon, loadExtraRules } from './iconrules.js';
 import { initPrepared } from './prepared.js';
-import { initMemGraph } from './memgraph.js?v=viewas1';
+import { initMemGraph } from './memgraph.js?v=gearpages1';
 import { initBrain } from './brain.js?v=textepisode1';
 import { initBrainAccess } from './brainaccess.js?v=viewas1';
 import { initGoals } from './goals.js?v=counts2';
 import { initTodo } from './todo.js?v=todo3';
 import { initTerminal } from './terminal.js?v=links2';
 import { initDreams } from './dreams.js';
-import { initArchitecture } from './architecture.js?v=textepisode1';
+import { initArchitecture } from './architecture.js?v=gearpages1';
 import { initDuet } from './duet.js?v=frame1';
 import { initApprovalCards } from './approvalcard.js?v=card1';
 import { showText, foldAt, wholeSentences, dropClippedTail } from './clean.js';

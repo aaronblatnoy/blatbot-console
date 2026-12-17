@@ -30,6 +30,9 @@
   --f-line: rgba(236, 239, 247, .10);
   --f-lit: rgba(236, 239, 247, .19);
   --f-ring: #3d96ea;
+  --f-ring-hi: #6cb1f2;
+  /* a hairline drawn solid, for the places an older rule needs an opaque line or track */
+  --f-line-solid: #22252f;
   --f-pick: rgba(61, 150, 234, .15);
   --f-hair: 1px;
   --f-r: 12px;
@@ -62,7 +65,7 @@ body[data-side="main"] {
   --d-muted: var(--f-muted);
   --d-faint: var(--f-muted);
   --d-accent: var(--f-ring);
-  --d-accent-hi: #6cb1f2;
+  --d-accent-hi: var(--f-ring-hi);
   --f-col: var(--f-column);
   --col: var(--f-col);
   background: var(--f-frame);
@@ -665,7 +668,7 @@ body:not([data-side="main"]) .key-button .ic { width: 18px; height: 18px; stroke
    switches and sliders fill with the accent, chips are quiet fills. Folds ease open and shut. Shared classes, for
    any page to adopt: .f-skin (the page), .f-row (a row), .f-fold + .f-fold-body (words behind a click),
    .f-switch, .f-range, .f-field, .f-chip, .f-quiet. */
-.f-skin { --f-col: var(--f-column); }
+.f-skin { --f-col: var(--f-column); --brand: var(--f-sans); }
 .f-skin:not([hidden]) {
   max-width: none; padding: 0 16px 48px; background: none;
   color: var(--f-fg); font-family: var(--f-sans); font-size: 14px; -webkit-font-smoothing: antialiased;
@@ -680,17 +683,47 @@ body:not([data-side="main"]) .key-button .ic { width: 18px; height: 18px; stroke
   background: var(--f-page); box-shadow: 0 var(--f-hair) 0 var(--f-line);
 }
 .f-skin > .page-bar h1 { font-family: var(--f-sans); font-size: 15px; font-weight: 600; letter-spacing: -.012em; color: var(--f-fg); }
+/* a node's own screen (the Overview's card view) heads its column with the same row, in the column */
+.f-skin .arch-screen > .page-bar {
+  min-height: 48px; margin: 0 0 8px; padding: 0; gap: 8px; border: 0; border-radius: 0; background: none; box-shadow: none;
+}
+.f-skin .arch-screen > .page-bar h1 { font-family: var(--f-sans); font-size: 15px; font-weight: 600; letter-spacing: -.012em; color: var(--f-fg); }
+.f-skin .arch-screen > .page-bar .pb-icon { background: var(--f-fill); }
+.f-skin .arch-screen > .page-bar .pill { height: 22px; }
 .f-skin .pb-icon {
   width: 26px; height: 26px; flex: none; border-radius: 7px; background: var(--f-fill); box-shadow: inset 0 0 0 var(--f-hair) var(--f-line); color: var(--f-muted);
 }
 .f-skin .pb-icon .ic { width: 15px; height: 15px; stroke-width: 1.8; }
-.f-skin .pb-actions .button {
+.f-skin .pb-actions .button:is([id^="refresh"], [aria-label]) {
   width: 32px; height: 32px; padding: 0; justify-content: center; gap: 0; border: 0; border-radius: var(--f-r-md);
   background: none; box-shadow: none; color: var(--f-muted); font-size: 0;
   transition: background-color .15s var(--f-ease), color .15s var(--f-ease);
 }
-.f-skin .pb-actions .button:hover { background: var(--f-hover); color: var(--f-fg); }
+.f-skin .pb-actions .button:is([id^="refresh"], [aria-label]):hover, .f-skin .pb-actions .button[aria-pressed="true"] { background: var(--f-hover); color: var(--f-fg); }
 .f-skin .pb-actions .button .ic { width: 16px; height: 16px; }
+.f-skin.f-wide { --f-col: 1180px; }
+/* a tab strip spans its column, so its edges are the cards' edges under it */
+.f-skin .tabs { display: flex; width: 100%; }
+
+/* buttons, as the frame draws them: the primary is the text colour filled, the rest a quiet fill */
+.f-skin .button {
+  height: 32px; padding: 0 12px; gap: 6px; border: 0; border-radius: var(--f-r-md); box-shadow: none;
+  font-family: var(--f-sans); font-size: 13.125px; font-weight: 600; letter-spacing: 0;
+  transition: background-color .15s var(--f-ease), color .15s var(--f-ease), transform .15s var(--f-ease);
+}
+.f-skin .button:active:not(:disabled) { transform: scale(.97); }
+.f-skin .button-primary { background: var(--f-fg); color: var(--f-page); }
+.f-skin .button-primary:hover:not(:disabled) { background: rgba(236, 239, 247, .8); }
+.f-skin .button-small { height: 28px; padding: 0 10px; font-size: 12px; }
+.f-skin .button-danger { background: rgba(255, 107, 107, .16); color: var(--failed); }
+
+/* fields on the page level with a hairline; the accent ring on focus */
+.f-skin :is(input:not([type="checkbox"]):not([type="range"]):not([type="radio"]), select, textarea) {
+  border: var(--f-hair) solid var(--f-line); border-radius: var(--f-r-md); background-color: var(--f-page); box-shadow: none;
+  color: var(--f-fg); font-family: var(--f-sans);
+}
+.f-skin :is(input:not([type="checkbox"]):not([type="range"]):not([type="radio"]), select, textarea):focus { outline: none; border-color: var(--f-ring); box-shadow: 0 0 0 3px rgba(61, 150, 234, .25); }
+.f-skin :is(input, textarea)::placeholder { color: var(--f-muted); }
 
 /* cards, their header rows and their tiles */
 .f-skin .stack, .f-skin .settings-list { gap: 12px; }
@@ -818,7 +851,11 @@ textarea.f-field { padding: 6px 10px; line-height: 1.5; }
 
 @media (max-width: 760px) {
   .f-skin:not([hidden]) { padding: 0 10px 32px; }
-  .f-skin > .page-bar { margin: 0 -10px 6px; padding: 0 8px 0 10px; border-radius: 0; }
+  .f-skin > .page-bar { height: auto; min-height: 48px; flex-wrap: wrap; row-gap: 6px; margin: 0 -10px 6px; padding: 8px 8px 8px 10px; border-radius: 0; }
+  .f-skin > .page-bar .pb-actions { flex: 1 1 100%; margin-left: 0; }
+  .f-skin > .page-bar .pb-actions > .button:is([id^="refresh"], [aria-label]) { flex: none; }
+  .f-skin .card > .title-bar:has(> .tb-actions :is(form, .search-field, .segmented)) { flex-wrap: wrap; row-gap: 8px; }
+  .f-skin > .page-bar .pb-actions:not(:has(.search-field, form, .button:not([id^="refresh"]):not([aria-label]))) { flex: 0 0 auto; margin-left: auto; }
   .f-row { grid-template-columns: minmax(0, 1fr); gap: 6px; padding: 12px 14px; }
   .f-skin .stat-strip dd { font-size: 14px; }
 }
