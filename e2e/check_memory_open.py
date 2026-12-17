@@ -9,9 +9,12 @@ but GET, HEAD and OPTIONS is refused.
   O1  each stat card is one button over the whole card; a click opens the section of the same name and
       scrolls to it, and the address carries it (?open=)
   O2  each Layers tile opens its section (Task ledger, Brain graph, Notes vault, Owner context,
-      Workstreams, Saved texts) or leads to the page that lists it (Learned notes: Proactive, its Learned card open);
-      the Saved texts section lists each text's title, its date and a chip per role it is shared with, its
-      rows are not controls (no pointer, no hover shade), and with none it shows the dash
+      Workstreams) or leads to the page that lists it (Learned notes: Proactive, its Learned card open);
+      there is no Saved texts tile or section, even when the gateway still lists the layer with a count
+      and still answers the old saved-texts read (it is never asked)
+  O2b an exact text (episode kind "text") is listed in the Episodes with its kind's name, its title as the
+      line and the owner's mark; it opens, shows its title, its words unchanged (line breaks kept) and a
+      chip per role it is shared with
   O3  a clean-up run is one button over its row; a chip is a button of its own that opens the run at
       that kind of change; a run with no changes opens too
   O4  a reload with the address of an open section or run comes back to it
@@ -42,10 +45,10 @@ MEMORY = {
 WORKSTREAMS = {"available": True, "workstreams": [
     {"name": "Spring offsite", "state": "waiting", "last_at": 1797000000, "waiting": ["Pick a venue"], "sessions": 2, "open": 1},
     {"name": "Garden club", "state": "quiet", "last_at": 1796900000, "waiting": [], "sessions": 1, "open": 0}]}
-SAVED = {"available": True, "texts": [
-    {"id": 2, "title": "Packing list", "created_at": 1796800000, "updated_at": 1796900000, "shared_with": ["Planner", "Guest"], "changes": []},
-    {"id": 1, "title": "Meeting template", "created_at": 1796000000, "updated_at": 1796000000, "shared_with": [], "changes": []}]}
-saved_now = {"data": SAVED}
+TEXT_WORDS = "Dear guest,\n\n  Doors open at six.\nBring nothing."
+TEXT_EP = {"id": "t-7", "kind": "text", "title": "Welcome note", "who": {"name": "Sam Owner", "role": "owner"}, "where": {}, "at": 1796900000,
+           "line": "Dear guest,", "withheld": False, "files": 0, "shared_with": ["Planner", "Guest"]}
+asked = []
 ARCH = {"parts": [{"group": "memory", "key": "task_ledger", "name": "Task ledger", "active": True},
                   {"group": "memory", "key": "brain_graph", "name": "Brain graph", "active": True},
                   {"group": "memory", "key": "notes_vault", "name": "Notes vault", "active": True},
@@ -84,8 +87,6 @@ def answer(route):
     path = url.path.split("/console/api", 1)[1] if "/console/api" in url.path else ""
     if path == "/memory":
         return route.fulfill(json=MEMORY)
-    if path == "/memory/saved-texts":
-        return route.fulfill(json=saved_now["data"])
     if path == "/workstreams":
         return route.fulfill(json=WORKSTREAMS)
     if path == "/architecture":
@@ -103,8 +104,15 @@ def answer(route):
         return route.fulfill(json=[])
     if path == "/memory/graph":
         return route.fulfill(json={"nodes": [], "links": [], "total": {"nodes": 0, "facts": 0}})
-    if path in ("/memory/episodes", "/memory/files"):
-        return route.fulfill(json={"episodes": [], "files": [], "more": False})
+    asked.append(path)
+    if path == "/memory/episodes":
+        return route.fulfill(json={"episodes": [TEXT_EP], "next": ""})
+    if path == "/memory/episode":
+        return route.fulfill(json={"episode": dict(TEXT_EP, text=TEXT_WORDS, files=[], facts=[]), "before": [], "after": []})
+    if path == "/memory/brain/facets":
+        return route.fulfill(json={"people": [], "chats": []})
+    if path == "/memory/files":
+        return route.fulfill(json={"files": [], "next": ""})
     return route.fulfill(status=404, json={"error": "not here"})
 
 
@@ -164,30 +172,45 @@ def main():
                 check(query().get("open") == [label], f"[{width}] O1 {label} in the address", failures)
             # O2
             for name, section in [("Task ledger", "Task progress"), ("Brain graph", "Graph memory"), ("Notes vault", "User notes"),
-                                  ("Owner context", "User instructions"), ("Workstreams", "Workstreams"), ("Saved texts", "Saved texts")]:
+                                  ("Owner context", "User instructions"), ("Workstreams", "Workstreams")]:
                 load()
                 page.locator(f"#memory-parts button.arch-go:has(.arch-part-name:text-is('{name}'))").click()
                 page.wait_for_timeout(1300)
                 check(not folded(section), f"[{width}] O2 {name} opens {section}", failures)
                 check(arrived(section), f"[{width}] O2 {name} scrolled to ({top(section)})", failures)
             load()
-            # Saved texts: its rows are plain (title, date, a chip per role), with no pointer and no hover shade
-            load("/console/memory?open=Saved%20texts")
-            page.wait_for_timeout(1300)
-            rows = page.locator(".memory-texts .row")
-            check(rows.count() == 2 and not folded("Saved texts"), f"[{width}] O2 Saved texts lists its texts and opens from the address", failures)
-            check(page.locator(".memory-texts .row .row-title").first.inner_text() == "Packing list" and page.locator(".memory-texts .row").first.locator(".pill").count() == 2
-                  and page.locator(".memory-texts .row").nth(1).locator(".pill").count() == 0, f"[{width}] O2 Saved texts rows: title, a chip per role", failures)
-            check(page.locator(".memory-texts .row-list :is(button, a)").count() == 0 and page.evaluate("getComputedStyle(document.querySelector('.memory-texts .row')).cursor") != "pointer", f"[{width}] O2 Saved texts rows are not controls", failures)
-            rows.first.hover()
-            check(page.evaluate("getComputedStyle(document.querySelector('.memory-texts .row')).backgroundColor") in ("rgba(0, 0, 0, 0)", "transparent"), f"[{width}] O2 Saved texts rows have no hover shade", failures)
+            # The Saved texts tile and section are gone, whatever the gateway still lists
+            load()
+            check(page.locator("#memory-parts .arch-part-name:text-is('Saved texts')").count() == 0 and page.locator("#memory-parts .arch-part").count() == 6,
+                  f"[{width}] O2 no Saved texts tile ({page.locator('#memory-parts .arch-part').count()} tiles)", failures)
+            check(page.locator("[data-fold='memory:Saved texts'], .memory-texts").count() == 0, f"[{width}] O2 no Saved texts section", failures)
+            check("/memory/saved-texts" not in asked, f"[{width}] O2 the saved-texts read is never asked", failures)
+            cols = page.evaluate("[...document.querySelectorAll('#memory-parts .arch-part')].map(e => { const r = e.getBoundingClientRect(); return [Math.round(r.left), Math.round(r.top), Math.round(r.width)]; })")
+            first = [c[0] for c in cols if c[1] == cols[0][1]]
+            gaps = {first[i + 1] - first[i] for i in range(len(first) - 1)}
+            check(all(c[0] in first for c in cols) and (not gaps or max(gaps) - min(gaps) <= 2) and len({c[2] for c in cols}) == 1 and (len(first) == 4 if width > 800 else len(first) == 1),
+                  f"[{width}] O2 the tiles keep their columns and spacing, no gap {cols}", failures)
             if SHOTS:
-                page.screenshot(path=str(SHOTS / f"memory-saved-texts-{width}.png"), full_page=True)
-            saved_now["data"] = {"available": True, "texts": []}
-            load("/console/memory?open=Saved%20texts")
-            page.wait_for_timeout(1300)
-            check(page.locator(".memory-texts .memory-none").inner_text().strip() == "–" and page.locator(".memory-texts .row").count() == 0, f"[{width}] O2 no saved texts shows the dash", failures)
-            saved_now["data"] = SAVED
+                page.locator("#memory-parts").scroll_into_view_if_needed()
+                page.screenshot(path=str(SHOTS / f"layers-{width}.png"), full_page=False)
+            # O2b an exact text is an ordinary episode
+            page.wait_for_selector("#br-list .br-row", timeout=8000)
+            row = page.locator("#br-list .br-row[data-br-ep='t-7']")
+            check(row.count() == 1 and row.locator(".br-who").inner_text().strip() == "Exact text" and row.locator(".br-line").inner_text().strip() == "Welcome note"
+                  and row.locator(".br-mark.is-owner").count() == 1, f"[{width}] O2b an exact text is listed: its kind, its title, the owner's mark", failures)
+            row.scroll_into_view_if_needed()
+            if SHOTS:
+                page.locator("#brain-host").screenshot(path=str(SHOTS / f"episodes-{width}.png"))
+            row.click()
+            page.wait_for_selector("#br-side-body .br-words", timeout=8000)
+            page.wait_for_timeout(900)
+            check(page.locator("#br-side-body .br-subject").inner_text().strip() == "Welcome note", f"[{width}] O2b the opened text shows its title", failures)
+            check(page.evaluate("document.querySelector('#br-side-body .br-text').textContent") == TEXT_WORDS
+                  and page.evaluate("getComputedStyle(document.querySelector('#br-side-body .br-text')).whiteSpace") == "pre-wrap",
+                  f"[{width}] O2b its words are unchanged, line breaks kept", failures)
+            check([t.strip() for t in page.locator("#br-side-body .br-shares .pill").all_inner_texts()] == ["Planner", "Guest"], f"[{width}] O2b a chip per role it is shared with", failures)
+            if SHOTS:
+                page.screenshot(path=str(SHOTS / f"text-episode-{width}.png"), full_page=(width < 800))
             page.locator("#memory-parts a.arch-go:has(.arch-part-name:text-is('Learned notes'))").click()
             page.wait_for_selector("[data-fold='proactive:Learned']", timeout=8000)
             page.wait_for_timeout(1300)

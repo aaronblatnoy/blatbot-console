@@ -207,3 +207,4 @@ audio.br-preview { width: 100%; box-shadow: none; }
 @media (prefers-reduced-motion: reduce) {
   .br-track, .br-side-inner, .br-fold { transition: none; }
 }
+.br-shares { display: flex; flex-wrap: wrap; gap: 6px; }

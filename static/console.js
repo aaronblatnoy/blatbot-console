@@ -1,13 +1,13 @@
 import { kindIcon, loadExtraRules } from './iconrules.js';
 import { initPrepared } from './prepared.js';
 import { initMemGraph } from './memgraph.js?v=viewas1';
-import { initBrain } from './brain.js?v=viewas1';
+import { initBrain } from './brain.js?v=textepisode1';
 import { initBrainAccess } from './brainaccess.js?v=viewas1';
 import { initGoals } from './goals.js?v=counts2';
 import { initTodo } from './todo.js?v=todo3';
 import { initTerminal } from './terminal.js?v=links2';
 import { initDreams } from './dreams.js';
-import { initArchitecture } from './architecture.js?v=memopen1';
+import { initArchitecture } from './architecture.js?v=textepisode1';
 import { initDuet } from './duet.js?v=frame1';
 import { initApprovalCards } from './approvalcard.js?v=card1';
 import { showText, foldAt, wholeSentences, dropClippedTail } from './clean.js';
@@ -201,7 +201,7 @@ const memgraph = initMemGraph({ api, escapeHTML, icon, showNotice, state, factEp
   reader: () => access.reader() });
 // The brain's episodes and files (read whole, found and fetched) sit above the graph, in brain.js.
 const brain = initBrain({ api, escapeHTML, icon, avatar: (...a) => avatar(...a), channelMark: (...a) => channelMark(...a), showNotice, state,
-  apiBase: () => API, focusNode: id => memgraph.focus(id), accessLine: (e, kind) => access.line(e, kind), reader: () => access.reader() });
+  apiBase: () => API, ownerName: () => duet.owner(), focusNode: id => memgraph.focus(id), accessLine: (e, kind) => access.line(e, kind), reader: () => access.reader() });
 // The Goals view and the Overview diagram's Goals node live in goals.js.
 const goalsView = initGoals({ ownerName: () => duet.owner(), api, post, escapeHTML, icon, relTime, formatTime, showNotice, state });
 // The To do view: the to-do log one workstream at a time (todo.js).
@@ -610,7 +610,7 @@ document.addEventListener('click', event => {
 // its first rows and the rest one click away. Nothing is removed: every row and value is still
 // drawn, only folded. What each page folds is named here.
 const REST_FOLD = {
-  memory: ['User instructions', 'Past messages', 'User notes', 'Who can read it', 'Graph memory', 'Task progress', 'Workstreams', 'Saved texts'],
+  memory: ['User instructions', 'Past messages', 'User notes', 'Who can read it', 'Graph memory', 'Task progress', 'Workstreams'],
   proactive: ['Settings', 'Sources', 'Learned', 'Downgraded'],
   timers: ['Suggestions'],
   goals: ['Heartbeat'],
@@ -3498,7 +3498,6 @@ function memoryLayerGo() {
   const go = { task_ledger: { open: 'Task progress' }, brain_graph: { open: 'Graph memory' }, notes_vault: { open: 'User notes' },
     owner_context: { open: 'User instructions' }, learned_notes: { to: 'proactive?open=Learned' } };
   if (state.memoryWorkstreams?.length) go.workstreams = { open: 'Workstreams' };
-  if (state.memorySavedTexts) go.saved_texts = { open: 'Saved texts' };
   return go;
 }
 function drawPageParts() {
@@ -3586,9 +3585,8 @@ function renderApprovals() {
 // ---- Memory ------------------------------------------------------------------------------------
 async function refreshMemory({ throwOnError = false } = {}) {
   try {
-    const [memory, workstreams, savedTexts] = await Promise.all([api('/memory'), api('/workstreams').catch(() => null), api('/memory/saved-texts').catch(() => null)]);
+    const [memory, workstreams] = await Promise.all([api('/memory'), api('/workstreams').catch(() => null)]);
     state.memory = memory;
-    state.memorySavedTexts = Array.isArray(savedTexts?.texts) ? savedTexts.texts : null;
     state.memoryWorkstreams = Array.isArray(workstreams?.workstreams) ? workstreams.workstreams : null;
     renderMemory();
     drawPageParts();
@@ -3668,10 +3666,6 @@ function renderMemory() {
       ${workstreams.length ? `<section class="card memory-ws">
         <header class="title-bar"><span class="tb-icon">${icon('layers')}</span><h2>Workstreams</h2></header>
         <div class="row-list">${workstreams.map(w => { const [word, tone] = WS_STATES[w.state] || WS_STATES.quiet; return `<a class="row" href="${VIEW_PATHS.workstream}/${encodeURIComponent(w.name)}" data-route="workstream"><span class="state state-${tone}">${word}</span><span class="row-main"><span class="row-title">${escapeHTML(clean(w.name))}</span></span><span class="row-time">${escapeHTML(relTime(w.last_at))}</span></a>`; }).join('')}</div>
-      </section>` : ''}
-      ${state.memorySavedTexts ? `<section class="card memory-texts">
-        <header class="title-bar"><span class="tb-icon">${icon('archive')}</span><h2>Saved texts</h2></header>
-        ${state.memorySavedTexts.length ? `<div class="row-list">${state.memorySavedTexts.map(t => `<div class="row"><span class="row-main"><span class="row-title">${escapeHTML(clean(t.title) || 'Untitled')}</span></span><span class="row-chips">${(t.shared_with || []).map(r => `<span class="pill">${escapeHTML(r)}</span>`).join('')}</span><span class="row-time">${escapeHTML(relTime(t.updated_at || t.created_at))}</span></div>`).join('')}</div>` : '<div class="memory-none">–</div>'}
       </section>` : ''}
       </div>
     </div>`;

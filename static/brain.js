@@ -66,6 +66,8 @@ export function initBrain(ctx) {
   const dayStart = iso => iso ? String(Math.floor(new Date(`${iso}T00:00:00`).getTime() / 1000)) : '';
   const dayEnd = iso => iso ? String(Math.floor(new Date(`${iso}T00:00:00`).getTime() / 1000) + 86400 - 1) : '';
 
+  const KIND_TEXT = 'Exact text';
+
   // ---- marks -----------------------------------------------------------------------------------------------------------
   function whoMark(who, where, size = '') {
     const role = who && who.role;
@@ -284,12 +286,18 @@ export function initBrain(ctx) {
   const whoCell = (name, place) => place
     ? `<span class="br-who br-who-in"><b>${esc(name || '')}</b><span class="br-in">${esc(place)}</span></span>`
     : `<b class="br-who">${esc(name || '')}</b>`;
+  // An exact text is the owner's own words kept as written: the owner's mark, the kind's name, its title as the line.
+  const isText = e => e.kind === 'text';
+  const textMark = (e, size) => whoMark({ name: e.who?.name || (ctx.ownerName ? ctx.ownerName() : ''), role: 'owner' }, null, size);
+  const roles = e => (Array.isArray(e.shared_with) ? e.shared_with : Array.isArray(e.shares) ? e.shares : [])
+    .map(r => (r && typeof r === 'object' ? r.name || r.role || '' : String(r))).filter(Boolean);
   function episodeRow(e) {
     const clip = e.files ? `<span class="br-clip" title="Files">${glyph('clip')}</span>` : '';
+    const text = isText(e);
     return `<div class="br-row${e.withheld ? ' is-withheld' : ''}" role="listitem" tabindex="0" data-br-ep="${esc(e.id)}">
-      ${whoMark(e.who, e.where)}
-      ${whoCell(e.who?.name, e.withheld ? '' : e.place)}
-      <span class="br-line">${e.withheld ? lockLine() : esc(e.line || '')}${clip}</span>
+      ${text ? textMark(e) : whoMark(e.who, e.where)}
+      ${text ? `<b class="br-who">${KIND_TEXT}</b>` : whoCell(e.who?.name, e.withheld ? '' : e.place)}
+      <span class="br-line">${e.withheld ? lockLine() : esc(text ? e.title || e.line || '' : e.line || '')}${clip}</span>
       <time class="br-when" datetime="${esc(String(e.at))}" title="${esc(whenFull(e.at))}">${esc(when(e.at))}</time>
     </div>`;
   }
@@ -356,13 +364,14 @@ export function initBrain(ctx) {
   const closeBtn = '<button type="button" class="mg-close" data-br-close aria-label="Close"><span aria-hidden="true">&times;</span></button>';
 
   function episodeHead(e, before, after) {
+    const text = isText(e);
     const step = (dir, target) => target
       ? `<button type="button" class="br-step" data-br-ep="${esc(target.id)}" aria-label="${dir === 'up' ? 'Earlier' : 'Later'}" title="${dir === 'up' ? 'Earlier' : 'Later'}">${glyph(dir)}</button>`
       : `<span class="br-step is-off" aria-hidden="true">${glyph(dir)}</span>`;
     return `<header class="title-bar br-side-head">
-      ${whoMark(e.who, e.where, 'lg')}
-      <div class="br-head-text"><h2>${esc(e.who?.name || '')}</h2>
-        <span class="br-where">${channelMark(e.where?.channel === 'mail' ? 'email' : e.where?.channel)}${e.where?.label && e.where.label !== e.who?.name ? `<span>${esc(e.where.label)}</span>` : ''}<time title="${esc(whenFull(e.at))}">${esc(whenFull(e.at))}</time></span></div>
+      ${text ? textMark(e, 'lg') : whoMark(e.who, e.where, 'lg')}
+      <div class="br-head-text"><h2>${esc(text ? KIND_TEXT : e.who?.name || '')}</h2>
+        <span class="br-where">${text ? '' : channelMark(e.where?.channel === 'mail' ? 'email' : e.where?.channel)}${!text && e.where?.label && e.where.label !== e.who?.name ? `<span>${esc(e.where.label)}</span>` : ''}<time title="${esc(whenFull(e.at))}">${esc(whenFull(e.at))}</time></span></div>
       ${before !== undefined ? `<span class="br-steps">${step('up', before)}${step('down', after)}</span>` : ''}${closeBtn}</header>`;
   }
 
@@ -379,6 +388,7 @@ export function initBrain(ctx) {
       const before = data.before || [], after = data.after || [];
       showPanel(`${episodeHead(e, before[before.length - 1] || null, after[0] || null)}<div class="br-side-scroll"><article class="br-read">
         ${words(e)}
+        ${sharesBlock(e)}
         ${accessBlock(e)}
         ${filesBlock(e.files || [], e.mail_files || [])}
         ${factsBlock(e.facts || [])}
@@ -395,6 +405,9 @@ export function initBrain(ctx) {
       return `<div class="br-words br-transcript">${e.messages.map(m => `<div class="br-tline${m.who?.role === 'owner' ? ' is-owner' : ''}">
         <span class="br-tl-head"><b>${esc(m.who?.name || '')}</b><time>${esc(clock(m.at))}</time></span>
         <p class="br-text">${esc(m.text || '')}</p></div>`).join('')}</div>`;
+    }
+    if (isText(e)) {
+      return `<div class="br-words is-owner">${e.title ? `<div class="br-subject">${esc(e.title)}</div>` : ''}${e.text ? `<p class="br-text">${esc(e.text)}</p>` : ''}</div>`;
     }
     const subject = e.kind === 'mail' && e.subject ? `<div class="br-subject">${esc(e.subject)}</div>` : '';
     const body = (e.text || '').trim();
@@ -419,6 +432,12 @@ export function initBrain(ctx) {
       : /\.(pptx?|key)$/.test(n) ? 'slides' : /\.(docx?|pages|rtf)$/.test(n) ? 'doc' : 'file';
   }
   // Who can read this episode: its access mark and readers (brainaccess.js).
+  // The roles an exact text is shared with, one chip each.
+  function sharesBlock(e) {
+    const list = isText(e) ? roles(e) : [];
+    if (!list.length) return '';
+    return `<section class="br-block"><div class="sub-bar br-sub"><span class="tb-icon">${icon('people')}</span><h3>Shared with</h3></div><div class="br-shares">${list.map(r => `<span class="pill">${esc(r)}</span>`).join('')}</div></section>`;
+  }
   function accessBlock(e) {
     if (!e.access || !ctx.accessLine) return '';
     return `<section class="br-block"><div class="sub-bar br-sub"><span class="tb-icon">${icon('permissions')}</span><h3>Read by</h3></div>${ctx.accessLine(e, 'episode')}</section>`;

@@ -80,7 +80,7 @@ export const ARCHITECTURE = {
       ['write_reply', 'Write reply'], ['attach_task', 'Attach task'], ['build_request', 'Build request'], ['judge_request', 'Judge request'],
       ['inherit_scopes', 'Inherit scopes'], ['record_event', 'Record event'], ['finalize', 'Finalize'], ['workstream_sort', 'Workstream sort']],
     runs: [['executor', 'Claude Code'], ['coding_agents', 'Coding agents'], ['dev_work', 'Dev work'], ['file_worker', 'File worker'], ['build_proof', 'Build proof']],
-    memory: [['task_ledger', 'Task ledger'], ['brain_graph', 'Brain graph'], ['notes_vault', 'Notes vault'], ['saved_texts', 'Saved texts'],
+    memory: [['task_ledger', 'Task ledger'], ['brain_graph', 'Brain graph'], ['notes_vault', 'Notes vault'],
       ['learned_notes', 'Learned notes'], ['owner_context', 'Owner context']],
     speaking: [['NOTIFY_GOALS', 'Goals'], ['NOTIFY_PEOPLE', 'People'], ['NOTIFY_FEEDS', 'Feeds'], ['NOTIFY_EXPIRED', 'Expired'],
       ['NOTIFY_SUGGESTIONS', 'Suggestions'], ['NOTIFY_PROGRESS', 'Progress'], ['NOTIFY_OTHERS', 'Others']],
@@ -195,7 +195,7 @@ const PART_ICON = {
   pick_task: 'tasks', judge_action: 'check', judge_actionable: 'check', judge_request: 'check', join_judgments: 'merge', write_reply: 'edit',
   attach_task: 'tasks', build_request: 'list', inherit_scopes: 'permissions', record_event: 'notes', finalize: 'done', workstream_sort: 'sort',
   executor: 'runs', coding_agents: 'terminal', dev_work: 'code', file_worker: 'files', build_proof: 'image',
-  task_ledger: 'tasks', brain_graph: 'graph', notes_vault: 'notes', saved_texts: 'archive', learned_notes: 'auto', owner_context: 'user', workstreams: 'layers',
+  task_ledger: 'tasks', brain_graph: 'graph', notes_vault: 'notes', learned_notes: 'auto', owner_context: 'user', workstreams: 'layers',
 };
 const STATE_WORD = { live: ['Live', 'done'], off: ['Off', ''], failing: ['Failing', 'failed'], unset: ['Not set up', ''], on: ['On', 'done'] };
 // What does a decide step, as the gateway says (decidegraph.STEPS): its chip and its mark.
@@ -333,6 +333,7 @@ export function initArchitecture(ctx) {
       learned_notes: arch.learned ? (arch.learned.notes || []).filter(x => x.state !== 'retired').length : null,
     };
     const parts = (listed('memory') || fallback('memory').map(p => p.key === 'brain_graph' ? { ...p, state: mem?.graph?.enabled === false ? 'off' : 'on' } : p))
+      .filter(p => p.key !== 'saved_texts')
       .map(p => ({ ...p, value: p.value || (value[p.key] != null ? n(value[p.key]) : '') }));
     if (arch.workstreams) parts.push({ key: 'workstreams', name: 'Workstreams', icon: partIcon('workstreams'), state: 'on', value: n(arch.workstreams.length) });
     return { num: n(total), unit: 'kept', parts, marks: parts };
