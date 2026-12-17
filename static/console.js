@@ -610,7 +610,7 @@ document.addEventListener('click', event => {
 // its first rows and the rest one click away. Nothing is removed: every row and value is still
 // drawn, only folded. What each page folds is named here.
 const REST_FOLD = {
-  memory: ['User instructions', 'Past messages', 'User notes', 'Who can read it', 'Graph memory', 'Task progress', 'Workstreams'],
+  memory: ['User instructions', 'Past messages', 'User notes', 'Who can read it', 'Graph memory', 'Task progress', 'Workstreams', 'Saved texts'],
   proactive: ['Settings', 'Sources', 'Learned', 'Downgraded'],
   timers: ['Suggestions'],
   goals: ['Heartbeat'],
@@ -3494,11 +3494,11 @@ const PAGE_PARTS = {
   outbox: ['outbox', 'Totals', ['sent', 'quiet']],
 };
 // What a click on each Layers tile opens: a section of this page, or the page that lists the thing.
-// A tile with nothing to open (saved texts: only a count is served) stays as it is.
 function memoryLayerGo() {
   const go = { task_ledger: { open: 'Task progress' }, brain_graph: { open: 'Graph memory' }, notes_vault: { open: 'User notes' },
     owner_context: { open: 'User instructions' }, learned_notes: { to: 'proactive?open=Learned' } };
   if (state.memoryWorkstreams?.length) go.workstreams = { open: 'Workstreams' };
+  if (state.memorySavedTexts) go.saved_texts = { open: 'Saved texts' };
   return go;
 }
 function drawPageParts() {
@@ -3586,8 +3586,9 @@ function renderApprovals() {
 // ---- Memory ------------------------------------------------------------------------------------
 async function refreshMemory({ throwOnError = false } = {}) {
   try {
-    const [memory, workstreams] = await Promise.all([api('/memory'), api('/workstreams').catch(() => null)]);
+    const [memory, workstreams, savedTexts] = await Promise.all([api('/memory'), api('/workstreams').catch(() => null), api('/memory/saved-texts').catch(() => null)]);
     state.memory = memory;
+    state.memorySavedTexts = Array.isArray(savedTexts?.texts) ? savedTexts.texts : null;
     state.memoryWorkstreams = Array.isArray(workstreams?.workstreams) ? workstreams.workstreams : null;
     renderMemory();
     drawPageParts();
@@ -3667,6 +3668,10 @@ function renderMemory() {
       ${workstreams.length ? `<section class="card memory-ws">
         <header class="title-bar"><span class="tb-icon">${icon('layers')}</span><h2>Workstreams</h2></header>
         <div class="row-list">${workstreams.map(w => { const [word, tone] = WS_STATES[w.state] || WS_STATES.quiet; return `<a class="row" href="${VIEW_PATHS.workstream}/${encodeURIComponent(w.name)}" data-route="workstream"><span class="state state-${tone}">${word}</span><span class="row-main"><span class="row-title">${escapeHTML(clean(w.name))}</span></span><span class="row-time">${escapeHTML(relTime(w.last_at))}</span></a>`; }).join('')}</div>
+      </section>` : ''}
+      ${state.memorySavedTexts ? `<section class="card memory-texts">
+        <header class="title-bar"><span class="tb-icon">${icon('archive')}</span><h2>Saved texts</h2></header>
+        ${state.memorySavedTexts.length ? `<div class="row-list">${state.memorySavedTexts.map(t => `<div class="row"><span class="row-main"><span class="row-title">${escapeHTML(clean(t.title) || 'Untitled')}</span></span><span class="row-chips">${(t.shared_with || []).map(r => `<span class="pill">${escapeHTML(r)}</span>`).join('')}</span><span class="row-time">${escapeHTML(relTime(t.updated_at || t.created_at))}</span></div>`).join('')}</div>` : '<div class="memory-none">–</div>'}
       </section>` : ''}
       </div>
     </div>`;
