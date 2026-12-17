@@ -2561,17 +2561,17 @@ function isSeriousSetting(setting) {
 function settingControl(setting) {
   const value = setting.value;
   if (setting.kind === 'bool') {
-    return `<label class="setting-toggle"><input type="checkbox" data-setting-control data-setting-kind="bool" ${value ? 'checked' : ''}><span class="toggle-track" aria-hidden="true"><span></span></span><span>${value ? 'On' : 'Off'}</span></label>`;
+    return `<label class="setting-toggle f-switch"><input type="checkbox" data-setting-control data-setting-kind="bool" ${value ? 'checked' : ''}><span class="toggle-track" aria-hidden="true"><span></span></span><span>${value ? 'On' : 'Off'}</span></label>`;
   }
   if (setting.kind === 'number') {
     const bounds = `${setting.min == null ? '' : ` min="${escapeHTML(setting.min)}"`}${setting.max == null ? '' : ` max="${escapeHTML(setting.max)}"`} step="${escapeHTML(setting.step ?? 1)}"`;
-    return `<div class="number-control"><input type="range" data-setting-control data-setting-kind="number"${bounds} value="${escapeHTML(value)}" aria-label="${escapeHTML(setting.label)} slider"><input type="number" data-setting-control data-setting-kind="number"${bounds} value="${escapeHTML(value)}" aria-label="${escapeHTML(setting.label)} value"></div>`;
+    return `<div class="number-control f-range"><input type="range" data-setting-control data-setting-kind="number"${bounds} value="${escapeHTML(value)}" aria-label="${escapeHTML(setting.label)} slider"><input class="f-field" type="number" data-setting-control data-setting-kind="number"${bounds} value="${escapeHTML(value)}" aria-label="${escapeHTML(setting.label)} value"></div>`;
   }
   if (setting.kind === 'choice') {
     const words = CHOICE_WORDS[setting.name] || {};
-    return `<select data-setting-control data-setting-kind="choice" aria-label="${escapeHTML(setting.label)}">${(setting.choices || []).map(choice => `<option value="${escapeHTML(choice)}" ${choice === value ? 'selected' : ''}>${escapeHTML(words[choice] || sentenceCase(choice))}</option>`).join('')}</select>`;
+    return `<select class="f-field" data-setting-control data-setting-kind="choice" aria-label="${escapeHTML(setting.label)}">${(setting.choices || []).map(choice => `<option value="${escapeHTML(choice)}" ${choice === value ? 'selected' : ''}>${escapeHTML(words[choice] || sentenceCase(choice))}</option>`).join('')}</select>`;
   }
-  return `<textarea data-setting-control data-setting-kind="text" rows="1" aria-label="${escapeHTML(setting.label)}">${escapeHTML(value ?? '')}</textarea>`;
+  return `<textarea class="f-field" data-setting-control data-setting-kind="text" rows="1" aria-label="${escapeHTML(setting.label)}">${escapeHTML(value ?? '')}</textarea>`;
 }
 
 function renderSettings() {
@@ -2592,16 +2592,16 @@ function renderSettings() {
     const serious = isSeriousSetting(setting);
     const status = state.settingStatus[setting.name];
     const changed = setting.source === 'console' || setting.value !== setting.default;
-    return `<div class="setting-row${serious ? ' is-serious' : ''}" data-setting-name="${escapeHTML(setting.name)}">
+    return `<div class="setting-row f-row${serious ? ' is-serious' : ''}" data-setting-name="${escapeHTML(setting.name)}">
         <div class="setting-copy">
-          ${setting.help ? `<details class="setting-about"><summary class="setting-label" title="${escapeHTML(setting.name)}">${escapeHTML(setting.label)}${serious ? '<span class="tag tag-warn">Serious</span>' : ''}</summary><p class="setting-help">${escapeHTML(setting.help)}</p></details>`
+          ${setting.help ? `<details class="setting-about f-fold"><summary class="setting-label" title="${escapeHTML(setting.name)}">${escapeHTML(setting.label)}${serious ? '<span class="tag tag-warn">Serious</span>' : ''}</summary><div class="f-fold-body"><p class="setting-help">${escapeHTML(setting.help)}</p></div></details>`
             : `<div class="setting-label" title="${escapeHTML(setting.name)}">${escapeHTML(setting.label)}${serious ? '<span class="tag tag-warn">Serious</span>' : ''}</div>`}
         </div>
         <div class="setting-value">
           ${settingControl(setting)}
           <div class="setting-meta">
-            ${SOURCE_WORDS[setting.source] ? `<span class="pill${setting.source === 'console' ? ' tone-accent' : ''}">${SOURCE_WORDS[setting.source]}</span>` : ''}
-            ${changed ? '<button class="button button-quiet button-small setting-reset" type="button" data-reset-setting>Reset</button>' : ''}
+            ${SOURCE_WORDS[setting.source] ? `<span class="pill f-chip${setting.source === 'console' ? ' tone-accent' : ''}">${SOURCE_WORDS[setting.source]}</span>` : ''}
+            ${changed ? '<button class="button button-quiet button-small setting-reset f-quiet" type="button" data-reset-setting>Reset</button>' : ''}
             <span class="setting-save-state${status?.type === 'error' ? ' is-error' : ''}" role="status">${escapeHTML(status?.text || '')}</span>
           </div>
         </div>
