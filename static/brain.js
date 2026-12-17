@@ -289,15 +289,16 @@ export function initBrain(ctx) {
   // An exact text is the owner's own words kept as written: the owner's mark, the kind's name, its title as the line.
   const isText = e => e.kind === 'text';
   const textMark = (e, size) => whoMark({ name: e.who?.name || (ctx.ownerName ? ctx.ownerName() : ''), role: 'owner' }, null, size);
-  const roles = e => (Array.isArray(e.shared_with) ? e.shared_with : Array.isArray(e.shares) ? e.shares : [])
-    .map(r => (r && typeof r === 'object' ? r.name || r.role || '' : String(r))).filter(Boolean);
+  const textTitle = e => e.subject || e.title || '';
+  const roles = e => (Array.isArray(e.shared) ? e.shared : [])
+    .map(r => (r && typeof r === 'object' ? r.role || r.name || '' : String(r))).filter(Boolean);
   function episodeRow(e) {
     const clip = e.files ? `<span class="br-clip" title="Files">${glyph('clip')}</span>` : '';
     const text = isText(e);
     return `<div class="br-row${e.withheld ? ' is-withheld' : ''}" role="listitem" tabindex="0" data-br-ep="${esc(e.id)}">
       ${text ? textMark(e) : whoMark(e.who, e.where)}
       ${text ? `<b class="br-who">${KIND_TEXT}</b>` : whoCell(e.who?.name, e.withheld ? '' : e.place)}
-      <span class="br-line">${e.withheld ? lockLine() : esc(text ? e.title || e.line || '' : e.line || '')}${clip}</span>
+      <span class="br-line">${e.withheld ? lockLine() : esc(text ? textTitle(e) || e.line || '' : e.line || '')}${clip}</span>
       <time class="br-when" datetime="${esc(String(e.at))}" title="${esc(whenFull(e.at))}">${esc(when(e.at))}</time>
     </div>`;
   }
@@ -407,7 +408,7 @@ export function initBrain(ctx) {
         <p class="br-text">${esc(m.text || '')}</p></div>`).join('')}</div>`;
     }
     if (isText(e)) {
-      return `<div class="br-words is-owner">${e.title ? `<div class="br-subject">${esc(e.title)}</div>` : ''}${e.text ? `<p class="br-text">${esc(e.text)}</p>` : ''}</div>`;
+      return `<div class="br-words is-owner">${textTitle(e) ? `<div class="br-subject">${esc(textTitle(e))}</div>` : ''}${e.text ? `<p class="br-text">${esc(e.text)}</p>` : ''}</div>`;
     }
     const subject = e.kind === 'mail' && e.subject ? `<div class="br-subject">${esc(e.subject)}</div>` : '';
     const body = (e.text || '').trim();

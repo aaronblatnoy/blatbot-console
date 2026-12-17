@@ -46,8 +46,12 @@ WORKSTREAMS = {"available": True, "workstreams": [
     {"name": "Spring offsite", "state": "waiting", "last_at": 1797000000, "waiting": ["Pick a venue"], "sessions": 2, "open": 1},
     {"name": "Garden club", "state": "quiet", "last_at": 1796900000, "waiting": [], "sessions": 1, "open": 0}]}
 TEXT_WORDS = "Dear guest,\n\n  Doors open at six.\nBring nothing."
-TEXT_EP = {"id": "t-7", "kind": "text", "title": "Welcome note", "who": {"name": "Sam Owner", "role": "owner"}, "where": {}, "at": 1796900000,
-           "line": "Dear guest,", "withheld": False, "files": 0, "shared_with": ["Planner", "Guest"]}
+# The shape the gateway sends for this kind (gate/episodes.py from_text): the title in `subject` and `line`, the roles in `shared`.
+TEXT_EP = {"id": "t-7", "graph": "text-7", "kind": "text", "subject": "Welcome note", "who": {"name": "Sam Owner", "role": "owner"},
+           "where": {"label": "", "channel": "", "chat": "", "group": False}, "place": "", "at": 1796900000,
+           "line": "Welcome note", "withheld": False, "files": 0, "retired": False,
+           "shared": [{"role": "Planner", "chat": "", "by": "", "at": 1796900100, "via": "role"},
+                      {"role": "Guest", "chat": "", "by": "", "at": 1796900200, "via": "role"}]}
 asked = []
 ARCH = {"parts": [{"group": "memory", "key": "task_ledger", "name": "Task ledger", "active": True},
                   {"group": "memory", "key": "brain_graph", "name": "Brain graph", "active": True},
