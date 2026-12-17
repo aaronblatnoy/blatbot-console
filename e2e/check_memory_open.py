@@ -9,8 +9,9 @@ but GET, HEAD and OPTIONS is refused.
   O1  each stat card is one button over the whole card; a click opens the section of the same name and
       scrolls to it, and the address carries it (?open=)
   O2  each Layers tile opens its section (Task ledger, Brain graph, Notes vault, Owner context,
-      Workstreams) or leads to the page that lists it (Learned notes: Proactive, its Learned card open);
-      a layer with nothing served to open (Saved texts) is not a control
+      Workstreams, Saved texts) or leads to the page that lists it (Learned notes: Proactive, its Learned card open);
+      the Saved texts section lists each text's title, its date and a chip per role it is shared with, its
+      rows are not controls (no pointer, no hover shade), and with none it shows the dash
   O3  a clean-up run is one button over its row; a chip is a button of its own that opens the run at
       that kind of change; a run with no changes opens too
   O4  a reload with the address of an open section or run comes back to it
@@ -41,6 +42,10 @@ MEMORY = {
 WORKSTREAMS = {"available": True, "workstreams": [
     {"name": "Spring offsite", "state": "waiting", "last_at": 1797000000, "waiting": ["Pick a venue"], "sessions": 2, "open": 1},
     {"name": "Garden club", "state": "quiet", "last_at": 1796900000, "waiting": [], "sessions": 1, "open": 0}]}
+SAVED = {"available": True, "texts": [
+    {"id": 2, "title": "Packing list", "created_at": 1796800000, "updated_at": 1796900000, "shared_with": ["Planner", "Guest"], "changes": []},
+    {"id": 1, "title": "Meeting template", "created_at": 1796000000, "updated_at": 1796000000, "shared_with": [], "changes": []}]}
+saved_now = {"data": SAVED}
 ARCH = {"parts": [{"group": "memory", "key": "task_ledger", "name": "Task ledger", "active": True},
                   {"group": "memory", "key": "brain_graph", "name": "Brain graph", "active": True},
                   {"group": "memory", "key": "notes_vault", "name": "Notes vault", "active": True},
@@ -79,6 +84,8 @@ def answer(route):
     path = url.path.split("/console/api", 1)[1] if "/console/api" in url.path else ""
     if path == "/memory":
         return route.fulfill(json=MEMORY)
+    if path == "/memory/saved-texts":
+        return route.fulfill(json=saved_now["data"])
     if path == "/workstreams":
         return route.fulfill(json=WORKSTREAMS)
     if path == "/architecture":
@@ -157,14 +164,30 @@ def main():
                 check(query().get("open") == [label], f"[{width}] O1 {label} in the address", failures)
             # O2
             for name, section in [("Task ledger", "Task progress"), ("Brain graph", "Graph memory"), ("Notes vault", "User notes"),
-                                  ("Owner context", "User instructions"), ("Workstreams", "Workstreams")]:
+                                  ("Owner context", "User instructions"), ("Workstreams", "Workstreams"), ("Saved texts", "Saved texts")]:
                 load()
                 page.locator(f"#memory-parts button.arch-go:has(.arch-part-name:text-is('{name}'))").click()
                 page.wait_for_timeout(1300)
                 check(not folded(section), f"[{width}] O2 {name} opens {section}", failures)
                 check(arrived(section), f"[{width}] O2 {name} scrolled to ({top(section)})", failures)
             load()
-            check(page.locator("#memory-parts li:has(.arch-part-name:text-is('Saved texts')) :is(button, a)").count() == 0, f"[{width}] O2 Saved texts is not a control", failures)
+            # Saved texts: its rows are plain (title, date, a chip per role), with no pointer and no hover shade
+            load("/console/memory?open=Saved%20texts")
+            page.wait_for_timeout(1300)
+            rows = page.locator(".memory-texts .row")
+            check(rows.count() == 2 and not folded("Saved texts"), f"[{width}] O2 Saved texts lists its texts and opens from the address", failures)
+            check(page.locator(".memory-texts .row .row-title").first.inner_text() == "Packing list" and page.locator(".memory-texts .row").first.locator(".pill").count() == 2
+                  and page.locator(".memory-texts .row").nth(1).locator(".pill").count() == 0, f"[{width}] O2 Saved texts rows: title, a chip per role", failures)
+            check(page.locator(".memory-texts .row-list :is(button, a)").count() == 0 and page.evaluate("getComputedStyle(document.querySelector('.memory-texts .row')).cursor") != "pointer", f"[{width}] O2 Saved texts rows are not controls", failures)
+            rows.first.hover()
+            check(page.evaluate("getComputedStyle(document.querySelector('.memory-texts .row')).backgroundColor") in ("rgba(0, 0, 0, 0)", "transparent"), f"[{width}] O2 Saved texts rows have no hover shade", failures)
+            if SHOTS:
+                page.screenshot(path=str(SHOTS / f"memory-saved-texts-{width}.png"), full_page=True)
+            saved_now["data"] = {"available": True, "texts": []}
+            load("/console/memory?open=Saved%20texts")
+            page.wait_for_timeout(1300)
+            check(page.locator(".memory-texts .memory-none").inner_text().strip() == "–" and page.locator(".memory-texts .row").count() == 0, f"[{width}] O2 no saved texts shows the dash", failures)
+            saved_now["data"] = SAVED
             page.locator("#memory-parts a.arch-go:has(.arch-part-name:text-is('Learned notes'))").click()
             page.wait_for_selector("[data-fold='proactive:Learned']", timeout=8000)
             page.wait_for_timeout(1300)

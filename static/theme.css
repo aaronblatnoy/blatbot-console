@@ -663,3 +663,7 @@ input[type="number"]::-webkit-inner-spin-button, input[type="number"]::-webkit-o
 @media (prefers-reduced-motion: reduce) { .stat-card.is-go, .stat-hit { transition: none; } }
 /* A quiet workstream has no mark of its own: its row keeps the column, as the Runs rows do. */
 .memory-ws .state.state-neutral { visibility: hidden; }
+/* Saved texts on Memory: plain rows (nothing further to open: they are not buttons, so no hover shade or pointer); the dash is the nothing mark. */
+.memory-texts .row { grid-template-columns: minmax(0, 1fr) auto auto; }
+.memory-texts .row-chips { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 6px; }
+.memory-none { display: grid; place-items: center; padding: 28px 16px; color: var(--muted); }
