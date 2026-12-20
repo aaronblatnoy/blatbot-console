@@ -937,3 +937,7 @@ body[data-side="main"] #todo .todo-row { grid-template-columns: 136px minmax(0, 
 @media (max-width: 760px) {
   body[data-side="main"] #todo .todo-row { grid-template-columns: minmax(0, 1fr) auto; }
 }
+
+/* The header of Approvals, To do and Goals stays put over a long page on the page's own surface, so rows pass
+   under it and never show through it. */
+body[data-side="main"] #approvals .page-bar, body[data-side="main"] :is(#goals, #todo) .page-bar { background: var(--f-page); }
