@@ -10,7 +10,7 @@ import { initDreams } from './dreams.js';
 import { initArchitecture } from './architecture.js?v=gearpages1';
 import { initDuet } from './duet.js?v=frame1';
 import { initApprovalCards } from './approvalcard.js?v=card1';
-import { initTools } from './tools.js?v=tools1';
+import { initTools } from './tools.js?v=tools2';
 import { showText, foldAt, wholeSentences, dropClippedTail } from './clean.js';
 
 // Config comes from config.js, served beside this page. Every request this client

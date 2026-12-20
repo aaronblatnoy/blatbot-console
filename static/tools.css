@@ -1,6 +1,6 @@
 /* The Tools section of the Settings page (tools.js), in the frame's language (frame.css: .f-skin, its levels, lines
    and motion). Every row in it, in every card, shares one set of columns and the cards' side padding:
-     a mark (a logo, a seal or a dot) | the name | a control or a meter | a value | a state or a chevron
+     a mark (a logo, a class colour or a dot) | the name | a control or a meter | a value | a state or a chevron
    so a connection, its tools, a class and a change line up under each other and under their card's heading. */
 
 #tools-host { display: grid; gap: 12px; margin-bottom: 12px; }
@@ -45,9 +45,10 @@ button.tc-row:hover, .tc-trow:hover { background: var(--f-hover); }
 .tc-group.is-folded > .tc-conn .tc-end .ic, .tc-tool:not(.is-open) > .tc-trow .tc-end .ic,
 .tc-fold.is-folded > .title-bar .fold-chev .ic, .tc-look .tc-end .ic { transform: rotate(-90deg); }
 
-/* ---- marks: a seal for a class, the connection's own logo, a dot for a tool that needs a look ------------------ */
-.tc-seal { width: 26px; height: 26px; fill: none; stroke: var(--tone, var(--f-muted)); stroke-width: 1.4; stroke-linecap: round; stroke-linejoin: round; transform: rotate(-6deg); }
-.tc-seal .tc-seal-in { stroke-width: .8; opacity: .55; }
+/* ---- marks: a class's key in its colour, the connection's own logo, a dot for a tool that needs a look ----------- */
+.tc-key { display: block; width: 14px; height: 14px; border-radius: 4px; background: var(--tone, var(--f-muted)); }
+.tc-key[data-key="unclassified"] { background: var(--tc-flagc); }
+.tc-key[data-key="unconfirmed"] { background: none; border: 1.5px dashed var(--f-muted); }
 .tc-logo { display: grid; place-items: center; width: 24px; height: 24px; }
 .tc-logo img { display: block; width: 20px; height: 20px; object-fit: contain; }
 .tc-logo.is-own img { width: 22px; height: 22px; border-radius: 50%; object-fit: cover; box-shadow: 0 0 0 var(--f-hair) var(--f-lit); }

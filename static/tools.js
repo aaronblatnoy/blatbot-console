@@ -27,18 +27,10 @@ const CONTENT_WORDS = { aws_script: 'cloud script', sql: 'SQL', graphql: 'GraphQ
 const OPEN_ALL_UNDER = 120;
 const SAVED_FOR = 1600;
 
-// The seals beside the classes: one family of small engraved stamps, each picturing what its class does.
-const SEAL_GLYPH = {
-  read: '<path d="M7 14c2.2-3.6 4.6-5.2 7-5.2s4.8 1.6 7 5.2c-2.2 3.6-4.6 5.2-7 5.2S9.2 17.6 7 14z"/><circle cx="14" cy="14" r="2"/>',
-  write: '<path d="M9.5 18.5l1-3.6 6.8-6.8 2.6 2.6-6.8 6.8z"/><path d="M15.8 9.6l2.6 2.6"/>',
-  hard_write: '<path d="M9 14h9"/><path d="M15 10.5l3.5 3.5-3.5 3.5"/><path d="M9 9.5v9"/>',
-  unclassified: '<path d="M11.6 11.6a2.5 2.5 0 1 1 3.4 2.3c-.7.3-1 .8-1 1.5v.4"/><circle cx="14" cy="18.6" r=".6"/>',
-  unconfirmed: '<path d="M10.5 14.2l2.4 2.4 4.6-5"/>',
-};
-function seal(kind) {
-  const dashed = kind === 'unconfirmed' ? ' stroke-dasharray="2.4 2.2"' : '';
-  return `<svg class="tc-seal" viewBox="0 0 28 28" aria-hidden="true"><circle cx="14" cy="14" r="12.6"${dashed}/><circle class="tc-seal-in" cx="14" cy="14" r="9"/>${SEAL_GLYPH[kind] || ''}</svg>`;
-}
+// The mark beside a class in the Tool classes card: a small solid key in that class's own colour, the colour its part
+// of each connection's class meter has, so the card is also the key to those meters. Unconfirmed is the dotted
+// outline an unconfirmed tool carries on its row.
+const classKey = kind => `<span class="tc-key" data-key="${kind}" aria-hidden="true"></span>`;
 
 export function initTools({ api, post, escapeHTML: esc, icon, formatTime, botTitle, avatarUrl }) {
   const S = {
@@ -184,7 +176,7 @@ export function initTools({ api, post, escapeHTML: esc, icon, formatTime, botTit
       const setting = S.classes[cls] || { permission: CLASS_PERMS[cls][0], choices: CLASS_PERMS[cls] };
       const key = `class:${cls}`;
       return `<div class="tc-row tc-crow" data-tc-key="${key}" data-tone="${cls}">
-        <span class="tc-mark">${seal(cls)}</span>
+        <span class="tc-mark">${classKey(cls)}</span>
         <span class="tc-name">${CLASS_NAME[cls]}</span>
         ${permSeg(setting.choices || CLASS_PERMS[cls], setting.permission, `data-tc-classperm="${cls}"`, `${CLASS_NAME[cls]} permission`, { fixed: cls === 'read' })}
         <span class="tc-val">${num(c[cls])}</span>
@@ -193,7 +185,7 @@ export function initTools({ api, post, escapeHTML: esc, icon, formatTime, botTit
       </div>`;
     };
     const look = (only, n) => n ? `<button type="button" class="tc-row tc-crow tc-look" data-tc-look="${only}" data-tone="${only}">
-        <span class="tc-mark">${seal(only)}</span>
+        <span class="tc-mark">${classKey(only)}</span>
         <span class="tc-name">${only === 'unclassified' ? 'Unclassified' : 'Unconfirmed'}</span>
         <span class="tc-meter-cell"></span>
         <span class="tc-val">${num(n)}</span>
