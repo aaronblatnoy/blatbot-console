@@ -74,13 +74,18 @@ export function initDuet(deps) {
   const ID_LIKE = /^(?:\+?[\d\s().-]{7,}|[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}|[0-9a-f]{16,}|(?:tg|imessage|whatsapp|sms|email):\S+|Someone)$/i;
   const named = name => !ID_LIKE.test(String(name || ''));
 
+  // The chats hold only conversations started in the console (owner, 2026-12-20): a message that came
+  // in or went out on any other surface (Telegram, email, a Claude Code session) is not drawn here.
+  const FROM_CONSOLE = 'console';
+  const inConsole = row => String(row?.surface || '').toLowerCase() === FROM_CONSOLE;
+
   // One list of messages, each tagged with the channel (the name the API gives its chat).
   function messages() {
     const out = [];
     for (const lane of D.inbox?.lanes || []) {
       const chan = keyOf(lane.label);
       for (const e of lane.events || []) {
-        if (e.kind !== 'message') continue;
+        if (e.kind !== 'message' || !inConsole(e)) continue;
         const u = unwrap(bodyOf('in', e, e.preview));
         const { text, photos, refs } = u;
         if (!showText(text) && !photos) continue;
@@ -94,6 +99,7 @@ export function initDuet(deps) {
       }
     }
     for (const r of D.outbox?.rows || []) {
+      if (!inConsole(r)) continue;
       if (r.shown_as === 'ask' || r.shown_as === 'quiet') {
         const body = bodyOf('out', r, r.preview || '');
         out.push({ id: `out-${r.id}`, dir: 'run', chan: keyOf(r.to), at: Number(r.sent_at || r.created_at) || 0,
@@ -694,7 +700,7 @@ export function initDuet(deps) {
     composer('workstream', name);
     if (fetch || !D.wsThread) {
       let data;
-      try { data = await api(`/workstreams/thread?name=${encodeURIComponent(name)}`); }
+      try { data = await api(`/workstreams/thread?name=${encodeURIComponent(name)}&from=${FROM_CONSOLE}`); }
       catch (error) { if (state.workstreamKey === name) { host.innerHTML = `<div class="thread-empty">${icon('layers')}</div>`; host.setAttribute('aria-busy', 'false'); } throw error; }
       if (state.workstreamKey !== name) return;
       D.wsThread = data; D.wsName = name;
@@ -1194,7 +1200,7 @@ export function initDuet(deps) {
   function readSideCache() { try { return JSON.parse(localStorage.getItem(sideCacheKey()) || 'null'); } catch { return null; } }
   function writeSideCache() { try { localStorage.setItem(sideCacheKey(), JSON.stringify({ workstreams: D.workstreams, tasks: (D.tasks || []).slice(0, 60).map(t => ({ id: t.id, title: t.title, state: t.state, updated_at: t.updated_at, workstream: t.workstream, runs: [] })) })); } catch { /* no storage: the sidebar just fills from the network */ } }
   async function loadSide() {
-    const [tasks, workstreams] = await Promise.all([api('/tasks'), api('/workstreams').catch(() => ({ workstreams: [] }))]);
+    const [tasks, workstreams] = await Promise.all([api(`/tasks?from=${FROM_CONSOLE}`), api('/workstreams').catch(() => ({ workstreams: [] }))]);
     D.tasks = Array.isArray(tasks) ? tasks : []; D.workstreams = Array.isArray(workstreams?.workstreams) ? workstreams.workstreams : [];
     writeSideCache();
   }
