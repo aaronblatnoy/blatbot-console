@@ -10,6 +10,7 @@ import { initDreams } from './dreams.js';
 import { initArchitecture } from './architecture.js?v=gearpages1';
 import { initDuet } from './duet.js?v=frame1';
 import { initApprovalCards } from './approvalcard.js?v=card1';
+import { initTools } from './tools.js?v=tools2';
 import { showText, foldAt, wholeSentences, dropClippedTail } from './clean.js';
 
 // Config comes from config.js, served beside this page. Every request this client
@@ -218,6 +219,8 @@ const architecture = initArchitecture({
 const approvalCards = initApprovalCards({ escapeHTML, icon, avatar, apiBase: () => API, scopeChips: scopes => scopeLabelChips(scopes) });
 // The Dreams card under the graph (the nightly memory review) lives in dreams.js.
 const dreams = initDreams({ api, post, escapeHTML, icon, showNotice });
+// The Tools section of the Settings page (every tool's class and the permission that applies to it) lives in tools.js.
+const toolsView = initTools({ api, post, escapeHTML, icon, formatTime, botTitle: () => BOT_TITLE, avatarUrl: () => `${API}/avatar` });
 const duet = initDuet({ botTitle: BOT_TITLE, apiBase: () => API, api, post, escapeHTML, icon, avatar: (...a) => avatar(...a), channelMark: (...a) => channelMark(...a), formatTime, showNotice, state, navigate: (...a) => navigate(...a), surfaceWord: (...a) => surfaceWord(...a) });
 
 function escapeHTML(value = '') {
@@ -438,7 +441,7 @@ async function loadView(view = state.activeView, { force = false } = {}) {
     if (view === 'proactive') await prepared.refresh(t);
     if (view === 'goals') await goalsView.refresh(t);
     if (view === 'todo') await todoView.refresh(t);
-    if (view === 'settings') await Promise.all([refreshSettings(t), refreshHealth(t)]);
+    if (view === 'settings') { toolsView.refresh(); await Promise.all([refreshSettings(t), refreshHealth(t)]); }
     state.loaded[view] = true; state.invalidated[view] = false;
     refreshPageParts(view).catch(() => {});
     if (state.networkTries?.[view]) {
@@ -728,6 +731,8 @@ function revealFold(key, view = state.activeView, tries = 0) {
 function openFromAddress(view) {
   const want = new URLSearchParams(location.search).get('open');
   if (want && REST_FOLD[view]?.includes(want)) revealFold(restKey(view, want), view);
+  const tool = new URLSearchParams(location.search).get('tool');
+  if (view === 'settings' && tool) toolsView.reveal(tool);
 }
 document.addEventListener('click', event => {
   const go = event.target.closest('[data-open-section]');
@@ -1473,10 +1478,13 @@ function renderAlwaysRules() {
   const rules = state.alwaysRules;
   if (!rules) { host.innerHTML = '<li class="empty-line">Not loaded</li>'; return; }
   if (!rules.length) { host.innerHTML = '<li class="empty-line">None</li>'; return; }
-  host.innerHTML = rules.map(r => `<li class="row always-rule" data-always-id="${Number(r.id)}">
+  // A rule for one tool's step is that tool's own permission in the tool table (id "tool:<tool>"): its name opens
+  // the tool in Settings, where the same permission is shown and changed; taking it back here clears it there.
+  const toolOf = r => (String(r.id).startsWith('tool:') ? String(r.tool || String(r.id).slice(5).split('#')[0]) : '');
+  host.innerHTML = rules.map(r => `<li class="row always-rule" data-always-id="${escapeHTML(String(r.id))}">
       <span class="tb-icon">${icon('check')}</span>
-      <div class="row-main"><span class="row-title">${escapeHTML(r.label)}</span></div>
-      <button type="button" class="button button-quiet button-small" data-always-remove="${Number(r.id)}" aria-label="Ask again for ${escapeHTML(r.label)}">${icon('close')}</button>
+      <div class="row-main">${toolOf(r) ? `<a class="row-title" href="${VIEW_PATHS.settings}?tool=${encodeURIComponent(toolOf(r))}" data-route="settings">${escapeHTML(r.label)}</a>` : `<span class="row-title">${escapeHTML(r.label)}</span>`}</div>
+      <button type="button" class="button button-quiet button-small" data-always-remove="${escapeHTML(String(r.id))}" aria-label="Ask again for ${escapeHTML(r.label)}">${icon('close')}</button>
     </li>`).join('');
 }
 
@@ -1485,9 +1493,12 @@ document.addEventListener('click', async event => {
   if (!button) return;
   button.disabled = true;
   try {
-    const out = await post('/always-rules/remove', { id: Number(button.dataset.alwaysRemove) });
+    const id = button.dataset.alwaysRemove;
+    const out = await post('/always-rules/remove', { id: id.startsWith('tool:') ? id : Number(id) });
     state.alwaysRules = out.rules || [];
     renderAlwaysRules();
+    // the same permission shows on the tool in Settings: read the tool table again there
+    if (id.startsWith('tool:')) state.invalidated.settings = true;
   } catch (error) {
     button.disabled = false;
     showNotice(error.message, 'error');
@@ -2829,7 +2840,9 @@ document.addEventListener('click', event => {
     // In the chat shell only the gear leaves for the console as it was.
     if (routeLink.closest('.topbar .identity')) { navigate(state.lastMainPath || VIEW_PATHS.everything, { shell: true }); return; }
     if (document.body.dataset.side === 'main' && !SHELL_ROUTES.has(routeLink.dataset.route) && !routeLink.closest('.side-foot')) return;
-    navigate(routeLink.pathname || new URL(routeLink.getAttribute('href'), location.href).pathname);
+    // a link may carry what to open on its page (?tool= opens one tool in Settings)
+    const to = new URL(routeLink.getAttribute('href'), location.href);
+    navigate(to.pathname + (to.searchParams.has('tool') ? `?tool=${encodeURIComponent(to.searchParams.get('tool'))}` : ''));
     return;
   }
   const waitingCard = event.target.closest('[data-waiting-index]');
@@ -3150,7 +3163,7 @@ $('#refresh-activity').addEventListener('click', () => refreshActivity());
 $('#refresh-groups').addEventListener('click', () => refreshGroups());
 $('#refresh-connections').addEventListener('click', () => refreshConnections());
 $('#add-connection').addEventListener('click', () => toggleConnectionDrawer());
-$('#refresh-health').addEventListener('click', () => { refreshHealth(); refreshSettings(); });
+$('#refresh-health').addEventListener('click', () => { refreshHealth(); refreshSettings(); toolsView.refresh(); });
 $('#refresh-messages').addEventListener('click', () => refreshMessages());
 $('#refresh-inbox').addEventListener('click', () => refreshMessages());
 $('#refresh-overview').addEventListener('click', () => refreshHome());

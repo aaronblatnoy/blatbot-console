@@ -105,6 +105,10 @@ if [[ -z "${E2E_CHECK:-}" ]]; then
   "$VENV" "$HERE/check_settings_style.py" "$FRONTEND_ORIGIN"
   SETSTYLE=$?
   [[ $STATUS -eq 0 ]] && STATUS=$SETSTYLE
+  # The Tools section check runs the stub's made-up tool table on its own ports (check_tools.py).
+  "$VENV" "$HERE/check_tools.py"
+  TOOLS=$?
+  [[ $STATUS -eq 0 ]] && STATUS=$TOOLS
 fi
 set -e
 

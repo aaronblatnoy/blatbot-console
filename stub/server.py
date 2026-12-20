@@ -16,7 +16,16 @@ import time
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import urlparse, parse_qs
 
+from tools_fixture import ToolTable
+
 PORT = 8792
+
+# The tool table (stub/tools_fixture.py): about 3,000 made-up tools across about 50 made-up connections, changed in
+# memory by the console's posts. STUB_TOOLS_DELAY (seconds) holds each tool-table answer back, to watch a save.
+TOOLS = ToolTable()
+TOOLS_DELAY = float(os.getenv("STUB_TOOLS_DELAY", "0") or 0)
+TOOL_POSTS = {"/console/api/tools/class": "set_class", "/console/api/tools/class/remove": "remove_class",
+              "/console/api/tools/permission": "set_permission", "/console/api/tools/override": "set_override"}
 
 # Suggestions follow what comes up (no fixed times); families of work left without acting are listed with an undo.
 NOT_WANTED = [
@@ -296,7 +305,9 @@ def _extra_reads():
     page = lambda title, age, kb: {"title": title, "url": "https://pages.example.com/p/" + title.lower().replace(" ", "-"), "token": None,
                                    "created_at": now - age, "expires_at": now - age + 30 * 86400, "bytes": kb * 1024}
     pages = {"audience": "owner", "days": 30, "pages": [page("Spring planning notes", 3600, 12), page("Trip budget", 86400, 8), page("Reading list", 3 * 86400, 5)]}
-    return {"/console/api/connections": conns, "/console/api/instances": instances, "/console/api/groups": groups, "/console/api/pages": pages}
+    return {"/console/api/roles/summary": {"roles": [], "scopes": []},
+            "/console/api/people/directory": {"people": [], "unlinked": [], "contact_kinds": []},
+            "/console/api/connections": conns, "/console/api/instances": instances, "/console/api/groups": groups, "/console/api/pages": pages}
 
 class Handler(BaseHTTPRequestHandler):
     def _send(self, payload, status=200):
@@ -374,6 +385,16 @@ class Handler(BaseHTTPRequestHandler):
             self._send(HEALTH)
         elif path == "/console/api/settings":
             self._send(SETTINGS)
+        elif path == "/console/api/tools":
+            one = lambda k: (query.get(k) or [""])[0]
+            time.sleep(TOOLS_DELAY)
+            self._send(TOOLS.table(tool=one("tool"), cls=one("class"),
+                                   unclassified_only=one("unclassified").lower() in ("1", "true", "yes")))
+        elif path == "/console/api/tools/changes":
+            limit = (query.get("limit") or ["200"])[0]
+            self._send(TOOLS.changes(int(limit) if limit.isdigit() else 200))
+        elif path == "/console/api/always-rules":
+            self._send({"rules": TOOLS.always_rules()})
         elif path == "/console/events":
             self.send_response(200)
             self.send_header("Content-Type", "text/event-stream")
@@ -393,6 +414,20 @@ class Handler(BaseHTTPRequestHandler):
     def do_POST(self):
         path = self.path
         body = self._body()
+        if path in TOOL_POSTS:
+            time.sleep(TOOLS_DELAY)
+            try:
+                self._send(getattr(TOOLS, TOOL_POSTS[path])(body))
+            except ValueError as exc:
+                self._send({"error": str(exc)}, 400)
+            return
+        if path == "/console/api/always-rules/remove":
+            rid = str(body.get("id") or "")
+            gone = next((r for r in TOOLS.always_rules() if r["id"] == rid), None)
+            if gone is None:
+                return self._send({"error": "no such rule"}, 400)
+            TOOLS.set_override({"tool": gone["tool"], "rule": gone["rule"], "permission": None})
+            return self._send({"removed": gone, "rules": TOOLS.always_rules()})
         if path == "/console/api/suggestions/not-wanted/undo":
             before = len(NOT_WANTED)
             NOT_WANTED[:] = [m for m in NOT_WANTED if m["id"] != int(body.get("id") or 0)]
