@@ -239,6 +239,14 @@ def _seed(store: Store) -> None:
 
     if ws is not None and ws.ensure(store) and os.environ.get("E2E_SEED_VARIANT") != "second":
         _seed_qa3(store, ws)
+    if ws is not None and ws.ensure(store):
+        # The chats list only conversations he made by hand (2026-12-20): the seeded ones count as made by him.
+        with store._lock:
+            try:
+                store._db.execute("UPDATE workstreams SET manual = 1")
+                store._db.commit()
+            except Exception:
+                store._db.rollback()   # a backend before conversations has no such column
 
     # Commander seed: the owner's two made-up verified handles, and the one person
     # who holds them, so the Roles/People pages can show the locked-state UI.
