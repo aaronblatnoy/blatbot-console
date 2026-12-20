@@ -863,3 +863,12 @@ textarea.f-field { padding: 6px 10px; line-height: 1.5; }
   .f-skin:not([hidden]) { animation: none; }
   .f-fold::details-content, .f-row, .f-switch .toggle-track, .f-switch .toggle-track span { transition: none; }
 }
+
+/* Conversations: the name field + opens in place, sized and placed as a row (2026-12-20). */
+body[data-side="main"] .side-new { display: flex; margin: 0 0 2px; }
+body[data-side="main"] .side-new input {
+  flex: 1; min-width: 0; min-height: 32px; padding: 0 8px; border-radius: var(--f-r-md);
+  border: 1px solid var(--f-line, rgba(255,255,255,.12)); background: var(--f-hover); color: var(--f-fg);
+  font: inherit; font-size: 13.125px; outline: none;
+}
+body[data-side="main"] .side-new input:focus { border-color: var(--f-accent, #4f8cff); }

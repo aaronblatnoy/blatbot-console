@@ -165,6 +165,41 @@ export function initDuet(deps) {
     return `<span class="side-mark">${icon('user')}</span>`;
   }
 
+  // ---- conversations: made by hand (owner, 2026-12-20) -------------------------------------------------
+  // + under Conversations opens a name field in place at the top of the list; Enter makes it and opens it,
+  // Escape or a click away closes it. Nothing is made for him: the list holds only what he named here.
+  function openNewConversation(btn) {
+    const host = $('#side-workstreams');
+    const open = host.querySelector('.side-new');
+    if (open) { open.querySelector('input').focus(); return; }
+    const form = document.createElement('form');
+    form.className = 'side-new';
+    form.innerHTML = '<input type="text" maxlength="32" aria-label="Conversation name" autocomplete="off" spellcheck="false">';
+    host.prepend(form);
+    btn.setAttribute('aria-expanded', 'true');
+    const input = form.querySelector('input');
+    const close = () => { form.remove(); btn.setAttribute('aria-expanded', 'false'); };
+    input.addEventListener('keydown', e => { if (e.key === 'Escape') { e.preventDefault(); close(); } });
+    input.addEventListener('blur', () => setTimeout(() => { if (!form.dataset.busy && !input.value.trim()) close(); }, 120));
+    form.addEventListener('submit', async e => {
+      e.preventDefault();
+      const name = input.value.replace(/\s+/g, ' ').trim();
+      if (!name || form.dataset.busy) return;
+      form.dataset.busy = '1'; input.disabled = true;
+      try {
+        const res = await post('/workstreams/create', { name });
+        if (res?.error) throw new Error(res.error);
+        close();
+        await loadSide(); renderSide();
+        navigate(`/console/w/${encodeURIComponent(res.name)}`);
+      } catch (error) {
+        delete form.dataset.busy; input.disabled = false; input.focus();
+        showNotice(error.message, 'error', 8000);
+      }
+    });
+    input.focus();
+  }
+
   // ---- sidebar ----------------------------------------------------------------------------------
   function renderSide() {
     fitSoon();
@@ -179,7 +214,7 @@ export function initDuet(deps) {
       const wsMore = $('[data-workstreams-more]');
       if (wsMore) { wsMore.textContent = D.allWs ? 'Show fewer' : 'Show all'; wsMore.setAttribute('aria-expanded', String(!!D.allWs)); wsMore.hidden = !D.allWs && ordered.length <= cap; }
       wsHost.innerHTML = wsShown.map(w => `<a href="/console/w/${encodeURIComponent(w.name)}" data-route="workstream" data-ws-key="${esc(w.name)}"${state.activeView === 'workstream' && state.workstreamKey === w.name ? ' aria-current="page"' : ''} title="${esc(w.name)}">
-        <span class="side-mark">${wsMark(w.state)}</span><span class="nav-text">${esc(w.name)}</span></a>`).join('')
+        <span class="side-mark" aria-hidden="true"></span><span class="nav-text">${esc(w.name)}</span></a>`).join('')
         || `<span class="side-empty">${icon('layers')}</span>`;
       if (firstPos.size && !matchMedia('(prefers-reduced-motion: reduce)').matches) {
         wsHost.querySelectorAll('a[data-ws-key]').forEach(a => {
@@ -1123,6 +1158,7 @@ export function initDuet(deps) {
     if (t.closest('[data-thread-more]')) { const host = t.closest('#everything-thread, #ws-thread, #session-thread, #channel-thread'); if (host) showOlder(host); else { D.shown += 100; redraw(); } }
     if (t.closest('[data-sessions-more]')) { D.allSessions = !D.allSessions; renderSide(); return; }
     if (t.closest('[data-workstreams-more]')) { D.allWs = !D.allWs; renderSide(); return; }
+    if (t.closest('[data-new-conversation]')) { openNewConversation(t.closest('[data-new-conversation]')); return; }
     if (t.closest('[data-channels-more]')) { event.preventDefault(); D.allChannels = !D.allChannels; renderSide(); }
   });
 
@@ -1200,7 +1236,7 @@ export function initDuet(deps) {
   function readSideCache() { try { return JSON.parse(localStorage.getItem(sideCacheKey()) || 'null'); } catch { return null; } }
   function writeSideCache() { try { localStorage.setItem(sideCacheKey(), JSON.stringify({ workstreams: D.workstreams, tasks: (D.tasks || []).slice(0, 60).map(t => ({ id: t.id, title: t.title, state: t.state, updated_at: t.updated_at, workstream: t.workstream, runs: [] })) })); } catch { /* no storage: the sidebar just fills from the network */ } }
   async function loadSide() {
-    const [tasks, workstreams] = await Promise.all([api(`/tasks?from=${FROM_CONSOLE}`), api('/workstreams').catch(() => ({ workstreams: [] }))]);
+    const [tasks, workstreams] = await Promise.all([api(`/tasks?from=${FROM_CONSOLE}`), api('/workstreams?manual=1').catch(() => ({ workstreams: [] }))]);
     D.tasks = Array.isArray(tasks) ? tasks : []; D.workstreams = Array.isArray(workstreams?.workstreams) ? workstreams.workstreams : [];
     writeSideCache();
   }
