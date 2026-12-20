@@ -872,3 +872,9 @@ body[data-side="main"] .side-new input {
   font: inherit; font-size: 13.125px; outline: none;
 }
 body[data-side="main"] .side-new input:focus { border-color: var(--f-accent, #4f8cff); }
+
+/* No blue outlines on the chat pages (owner, 2026-12-20): a header or title never shows a focus ring, and a
+   clicked control never keeps one. */
+body[data-side="main"] :is(h1, h2, .chan-bar *, .ws-title):is(:focus, :focus-visible) { outline: none !important; box-shadow: none !important; }
+body[data-side="main"] :is(a, button, [tabindex], summary):focus:not(:focus-visible) { outline: none; }
+body[data-side="main"] :is(a, button, [tabindex], summary):focus-visible { outline: none; box-shadow: 0 0 0 1px var(--f-line, rgba(255,255,255,.18)); }
