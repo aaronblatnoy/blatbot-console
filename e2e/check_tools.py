@@ -20,7 +20,8 @@ both after. Everything it changes is in the stub's memory. TOOLS_SHOTS=<folder> 
   T7  a search narrows the list to the tools whose names hold the words, and a class narrows it further;
   T8  a tool opens to what it does, its class, who set it and when, why its permission applies and its raw name;
       its own permission and one of its rules' own permission set and clear; its changes open;
-  T9  Tool changes opens to the changes, the ones just made first;
+  T9  Tool changes opens to the changes, the ones just made first; a change to one tool is named by the tool's own
+      name with its connection's logo (the Tools list's mark) and name, a class's permission by its colour key;
   T10 no raw tool name anywhere at rest, nothing cut with an ellipsis, and at 390 nothing scrolls sideways;
   T11 the Permissions page's Always allowed rows for a tool open that tool here, and taking one back clears it.
 """
@@ -298,7 +299,9 @@ def main():
                 assert next(r for r in tool_row(t['tool'])['rules'] if r['id'] == rid)['override'] is None
                 box.locator('[data-tc-history]').click()
                 expect(box.locator('.tc-hist .tc-chrow').first).to_be_visible()
-                assert box.locator('.tc-hist .tc-chrow').count() >= 4
+                log = json.loads(urllib.request.urlopen(f'{api}/tools/changes?limit=1000', timeout=20).read())['changes']
+                mine = [c for c in log if c.get('tool') == t['tool']]
+                assert len(mine) >= 4 and box.locator('.tc-hist .tc-chrow').count() == len(mine), (len(mine), box.locator('.tc-hist .tc-chrow').count())
                 box.locator('.tc-trow .tc-name').click()
                 g.locator('> .tc-conn').click()
             check(8, "A tool opens to what it does, who set it, why; its own permission and a rule's set and clear; its changes open", t8)
@@ -309,6 +312,28 @@ def main():
                 expect(rows.first).to_be_visible()
                 assert rows.count() >= 10
                 assert 'mcp__' not in page.locator('#tool-changes').inner_text()
+                page.wait_for_timeout(500)  # it eases open
+                log = json.loads(urllib.request.urlopen(f'{api}/tools/changes?limit=200', timeout=20).read())['changes']
+                assert rows.count() == len(log)
+                for i, c in enumerate(log[:40]):
+                    row = rows.nth(i)
+                    if c['what'] == 'permission':
+                        assert row.locator('.tc-mark .tc-key').count() == 1, 'a class permission is marked by its colour key'
+                        assert row.locator('.tc-chwhat').text_content() == c['target'], (row.text_content(), c)
+                        continue
+                    assert row.locator('.tc-chwhat').text_content().startswith(c['target']), (row.text_content(), c)
+                    if c['server'] not in ('host', 'inkbox'):
+                        assert row.locator('.tc-chconn').text_content().lower() == (c['connection'] or 'Claude Code').lower(), (row.text_content(), c)
+                    logo = row.locator('.tc-mark img')
+                    if logo.count():
+                        assert logo.evaluate('i => i.complete && i.naturalWidth > 0'), c
+                    want = {'acme-google', 'acme-github', 'acme-aws', 'studio-vercel', 'harbor-salesforce', 'acme-stripe'}
+                    if c['server'] in want:
+                        assert logo.count() == 1, f"{c['server']} has a logo"
+                    # the mark is the same one the Tools list gives that connection
+                    head = page.locator(f'[data-tc-group="{c["server"] or "(built-in)"}"] > .tc-conn .tc-mark img')
+                    if head.count() and logo.count():
+                        assert head.get_attribute('src') == logo.get_attribute('src'), c
                 page.evaluate("() => document.querySelector('#tool-changes').scrollIntoView()")
                 shot(page, 'tool-changes-opened')
                 page.locator('#tool-changes > .title-bar').click()

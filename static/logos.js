@@ -2,8 +2,13 @@
 // the words in the connection's name. The files are in static/logos/, served from this repo; nothing is fetched from
 // any other host. A connection that is none of these products has no logo, never a made-up one.
 // The brand logos belong to their owners; the single-colour ones are from Simple Icons (CC0), the rest are the
-// products' own marks.
-export const LOGO_VERSION = 'tools1';
+// products' own marks (each one's source is in THIRD_PARTY_NOTICES.md).
+//
+// A deployment can add marks of its own without changing this repository: logo files in a private folder on the
+// machine and a map from a connection's name to one of them, handed out by serve.py at /local/logos.json and
+// /local/logos/<file> (README, "Private logos"). A name in that map wins over everything here; a prefix in it
+// (a key ending in *) is tried only after the products here, so a product the connection is keeps its own logo.
+export const LOGO_VERSION = 'tools2';
 
 // [pattern on the connection's name, logo file]; the first that matches wins, so a narrower product comes first.
 export const LOGO_RULES = [
@@ -20,13 +25,57 @@ export const LOGO_RULES = [
   [/docker/, 'docker.svg'], [/imessage/, 'imessage.svg'], [/whatsapp/, 'whatsapp.svg'], [/discord/, 'discord.svg'],
   [/jira/, 'jira.svg'], [/trello/, 'trello.svg'], [/asana/, 'asana.svg'], [/airtable/, 'airtable.svg'],
   [/shopify/, 'shopify.svg'], [/mailchimp/, 'mailchimp.svg'], [/openai/, 'openai.svg'], [/hugging/, 'huggingface.svg'],
-  [/granola/, 'granola.png'],
+  [/granola/, 'granola.png'], [/\bapollo\b/, 'apollo.svg'], [/coolify/, 'coolify.svg'], [/brightspace|\bd2l\b/, 'd2l.svg'],
+  [/runpod/, 'runpod.svg'], [/pinecone/, 'pinecone.svg'], [/greptile/, 'greptile.svg'], [/playwright/, 'playwright.svg'],
+  [/\bdelta\b/, 'delta.png'], [/givesmart/, 'givesmart.svg'], [/\bmonday\b/, 'monday.png'],
+  [/\bengage\b|encoura/, 'encoura.png'], [/\btreg\b/, 'treg.svg'],
 ];
 
-export function logoFor(name) {
-  const text = String(name || '').toLowerCase().replace(/[_]+/g, '-');
+// A connection named after one Google product that also reads and sends mail is the whole Google Workspace, so it
+// carries Google's own mark rather than that one product's.
+const WORKSPACE = /\bdrive\b|\bdocs\b|\bsheets\b/;
+
+let privateExact = new Map();
+let privatePrefix = [];
+
+// Turn what /local/logos.json held into the map: {"name": "file.png"} for one connection, {"prefix*": "file.svg"}
+// for every connection whose name starts so. Anything that is not a name and a plain file name is skipped.
+export function setPrivateLogos(data) {
+  privateExact = new Map();
+  privatePrefix = [];
+  if (!data || typeof data !== 'object' || Array.isArray(data)) return;
+  for (const [key, file] of Object.entries(data)) {
+    if (typeof file !== 'string' || !/^[A-Za-z0-9][A-Za-z0-9._-]*\.(svg|png|jpe?g|webp)$/.test(file)) continue;
+    const k = String(key).trim().toLowerCase();
+    if (!k || k === '*') continue;
+    if (k.endsWith('*')) privatePrefix.push([k.slice(0, -1), file]);
+    else privateExact.set(k, file);
+  }
+  privatePrefix.sort((a, b) => b[0].length - a[0].length);
+}
+
+// Fetched once per visit. Any failure (no route, no file, not JSON) leaves only the logos in this repository.
+export async function loadPrivateLogos(fetchFn = globalThis.fetch, url = '/local/logos.json') {
+  try {
+    const res = await fetchFn(url, { cache: 'no-cache' });
+    if (!res || !res.ok) return;
+    setPrivateLogos(await res.json());
+  } catch { /* the repository's logos stay */ }
+}
+
+const privateUrl = file => `/local/logos/${encodeURIComponent(file)}`;
+
+// The logo for a connection by its name; `tools` (the names of its tools, optional) tells a whole Google Workspace
+// from one Google product.
+export function logoFor(name, tools = []) {
+  const raw = String(name || '').trim().toLowerCase();
+  if (privateExact.has(raw)) return privateUrl(privateExact.get(raw));
+  const text = raw.replace(/[_]+/g, '-');
+  if (WORKSPACE.test(text) && tools.some(t => /gmail/i.test(String(t)))) return `/static/logos/google.svg?v=${LOGO_VERSION}`;
   const hit = LOGO_RULES.find(([re]) => re.test(text));
-  return hit ? `/static/logos/${hit[1]}?v=${LOGO_VERSION}` : '';
+  if (hit) return `/static/logos/${hit[1]}?v=${LOGO_VERSION}`;
+  const pre = privatePrefix.find(([p]) => raw.startsWith(p));
+  return pre ? privateUrl(pre[1]) : '';
 }
 
 // A product's name as the product writes it, for the words of a connection's name.

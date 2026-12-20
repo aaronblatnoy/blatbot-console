@@ -7,7 +7,7 @@
 // allowed), the tools by connection, and the changes. The table is read once per visit (GET /tools) and filtered
 // here; connections are folded and a connection's rows are drawn only when it is opened. Every change posts at once,
 // shows on its row that it was saved, and a failed one says so on the row and puts the control back.
-import { logoFor, properWords } from './logos.js?v=tools1';
+import { logoFor, loadPrivateLogos, properWords } from './logos.js?v=tools2';
 
 const CLASSES = ['read', 'write', 'hard_write'];
 const CLASS_NAME = { read: 'Read', write: 'Write', hard_write: 'Hard write' };
@@ -30,7 +30,39 @@ const SAVED_FOR = 1600;
 // The mark beside a class in the Tool classes card: a small solid key in that class's own colour, the colour its part
 // of each connection's class meter has, so the card is also the key to those meters. Unconfirmed is the dotted
 // outline an unconfirmed tool carries on its row.
-const classKey = kind => `<span class="tc-key" data-key="${kind}" aria-hidden="true"></span>`;
+const classKey = kind => `<span class="tc-key" data-key="${kind}" data-tone="${kind}" aria-hidden="true"></span>`;
+
+// A tool's name in plain words. A name that is already words (the gateway sends "Add comment to pending review")
+// is kept exactly; a raw one ("add_comment_to_pending_review") becomes words with its first letter capital.
+export function readableName(name) {
+  const text = String(name || '').trim();
+  if (!text) return '';
+  if (/\s/.test(text) && !/_/.test(text)) return text;
+  const words = text.replace(/[_-]+/g, ' ').trim();
+  return words ? words[0].toUpperCase() + words.slice(1) : text;
+}
+
+// Is this change row about this tool (the tool itself or one of its argument rules)? A row that names its tool is
+// matched on that; a row from an older gateway on its target, which was then the tool's raw name.
+export function changeIsFor(ch, tool) {
+  if (ch && ch.tool) return ch.tool === tool;
+  const target = String(ch?.target || '');
+  return target === tool || target.startsWith(`${tool}#`);
+}
+
+// The parts of a change row the page shows, from the row alone: a class (for the permission of a whole class), or
+// the tool, its rule, its connection's server and name, and its own name; `named` is false for a row from an older
+// gateway, which carries none of these.
+export function changeView(ch, classNames) {
+  if (ch.what === 'permission') {
+    const t = String(ch.target || '');
+    const cls = Object.keys(classNames).find(k => k === t || classNames[k].toLowerCase() === t.toLowerCase());
+    if (cls) return { cls };
+  }
+  if (!ch.tool) return { named: false };
+  return { named: true, tool: ch.tool, rule: String(ch.rule || ''), server: String(ch.server || ''),
+           connection: String(ch.connection || ''), name: readableName(String(ch.target || '').split('#')[0] || ch.tool) || ch.tool };
+}
 
 export function initTools({ api, post, escapeHTML: esc, icon, formatTime, botTitle, avatarUrl }) {
   const S = {
@@ -49,9 +81,13 @@ export function initTools({ api, post, escapeHTML: esc, icon, formatTime, botTit
     if (server === 'inkbox') return `${botTitle()} mail and phone`;
     return properWords(server);
   }
-  function toolName(t) {
-    const words = String(t.name || t.tool || '').replace(/[_-]+/g, ' ').trim();
-    return words ? words[0].toUpperCase() + words.slice(1) : t.tool;
+  const toolName = t => readableName(t.name || t.tool) || t.tool;
+  // A connection's name: the gateway's when it gives one, written the way each product writes its own name when the
+  // gateway's is only the server's words ("Github acme" is GitHub Acme).
+  function connLabel(server, given) {
+    if (ownServer(server) || !given) return connName(server);
+    const plain = w => String(w).toLowerCase().replace(/[^a-z0-9]+/g, '');
+    return plain(given) === plain(server) ? properWords(server) : given;
   }
   function targetName(target) {
     const [tool, rule] = String(target || '').split('#');
@@ -64,7 +100,7 @@ export function initTools({ api, post, escapeHTML: esc, icon, formatTime, botTit
   }
   function mark(group) {
     if (group.own) return `<span class="tc-logo is-own"><img src="${esc(avatarUrl())}" alt="" onerror="this.onerror=null;this.src='/static/brand.svg'"></span>`;
-    const src = group.server === '' ? logoFor('claude') : logoFor(group.server);
+    const src = group.server === '' ? logoFor('claude') : logoFor(group.server, (group.tools || []).map(t => t.tool));
     return src ? `<span class="tc-logo"><img src="${esc(src)}" alt="" decoding="async"></span>` : '<span class="tc-logo is-none"></span>';
   }
   const num = n => Number(n || 0).toLocaleString();
@@ -77,7 +113,7 @@ export function initTools({ api, post, escapeHTML: esc, icon, formatTime, botTit
     const groups = new Map();
     for (const t of S.tools) {
       const key = t.server || '';
-      if (!groups.has(key)) groups.set(key, { key: key || '(built-in)', server: key, name: connName(key), own: ownServer(key), tools: [] });
+      if (!groups.has(key)) groups.set(key, { key: key || '(built-in)', server: key, name: connLabel(key, t.connection), own: ownServer(key), tools: [] });
       groups.get(key).tools.push(t);
     }
     const order = g => (g.server === 'host' ? 0 : g.server === 'inkbox' ? 1 : g.server === '' ? 2 : 3);
@@ -98,7 +134,8 @@ export function initTools({ api, post, escapeHTML: esc, icon, formatTime, botTit
     if (S.loading) return S.loading;
     S.loading = (async () => {
       try {
-        take(await api('/tools'));
+        const [data] = await Promise.all([api('/tools'), loadPrivateLogos()]);
+        take(data);
         S.missing = false;
         S.failed = '';
       } catch (error) {
@@ -347,13 +384,29 @@ export function initTools({ api, post, escapeHTML: esc, icon, formatTime, botTit
     if (what === 'class') return CLASS_NAME[v.class] || String(v.class || '');
     return PERM_SEG[v] || String(v);
   }
+  // What a change row shows: the tool's own name and its connection (its mark and its name), or, for the permission
+  // of a whole class, that class's colour key and name. A gateway from before the change rows named their tool
+  // (no `tool` on the row) gets the row as it was: named from its target, marked by the class it moved to.
+  function changeFacts(ch) {
+    const f = changeView(ch, CLASS_NAME);
+    if (f.cls) return { mark: classKey(f.cls), name: CLASS_NAME[f.cls], conn: '' };
+    if (!f.named) {
+      return { mark: ch.what === 'class' && ch.after ? `<span class="tc-dot" data-tone="${esc(ch.after.class)}"></span>` : '', name: targetName(ch.target), conn: '' };
+    }
+    const t = S.by.get(f.tool);
+    const group = S.groupBy.get(f.server || '(built-in)') || { server: f.server, own: ownServer(f.server), tools: t ? [t] : [] };
+    const r = f.rule ? t?.rules?.find(x => String(x.id) === f.rule) : null;
+    const name = f.rule ? `${f.name}, ${r ? ruleWords(r).toLowerCase() : 'one of its rules'}` : f.name;
+    return { mark: mark(group), name, conn: f.connection ? connLabel(f.server, f.connection) : (group.name || connName(f.server)) };
+  }
   function changeRow(ch) {
     const before = valueWords(ch.what, ch.before);
     const after = valueWords(ch.what, ch.after);
     const kind = ch.what === 'class' ? 'Class' : ch.what === 'permission' ? 'Permission' : 'Own permission';
+    const f = changeFacts(ch);
     return `<div class="tc-row tc-chrow" role="listitem" title="${esc(who(ch.by || ''))}">
-      <span class="tc-mark">${ch.what === 'class' && ch.after ? `<span class="tc-dot" data-tone="${esc(ch.after.class)}"></span>` : ''}</span>
-      <span class="tc-name"><span class="tc-chwhat">${esc(targetName(ch.target))}</span><span class="tc-chkind">${kind}</span></span>
+      <span class="tc-mark">${f.mark}</span>
+      <span class="tc-name"><span class="tc-chwhat">${esc(f.name)}</span><span class="tc-chkind">${f.conn ? `<span class="tc-chconn">${esc(f.conn)}</span>` : ''}<span>${kind}</span></span></span>
       <span class="tc-chmove"><span>${esc(before)}</span>${icon('chev')}<span>${esc(after)}</span></span>
       <span class="tc-val">${esc(relTimeShort(ch.at))}</span>
       <span class="tc-end"></span>
@@ -600,7 +653,7 @@ export function initTools({ api, post, escapeHTML: esc, icon, formatTime, botTit
     box.innerHTML = '<div class="tc-none tc-loading"></div>';
     try {
       const all = (await api('/tools/changes?limit=1000')).changes || [];
-      const mine = all.filter(c => c.target === tool || String(c.target).startsWith(`${tool}#`));
+      const mine = all.filter(c => changeIsFor(c, tool));
       box.innerHTML = mine.length ? `<div class="tc-changes" role="list">${mine.map(changeRow).join('')}</div>` : '<div class="tc-none">None</div>';
     } catch (error) {
       box.innerHTML = `<div class="tc-none is-error">${esc(error.message)}</div>`;

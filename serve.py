@@ -7,6 +7,8 @@ Serves:
   /static/brand.svg  -> an SVG wrapping the picture in ICON_DIR (the file itself when there is none)
   /favicon.ico, /favicon.png, /apple-touch-icon.png, /apple-touch-icon-precomposed.png
                       -> the image files in ICON_DIR (404, empty, when a file is missing)
+  /local/icon-rules.json, /local/logos.json, /local/logos/<file>
+                      -> private per-machine settings and logo files in SETTINGS_DIR (outside the repository)
   everything else     -> index.html (the client-side router in console.js decides
                           what to render from the path), so a reload or a typed-in
                           URL for /console/roles works exactly like a click did.
@@ -20,6 +22,7 @@ Run: python3 serve.py [port]   (default 8793)
 from __future__ import annotations
 
 import json
+import re
 import os
 import sys
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
@@ -37,6 +40,9 @@ CONTENT_TYPES = {
     ".woff2": "font/woff2",
     ".txt": "text/plain; charset=utf-8",
     ".json": "application/json",
+    ".jpg": "image/jpeg",
+    ".jpeg": "image/jpeg",
+    ".webp": "image/webp",
 }
 
 
@@ -73,6 +79,30 @@ def _icon_rules() -> bytes:
     return json.dumps(data if isinstance(data, list) else []).encode()
 
 
+# A deployment's own logos, for connections that belong to its own organizations (marks that must not be in this public
+# repository): image files in SETTINGS_DIR/logos/ and a map in SETTINGS_DIR/logos.json from a connection's name to
+# one of them, {"acme-crm": "acme.png", "acme-*": "acme.png"} (a key ending in * is a name prefix). /local/logos.json
+# answers the map with only the entries whose file is there, {} when there is none; /local/logos/<file> answers the
+# file like the tab icons (a 404 with no body when it is missing). Read only.
+LOGO_DIR_NAME = "logos"
+LOGO_MAP_FILE = "logos.json"
+LOGO_FILE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._-]*\.(svg|png|jpe?g|webp)$")
+
+
+def _logo_map() -> bytes:
+    try:
+        data = json.loads((SETTINGS_DIR / LOGO_MAP_FILE).read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        data = {}
+    out = {}
+    if isinstance(data, dict):
+        for key, name in data.items():
+            if (isinstance(key, str) and key.strip() and isinstance(name, str) and LOGO_FILE.match(name)
+                    and (SETTINGS_DIR / LOGO_DIR_NAME / name).is_file()):
+                out[key.strip()] = name
+    return json.dumps(out).encode()
+
+
 # A versioned asset (?v=...) never changes under its address, so the browser keeps it; everything else
 # is revalidated (a 304 when unchanged). Text is gzipped once per file version.
 IMMUTABLE = "public, max-age=31536000, immutable"
@@ -99,10 +129,11 @@ class Handler(BaseHTTPRequestHandler):
             file_path = ROOT / "index.html"
         return file_path, query
 
-    def _send_icon(self, name: str, ctype: str, body: bool):
+    def _send_icon(self, name: str, ctype: str, body: bool, folder: Path = None):
+        folder = folder or ICON_DIR
         try:
-            data = (ICON_DIR / name).read_bytes()
-            st = (ICON_DIR / name).stat()
+            data = (folder / name).read_bytes()
+            st = (folder / name).stat()
         except OSError:
             self.send_response(404)
             self.send_header("Content-Length", "0")
@@ -112,6 +143,7 @@ class Handler(BaseHTTPRequestHandler):
         self._send_validated(data, ctype, f'"{st.st_mtime_ns:x}-{st.st_size:x}"', body)
 
     def _send_validated(self, data: bytes, ctype: str, etag: str, body: bool):
+        # an image only: an SVG opened on its own address runs nothing
         if self.headers.get("If-None-Match") == etag:
             self.send_response(304)
             self.send_header("ETag", etag)
@@ -123,6 +155,8 @@ class Handler(BaseHTTPRequestHandler):
         self.send_header("Content-Length", str(len(data)))
         self.send_header("Cache-Control", ICON_CACHE)
         self.send_header("ETag", etag)
+        self.send_header("Content-Security-Policy", "default-src 'none'; style-src 'unsafe-inline'; img-src data:")
+        self.send_header("X-Content-Type-Options", "nosniff")
         self.end_headers()
         if body:
             self.wfile.write(data)
@@ -149,8 +183,16 @@ class Handler(BaseHTTPRequestHandler):
         if icon:
             self._send_icon(*icon, body)
             return
-        if self.path.partition("?")[0] == "/local/icon-rules.json":
-            data = _icon_rules()
+        path = self.path.partition("?")[0]
+        if path.startswith("/local/logos/"):
+            name = path[len("/local/logos/"):]
+            # only a plain file name in the folder, never a path out of it; anything else is a missing file
+            ok = bool(LOGO_FILE.match(name))
+            self._send_icon(name if ok else "missing.png", CONTENT_TYPES.get(Path(name).suffix.lower(), "image/png"), body,
+                            SETTINGS_DIR / LOGO_DIR_NAME if ok else Path("/nonexistent-logo-folder"))
+            return
+        if path in ("/local/icon-rules.json", "/local/logos.json"):
+            data = _icon_rules() if path == "/local/icon-rules.json" else _logo_map()
             self.send_response(200)
             self.send_header("Content-Type", "application/json")
             self.send_header("Content-Length", str(len(data)))

@@ -18,8 +18,8 @@ test('the page head links the icon at the console\'s own addresses, PNG first wi
   const links = [...html.matchAll(/<link\s+rel="(icon|apple-touch-icon)"[^>]*>/g)].map(m => m[0]);
   assert.equal(links.length, 2, links.join('\n'));
   assert.ok(links[0].startsWith('<link rel="icon"') && links[0].includes('type="image/png"') && /sizes="64x64"/.test(links[0]), links[0]);
-  assert.ok(links[0].includes('href="/favicon.png?v=2"'), links[0]);
-  assert.ok(links[1].includes('sizes="180x180"') && links[1].includes('href="/apple-touch-icon.png?v=2"'), links[1]);
+  assert.match(links[0], /href="\/favicon\.png\?v=\d+"/);
+  assert.ok(links[1].includes('sizes="180x180"') && /href="\/apple-touch-icon\.png\?v=\d+"/.test(links[1]), links[1]);
   assert.ok(!/avatar|brand\.svg|\/console\/api/.test(links.join('')), links.join('\n'));
   assert.ok(!/rel="[^"]*icon[^"]*"[^>]*brand\.svg/.test(html));
 });
@@ -123,7 +123,7 @@ test('any other unknown path still returns the page', async () => {
 test('serve.py still imports only the standard library', () => {
   const src = readFileSync(new URL('serve.py', root), 'utf8');
   const mods = [...src.matchAll(/^\s*(?:import|from)\s+([\w.]+)/gm)].map(m => m[1].split('.')[0]);
-  const std = new Set(['__future__', 'base64', 'gzip', 'http', 'json', 'os', 'pathlib', 'sys']);
+  const std = new Set(['__future__', 'base64', 'gzip', 'http', 'json', 'os', 'pathlib', 're', 'sys']);
   assert.deepEqual(mods.filter(m => !std.has(m)), []);
   assert.ok(!/urllib|socket|requests|aiohttp/.test(src), 'serve.py must never call the gateway');
 });
