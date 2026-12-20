@@ -142,7 +142,7 @@ class FakeGateway:
                         task = store.create_task(" ".join(text.split())[:60])
                         if meta_.get("console_workstream"):
                             ws.set_task(store, task["id"], meta_["console_workstream"], "owner")
-                    store.task_event(task["id"], "inbound", text, chat_id="owner")
+                    store.task_event(task["id"], "inbound", text, chat_id="owner", mode="console")
                     store.add_message("owner", "inbound", text, "console")
                     reply = f"Working on it: {' '.join(text.split())[:80]}"
                     store.add_message("owner", "outbound", reply, "console")
@@ -206,15 +206,15 @@ def _seed(store: Store) -> None:
         ws = None
     if ws is not None and ws.ensure(store):
         ws.set_task(store, task_id, "Northwind", "rule")
-        store.task_event(task_id, "inbound", "The Northwind welcome emails keep bouncing from their shared inbox.", chat_id="seed-chat-1")
+        store.task_event(task_id, "inbound", "The Northwind welcome emails keep bouncing from their shared inbox.", chat_id="seed-chat-1", mode="console")
         store.task_event(task_id, "outbound", "To Priya Nair on Telegram: Their shared inbox is full; I asked their admin to clear it.", chat_id="seed-chat-1")
         launch = store.create_task("Plan the Northwind launch checklist")
         ws.set_task(store, launch["id"], "Northwind", "rule")
-        store.task_event(launch["id"], "inbound", "What is left before the Northwind launch on Friday?", chat_id="seed-chat-2")
+        store.task_event(launch["id"], "inbound", "What is left before the Northwind launch on Friday?", chat_id="seed-chat-2", mode="console")
         store.task_event(launch["id"], "done", "Plan the Northwind launch checklist -> Three things are left: the pricing page, the press note and the support rota.", chat_id="seed-chat-2")
         club = store.create_task("Draft the Harbor Club welcome note")
         ws.set_task(store, club["id"], "Harbor Club", "rule")
-        store.task_event(club["id"], "inbound", "[telegram group: Harbor Club Board | from: Priya Nair | your reply goes to the whole group] Can you draft the welcome note for new members?", chat_id="seed-chat-1")
+        store.task_event(club["id"], "inbound", "[telegram group: Harbor Club Board | from: Priya Nair | your reply goes to the whole group] Can you draft the welcome note for new members?", chat_id="seed-chat-1", mode="console")
         store.task_event(club["id"], "outbound", "To Priya Nair on Telegram: The welcome note is drafted: three short paragraphs, the dates first.", chat_id="seed-chat-1")
         # Long and noisy words, as the real ones are: a message of a dozen sentences, a run's receipt and tool names, a
         # failed run's dump, a title with a password in it (made up), and a session that still has no name.
@@ -225,10 +225,10 @@ def _seed(store: Store) -> None:
         if os.environ.get("E2E_SEED_VARIANT") != "second":
             office = store.create_task("Set up the brain for the team, password is hunter2xyz9 and then log in")
             ws.set_task(store, office["id"], "Backoffice", "rule")
-            store.task_event(office["id"], "inbound", "Set up the brain for the team.", chat_id="seed-chat-2")
+            store.task_event(office["id"], "inbound", "Set up the brain for the team.", chat_id="seed-chat-2", mode="console")
             bare = store.create_task("Untitled task")
             ws.set_task(store, bare["id"], "Backoffice", "rule")
-            store.task_event(bare["id"], "inbound", "Renew the domain for the club before Friday, and tell me the cost.", chat_id="seed-chat-2")
+            store.task_event(bare["id"], "inbound", "Renew the domain for the club before Friday, and tell me the cost.", chat_id="seed-chat-2", mode="console")
         if os.environ.get("E2E_SEED_VARIANT") == "second":
             # The second bot's own lines of work and sessions: nothing named like the first bot's.
             ws.rename(store, "Northwind", "Riverside")
@@ -282,8 +282,8 @@ def _seed_qa3(store: Store, ws) -> None:
     lab = store.create_task("Photo and data check")
     ws.set_task(store, lab["id"], "Lab", "rule")
     block = "[Attachments received - saved locally. Use the Read tool to view images/files:]\n- {} (image/png)\n"
-    store.task_event(lab["id"], "inbound", "Where was this taken?\n" + block.format(kept), chat_id="seed-chat-1")
-    store.task_event(lab["id"], "inbound", "And this one\n" + block.format(locked), chat_id="seed-chat-1")
+    store.task_event(lab["id"], "inbound", "Where was this taken?\n" + block.format(kept), chat_id="seed-chat-1", mode="console")
+    store.task_event(lab["id"], "inbound", "And this one\n" + block.format(locked), chat_id="seed-chat-1", mode="console")
     store.task_event(lab["id"], "outbound", "To Priya Nair on Telegram: Here is what the service returned:\n```json\n" + _json.dumps(
         {"node_id": "MDQ6VXNlcjE=", "login": "octo", "id": 1, "site_admin": False, "type": "User", "url": "https://api.example.com/users/octo"}, indent=2)
         + "\n```\nand the helper I wrote:\n```python\ndef add(a, b):\n    return a + b\n```", chat_id="seed-chat-1")
@@ -291,6 +291,9 @@ def _seed_qa3(store: Store, ws) -> None:
     # A session with runs and no messages.
     review = store.create_task("Nightly review")
     ws.set_task(store, review["id"], "Lab", "rule")
+    with store._lock:  # started in the console like every session the chats show; it has runs and no messages
+        store._db.execute("INSERT INTO task_origins(task_id, mode, created_at) VALUES(?,?,?)", (review["id"], "console", 1.0))
+        store._db.commit()
     for summary, state in (("Read the day's mail", "done"), ("Check the calendar for clashes", "failed"), ("Tidy memory", "done")):
         req = store.create_request(chat_id="seed-chat-2", sender="owner", sender_name="Taylor Reyes", mode="email", subject=summary,
                                    original_message=summary, summary=summary, scopes=[], prompt=summary, state="pending", task_id=review["id"])
@@ -298,7 +301,7 @@ def _seed_qa3(store: Store, ws) -> None:
     # Waiting lines: one that says what it waits on, one with nothing to say (not drawn).
     hold = store.create_task("Hold check")
     ws.set_task(store, hold["id"], "Lab", "rule")
-    store.task_event(hold["id"], "inbound", "Please send the agenda to Priya.", chat_id="seed-chat-1")
+    store.task_event(hold["id"], "inbound", "Please send the agenda to Priya.", chat_id="seed-chat-1", mode="console")
     asked = store.create_request(chat_id="seed-chat-1", sender="owner", sender_name="Taylor Reyes", mode="email", subject="agenda",
                                  original_message="send the agenda", summary="Send the agenda to Priya", scopes=["email_send"],
                                  prompt="send the agenda", state="pending", task_id=hold["id"])
