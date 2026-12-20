@@ -644,7 +644,7 @@ input[type="number"]::-webkit-inner-spin-button, input[type="number"]::-webkit-o
 .settings-list input[type="range"]::-moz-range-track { height: 4px; border-radius: 2px; background: var(--surface-3); }
 .settings-list input[type="range"]::-moz-range-thumb { width: 16px; height: 16px; border: 0; border-radius: 50%; background: var(--f-ring); }
 
-.goal-row .prep-name { white-space: normal; overflow: visible; text-overflow: clip; line-height: 1.35; }
+.goal-row .prep-name { white-space: nowrap; overflow: hidden; text-overflow: clip; line-height: 1.35; min-width: 0; }
 .msg-meta:has(.fold-more) { display: block; }
 .msg-text { -webkit-line-clamp: unset; display: block; overflow: visible; }
 

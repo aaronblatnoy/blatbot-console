@@ -159,5 +159,5 @@
 button.prep-group-name { justify-self: start; display: inline-flex; align-items: center; gap: 6px; background: none; border: 0; padding: 0; cursor: pointer; }
 .prep-row.prep-group + .prep-row { border-top: 0; }
 .prep-not > div { overflow: hidden; display: grid; }
-.prep-not-row .prep-why { grid-column: 3 / -1; white-space: normal; }
+.prep-not-row .prep-why { grid-column: 3 / -1; white-space: nowrap; overflow: hidden; min-width: 0; }
 .prep-logo.is-dim { opacity: .45; }

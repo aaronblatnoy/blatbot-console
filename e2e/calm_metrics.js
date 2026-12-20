@@ -180,6 +180,10 @@
   const textEls = [];
   const sizes = new Set(), weights = new Set(), sizeWhere = {};
   const ellipsis = [];
+  // K11: text that is one line by rule (a row, a heading, a tab, a stamp, a chip) and is drawn on more than one.
+  const ONE_LINE = '.prep-row, .ledger-row, .row, .title-bar, .page-bar, .chan-bar, .todo-tabs, .side-list a, .side-head, .pill, .tag, .stamp, .prep-stamp';
+  const PROSE = '.ledger-said, .prep-side, .prep-not, .msg, .card-msg, .decision-note, p, textarea';
+  const wrapped = [];
   for (const el of shown) {
     const cs = getComputedStyle(el);
     const own = [...el.childNodes].filter(n => n.nodeType === 3).map(n => n.textContent).join('').trim();
@@ -191,6 +195,10 @@
       weights.add(cs.fontWeight);
       addHue(el, parseColors(el instanceof SVGElement ? cs.fill : cs.color)[0], 'text');
       if (/…$|\.\.\.$/.test(own)) ellipsis.push(describe(el) + ': ' + own.slice(-40));
+      if (el instanceof HTMLElement && !el.children.length && el.closest(ONE_LINE) && !el.closest(PROSE)) {
+        const line = parseFloat(cs.lineHeight) || parseFloat(cs.fontSize) * 1.4;
+        if (el.getBoundingClientRect().height > line * 1.8) wrapped.push(describe(el) + ': ' + own.slice(0, 40));
+      }
     }
     if (el instanceof HTMLElement && cs.textOverflow === 'ellipsis' && el.scrollWidth > el.clientWidth + 1) ellipsis.push(describe(el) + ' (cut by text-overflow)');
     if (el instanceof HTMLElement && parseInt(cs.webkitLineClamp || cs.lineClamp || 0) > 0 && el.scrollHeight > el.clientHeight + 1) ellipsis.push(describe(el) + ' (cut by line-clamp)');
@@ -326,6 +334,7 @@
     moving: moving.size,
     movingList: [...moving].slice(0, 40).map(describe),
     ellipsis,
+    wrapped,
     ellipsisCss: ellipsis.filter(e => / \(cut by /.test(e)).length,
     ellipsisText: ellipsis.filter(e => !/ \(cut by /.test(e)).length,
     marks: shown.filter(el => el.matches('.arch-mark, .arch-step-mark')).length,

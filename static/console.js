@@ -8,7 +8,7 @@ import { initTodo } from './todo.js?v=todo3';
 import { initTerminal } from './terminal.js?v=links2';
 import { initDreams } from './dreams.js';
 import { initArchitecture } from './architecture.js?v=gearpages1';
-import { initDuet } from './duet.js?v=nosessions1';
+import { initDuet } from './duet.js?v=nowrap1';
 import { initApprovalCards } from './approvalcard.js?v=card1';
 import { initTools } from './tools.js?v=tools3';
 import { showText, foldAt, wholeSentences, dropClippedTail } from './clean.js';
@@ -3544,7 +3544,8 @@ function loopHTML() {
 // ---- Approvals: deferred tool calls and access asks -----------------------------------------------
 async function refreshApprovals({ throwOnError = false } = {}) {
   try {
-    const [pending, schedules] = await Promise.all([api('/requests?state=pending'), api('/schedules').catch(() => null)]);
+    const [pending, schedules, ledger] = await Promise.all([api('/requests?state=pending'), api('/schedules').catch(() => null), api('/approvals/ledger?limit=200').catch(() => null)]);
+    if (ledger) state.approvalsLedger = ledger.rows || [];
     await foldGone(pending);
     state.requests = [...pending, ...state.requests.filter(request => request.state !== 'pending')]
       .sort((a, b) => new Date(b.created_at) - new Date(a.created_at));
@@ -3556,6 +3557,38 @@ async function refreshApprovals({ throwOnError = false } = {}) {
     showNotice(`Approvals not refreshed: ${error.message}`, 'error');
   }
 }
+
+// History (the owner, 2026-12-20): the ledger of every ask answered or run out and every proof review, newest
+// first. A row is its verdict as a stamp, what it was about, what kind it was and when; a row with words
+// (his comment, how it was answered) opens in place to show them. Columns are shared by every row.
+const LEDGER_TONE = { Approved: 'done', Declined: 'failed', Disapproved: 'failed', Expired: 'neutral', Commented: 'waiting' };
+function approvalsHistory() {
+  const rows = state.approvalsLedger || [];
+  if (!rows.length) return '';
+  const open = state.approvalsLedgerOpen || '';
+  return `<section class="card ledger-card">
+      <header class="title-bar"><span class="tb-icon">${icon('list')}</span><h2>History</h2></header>
+      <div class="ledger-list">${rows.map(r => {
+        const can = !!r.said && r.said !== r.title;
+        const isOpen = can && open === r.key;
+        return `<div class="ledger-row${isOpen ? ' is-open' : ''}"${can ? ` role="button" tabindex="0" aria-expanded="${isOpen}" data-ledger-open="${escapeHTML(r.key)}"` : ''}>
+          <span class="ledger-verdict tone-${LEDGER_TONE[r.verdict] || 'neutral'}">${escapeHTML(r.verdict)}</span>
+          <span class="ledger-title">${escapeHTML(r.title)}</span>
+          <span class="ledger-what">${escapeHTML(r.what)}</span>
+          <time class="ledger-when">${escapeHTML(formatTime(new Date(r.at * 1000).toISOString()))}</time>
+          ${can ? `<div class="ledger-said"><div><p>${escapeHTML(r.said)}</p></div></div>` : ''}
+        </div>`; }).join('')}</div>
+    </section>`;
+}
+document.addEventListener('click', event => {
+  const row = event.target.closest?.('[data-ledger-open]');
+  if (!row) return;
+  state.approvalsLedgerOpen = state.approvalsLedgerOpen === row.dataset.ledgerOpen ? '' : row.dataset.ledgerOpen;
+  $$('.ledger-row[data-ledger-open]').forEach(el => { const on = el.dataset.ledgerOpen === state.approvalsLedgerOpen; el.classList.toggle('is-open', on); el.setAttribute('aria-expanded', String(on)); });
+});
+document.addEventListener('keydown', event => {
+  if ((event.key === 'Enter' || event.key === ' ') && event.target.matches?.('[data-ledger-open]')) { event.preventDefault(); event.target.click(); }
+});
 
 function renderApprovals() {
   const host = $('#approvals-content');
@@ -3582,7 +3615,7 @@ function renderApprovals() {
     ${held.length ? `<section class="card">
       <header class="title-bar"><span class="tb-icon tone-waiting">${icon('schedule')}</span><h2>Schedules waiting for your yes</h2></header>
       <div class="row-list">${held.map(sch => `<div class="row" data-schedule-id="${escapeHTML(sch.id)}"><div class="row-main"><span class="row-title">${escapeHTML(sch.title)}</span><span class="row-meta"><span class="pill">${escapeHTML(sentenceCase(sch.cadence_text))}</span><span class="pill tone-waiting">${escapeHTML(sch.state_label)}</span></span></div><div class="row-actions">${scheduleActionButtons(sch)}</div></div>`).join('')}</div>
-    </section>` : ''}`;
+    </section>` : ''}${approvalsHistory()}`;
   drafts.forEach(draft => {
     const card = $(`[data-waiting-index][data-request-id="${CSS.escape(draft.id)}"]`, host);
     if (!card) return;
