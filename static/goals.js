@@ -36,7 +36,7 @@ export function initGoals(ctx) {
   const { api, post, icon, relTime, formatTime, showNotice } = ctx;
   const originIcon = by => originIconFor(by, ctx.ownerName && ctx.ownerName());
   const esc = ctx.escapeHTML;
-  const g = { data: null, panel: null, editing: '', choosing: false, busy: new Set(), help: new Set(), loop: null, loopAt: 0, loopBusy: false };
+  const g = { data: null, panel: null, editing: '', choosing: false, busy: new Set(), help: new Set(), folds: new Set(), loop: null, loopAt: 0, loopBusy: false };
 
   const stamp = status => {
     const s = STATUS[status] || STATUS.proposed;
@@ -66,30 +66,49 @@ export function initGoals(ctx) {
     const host = document.getElementById('goals-content');
     if (!host || host.dataset.ready) return host;
     host.dataset.ready = '1';
-    host.innerHTML = '<section class="card" id="goal-list-card"></section><section class="card" id="goal-settings-card"></section>';
+    host.innerHTML = '<div id="goal-list-card" class="goal-cards"></div><section class="card" id="goal-settings-card"></section>';
     return host;
   }
 
-  // ---- The list -----------------------------------------------------------------------------------
+  // ---- The goals (the owner, 2026-12-20: "goals should open... goals", "showing the goals, their steps, their
+  // progress") ------------------------------------------------------------------------------------------------
+  // A goal being worked toward is a card: its name, its status when it is not simply under way, its meter, then its
+  // steps, done ones ticked and the next one marked. A goal that is blocked says what blocks it on its first row.
+  // Goals no longer worked toward (dropped, met, paused) and ones only proposed sit under their own folded bands,
+  // as rows. A card or a row opens the goal's side panel.
+  const LIVE = new Set(['active', 'waiting', 'blocked']);
+  const REST = [['proposed', 'Proposed', 'auto'], ['paused', 'Paused', 'timers'], ['met', 'Met', 'done'], ['dropped', 'Dropped', 'trash']];
+  function goalCard(goal, open) {
+    const steps = goal.checklist || [];
+    const next = steps.findIndex(c => !c.done);
+    const blocked = goal.status === 'blocked' && goal.blocker ? `<div class="goal-line is-blocked" title="${esc(plainWords(goal.blocker))}"><span class="goal-box is-stuck" aria-hidden="true">${icon('stuck')}</span><span class="goal-line-text">${esc(plainWords(stepLead(goal.blocker)))}</span></div>` : '';
+    const lines = steps.map((c, k) => `<div class="goal-line${c.done ? ' is-done' : ''}${k === next ? ' is-next' : ''}" title="${esc(plainWords(c.text))}"><span class="goal-box" aria-hidden="true">${c.done ? icon('check') : ''}</span><span class="goal-line-text">${esc(plainWords(c.text))}</span></div>`).join('');
+    return `<section class="card goal-card${open === goal.id ? ' is-open' : ''}" role="button" tabindex="0" data-goal-open="${goal.id}" aria-label="${esc(goal.title)}">
+        <header class="title-bar"><span class="tb-icon tone-running">${goalIcon()}</span><h2>${esc(goal.title)}</h2><span class="goal-card-meta">${goal.status === 'active' ? '' : stamp(goal.status)}${meter(goal)}</span></header>
+        ${blocked || lines ? `<div class="goal-lines">${blocked}${lines}</div>` : ''}
+      </section>`;
+  }
+  function restBand(status, word, mark, goals, open) {
+    if (!goals.length) return '';
+    const isOpen = g.folds.has(status) || goals.some(x => x.id === open);
+    return `<section class="card goal-rest${isOpen ? ' is-open' : ''}">
+        <header class="title-bar" role="button" tabindex="0" data-goal-fold="${status}" aria-expanded="${isOpen}"><span class="tb-icon">${icon(mark)}</span><h2>${esc(word)}</h2><span class="goal-fold-mark" aria-hidden="true">${icon('chev')}</span></header>
+        <div class="goal-rest-body"><div>${goals.map(goal => `<div class="prep-row goal-rest-row${open === goal.id ? ' is-open' : ''}" role="button" tabindex="0" data-goal-open="${goal.id}" aria-label="${esc(goal.title)}">
+          <span class="prep-mark"><span class="prep-logo" aria-hidden="true">${icon(originIcon(goal.set_by))}</span></span>
+          <span class="prep-name">${esc(goal.title)}</span>
+          <span class="goal-cell-meter">${meter(goal)}</span>
+        </div>`).join('')}</div></div>
+      </section>`;
+  }
   function renderList() {
-    const card = document.getElementById('goal-list-card');
-    if (!card || !g.data) return;
+    const host = document.getElementById('goal-list-card');
+    if (!host || !g.data) return;
     const open = g.panel;
-    const rows = g.data.goals.map(goal => `<div class="prep-row goal-row${open === goal.id ? ' is-open' : ''}" role="button" tabindex="0" data-goal-open="${goal.id}" aria-label="${esc(goal.title)}">
-        <span class="prep-mark"><span class="prep-logo" aria-hidden="true">${icon(originIcon(goal.set_by))}</span></span>
-        <span class="prep-name">${esc(goal.title)}</span>
-        <span class="goal-cell-meter">${meter(goal)}</span>
-        <span class="prep-cell">${stamp(goal.status)}</span>
-        <span class="prep-held goal-step${goal.next_step ? '' : ' is-none'}" title="${esc(plainWords(goal.next_step || ''))}">${esc(goal.next_step ? plainWords(stepLead(goal.next_step)) : '–')}</span>
-        <span class="prep-cell">${esc(ago(goal.last_check_at))}</span>
-        <span class="prep-cell">${esc(goal.next_check_at && ['active', 'waiting', 'blocked'].includes(goal.status) ? relTime(goal.next_check_at) : '–')}</span>
-        <span class="prep-cell end">${esc(due(goal.due_at))}</span>
-      </div>`).join('');
-    card.innerHTML = `<header class="title-bar"><span class="tb-icon tone-running">${goalIcon()}</span><h2>Goals</h2></header>
-      <div class="prep-table">
-        <div class="prep-row prep-head goal-row" aria-hidden="true"><span></span><span>Goal</span><span>Progress</span><span>Status</span><span>Next step</span><span>Checked</span><span>Next check</span><span class="end">Due</span></div>
-        ${rows || '<div class="prep-empty">–</div>'}
-      </div>`;
+    const all = g.data.goals || [];
+    const live = all.filter(goal => LIVE.has(goal.status));
+    const known = new Set([...LIVE, ...REST.map(r => r[0])]);
+    host.innerHTML = live.map(goal => goalCard(goal, open)).join('')
+      + REST.map(([status, word, mark]) => restBand(status, word, mark, all.filter(goal => goal.status === status || (status === 'dropped' && !known.has(goal.status))), open)).join('');
   }
   const goalIcon = () => icon('goal');
 
@@ -133,6 +152,7 @@ export function initGoals(ctx) {
     const { layout, side } = parts();
     renderPanel();
     layout.classList.add('is-open'); side.setAttribute('aria-hidden', 'false');
+    if (matchMedia('(max-width: 1100px)').matches) document.getElementById('goals').scrollIntoView({ block: 'start' });
     renderList();
   }
   function closePanel() {
@@ -245,12 +265,20 @@ export function initGoals(ctx) {
       const list = (goal.checklist || []).map((c, k) => (k === Number(item.dataset.goalItem) ? { ...c, done: !c.done } : c));
       change(g.panel, { checklist: list }); return;
     }
+    const fold = t.closest('[data-goal-fold]');
+    if (fold) {
+      const key = fold.dataset.goalFold, card = fold.closest('.goal-rest');
+      if (g.folds.has(key)) g.folds.delete(key); else g.folds.add(key);
+      const on = g.folds.has(key);
+      card.classList.toggle('is-open', on); fold.setAttribute('aria-expanded', String(on));
+      return;
+    }
     const row = t.closest('[data-goal-open]');
     if (row) { const id = Number(row.dataset.goalOpen); if (g.panel === id) closePanel(); else openPanel(id); return; }
     if (t.closest('[data-goal-close]')) closePanel();
   });
   document.addEventListener('keydown', event => {
-    const row = event.target.closest && event.target.closest('[data-goal-open]');
+    const row = event.target.closest && (event.target.matches('[data-goal-fold]') ? event.target : event.target.closest('[data-goal-open]'));
     if (row && (event.key === 'Enter' || event.key === ' ')) { event.preventDefault(); row.click(); return; }
     if (event.key === 'Escape' && ctx.state.activeView === 'goals') {
       if (g.editing || g.choosing) { g.editing = ''; g.choosing = false; renderSettings(); renderPanel(); }

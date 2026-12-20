@@ -59,3 +59,51 @@
   .goal-row > :nth-child(n+5) { display: none; }
   .prep-head.goal-row { display: none; }
 }
+
+/* ---- Goals as cards (2026-12-20): a goal being worked toward is a card with its steps; the rest fold away ---- */
+.goal-cards { display: grid; gap: var(--s4, 20px); min-width: 0; }
+.goal-card { cursor: pointer; transition: border-color .15s var(--ease), background .15s var(--ease); }
+.goal-card:hover > .title-bar, .goal-card.is-open > .title-bar { background: var(--f-hover, rgba(255, 255, 255, .03)); }
+.goal-card > .title-bar h2, .goal-rest > .title-bar h2 { min-width: 0; overflow: hidden; white-space: nowrap; }
+.goal-card-meta { margin-left: auto; display: grid; grid-auto-flow: column; align-items: center; gap: 16px; flex: none; }
+.goal-card-meta .goal-meter { width: 176px; }
+.goal-card-meta .goal-meter > span { min-width: 40px; text-align: right; }
+.goal-lines { display: grid; padding: 6px 0 10px; }
+.goal-line { display: grid; grid-template-columns: 20px minmax(0, 1fr); column-gap: 14px; align-items: center; min-height: 36px; padding: 0 20px 0 24px;
+  color: var(--f-fg-2, var(--text-2)); font-size: 13.5px; }
+.goal-line-text { min-width: 0; overflow: hidden; white-space: nowrap; }
+.goal-line .goal-box { width: 18px; height: 18px; border-radius: 6px; display: grid; place-items: center;
+  box-shadow: inset 0 0 0 1.5px var(--f-line-2, rgba(255, 255, 255, .22)); color: var(--f-fg, var(--text)); }
+.goal-line .goal-box .ic { width: 12px; height: 12px; stroke-width: 2.4; }
+.goal-line.is-done { color: var(--f-muted, var(--muted)); }
+.goal-line.is-done .goal-box { box-shadow: none; background: rgba(111, 207, 151, .16); color: #6fcf97; }
+.goal-line.is-next { color: var(--f-fg, var(--text)); font-weight: 500; }
+.goal-line.is-next .goal-box { box-shadow: inset 0 0 0 1.5px var(--f-fg, var(--text)); }
+.goal-line.is-blocked { color: #e5b567; }
+.goal-line .goal-box.is-stuck { box-shadow: none; background: rgba(229, 181, 103, .14); color: #e5b567; }
+.goal-line.is-blocked + .goal-line { margin-top: 2px; }
+/* Goals not being worked toward: a band that opens to rows on shared columns (mark, goal, meter). */
+.goal-rest > .title-bar { cursor: pointer; }
+.goal-fold-mark { margin-left: auto; display: grid; place-items: center; color: var(--f-muted, var(--muted)); transform: rotate(-90deg); transition: transform .22s cubic-bezier(.2, .7, .2, 1); }
+.goal-fold-mark .ic { width: 16px; height: 16px; }
+.goal-rest.is-open .goal-fold-mark { transform: none; }
+.goal-rest-body { display: grid; grid-template-rows: 0fr; transition: grid-template-rows .26s cubic-bezier(.2, .7, .2, 1); }
+.goal-rest-body > div { overflow: hidden; min-height: 0; }
+.goal-rest.is-open .goal-rest-body { grid-template-rows: 1fr; }
+.goal-rest-row { grid-template-columns: 28px minmax(0, 1fr) 176px; min-height: 44px; cursor: pointer; }
+.goal-rest-row:hover { background: var(--f-hover, rgba(255, 255, 255, .03)); }
+.goal-rest-row.is-open { background: var(--f-pick); }
+@media (max-width: 760px) {
+  .goal-card-meta .goal-meter { width: 96px; }
+  .goal-card-meta .prep-stamp b { display: none; }
+  .goal-line { padding: 0 14px 0 16px; }
+  .goal-rest-row { grid-template-columns: 22px minmax(0, 1fr) 96px; }
+}
+@media (prefers-reduced-motion: reduce) { .goal-rest-body, .goal-fold-mark { transition: none; } }
+
+/* A narrow window has no room beside the goals: an opened goal takes the column, and its close control brings the
+   goals back. (A wide one pushes the goals over, as before.) */
+@media (max-width: 1100px) {
+  #goal-layout.is-open > #goals-content { display: none; }
+  #goal-layout.is-open > .prep-side { max-height: none; margin-top: 0; }
+}
