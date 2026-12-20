@@ -881,3 +881,10 @@ body[data-side="main"] :is(a, button, [tabindex], summary):focus-visible { outli
 body[data-side="main"] .ws-title[contenteditable="true"] { box-shadow: none !important; background: var(--f-hover); }
 body[data-side="main"] .side-new input:focus { border-color: var(--f-line, rgba(255,255,255,.18)); }
 body[data-side="main"] :is(input, textarea, [contenteditable]):is(:focus, :focus-visible) { outline: none !important; }
+
+/* No state circles in a conversation (owner, 2026-12-20: "remove the blue circle"): none before its name, none on
+   the row of its pieces of work, which is gone with Sessions. The message box never lights blue. */
+body[data-side="main"] #ws-mark, body[data-side="main"] #ws-sessions { display: none !important; }
+body[data-side="main"] .composer .composer-box, body[data-side="main"] .composer .composer-box:focus-within {
+  border-color: var(--f-line) !important; box-shadow: none !important;
+}
