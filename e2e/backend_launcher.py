@@ -271,7 +271,7 @@ def _seed_qa3(store: Store, ws) -> None:
     media.mkdir(parents=True, exist_ok=True)
     os.environ["FILE_STORE_DIR"] = str(base / "files")
     (base / "files").mkdir(exist_ok=True)
-    kept = media / "whatsapp-75c23f08-0cdb-46ce-8210-3d77d3b8fe95-0.png"
+    kept = media / "whatsapp-75c20000-aaaa-4aaa-8aaa-aaaaaaaa0004-0.png"
     locked = media / "whatsapp-0e1f2a3b-0cdb-46ce-8210-3d77d3b8fe96-0.png"
     kept.write_bytes(_png((60, 110, 200)))
     locked.write_bytes(_png((200, 90, 90)))

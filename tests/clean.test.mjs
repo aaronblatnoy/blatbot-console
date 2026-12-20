@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { stripIds, showText, showTitle, foldAt, wholeSentences, dropClippedTail, isInternalInstruction, splitInlineBullets } from '../static/clean.js';
 
-const CARD = 'Draft a reply from my Messages to Weekly Planning (chat Weekly Planning, chat id 5e1c942bcec54d9bbb16bd10ffcfd9b3). They want: who records. Read the chat first, then hold the text for my yes.';
+const CARD = 'Draft a reply from my Messages to Weekly Planning (chat Weekly Planning, chat id 5e1c942b0aaa4bbb8ccc0ddd1eee2fff). They want: who records. Read the chat first, then hold the text for my yes.';
 
 test('a button instruction shows as a short name, never its text', () => {
   assert.equal(showText(CARD), 'Reply to Weekly Planning');
@@ -17,11 +17,11 @@ test('an instruction with nothing nameable disappears', () => {
 
 test('id shaped text is stripped from ordinary messages', () => {
   const cases = [
-    ['see chat id 5e1c942bcec54d9bbb16bd10ffcfd9b3 now', '5e1c942b'],
-    ['conversation_id=90321a75-f1ef-4740-b180-48d0e4aa9e2b done', '90321a75'],
+    ['see chat id 5e1c942b0aaa4bbb8ccc0ddd1eee2fff now', '5e1c942b'],
+    ['conversation_id=90321a75-aaaa-4aaa-8aaa-aaaaaaaa0007 done', '90321a75'],
     ['the group -1001234567890 said hi', '1234567890'],
     ['hash 9f86d081884c7d659a2feaa0c55ad015a3bf4f1b2b0b822cd15d6c15b0f00a08 here', '9f86d0'],
-    ['uuid 90321a75-f1ef-4740-b180-48d0e4aa9e2b ok', '90321a75'],
+    ['uuid 90321a75-aaaa-4aaa-8aaa-aaaaaaaa0007 ok', '90321a75'],
     ['(chat Book Club, chat id 55501234567)', '55501234567'],
   ];
   for (const [raw, gone] of cases) {
