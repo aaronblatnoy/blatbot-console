@@ -23,7 +23,7 @@
   <link rel="stylesheet" href="/static/duet.css?v=gearpages1">
   <link rel="stylesheet" href="/static/calm.css?v=gearpages1">
   <link rel="stylesheet" href="/static/approvalcard.css?v=gearpages1">
-  <link rel="stylesheet" href="/static/frame.css?v=gearpages1">
+  <link rel="stylesheet" href="/static/frame.css?v=conversations1">
   <link rel="stylesheet" href="/static/tools.css?v=tools3">
   <script src="/static/config.js"></script>
 </head>
@@ -126,10 +126,13 @@
     </nav>
     <div class="side-scroll">
       <div class="side-head" data-sec-head="workstreams">
-        <h2 class="side-head-title">Workstreams</h2>
-        <div class="side-head-actions"><button class="side-link" type="button" data-workstreams-more aria-expanded="false" hidden>Show all</button></div>
+        <h2 class="side-head-title">Conversations</h2>
+        <div class="side-head-actions">
+          <button class="side-icon" type="button" data-new-conversation aria-label="New conversation" aria-expanded="false"><svg class="ic"><use href="#i-plus"/></svg></button>
+          <button class="side-link" type="button" data-workstreams-more aria-expanded="false" hidden>Show all</button>
+        </div>
       </div>
-      <nav id="side-workstreams" class="side-list" aria-label="Workstreams"><span class="side-skel"><i></i><i></i><i></i><i></i></span></nav>
+      <nav id="side-workstreams" class="side-list" aria-label="Conversations"><span class="side-skel"><i></i><i></i><i></i><i></i></span></nav>
       <div class="side-head side-head-last" data-sec-head="sessions">
         <h2 class="side-head-title">Sessions</h2>
         <div class="side-head-actions">
@@ -629,6 +632,6 @@
     </fieldset>
   </template>
 
-  <script type="module" src="/static/console.js?v=consolechats1"></script>
+  <script type="module" src="/static/console.js?v=conversations1"></script>
 </body>
 </html>

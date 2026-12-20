@@ -278,7 +278,7 @@ def main():
                 base = body[0] if body else {'id': 1, 'title': 'Session', 'state': 'open', 'runs': []}
                 body = body + [dict(base, id=str(9000 + i), title=f'Extra session {i}', updated_at=1000 + i) for i in range(12)]
                 route.fulfill(response=resp, json=body)
-            page.route('**/console/api/tasks', more_tasks)
+            page.route('**/console/api/tasks?*', more_tasks)
             page.goto(FRONTEND + '/console/')
             page.wait_for_selector('#side-sessions a')
             path = page.evaluate('location.pathname')
@@ -343,7 +343,7 @@ def main():
             page.locator('.topbar .identity a').click()
             side_is_shell()
             assert page.evaluate('location.pathname') == '/console/approvals'
-            page.unroute('**/console/api/tasks')
+            page.unroute('**/console/api/tasks?*')
         check(14, 'Every chat-shell control but the gear keeps the chat sidebar; the gear opens the console', shell)
 
         def back():
@@ -817,10 +817,10 @@ def main():
                 body[0] = dict(body[0], title='Reset the login, password: Tr0ub4dor3xx for the team')
                 body.append(dict(body[0], id='9100', title='Use the key sk-live1234567890abcdefghij to post'))
                 route.fulfill(response=resp, json=body)
-            page.route('**/console/api/tasks', leaky)
+            page.route('**/console/api/tasks?*', leaky)
             page.goto(FRONTEND + '/console/'); page.wait_for_selector('#side-sessions a'); page.wait_for_timeout(300)
             leaked = page.locator('#side').inner_text()
-            page.unroute('**/console/api/tasks')
+            page.unroute('**/console/api/tasks?*')
             assert 'Tr0ub4dor3xx' not in leaked and 'sk-live1234567890' not in leaked and '••••' in leaked, leaked
             page.goto(FRONTEND + '/console/w/Northwind'); page.wait_for_selector('#ws-thread .thread-inner')
             mark = page.locator('#ws-mark').bounding_box()['x']
