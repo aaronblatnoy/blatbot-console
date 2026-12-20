@@ -8,7 +8,7 @@ import { initTodo } from './todo.js?v=todo3';
 import { initTerminal } from './terminal.js?v=links2';
 import { initDreams } from './dreams.js';
 import { initArchitecture } from './architecture.js?v=gearpages1';
-import { initDuet } from './duet.js?v=frame1';
+import { initDuet } from './duet.js?v=consolechats1';
 import { initApprovalCards } from './approvalcard.js?v=card1';
 import { initTools } from './tools.js?v=tools3';
 import { showText, foldAt, wholeSentences, dropClippedTail } from './clean.js';
