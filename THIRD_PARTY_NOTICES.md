@@ -36,3 +36,24 @@ LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 ```
+
+## Product logos in `static/logos/`
+
+Each logo belongs to its owner and is used only to mark the connection to that product. Single-colour marks filled
+with the brand's own colour come from Simple Icons (https://simpleicons.org, CC0). The files added with the Tools
+section's connection marks, each taken unchanged from the owner's own published file unless noted:
+
+| File | Mark of | Source |
+|---|---|---|
+| `apollo.svg` | Apollo.io | the site icon of https://www.apollo.io (`/icon.svg`) |
+| `coolify.svg` | Coolify | `public/coolify-logo.svg` in https://github.com/coollabsio/coolify |
+| `d2l.svg` | D2L (maker of Brightspace) | the site icon of https://www.d2l.com (`wp-content/themes/bigdrop-theme/favicon.svg`) |
+| `runpod.svg` | Runpod | the brand mark from the purple-on-dark logo in Runpod's brand kit, https://www.runpod.io/brand (the wordmark left out) |
+| `pinecone.svg` | Pinecone | `pinecone-logomark-white.svg` from Pinecone's brand page, https://www.pinecone.io/brand/ |
+| `greptile.svg` | Greptile | `greptile-logo-white.svg` from https://www.greptile.com |
+| `playwright.svg` | Playwright | `img/playwright-logo.svg` from https://playwright.dev |
+| `delta.png` | Delta Air Lines | the widget from the colour logo on Delta's logo and brand guidelines page, https://news.delta.com/delta-air-lines-logos-brand-guidelines (the wordmark left out, scaled down) |
+| `givesmart.svg` | GiveSmart | the logomark from `givesmart-logo.svg` on https://www.givesmart.com (the wordmark left out) |
+| `monday.png` | monday.com | the 256 px touch icon of https://monday.com, scaled down |
+| `encoura.png` | Encoura (owner of Engage, formerly Anthology Engage, since 2026) | the touch icon of https://encoura.org |
+| `treg.svg` | treg.to | `media/home-v2/logos/treg.svg` from https://treg.to |

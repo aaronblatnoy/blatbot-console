@@ -119,6 +119,31 @@ HARD_KIND_WORDS = {
 }
 
 
+def readable(tool: str) -> str:
+    """A tool's own name in words, as the gateway sends it: "add_comment_to_pending_review" -> "Add comment to pending
+    review"."""
+    short = tool.split("__", 2)[-1] if tool.startswith("mcp__") and tool.count("__") >= 2 else tool
+    words = short.replace("_", " ").replace("-", " ").strip()
+    return words[:1].upper() + words[1:]
+
+
+def connection_name(server: str) -> str:
+    """A connection's name in words, as the gateway sends it ("" for the built-in tools)."""
+    return {"": "", "host": "The assistant", "inkbox": "The assistant's mail and phone"}.get(
+        server, server.replace("-", " ").title())
+
+
+def change_row(at: float, by: str, what: str, target: str, before: Any, after: Any, rule: str = "") -> Dict[str, Any]:
+    """One change, in the shape the gateway records it: the tool's own name as target, and the tool, its server, its
+    connection and the rule it was about; a change to a whole class's permission names the class and no tool."""
+    if what == "permission":
+        return {"at": at, "by": by, "what": what, "target": CLASS_WORDS[target].capitalize(), "before": before,
+                "after": after, "tool": "", "server": "", "connection": "", "rule": ""}
+    server = ToolTable.server_of(target)
+    return {"at": at, "by": by, "what": what, "target": readable(target), "before": before, "after": after,
+            "tool": target, "server": server, "connection": connection_name(server), "rule": rule}
+
+
 def _product(server: str) -> str:
     return server.split("-", 1)[-1].replace("-", " ") if "-" in server else server
 
@@ -229,13 +254,12 @@ def build(seed: int = 7) -> Dict[str, Any]:
     changes: List[Dict[str, Any]] = []
     for tool in rng.sample(classified, 24):
         r = rows[tool]
-        changes.append({"at": r["set_at"], "by": OWNER, "what": "class", "target": tool,
-                        "before": {"class": rng.choice(CLASSES), "kind": "", "send": False, "rules": []},
-                        "after": {"class": r["cls"], "kind": r["kind"], "send": False, "rules": r["rules"]}})
+        changes.append(change_row(r["set_at"], OWNER, "class", tool,
+                                  {"class": rng.choice(CLASSES), "kind": "", "send": False, "rules": []},
+                                  {"class": r["cls"], "kind": r["kind"], "send": False, "rules": r["rules"]}))
     for (tool, rule), o in overrides.items():
-        changes.append({"at": o["set_at"], "by": OWNER, "what": "override", "target": tool + (f"#{rule}" if rule else ""),
-                        "before": None, "after": o["permission"]})
-    changes.append({"at": now - 6 * 86400, "by": OWNER, "what": "permission", "target": WRITE, "before": ASK, "after": ALLOW})
+        changes.append(change_row(o["set_at"], OWNER, "override", tool, None, o["permission"], rule))
+    changes.append(change_row(now - 6 * 86400, OWNER, "permission", WRITE, ASK, ALLOW))
     changes.sort(key=lambda c: c["at"])
     return {"rows": rows, "purposes": purposes, "overrides": overrides, "settings": settings, "changes": changes}
 
@@ -292,7 +316,7 @@ class ToolTable:
         server_words = {"host": "the assistant", "inkbox": "the assistant's own mail and phone"}.get(
             server, server.replace("-", " ").title())
         short = self.short_of(tool).replace("_", " ").replace("-", " ")
-        return {"tool": tool, "server": server or "", "name": self.short_of(tool),
+        return {"tool": tool, "server": server or "", "name": readable(tool), "connection": connection_name(server or ""),
                 "label": f"{server_words}: {short}" if server else short,
                 "purpose": self.purposes.get(tool, ""), "class": cls, "kind": kind, "rules": rules,
                 "unclassified": r is None, "sure": bool(r["sure"]) if r else False,
@@ -332,7 +356,8 @@ class ToolTable:
 
     # ---- changes -----------------------------------------------------------------------------------------------
     def _record(self, what: str, target: str, before: Any, after: Any) -> Dict[str, Any]:
-        row = {"at": time.time(), "by": OWNER, "what": what, "target": target, "before": before, "after": after}
+        tool, _, rule = target.partition("#")
+        row = change_row(time.time(), OWNER, what, tool, before, after, rule)
         self.log.append(row)
         return row
 

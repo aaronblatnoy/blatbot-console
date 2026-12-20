@@ -146,6 +146,10 @@ button.tc-row:hover, .tc-trow:hover { background: var(--f-hover); }
 .tc-chrow .tc-name { display: flex; flex-direction: column; gap: 1px; font-weight: 400; }
 .tc-chwhat { color: var(--f-fg-2); }
 .tc-chkind { color: var(--f-muted); font-size: 11.25px; }
+/* a change to one tool: its connection's name, then what kind of change, on the line under the tool's name */
+.tc-chkind { display: flex; flex-wrap: wrap; column-gap: 6px; }
+.tc-chconn { color: var(--f-fg-2); }
+.tc-chconn::after { content: "\00B7"; margin-left: 6px; color: var(--f-muted); }
 .tc-chmove { display: flex; align-items: center; gap: 6px; min-width: 0; color: var(--f-fg-2); font-size: 12.5px; }
 .tc-chmove > span:first-child { color: var(--f-muted); }
 .tc-chmove .ic { flex: none; width: 13px; height: 13px; transform: rotate(-90deg); color: var(--f-muted); }
