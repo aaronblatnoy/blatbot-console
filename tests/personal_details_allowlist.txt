@@ -1,0 +1,4 @@
+# Third-party lines that only look like a personal detail. One line each: <file> <kind> <hash of the line>.
+# The hash is the first 12 hex digits of sha1 of the stripped line (tests/no-personal-details.test.mjs lineHash);
+# an entry whose line changes stops matching and fails 'every allowlisted line still exists'.
+static/vendor/xterm-5.5.0/xterm.js phone 4ed4cd5c246a  # vendored xterm.js: integer constants
