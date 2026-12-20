@@ -107,3 +107,13 @@
   #goal-layout.is-open > #goals-content { display: none; }
   #goal-layout.is-open > .prep-side { max-height: none; margin-top: 0; }
 }
+
+/* A narrow card: the goal's name keeps the first line to itself (with its status mark); its meter takes the line
+   under it, so the name is never squeezed out by the meter. */
+@media (max-width: 900px) {
+  body #goals .goal-card > .title-bar { flex-wrap: wrap; height: auto; min-height: 52px; row-gap: 12px; padding-top: 12px; padding-bottom: 14px; }
+  body #goals .goal-card > .title-bar h2 { flex: 1 1 0; min-width: 0; }
+  body #goals .goal-card-meta { display: contents; }
+  body #goals .goal-card-meta .prep-stamp { flex: none; }
+  body #goals .goal-card-meta .goal-meter { flex: 0 0 100%; width: 100%; order: 5; }
+}
