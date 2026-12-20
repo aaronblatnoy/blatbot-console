@@ -874,7 +874,7 @@ def main():
                     try: urllib.request.urlopen(base + '/console/'); break
                     except Exception: _t.sleep(0.1)
                 css = urllib.request.urlopen(urllib.request.Request(base + '/static/duet.css?v=x', headers={'Accept-Encoding': 'gzip'}))
-                assert 'immutable' in css.headers['Cache-Control'] and css.headers['Content-Encoding'] == 'gzip', dict(css.headers)
+                assert css.headers['Cache-Control'] == 'no-cache' and css.headers['Content-Encoding'] == 'gzip', dict(css.headers)  # a deploy shows on the next load
                 html = urllib.request.urlopen(base + '/console/w/Northwind')
                 etag = html.headers['ETag']; assert etag and html.headers['Cache-Control'] == 'no-cache', dict(html.headers)
                 try: urllib.request.urlopen(urllib.request.Request(base + '/console/', headers={'If-None-Match': etag})); raise AssertionError('no 304')

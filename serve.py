@@ -103,9 +103,9 @@ def _logo_map() -> bytes:
     return json.dumps(out).encode()
 
 
-# A versioned asset (?v=...) never changes under its address, so the browser keeps it; everything else
-# is revalidated (a 304 when unchanged). Text is gzipped once per file version.
-IMMUTABLE = "public, max-age=31536000, immutable"
+# Every file is revalidated on each load (a 304 when unchanged, so it costs one small request): a deploy is a
+# git pull, and a browser must never keep running yesterday's script because its ?v= was not bumped.
+# Text is gzipped once per file version.
 REVALIDATE = "no-cache"
 _GZ: dict = {}
 
@@ -210,8 +210,7 @@ class Handler(BaseHTTPRequestHandler):
             return
         stat = file_path.stat()
         etag = f'"{stat.st_mtime_ns:x}-{stat.st_size:x}"'
-        versioned = file_path.name != "index.html" and any(q.startswith("v=") for q in query.split("&"))
-        cache = IMMUTABLE if versioned else REVALIDATE
+        cache = REVALIDATE
         if self.headers.get("If-None-Match") == etag:
             self.send_response(304)
             self.send_header("ETag", etag)
