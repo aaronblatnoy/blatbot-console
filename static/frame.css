@@ -306,9 +306,7 @@ body[data-side="main"] .composer-box {
   transition: border-color .15s ease-out, box-shadow .15s ease-out;
 }
 body[data-side="main"] .composer-box:focus-within { border-color: var(--f-line); border-top-color: var(--f-lit); box-shadow: none; }
-body[data-side="main"] .composer.has-text .composer-box:focus-within {
-  border-color: rgba(61, 150, 234, .6); box-shadow: 0 0 0 4px rgba(61, 150, 234, .15), 0 10px 15px -3px rgba(61, 150, 234, .2), 0 4px 6px -4px rgba(61, 150, 234, .2);
-}
+body[data-side="main"] .composer.has-text .composer-box:focus-within { border-color: var(--f-line); border-top-color: var(--f-lit); box-shadow: none; }   /* no blue glow (owner, 2026-12-20) */
 body[data-side="main"] .composer textarea { font-size: 15px; line-height: 1.5; color: var(--f-fg); }
 body[data-side="main"] .composer textarea::placeholder, body[data-side="main"] .composer-repo::placeholder { color: var(--f-muted); }
 body[data-side="main"] .composer-icon { width: 30px; height: 30px; border-radius: 50%; color: var(--f-muted); }
@@ -878,3 +876,8 @@ body[data-side="main"] .side-new input:focus { border-color: var(--f-accent, #4f
 body[data-side="main"] :is(h1, h2, .chan-bar *, .ws-title):is(:focus, :focus-visible) { outline: none !important; box-shadow: none !important; }
 body[data-side="main"] :is(a, button, [tabindex], summary):focus:not(:focus-visible) { outline: none; }
 body[data-side="main"] :is(a, button, [tabindex], summary):focus-visible { outline: none; box-shadow: 0 0 0 1px var(--f-line, rgba(255,255,255,.18)); }
+
+/* No blue line around anything on the chat pages, typed in or not (owner, 2026-12-20: "i hate that"). */
+body[data-side="main"] .ws-title[contenteditable="true"] { box-shadow: none !important; background: var(--f-hover); }
+body[data-side="main"] .side-new input:focus { border-color: var(--f-line, rgba(255,255,255,.18)); }
+body[data-side="main"] :is(input, textarea, [contenteditable]):is(:focus, :focus-visible) { outline: none !important; }
