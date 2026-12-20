@@ -888,3 +888,52 @@ body[data-side="main"] #ws-mark, body[data-side="main"] #ws-sessions { display: 
 body[data-side="main"] .composer .composer-box, body[data-side="main"] .composer .composer-box:focus-within {
   border-color: var(--f-line) !important; box-shadow: none !important;
 }
+
+/* Approvals history (2026-12-20): rows on shared columns (verdict, what it was about, kind, when); a row with
+   words folds open under itself. */
+.ledger-list { display: grid; }
+.ledger-row {
+  display: grid; grid-template-columns: 104px minmax(0, 1fr) 56px 132px; column-gap: 16px; align-items: center;
+  min-height: 44px; padding: 8px 20px; border-top: var(--f-hair, 1px) solid var(--f-line, rgba(255,255,255,.08));
+  color: var(--f-fg-2); font-size: 13.5px;
+}
+.ledger-row:first-child { border-top: 0; }
+.ledger-row[data-ledger-open] { cursor: pointer; }
+.ledger-row[data-ledger-open]:hover { background: var(--f-hover); }
+.ledger-verdict { justify-self: start; padding: 2px 8px; border-radius: 6px; font-size: 12px; font-weight: 500; background: var(--f-fill); color: var(--f-fg-2); }
+.ledger-verdict.tone-done { color: #6fcf97; background: rgba(111, 207, 151, .12); }
+.ledger-verdict.tone-failed { color: #eb7a7a; background: rgba(235, 122, 122, .12); }
+.ledger-verdict.tone-waiting { color: #e5b567; background: rgba(229, 181, 103, .12); }
+.ledger-title { color: var(--f-fg); white-space: nowrap; overflow: hidden; min-width: 0; }
+.ledger-title .ic { width: 15px; height: 15px; color: var(--f-muted); }
+.ledger-what, .ledger-when { color: var(--f-muted); font-size: 12.5px; }
+.ledger-when { justify-self: end; font-variant-numeric: tabular-nums; }
+.ledger-said { grid-column: 2 / -1; display: grid; grid-template-rows: 0fr; transition: grid-template-rows .22s cubic-bezier(.2, .7, .2, 1); }
+.ledger-said > div { overflow: hidden; }
+.ledger-said p { margin: 8px 0 4px; color: var(--f-fg-2); line-height: 1.5; }
+.ledger-row.is-open .ledger-said { grid-template-rows: 1fr; }
+@media (max-width: 640px) {
+  .ledger-row { grid-template-columns: 92px minmax(0, 1fr); row-gap: 2px; padding: 8px 14px; }
+  .ledger-what { display: none; }
+  .ledger-when { grid-column: 2; justify-self: start; }
+  .ledger-said { grid-column: 1 / -1; }
+}
+@media (prefers-reduced-motion: reduce) { .ledger-said { transition: none; } }
+
+/* Text in a row never wraps (the owner, 2026-12-20: "text should never ever ever wrap"). A row, a heading, a tab, a
+   stamp or a button is one line; a name too long for its column ends on a whole word with the whole of it in its
+   title and one click away (fitWords in duet.js). Held by tests/no-wrap.test.mjs and the calm check's K11. */
+.prep-row > *, .prep-row .prep-name, .todo-from > span, .ledger-row > :not(.ledger-said), .row .row-title,
+.title-bar h2, .page-bar h1, .chan-bar h1, .todo-tabs > *, .side-list .nav-text, .side-head-title,
+.pill, .tag, .stamp, .prep-stamp, .ledger-verdict { white-space: nowrap; }
+.todo-from > span:last-child { overflow: hidden; min-width: 0; }
+/* The to-do list's columns: where it stands, the to-do (all the room left), whose, from, after, due. In a narrow
+   window "from" and "after" are in the side panel only, so the to-do keeps its room. */
+body[data-side="main"] #todo .todo-row { grid-template-columns: 136px minmax(0, 1fr) 48px 140px 32px 156px; min-width: 0; }
+@media (max-width: 1240px) {
+  body[data-side="main"] #todo .todo-row { grid-template-columns: 136px minmax(0, 1fr) 48px 156px; }
+  body[data-side="main"] #todo .todo-row > :nth-child(4), body[data-side="main"] #todo .todo-row > :nth-child(5) { display: none; }
+}
+@media (max-width: 760px) {
+  body[data-side="main"] #todo .todo-row { grid-template-columns: minmax(0, 1fr) auto; }
+}

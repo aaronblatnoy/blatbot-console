@@ -13,14 +13,16 @@
    to its state as before. */
 .state.state-done, .prep-row:not(.goal-row) .prep-stamp.is-done, .goal-row .prep-stamp.is-running, .dr-stamp.is-done { visibility: hidden; }
 
-/* ---- Nothing is cut with an ellipsis: names and values wrap whole ----------------------------------- */
+/* ---- Nothing is cut with an ellipsis, and nothing wraps (2026-12-20): a name or value is one line; one too
+   long for its place ends on a whole word, the whole of it in its title (fitWords in duet.js) -------------- */
 .prep-cell, .prep-name, .prep-main b, .prep-main span, .prep-held, .prep-side-head h2, .prep-dry-head b,
 .dr-cell, .dr-side-head h2, .dr-kv span, .mg-hit b, .mg-side-head h2, .mg-other,
 .row-who, .person-name, .group-member-name, .stat-note, .conn-name, .bot-contact-value, .dialog-titles h2,
 .lane-head .who-line strong, .activity-row .row-who > span:last-child, .group-row-head .group-row-title {
-  overflow: visible; text-overflow: clip; white-space: normal; overflow-wrap: anywhere;
+  overflow: hidden; text-overflow: clip; white-space: nowrap; min-width: 0;
 }
-.row-title, .msg-text { -webkit-line-clamp: unset; display: block; overflow: visible; }
+.row-title { -webkit-line-clamp: unset; display: block; overflow: hidden; white-space: nowrap; min-width: 0; }
+.msg-text { -webkit-line-clamp: unset; display: block; overflow: visible; }
 .group-row-head { flex-wrap: wrap; }
 .outcome-pill { height: auto; max-width: 100%; }
 .outcome-pill span { overflow: visible; text-overflow: clip; white-space: normal; overflow-wrap: anywhere; }

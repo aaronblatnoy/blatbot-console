@@ -26,7 +26,10 @@ and the counts (2026-12-12 20:03), at 1400:
   K9  every other page: at most half its count this morning (BEFORE below, read from the console
       as it was before 2026-12-12's passes on this same made-up backend) for text elements and for
       chips, and never above 150 text elements;
-  K10 the rail on a wide screen: one group open at rest, the one holding the current page.
+  K10 the rail on a wide screen: one group open at rest, the one holding the current page;
+and (2026-12-20, "text should never ever ever wrap"):
+  K11 the text of a row, a heading, a tab, a stamp or a chip is on one line (tests/no-wrap.test.mjs holds
+      the styles; this holds what is drawn).
 """
 import os
 import sys
@@ -146,6 +149,8 @@ def main():
           lambda: each(lambda m, w: m['status_chips'] and m['status_chips'][:4]))
     check(6, 'Nothing is cut with an ellipsis, by the styles or in the text',
           lambda: each(lambda m, w: m['ellipsis'] and m['ellipsis'][:4]))
+    check(11, 'Text in a row, a heading, a tab, a stamp or a chip never wraps',
+          lambda: each(lambda m, w: m['wrapped'] and m['wrapped'][:4]))
     check(7, 'At 390 no page scrolls sideways',
           lambda: each(lambda m, w: w == 390 and m['side_scroll'] and 'scrolls sideways'))
 

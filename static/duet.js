@@ -245,8 +245,14 @@ export function initDuet(deps) {
 
   // A one-line name or line that does not fit ends on a whole word, never on dots or half a word; the whole
   // text stays in its title. Runs after each draw and on resize.
-  const FIT_SEL = '.side .nav-text, .msg-first, .ws-sess-name, .chan-bar h1:not([contenteditable="true"]), .msg-quote, .run-title';
+  let fitWatch = null;
+  function watchPage() { fitWatch.observe(document.body, { childList: true, subtree: true }); }
+  const FIT_SEL = '.side .nav-text, .msg-first, .ws-sess-name, .chan-bar h1:not([contenteditable="true"]), .msg-quote, .run-title, .prep-row .prep-name, .goal-row .goal-step, .prep-not-row .prep-why, .todo-from > span:last-child, .ledger-title, .row-title, .prep-cell, .prep-main b, .prep-main span, .prep-held, .prep-side-head h2, .prep-dry-head b, .dr-cell, .dr-side-head h2, .dr-kv span, .mg-hit b, .mg-side-head h2, .mg-other, .row-who, .person-name, .group-member-name, .stat-note, .conn-name, .bot-contact-value, .dialog-titles h2, .lane-head .who-line strong, .group-row-head .group-row-title';
   function fitWords(root = document) {
+    if (fitWatch) fitWatch.disconnect();
+    try { fitAll(root); } finally { if (fitWatch) { fitWatch.takeRecords(); watchPage(); } }
+  }
+  function fitAll(root) {
     for (const el of root.querySelectorAll(FIT_SEL)) {
       if (el.children.length || !el.offsetParent) continue;
       if (el.dataset.full === undefined || el.textContent !== el.dataset.shown) el.dataset.full = el.textContent;
@@ -264,6 +270,10 @@ export function initDuet(deps) {
   let fitTimer = 0;
   function fitSoon() { cancelAnimationFrame(fitTimer); fitTimer = requestAnimationFrame(() => fitWords()); }
   new ResizeObserver(fitSoon).observe(document.body);
+  // Rows drawn by the other pages (To do, Goals, Approvals) are fitted too: any change to the page asks for a fit,
+  // and the fit's own writes are not counted as a change.
+  fitWatch = new MutationObserver(() => fitSoon());
+  watchPage();
 
   // Workstreams and Sessions share the middle of the sidebar: Workstreams shows only as many rows as leave
   // Sessions three, the most recently active first, and the rest sit behind its own Show all.
