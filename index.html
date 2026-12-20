@@ -15,7 +15,7 @@
   <link rel="stylesheet" href="/static/brainaccess.css?v=viewas1">
   <link rel="stylesheet" href="/static/dreams.css?v=gearpages1">
   <link rel="stylesheet" href="/static/brain.css?v=gearpages1">
-  <link rel="stylesheet" href="/static/goals.css?v=goalcards1">
+  <link rel="stylesheet" href="/static/goals.css?v=stripbar1">
   <link rel="stylesheet" href="/static/todo.css?v=nowrap1">
   <link rel="stylesheet" href="/static/architecture.css?v=gearpages1">
   <link rel="stylesheet" href="/static/vendor/xterm-5.5.0/xterm.css?v=duet20261210a">
@@ -23,7 +23,7 @@
   <link rel="stylesheet" href="/static/duet.css?v=gearpages1">
   <link rel="stylesheet" href="/static/calm.css?v=nowrap1">
   <link rel="stylesheet" href="/static/approvalcard.css?v=gearpages1">
-  <link rel="stylesheet" href="/static/frame.css?v=goalcards1">
+  <link rel="stylesheet" href="/static/frame.css?v=stripbar1">
   <link rel="stylesheet" href="/static/tools.css?v=tools3">
   <script src="/static/config.js"></script>
 </head>
@@ -119,7 +119,7 @@
     </div>
     <nav class="side-nav" aria-label="Main">
       <span class="strip-bar" aria-hidden="true"></span>
-      <a href="/console/" data-route="everything"><svg class="ic"><use href="#i-layers"/></svg><span class="nav-text">Everything</span></a>
+      <a href="/console/" data-route="everything"><svg class="ic"><use href="#i-layers"/></svg><span class="nav-text">Conversations</span></a>
       <a href="/console/approvals" data-route="approvals"><svg class="ic"><use href="#i-tasks"/></svg><span class="nav-text">Approvals</span><span id="duet-waiting-count" class="side-dot" hidden></span></a>
       <a href="/console/todo" data-route="todo"><svg class="ic"><use href="#i-check"/></svg><span class="nav-text">To do</span></a>
       <a href="/console/goals" data-route="goals"><svg class="ic"><use href="#i-goal"/></svg><span class="nav-text">Goals</span></a>
@@ -195,7 +195,7 @@
 
   <main id="main">
     <section id="everything" class="section chat-view" data-view="everything" aria-labelledby="everything-title" hidden>
-      <header class="chan-bar"><button class="side-icon chan-side-toggle" type="button" data-side-open aria-label="Show sidebar"><svg class="ic"><use href="#i-panel"/></svg></button><span class="chan-bar-mark"><svg class="ic"><use href="#i-layers"/></svg></span><h1 id="everything-title">Everything</h1><span class="chan-bar-meta"><button class="side-icon density-btn" type="button" data-density aria-pressed="false" aria-label="Compact view"><svg class="ic"><use href="#i-density"/></svg></button></span></header>
+      <header class="chan-bar"><button class="side-icon chan-side-toggle" type="button" data-side-open aria-label="Show sidebar"><svg class="ic"><use href="#i-panel"/></svg></button><span class="chan-bar-mark"><svg class="ic"><use href="#i-layers"/></svg></span><h1 id="everything-title">Conversations</h1><span class="chan-bar-meta"><button class="side-icon density-btn" type="button" data-density aria-pressed="false" aria-label="Compact view"><svg class="ic"><use href="#i-density"/></svg></button></span></header>
       <div id="everything-thread" class="thread" aria-live="polite" aria-busy="true"></div>
       <form class="composer" data-composer="everything" autocomplete="off"></form>
     </section>

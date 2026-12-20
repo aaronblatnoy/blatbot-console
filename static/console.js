@@ -122,7 +122,7 @@ const VIEW_PATHS = {
 };
 // Pages that live under another menu item: the menu marks the parent as current.
 const NAV_PARENT = { scopes: 'permissions', card: 'overview' };
-const VIEW_TITLES = { everything: 'Everything', channel: 'Channel', workstream: 'Workstream', session: 'Session', overview: 'Overview', card: 'Overview', approvals: 'Approvals', runs: 'Runs', inbox: 'Event inbox', timers: 'Timers', memory: 'Memory',
+const VIEW_TITLES = { everything: 'Conversations', channel: 'Channel', workstream: 'Workstream', session: 'Session', overview: 'Overview', card: 'Overview', approvals: 'Approvals', runs: 'Runs', inbox: 'Event inbox', timers: 'Timers', memory: 'Memory',
   permissions: 'Permissions', scopes: 'Every permission', outbox: 'Outbox', people: 'People', groups: 'Group chats', connections: 'Connections', bots: 'Bot', newbot: 'New bot', pages: 'Pages', settings: 'Settings', proactive: 'Proactive', goals: 'Goals', todo: 'To do' };
 // The chat views sit in the new sidebar; every other view is the console as it was, with its own sidebar.
 const CHAT_VIEWS = new Set(['everything', 'channel', 'workstream', 'session', 'newbot']);
