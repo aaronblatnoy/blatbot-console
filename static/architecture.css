@@ -14,13 +14,10 @@
 .loop-svg .arch-mark-hit { fill: transparent; stroke: none; }
 .loop-svg .arch-mark-ring { fill: transparent; stroke: transparent; stroke-width: 1; transition: stroke .15s var(--ease), fill .15s var(--ease); }
 .loop-svg .arch-mark:hover .arch-mark-ring { stroke: var(--mark-line); fill: var(--mark-fill); }
-.loop-svg .arch-mark:focus-visible .arch-mark-ring { stroke: var(--mark-hi); stroke-width: 1.5; }
-/* The focus line is there at once (only the hover line fades in). */
-.loop-svg .arch-mark:focus-visible .arch-mark-ring { transition: none; }
-/* A chip that leads to a page: the same line on hover and focus. */
+/* A chip that leads to a page: a line on hover. */
 .loop-svg .chip.is-link { cursor: pointer; outline: none; }
 .loop-svg .chip.is-link rect { stroke: transparent; stroke-width: 1; transition: stroke .15s var(--ease); }
-.loop-svg .chip.is-link:hover rect, .loop-svg .chip.is-link:focus-visible rect { stroke: var(--mark-hi); }
+.loop-svg .chip.is-link:hover rect { stroke: var(--mark-hi); }
 
 /* What a part's fold holds: what does it, what it does, and for a kind each of its parts. */
 .arch-part-mark.is-dim .ic { opacity: .45; }
@@ -62,7 +59,7 @@
 .arch-result-when { font-variant-numeric: tabular-nums; white-space: nowrap; }
 .arch-result-yes, .arch-result-link { display: inline-grid; place-items: center; width: 28px; height: 28px; border-radius: 7px; color: var(--f-muted); }
 .arch-result-yes .ic, .arch-result-link .ic { width: 15px; height: 15px; }
-.arch-result-link:hover, .arch-result-link:focus-visible { outline: none; background: var(--mark-fill, rgba(36, 135, 222, .1)); box-shadow: inset 0 0 0 1px var(--mark-hi); }
+.arch-result-link:hover { background: var(--mark-fill, rgba(36, 135, 222, .1)); box-shadow: inset 0 0 0 1px var(--mark-hi); }
 
 @media (max-width: 760px) {
   /* A row leads to its node's screen from anywhere on it (the link under its content); its marks
@@ -71,7 +68,6 @@
   .arch-stack .loop-step > :not(.loop-step-hit) { position: relative; pointer-events: none; }
   .arch-stack .loop-step-hit { position: absolute; inset: 0; margin: 0; padding: 0; border: 0; border-radius: inherit;
     background: transparent; cursor: pointer; outline: none; }
-  .arch-stack .loop-step:has(> .loop-step-hit:focus-visible) { border-color: var(--mark-hi); box-shadow: 0 0 0 1px var(--mark-hi); }
   .arch-stack .loop-step.is-alert { border-color: rgba(255, 181, 71, .75); }
   .arch-step-marks { display: flex; flex-wrap: wrap; gap: 8px; color: var(--f-muted); padding-top: 2px; }
   .arch-step-marks .ic { width: 16px; height: 16px; }
@@ -83,16 +79,15 @@
     transition: border-color .15s var(--ease), background-color .15s var(--ease); }
   .arch-step-mark .ic { position: relative; }
   .arch-step-mark:hover::before { border-color: var(--mark-line); background: var(--mark-fill); }
-  .arch-step-mark:focus-visible::before { border-color: var(--mark-hi); border-width: 1.5px; }
   .arch-step-mark.is-dim .ic { opacity: .4; }
   .arch-stack a.pill-link { pointer-events: auto; text-decoration: none; box-shadow: inset 0 0 0 1px transparent; transition: box-shadow .15s var(--ease); }
-  .arch-stack a.pill-link:hover, .arch-stack a.pill-link:focus-visible { outline: none; box-shadow: inset 0 0 0 1px var(--mark-hi); }
+  .arch-stack a.pill-link:hover { box-shadow: inset 0 0 0 1px var(--mark-hi); }
   .arch-pick-members { grid-template-columns: minmax(0, 1fr); }
 }
 
-/* A value on a card screen that leads to its set: the same line as a chip link on hover and focus. */
+/* A value on a card screen that leads to its set: the same line as a chip link on hover. */
 .arch-part a.pill-link { text-decoration: none; box-shadow: inset 0 0 0 1px transparent; transition: box-shadow .15s var(--ease); }
-.arch-part a.pill-link:hover, .arch-part a.pill-link:focus-visible { outline: none; box-shadow: inset 0 0 0 1px var(--mark-hi); }
+.arch-part a.pill-link:hover { box-shadow: inset 0 0 0 1px var(--mark-hi); }
 @media (max-width: 760px) { .loop-card .loop-stack { padding: 0; } }
 
 /* ---- At rest a node is its tile, its name and its one value (2026-12-12: "overstimulation and too
@@ -116,7 +111,6 @@
 .arch-fold { width: 100%; margin: 0; font: inherit; color: inherit; text-align: left; cursor: pointer; outline: none;
   grid-template-columns: 30px minmax(0, 1fr) auto 16px; transition: border-color .15s var(--ease); }
 .arch-fold:hover { border-color: var(--mark-line); }
-.arch-fold:focus-visible { border-color: var(--mark-hi); box-shadow: 0 0 0 1px var(--mark-hi); }
 .arch-item.is-open > .arch-fold { border-color: var(--mark-hi); }
 .arch-fold .arch-part-values, .arch-fold .pill { justify-self: end; }
 .arch-fold-chev { display: grid; place-items: center; color: var(--text-2); }
@@ -146,4 +140,3 @@
 .arch-go { width: 100%; margin: 0; font: inherit; color: inherit; text-align: left; text-decoration: none; cursor: pointer; outline: none;
   transition: border-color .15s var(--ease), background-color .15s var(--ease); }
 .arch-go:hover { border-color: var(--mark-line); background: rgba(236, 239, 247, 0.42); }
-.arch-go:focus-visible { border-color: var(--mark-hi); box-shadow: 0 0 0 1px var(--mark-hi); }

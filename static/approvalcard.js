@@ -96,7 +96,7 @@ export function initApprovalCards(ctx) {
     }
     // A question also takes his own words: the box opens in place, as Edit does.
     if (card.takes_words && !out.some(b => b.includes('data-show-edit'))) out.push(`<button class="button button-quiet" type="button" data-show-edit data-edit-answers aria-expanded="false">Answer</button>`);
-    if (foldId) out.push(`<button class="button button-quiet acard-more" type="button" data-card-more aria-expanded="false" aria-controls="${foldId}">More</button>`);
+    if (foldId) out.push(`<button class="button button-quiet acard-more" type="button" data-card-more aria-expanded="false" aria-controls="${foldId}"><span>More</span></button>`);
     return out.join('');
   }
 
@@ -136,13 +136,35 @@ export function initApprovalCards(ctx) {
     });
   }
 
+  // More / Hide: one smooth motion both ways (the owner, 2026-12-21: "more/hide should be a nice animation"). The
+  // fold's height eases from what it is now to what it will be (the words' own height, or nothing), the words fade
+  // over the same time (approvalcard.css), and at the end an open fold goes back to its own height, so nothing
+  // below moves at the start or the end. A press in the middle turns it around from where it is.
   function toggleFold(button) {
     const fold = button.closest('.acard')?.querySelector('.acard-fold');
     if (!fold) return;
+    const inner = fold.firstElementChild;
     const open = fold.dataset.open !== 'true';
+    const from = fold.getBoundingClientRect().height;
     fold.dataset.open = String(open);
     button.setAttribute('aria-expanded', String(open));
-    button.textContent = open ? 'Hide' : 'More';
+    const word = button.querySelector('span') || button;
+    word.textContent = open ? 'Hide' : 'More';
+    clearTimeout(fold._settle);
+    const still = fold.style.transition === 'none' || matchMedia('(prefers-reduced-motion: reduce)').matches;
+    if (still || !inner) { fold.style.height = ''; return; }
+    const to = open ? inner.getBoundingClientRect().height : 0;
+    fold.style.height = `${from}px`;
+    fold.offsetHeight;                              // the start, drawn, so the change runs from it
+    fold.style.height = `${to}px`;
+    const settle = () => { if (fold.dataset.open === String(open)) fold.style.height = ''; };
+    fold.addEventListener('transitionend', function done(event) {
+      if (event.target !== fold || event.propertyName !== 'height') return;
+      fold.removeEventListener('transitionend', done);
+      clearTimeout(fold._settle);
+      settle();
+    });
+    fold._settle = setTimeout(settle, 450);        // a transition that never ends (a hidden tab) still settles
   }
 
   // A proof waiting on him (GET /console/api/proofs/open), drawn as the card he gets on Telegram: its pictures as
@@ -175,7 +197,7 @@ export function initApprovalCards(ctx) {
         <button class="button button-primary" type="button" data-proof-verdict="approve">${text(labels.approve)}</button>
         <button class="button button-quiet" type="button" data-proof-words="disapprove" aria-expanded="false">${text(labels.disapprove)}</button>
         <button class="button button-quiet" type="button" data-proof-words="comment" aria-expanded="false">${text(labels.comment)}</button>
-        ${foldId ? `<button class="button button-quiet acard-more" type="button" data-card-more aria-expanded="false" aria-controls="${foldId}">More</button>` : ''}
+        ${foldId ? `<button class="button button-quiet acard-more" type="button" data-card-more aria-expanded="false" aria-controls="${foldId}"><span>More</span></button>` : ''}
       </footer>
     </article>`;
   }

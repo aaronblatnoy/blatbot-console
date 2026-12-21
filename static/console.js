@@ -3,16 +3,16 @@ import { initPrepared } from './prepared.js';
 import { initMemGraph } from './memgraph.js?v=gearpages1';
 import { initBrain } from './brain.js?v=textepisode1';
 import { initBrainAccess } from './brainaccess.js?v=viewas1';
-import { initGoals } from './goals.js?v=goalrows1';
+import { initGoals } from './goals.js?v=goalpanel1';
 import { initTodo } from './todo.js?v=sugg1';
 import { initTerminal } from './terminal.js?v=links2';
 import { initDreams } from './dreams.js';
-import { initArchitecture } from './architecture.js?v=gearpages1';
+import { initArchitecture } from './architecture.js?v=upcoming1';
 import { initDuet } from './duet.js?v=caps1';
-import { initApprovalCards } from './approvalcard.js?v=proof1';
+import { initApprovalCards } from './approvalcard.js?v=fold2';
 import { initTools } from './tools.js?v=tools3';
 import { capabilityGroups, capabilitiesHTML, inListOrder } from './capgroups.js?v=caps1';
-import { inboxEvents, presentKinds, inboxListHTML, openedHTML, INBOX_STATUSES, INBOX_PAGE } from './inbox.js?v=inbox2';
+import { inboxEvents, presentKinds, inboxListHTML, openedHTML, INBOX_STATUSES, INBOX_PAGE } from './inbox.js?v=upcoming2';
 import { showText, foldAt, wholeSentences, dropClippedTail } from './clean.js';
 
 // Config comes from config.js, served beside this page. Every request this client
@@ -107,7 +107,7 @@ const VIEW_PATHS = {
   approvals: '/console/approvals',
   runs: '/console/runs',
   inbox: '/console/inbox',
-  timers: '/console/timers',
+  timers: '/console/upcoming',
   memory: '/console/memory',
   permissions: '/console/permissions',
   scopes: '/console/permissions/all',
@@ -125,7 +125,7 @@ const VIEW_PATHS = {
 };
 // Pages that live under another menu item: the menu marks the parent as current.
 const NAV_PARENT = { scopes: 'permissions', card: 'overview' };
-const VIEW_TITLES = { everything: 'Conversations', channel: 'Channel', workstream: 'Workstream', session: 'Session', overview: 'Overview', card: 'Overview', approvals: 'Approvals', runs: 'Runs', inbox: 'Event inbox', timers: 'Timers', memory: 'Memory',
+const VIEW_TITLES = { everything: 'Conversations', channel: 'Channel', workstream: 'Workstream', session: 'Session', overview: 'Overview', card: 'Overview', approvals: 'Approvals', runs: 'Runs', inbox: 'Event inbox', timers: 'Upcoming', memory: 'Memory',
   permissions: 'Permissions', scopes: 'Every permission', outbox: 'Outbox', people: 'People', groups: 'Group chats', connections: 'Connections', bots: 'Bot', newbot: 'New bot', pages: 'Pages', settings: 'Settings', proactive: 'Proactive', goals: 'Goals', todo: 'Suggested' };
 // The chat views sit in the new sidebar; every other view is the console as it was, with its own sidebar.
 const CHAT_VIEWS = new Set(['everything', 'channel', 'workstream', 'session', 'newbot']);
@@ -264,20 +264,43 @@ function setStarting(isStarting, detail = '') {
   if (detail) $('#startup-detail').textContent = detail;
 }
 
-// Plain words for the states the backend stores as code names.
-const STATE_WORDS = {
-  pending: 'Waiting on you', running: 'Running', done: 'Done',
-  failed: 'Failed', open: 'Open', approved: 'Approved', rejected: 'Declined', closed: 'Closed',
-  interrupted: 'Interrupted', queued: 'Queued', sending: 'Sending', sent: 'Sent', held: 'Held',
-  delivered: 'Delivered', fired: 'Fired', cancelled: 'Cancelled',
+// The one way a status is shown (the owner, 2026-12-21): a plain word coloured by tone, in its own column
+// (<span class="st" data-tone>, frame.css). The word and the tone come from the kind of record and its state,
+// one table per kind; never from one map keyed only on a stored state name: a follow-up timer stored as
+// "pending" is merely set and not due yet, while a request stored as "pending" waits on his yes. That shared
+// map made timers he had approved read "Waiting on you". Tones: wait (needs him), bad (failed, declined),
+// run (working now), ok (done, sent, scheduled), off (cancelled, expired, lapsed).
+const STATUS = {
+  request: { pending: ['Waiting on you', 'wait'], queued: ['Queued', 'run'], approved: ['Approved', 'run'], running: ['Running', 'run'],
+    done: ['Done', 'ok'], failed: ['Failed', 'bad'], interrupted: ['Interrupted', 'bad'], rejected: ['Declined', 'bad'],
+    cancelled: ['Cancelled', 'off'], expired: ['Expired', 'off'], suggested: ['Suggested', 'ok'] },
+  task: { open: ['Open', 'run'], running: ['Running', 'run'], done: ['Done', 'ok'], failed: ['Failed', 'bad'], closed: ['Closed', 'off'] },
+  event: { pending: ['Queued', 'run'], queued: ['Queued', 'run'], running: ['Running', 'run'], done: ['Done', 'ok'], failed: ['Failed', 'bad'] },
+  message: { queued: ['Queued', 'run'], sending: ['Sending', 'run'], held: ['Held', 'wait'], failed: ['Failed', 'bad'],
+    sent: ['Sent', 'ok'], delivered: ['Delivered', 'ok'], quiet: ['Quiet', 'off'] },
+  // A follow-up timer: the gateway's derived state (console/timerstate.py) first; its stored status only on an
+  // older gateway, where "pending" is a timer not fired yet.
+  followup: { scheduled: ['Scheduled', 'ok'], due: ['Due now', 'run'], running: ['Running', 'run'], waiting: ['Waiting on you', 'wait'],
+    done: ['Done', 'ok'], declined: ['Declined', 'bad'], failed: ['Failed', 'bad'], cancelled: ['Cancelled', 'off'],
+    pending: ['Scheduled', 'ok'], fired: ['Done', 'ok'] },
+  schedule: { proposed: ['Needs your yes', 'wait'], active: ['Scheduled', 'ok'], running: ['Running', 'run'], failing: ['Failing', 'bad'],
+    paused: ['Paused', 'off'], ended: ['Ended', 'off'], stopped: ['Stopped', 'off'] },
+  suggestion: { pending: ['Suggested', 'run'], accepted: ['Accepted', 'ok'], approved: ['Accepted', 'ok'], dismissed: ['Dismissed', 'off'],
+    rejected: ['Dismissed', 'off'], expired: ['Expired', 'off'] },
+  connection: { connected: ['Connected', 'ok'], pending: ['Waiting', 'wait'], failed: ['Not working', 'bad'], unavailable: ['Off', 'off'] },
 };
-// A task state of the form waiting_<who> is a task waiting on the owner.
+// A request or task state of the form waiting_<who> waits on the owner.
 const WAITING_STATE = /^waiting_[a-z]+$/;
-const STATE_CLASS = { open: 'neutral', approved: 'running', rejected: 'neutral', closed: 'neutral',
-  queued: 'running', sending: 'running', sent: 'done', delivered: 'done', held: 'pending', fired: 'done', cancelled: 'neutral' };
-function stateWord(value) { return WAITING_STATE.test(value) ? 'Waiting on you' : STATE_WORDS[value] || String(value || '').replace(/_/g, ' ').replace(/^./, c => c.toUpperCase()); }
-function statePill(value) {
-  return `<span class="state state-${escapeHTML((WAITING_STATE.test(value) ? 'pending' : STATE_CLASS[value]) || value || 'neutral')}">${escapeHTML(stateWord(value))}</span>`;
+function statusOf(kind, value) {
+  const v = String(value || '');
+  if ((kind === 'request' || kind === 'task') && WAITING_STATE.test(v)) return { word: 'Waiting on you', tone: 'wait' };
+  const hit = STATUS[kind]?.[v];
+  return hit ? { word: hit[0], tone: hit[1] } : { word: v.replace(/_/g, ' ').replace(/^./, c => c.toUpperCase()), tone: 'ok' };
+}
+function stateWord(value, kind = 'request') { return statusOf(kind, value).word; }
+function statusHTML(kind, value) {
+  const s = statusOf(kind, value);
+  return `<span class="st" data-tone="${s.tone}">${escapeHTML(s.word)}</span>`;
 }
 const SURFACE_WORDS = { telegram: 'Telegram', imessage: 'iMessage', sms: 'Text', text: 'Text', email: 'Email', voice: 'Phone', web: 'Web', schedule: 'Schedule', timer: 'Timer', console: 'Console', a2a: 'Agent' };
 function surfaceWord(value) { return SURFACE_WORDS[String(value || '').toLowerCase()] || (value ? String(value) : ''); }
@@ -442,7 +465,7 @@ async function loadView(view = state.activeView, { force = false } = {}) {
     if (view === 'connections') await refreshConnections(t);
     if (view === 'bots') { await refreshBots(t); watchBots(); }
     if (view === 'pages') await refreshPages(t);
-    if (view === 'proactive') await prepared.refresh(t);
+    if (view === 'proactive') { await prepared.refresh(t); refreshSuggestions(); }
     if (view === 'goals') await goalsView.refresh(t);
     if (view === 'todo') await todoView.refresh(t);
     if (view === 'settings') { toolsView.refresh(); await Promise.all([refreshSettings(t), refreshHealth(t)]); }
@@ -619,7 +642,6 @@ document.addEventListener('click', event => {
 const REST_FOLD = {
   memory: ['User instructions', 'Past messages', 'User notes', 'Who can read it', 'Graph memory', 'Task progress', 'Workstreams'],
   proactive: ['Settings', 'Sources', 'Learned', 'Downgraded'],
-  timers: ['Suggestions'],
   goals: ['Heartbeat'],
   permissions: ['Always allowed', 'Notes and memory'],
   settings: ['Speaking', 'Safety', 'Memory', 'Engine', 'Pages', 'Other'],
@@ -858,7 +880,7 @@ function homeComingUpBlock() {
           <div class="row-main"><p class="row-title">${escapeHTML(s.title)}</p><span class="row-meta">${escapeHTML(sentenceCase(s.cadence_text))}</span></div>
           <span class="row-time">${escapeHTML(shortTimeText(s.next_run_text))}</span>
         </li>`).join('')}</ul>`
-    : '<p class="empty-line">Nothing scheduled.</p>'}</div>`, { link: 'timers', linkLabel: 'Timers', icon: 'coming' });
+    : '<p class="empty-line">Nothing scheduled.</p>'}</div>`, { link: 'timers', linkLabel: 'Upcoming', icon: 'coming' });
 }
 
 // "Mon Nov 16, 9:57 PM EST" reads as just the time when it is today.
@@ -1751,7 +1773,7 @@ function sessionTimes(row) {
 
 function outboxRowHTML(row) {
   return `<li class="msg-row${row.status === 'failed' ? ' is-failed' : row.status === 'held' ? ' is-held' : ''}"${rowOpenAttrs}>
-    ${statePill(row.status)}
+    ${statusHTML('message', row.status)}
     <span class="msg-main"><span class="msg-meta">${channelMark(row.surface)}<strong>${escapeHTML(row.to)}</strong><span class="at-open">${row.kind_label ? `<span class="pill">${escapeHTML(row.kind_label)}</span>` : ''}${row.attempts > 1 ? `<span class="pill tone-waiting">${escapeHTML(row.attempts)} tries</span>` : ''}${sessionTimes(row)}</span></span><span class="msg-text at-open">${foldedText(clean(row.preview) || 'No text', 180)}</span>${row.error ? `<span class="msg-error at-open">${escapeHTML(row.error)}</span>` : ''}</span>
     <time title="${escapeHTML(formatTime(row.sent_at || row.created_at))}">${escapeHTML(relTime(row.sent_at || row.created_at))}</time>
   </li>`;
@@ -1769,7 +1791,7 @@ function timerCounts() {
 
 function followupRowHTML(row) {
   return `<li class="msg-row"${rowOpenAttrs}>
-    ${statePill(row.status)}
+    ${statusHTML('followup', row.state || row.status)}
     <span class="msg-main"><span class="msg-meta at-open">${avatar(row.for)}<strong>${escapeHTML(row.for)}</strong></span><span class="msg-text">${foldedText(clean(row.note).replace(/\s*\(id [\w-]+\)/gi, '').replace(/#\d+\b/g, 'a request') || 'Check back', 150)}</span>${row.result ? `<span class="msg-meta at-open">${foldedText(clean(row.result), 150)}</span>` : ''}</span>
     <time title="${escapeHTML(formatTime(row.due_at))}">${escapeHTML(row.status === 'pending' ? relTime(row.due_at) : relTime(row.fired_at || row.due_at))}</time>
   </li>`;
@@ -1906,7 +1928,7 @@ function renderOutbox() {
 function suggestionRowHTML(row) {
   const refs = (row.refs || []).join(', ');
   return `<li class="msg-row"${rowOpenAttrs}>
-    ${statePill(row.status)}
+    ${statusHTML('suggestion', row.status)}
     <span class="msg-main"><span class="msg-meta at-open">${row.why ? `<span>${escapeHTML(row.why)}</span>` : ''}</span><span class="msg-text">${escapeHTML(row.text)}</span>${refs ? `<span class="msg-meta at-open">${escapeHTML(refs)}</span>` : ''}</span>
     <time title="${escapeHTML(formatTime(row.created_at))}">${escapeHTML(relTime(row.decided_at || row.created_at))}</time>
   </li>`;
@@ -1996,6 +2018,11 @@ async function refreshMessages({ throwOnError = false } = {}) {
   }
 }
 
+// Suggestions live on the Proactive page (the owner, 2026-12-21: "suggestions shouldn't be in timers").
+async function refreshSuggestions() {
+  try { state.suggestions = await api('/suggestions'); renderSuggestions(); } catch { /* an older API without suggestions */ }
+}
+
 async function refreshPulse() {
   try {
     state.health = await api('/health');
@@ -2083,13 +2110,13 @@ function renderLedger(task) {
   const events = Array.isArray(task.events) ? task.events : [];
   const host = $('#ledger-content');
   const runs = Array.isArray(task.runs) ? task.runs : [];
-  const runsHTML = runs.length ? `<section class="ledger-runs card">${subBar('Runs in this session', 'runs', runs.length)}<ul class="msg-list">${runs.map(run => `<li class="msg-row">${statePill(run.state)}<span class="msg-main"><span class="msg-meta">${channelMark(run.surface)}</span><span class="msg-text">${foldedText(clean(run.summary) || 'Run', 180)}</span>${outcomeLine(run.outcome)}</span><time>${escapeHTML(relTime(run.created_at))}</time></li>`).join('')}</ul></section>` : '';
+  const runsHTML = runs.length ? `<section class="ledger-runs card">${subBar('Runs in this session', 'runs', runs.length)}<ul class="msg-list">${runs.map(run => `<li class="msg-row">${statusHTML('request', run.state)}<span class="msg-main"><span class="msg-meta">${channelMark(run.surface)}</span><span class="msg-text">${foldedText(clean(run.summary) || 'Run', 180)}</span>${outcomeLine(run.outcome)}</span><time>${escapeHTML(relTime(run.created_at))}</time></li>`).join('')}</ul></section>` : '';
   if (!events.length) { host.innerHTML = runsHTML || 'No ledger entries recorded.'; return; }
   host.innerHTML = runsHTML + events.map(event => {
     const when = event.created_at ? new Date(event.created_at * 1000).toISOString() : '';
     return `<article class="ledger-entry">
       <header class="ledger-meta">
-        <span class="pill ledger-kind ledger-kind-${escapeHTML(event.kind || 'note')}">${escapeHTML(stateWord(event.kind || 'note'))}</span>
+        <span class="pill ledger-kind ledger-kind-${escapeHTML(event.kind || 'note')}">${escapeHTML(sentenceCase(String(event.kind || 'note').replace(/_/g, ' ')))}</span>
         <time datetime="${escapeHTML(when)}">${escapeHTML(formatTime(event.created_at))}</time>
       </header>
       <div class="ledger-text">${escapeHTML(cleanText(event.text).group ? `${cleanText(event.text).group}: ${clean(event.text)}` : (event.text || ''))}</div>
@@ -3592,7 +3619,6 @@ function drawCardScreen() {
 const PAGE_PARTS = {
   runs: ['runs', 'Engines'],
   memory: ['memory', 'Layers'],
-  timers: ['timers', 'Switches', ['meeting_links']],
   outbox: ['outbox', 'Totals', ['sent', 'quiet']],
 };
 // What a click on each Layers tile opens: a section of this page, or the page that lists the thing.
@@ -3894,7 +3920,7 @@ function renderMemory() {
         <header class="title-bar"><span class="tb-icon">${icon('tasks')}</span><h2>Task progress</h2></header>
         ${barList(tasks)}
         ${subBar('Latest', 'tasks', (m.tasks?.latest || []).length)}
-        <div class="row-list">${(m.tasks?.latest || []).map(t => `<button type="button" class="row" data-task-id="${escapeHTML(t.id)}">${statePill(t.state)}<span class="row-main"><span class="row-title">${escapeHTML(clean(t.title) || 'Untitled task')}</span></span><span class="row-time">${escapeHTML(relTime(t.updated_at))}</span></button>`).join('')}</div>
+        <div class="row-list">${(m.tasks?.latest || []).map(t => `<button type="button" class="row" data-task-id="${escapeHTML(t.id)}">${statusHTML('task', t.state)}<span class="row-main"><span class="row-title">${escapeHTML(clean(t.title) || 'Untitled task')}</span></span><span class="row-time">${escapeHTML(relTime(t.updated_at))}</span></button>`).join('')}</div>
       </section>
       ${workstreams.length ? `<section class="card memory-ws">
         <header class="title-bar"><span class="tb-icon">${icon('layers')}</span><h2>Workstreams</h2></header>
@@ -3966,7 +3992,7 @@ function connLogo(c) {
 
 const CONN_STATE = { connected: ['Connected', 'done'], pending: ['Waiting', 'pending'], failed: ['Not working', 'failed'], unavailable: ['Off', 'neutral'] };
 function connState(c) {
-  const [word, tone] = CONN_STATE[c.status] || [stateWord(c.status), 'neutral'];
+  const [word, tone] = CONN_STATE[c.status] || [stateWord(c.status, 'connection'), 'neutral'];
   return `<span class="state state-${tone}">${escapeHTML(word)}</span>`;
 }
 
@@ -4349,7 +4375,7 @@ function connectionMarks(b) {
   const list = (state.botConnections || {})[b.slug];
   const rows = (list || []).map(c => {
     const tools = (c.tools || []).length;
-    const value = c.status && c.status !== 'connected' ? statePill(c.status) : (tools || '');
+    const value = c.status && c.status !== 'connected' ? statusHTML('connection', c.status) : (tools || '');
     return `<div class="bot-contact bot-conn-row">${connLogo(c)}<span class="bot-contact-name">${escapeHTML(c.title || c.name)}</span><span class="bot-contact-value">${value}</span></div>`;
   }).join('');
   const add = `<button type="button" class="bot-contact bot-conn-add" data-bot-connections="${escapeHTML(b.slug)}"><span class="conn-logo conn-stamp" aria-hidden="true">${icon('plus')}</span><span class="bot-contact-name">Add</span><span class="bot-contact-value"></span></button>`;
@@ -4414,7 +4440,7 @@ function botChoices(b) {
 
 function botRow(b) {
   const open = state.openBots.has(b.slug);
-  const [word, tone] = BOT_STATE[b.state] || [stateWord(b.state), 'neutral'];
+  const [word, tone] = BOT_STATE[b.state] || [stateWord(b.state, 'bot'), 'neutral'];
   const confirm = state.botBusy === `confirm:${b.slug}`;
   const login = b.login_command
     ? `<div class="bot-login${b.signed_in ? ' is-done' : ''}"><code class="conn-where" data-bot-cmd>${escapeHTML(b.login_command)}</code><button type="button" class="button button-secondary button-small" data-bot-copy="${escapeHTML(b.slug)}">${icon(b.signed_in ? 'check' : 'notes')}${b.signed_in ? 'Signed in' : 'Copy'}</button></div>`
