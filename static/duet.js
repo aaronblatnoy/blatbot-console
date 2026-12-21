@@ -247,7 +247,7 @@ export function initDuet(deps) {
   // text stays in its title. Runs after each draw and on resize.
   let fitWatch = null;
   function watchPage() { fitWatch.observe(document.body, { childList: true, subtree: true }); }
-  const FIT_SEL = '.acard.kind-proof .acard-head, .side .nav-text, .msg-first, .ws-sess-name, .chan-bar h1:not([contenteditable="true"]), .msg-quote, .run-title, .prep-row .prep-name, .goal-row .goal-step, .prep-not-row .prep-why, .ledger-title, .goal-line-text, .goal-live-text, .goal-title, .goal-made span, .row-title, .prep-cell, .prep-main b, .prep-main span, .prep-held, .prep-side-head h2, .prep-dry-head b, .dr-cell, .dr-side-head h2, .dr-kv span, .mg-hit b, .mg-side-head h2, .mg-other, .row-who, .person-name, .group-member-name, .stat-note, .conn-name, .bot-contact-value, .dialog-titles h2, .lane-head .who-line strong, .group-row-head .group-row-title';
+  const FIT_SEL = '.acard.kind-proof .acard-head, .side .nav-text, .msg-first, .ws-sess-name, .chan-bar h1:not([contenteditable="true"]), .msg-quote, .run-title, .prep-row .prep-name, .sg-who > *, .sg-what-line > *, .goal-row .goal-step, .prep-not-row .prep-why, .ledger-title, .goal-line-text, .goal-live-text, .goal-title, .goal-made span, .row-title, .prep-cell, .prep-main b, .prep-main span, .prep-held, .prep-side-head h2, .prep-dry-head b, .dr-cell, .dr-side-head h2, .dr-kv span, .mg-hit b, .mg-side-head h2, .mg-other, .row-who, .person-name, .group-member-name, .stat-note, .conn-name, .bot-contact-value, .dialog-titles h2, .lane-head .who-line strong, .group-row-head .group-row-title';
   function fitWords(root = document) {
     if (fitWatch) fitWatch.disconnect();
     try { fitAll(root); } finally { if (fitWatch) { fitWatch.takeRecords(); watchPage(); } }
@@ -264,7 +264,12 @@ export function initDuet(deps) {
       while (lo < hi) { const mid = Math.ceil((lo + hi) / 2); el.textContent = words.slice(0, mid).join(' '); if (el.scrollWidth <= el.clientWidth + 1) lo = mid; else hi = mid - 1; }
       // A cut never ends on a small joining word ("Fellowship of the" ends "Fellowship"), however many there are.
       let cut = words.slice(0, lo).join(' ');
-      for (let prev = ''; prev !== cut;) { prev = cut; cut = cut.replace(/[\s,;:–—-]+$/, '').replace(/\s+(?:and|or|but|the|a|an|to|with|of|for|in|on|is|it)$/i, ''); }
+      // Nor inside a bracket it never closes: "Planner (the demo board" ends "Planner".
+      for (let prev = ''; prev !== cut;) {
+        prev = cut;
+        if (cut.split('(').length > cut.split(')').length && cut.lastIndexOf('(') > 0) cut = cut.slice(0, cut.lastIndexOf('('));
+        cut = cut.replace(/[\s,;:–—-]+$/, '').replace(/\s+(?:and|or|but|the|a|an|to|with|of|for|in|on|is|it)$/i, '');
+      }
       el.textContent = cut; el.dataset.shown = cut; el.classList.add('is-cut');
       if (!el.title) el.title = text;
     }
