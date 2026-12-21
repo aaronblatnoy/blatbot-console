@@ -23,3 +23,5 @@
   .cap-group { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
   .cap-system { grid-column: 1 / -1; }
 }
+/* the workspace of a product he has twice, muted after its name */
+.cap-ws { flex: none; margin-left: 6px; font-style: normal; font-size: 12.5px; color: var(--f-muted, var(--muted)); white-space: nowrap; }
