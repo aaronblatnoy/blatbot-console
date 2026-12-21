@@ -420,3 +420,6 @@ a.goal-made:hover { background: var(--f-line-2, rgba(255, 255, 255, .16)); }
 body #goals .gn-hours input, body #goals .gn-hours input:focus { width: 72px; height: 26px; padding: 0 8px; border-radius: 7px; outline: none; box-shadow: none;
   border: 1px solid var(--f-line-2, rgba(255, 255, 255, .22)); background: var(--f-fill, rgba(255, 255, 255, .04)); color: var(--f-fg, var(--text)); font: inherit; }
 .goal-card button.gn-save { height: 26px; padding: 0 12px; border-radius: 7px; background: var(--f-fill-2, rgba(255, 255, 255, .08)); color: var(--f-fg, var(--text)); font-weight: 500; white-space: nowrap; }
+/* the network pans inside its card: its view never grows past the card */
+.goal-lines > .goal-net-view, .goal-lines > .goal-rows-view { min-width: 0; max-width: 100%; }
+.goal-net-scroll { max-width: 100%; }
