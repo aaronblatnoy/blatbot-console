@@ -107,3 +107,14 @@ test('the last row is a named Add step; the conversation moved into the opened g
   assert.match(JS, /class="goal-send">Send<\/button>/);
   assert.ok(!/#\$\{l\.request_id\}/.test(panel), 'the panel still shows a raw request id');
 });
+
+test('the opened goal shows a label and value only when there is a value, and never repeats the steps', () => {
+  const panel = (JS.match(/function panelHTML\([\s\S]*?\n  \}/) || [''])[0];
+  assert.ok(panel, 'panelHTML found');
+  assert.ok(!/<h3>Checklist<\/h3>|data-goal-item/.test(panel), 'the steps are repeated in the panel');
+  assert.ok(!/'–'|>–</.test(panel.replace(/m\.target == null \? '–'/, '')), 'a dash stands in for a value in the panel');
+  for (const name of ['Metric', 'Now', 'Target', 'Due', 'Cadence', 'Check', 'Next check']) {
+    assert.match(panel, new RegExp(`\\? kv\\('${name}'`), `${name} is drawn without a value`);
+  }
+  assert.match(panel, /kv\('Status', statusControl\)/);
+});
