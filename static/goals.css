@@ -209,3 +209,34 @@
   body #goals .goal-card > .title-bar .goal-work { order: 2; margin-left: 8px; }
   body #goals .goal-card > .title-bar .goal-more { order: 3; }
 }
+
+/* ---- What it waits on from him, answered on the card (2026-12-21) -------------------------------------------- */
+.goal-line.is-ask { color: #e5b567; }
+.goal-card .goal-line.is-ask button.goal-line-text { cursor: pointer; }
+.goal-card a.goal-act { margin-left: 12px; padding: 4px 10px; border-radius: 7px; background: rgba(229, 181, 103, .14); color: #e5b567; font-size: 12.5px; font-weight: 500; white-space: nowrap; text-decoration: none; }
+.goal-card a.goal-act:hover { background: rgba(229, 181, 103, .24); }
+/* its answers: one line of buttons on the steps' text column, then a field for his own words */
+.goal-answer { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 0; padding: 4px 20px 12px 58px; }
+.goal-card button.goal-pick {
+  display: inline-flex; align-items: center; gap: 6px; height: 30px; padding: 0 12px; border-radius: 8px; white-space: nowrap;
+  box-shadow: inset 0 0 0 1px var(--f-line-2, rgba(255, 255, 255, .22)); background: var(--f-fill, rgba(255, 255, 255, .04));
+  color: var(--f-fg, var(--text)); font-size: 13px; font-weight: 500; transition: background .15s var(--ease);
+}
+.goal-card button.goal-pick:hover:not(:disabled) { background: var(--f-fill-2, rgba(255, 255, 255, .08)); }
+.goal-card button.goal-pick:active:not(:disabled) { transform: scale(.97); }
+.goal-card button.goal-pick:disabled { cursor: default; opacity: .45; }
+.goal-card button.goal-pick.is-on { opacity: 1; background: rgba(111, 207, 151, .14); box-shadow: inset 0 0 0 1px rgba(111, 207, 151, .4); color: #6fcf97; }
+.goal-pick .ic { width: 13px; height: 13px; stroke-width: 2.4; }
+.goal-answer-field { display: flex; align-items: center; flex: 1 1 180px; min-width: 160px; max-width: 340px; height: 30px; border-radius: 8px;
+  box-shadow: inset 0 0 0 1px var(--f-line-2, rgba(255, 255, 255, .22)); background: var(--f-fill, rgba(255, 255, 255, .04)); }
+.goal-answer-field input { flex: 1; min-width: 0; height: 30px; padding: 0 10px; border: 0; outline: none; background: none;
+  color: var(--f-fg, var(--text)); font: inherit; font-size: 13px; }
+.goal-answer-field:focus-within { box-shadow: inset 0 0 0 1px var(--f-fg-2, rgba(255, 255, 255, .5)); }
+.goal-card .goal-answer-field button { width: 30px; height: 30px; display: grid; place-items: center; border-radius: 8px; color: var(--f-muted, var(--muted)); flex: none; }
+.goal-card .goal-answer-field button:hover:not(:disabled) { color: var(--f-fg, var(--text)); }
+.goal-answer-field .ic { width: 15px; height: 15px; }
+.goal-answer-field.is-on { box-shadow: inset 0 0 0 1px rgba(111, 207, 151, .4); }
+@media (max-width: 760px) { .goal-answer { padding-left: 50px; padding-right: 14px; } }
+/* the page's field skin (frame.css) gives every field a fill, a hairline and a blue ring on focus: not here */
+body #goals .goal-answer-field input, body #goals .goal-answer-field input:focus { border: 0; background: none; box-shadow: none; outline: none; }
+body #goals .goal-edit input:focus { box-shadow: none; border-color: var(--f-fg-2, rgba(255, 255, 255, .5)); }

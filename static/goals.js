@@ -37,7 +37,7 @@ export function initGoals(ctx) {
   const originIcon = by => originIconFor(by, ctx.ownerName && ctx.ownerName());
   const esc = ctx.escapeHTML;
   const g = { data: null, panel: null, editing: '', choosing: false, busy: new Set(), help: new Set(), folds: new Set(), card: null, loop: null, loopAt: 0, loopBusy: false,
-    pressing: new Map(), notStarted: new Map(), results: new Set(), pollTimer: 0 };
+    pressing: new Map(), notStarted: new Map(), results: new Set(), pollTimer: 0, answering: new Map() };
 
   const stamp = status => {
     const s = STATUS[status] || STATUS.proposed;
@@ -122,11 +122,53 @@ export function initGoals(ctx) {
     return `<button type="button" class="goal-run${sid ? ' is-step' : ''}" data-card-fire="${key}" aria-label="${esc(label)}">${icon('runs')}<span>Run</span></button>`;
   }
   const field = (key, value, name) => `<form class="goal-edit" data-card-save="${key}"><input type="text" name="v" value="${esc(value)}" maxlength="${key.startsWith('title') ? 80 : 200}" aria-label="${esc(name)}" autocomplete="off" spellcheck="false"></form>`;
+  // ---- What it waits on from him, answered on the card (the owner, 2026-12-21: when a goal is blocked or waiting on
+  // him, the card shows what it needs as a control he can act on right there) ---------------------------------------
+  // The goal's one open question is its first row (the question on one line; a click opens it whole), and under it
+  // its answers as buttons and a field for his own words. A press is the console's ordinary answer to that ask
+  // (POST /requests/decide, decision "answer", his words): one answer event in the gateway, carried out once by the
+  // goal's own decide, exactly as his tap or typed answer on Telegram. A write held for his yes leads to its card.
+  function askRows(goal, ask) {
+    const key = `ask:${goal.id}`;
+    const sent = g.answering.get(goal.id);
+    const open = g.results.has(key);
+    const q = String(ask.question || '').replace(/\s*#\d+\b/g, '');
+    const busy = sent ? ' disabled' : '';
+    const picks = (ask.choices || []).map((c, n) => {
+      const on = sent && sent.words === c;
+      return `<button type="button" class="goal-pick${on ? ' is-on' : ''}" data-card-pick="${goal.id}:${n}"${busy}>${on ? (sent.done ? icon('check') : spinner('Sending')) : ''}<span>${esc(c)}</span></button>`;
+    }).join('');
+    const own = sent && !(ask.choices || []).includes(sent.words);
+    return `<div class="goal-line is-blocked is-ask"><span class="goal-box is-stuck" aria-hidden="true">${icon('approvals')}</span><button type="button" class="goal-line-text" title="${esc(q)}" data-card-result="${key}" aria-expanded="${open}">${esc(q)}</button></div>
+      <div class="goal-result${open ? ' is-open' : ''}" data-result-fold="${key}"><div><div class="goal-result-in"><p>${esc(q)}</p></div></div></div>
+      <form class="goal-answer" data-card-answer="${goal.id}" autocomplete="off">${picks}<span class="goal-answer-field${own ? ' is-on' : ''}"><input type="text" name="v" maxlength="400" aria-label="Answer" spellcheck="false"${busy}${own ? ` value="${esc(sent.words)}"` : ''}><button type="submit" aria-label="Send answer"${busy}>${own && !sent.done ? spinner('Sending') : icon('send')}</button></span></form>`;
+  }
+  async function answerAsk(gid, words) {
+    const goal = g.data.goals.find(x => x.id === gid);
+    const ask = goal && (goal.drive || {}).ask;
+    const text = String(words || '').replace(/\s+/g, ' ').trim();
+    if (!ask || ask.kind !== 'answer' || !text || g.answering.has(gid)) return;
+    g.answering.set(gid, { words: text, rid: ask.request_id, done: false });
+    renderList();
+    try {
+      await post('/requests/decide', { id: ask.request_id, decision: 'answer', note: text });
+      g.answering.set(gid, { words: text, rid: ask.request_id, done: true });
+      renderList();
+      await refresh();
+    } catch (error) {
+      g.answering.delete(gid); renderList();
+      showNotice(`Not answered: ${error.message}`, 'error', 8000);
+    }
+  }
+
   function goalCard(goal, open) {
     const id = goal.id;
     const steps = goal.checklist || [];
     const next = steps.findIndex(c => !c.done);
-    const blocked = goal.status === 'blocked' && goal.blocker ? `<div class="goal-line is-blocked"><span class="goal-box is-stuck" aria-hidden="true">${icon('stuck')}</span><span class="goal-line-text" title="${esc(plainWords(goal.blocker))}">${esc(plainWords(stepLead(goal.blocker)))}</span><button type="button" class="goal-act" data-card-set="${id}:active">Unblock</button></div>` : '';
+    const ask = (goal.drive || {}).ask;
+    const blocked = ask && ask.kind === 'answer' ? askRows(goal, ask)
+      : ask && ask.kind === 'yes' ? `<div class="goal-line is-blocked is-yes"><span class="goal-box is-stuck" aria-hidden="true">${icon('approvals')}</span><span class="goal-line-text">Your yes</span><a class="goal-act" href="/console/approvals" data-route="approvals">Review</a></div>`
+      : goal.status === 'blocked' && goal.blocker ? `<div class="goal-line is-blocked"><span class="goal-box is-stuck" aria-hidden="true">${icon('stuck')}</span><span class="goal-line-text" title="${esc(plainWords(goal.blocker))}">${esc(plainWords(stepLead(goal.blocker)))}</span><button type="button" class="goal-act" data-card-set="${id}:active">Unblock</button></div>` : '';
     const acts = new Map((((goal.project || {}).plan || {}).activities || []).map(a => [a.id, a]));
     const lines = steps.map((c, k) => {
       const sid = stepId(c, k), act = acts.get(sid) || {}, run = act.run || null, key = pressKey(id, sid);
@@ -189,6 +231,8 @@ export function initGoals(ctx) {
     if (!host || !g.data) return;
     // A name or a step being typed is never drawn over by a refresh (the page looks again while work runs).
     if (g.card && g.card.kind !== 'status' && host.querySelector('.goal-edit input') === document.activeElement) return;
+    const typing = host.querySelector('.goal-answer input');
+    if (typing && typing === document.activeElement && typing.value) return;
     const open = g.panel;
     const all = g.data.goals || [];
     // In the order they were set, so a card never changes place because something on it was changed.
@@ -384,6 +428,8 @@ export function initGoals(ctx) {
     g.pollTimer = setTimeout(() => { if (ctx.state.activeView === 'goals') refresh(); }, g.pressing.size ? 2500 : 6000);
   }
   function toggleResult(key, button) {
+    // A question that is drawn whole on its row has nothing more to open.
+    if (key.startsWith('ask:') && !button.classList.contains('is-cut') && !g.results.has(key)) return;
     const on = !g.results.has(key);
     if (on) g.results.add(key); else g.results.delete(key);
     button.setAttribute('aria-expanded', String(on));
@@ -412,6 +458,11 @@ export function initGoals(ctx) {
       g.data = await api('/goals');
       g.loop = g.data; g.loopAt = Date.now();
       settlePresses();
+      for (const [gid, a] of g.answering) {
+        const goal = (g.data.goals || []).find(x => x.id === gid);
+        const ask = goal && (goal.drive || {}).ask;
+        if (a.done && (!ask || ask.request_id !== a.rid)) g.answering.delete(gid);
+      }
       render();
       watchWork();
     } catch (error) {
@@ -443,6 +494,12 @@ export function initGoals(ctx) {
     let el;
     if ((el = hit('[data-card-fire]'))) { if (!el.disabled) { el.disabled = true; fire(el.dataset.cardFire); } return; }
     if ((el = hit('[data-card-result]'))) { toggleResult(el.dataset.cardResult, el); return; }
+    if ((el = hit('[data-card-pick]'))) {
+      const [gid, n] = pair(el.dataset.cardPick);
+      const ask = ((g.data.goals.find(x => x.id === gid) || {}).drive || {}).ask;
+      if (!el.disabled && ask) answerAsk(gid, (ask.choices || [])[Number(n)]);
+      return;
+    }
     if ((el = hit('[data-card-toggle]'))) {
       const [id, k] = pair(el.dataset.cardToggle);
       const list = steps(id); list[Number(k)].done = !list[Number(k)].done;
@@ -477,6 +534,8 @@ export function initGoals(ctx) {
     }
   });
   document.addEventListener('submit', event => {
+    const answerForm = event.target.closest && event.target.closest('[data-card-answer]');
+    if (answerForm) { event.preventDefault(); answerAsk(Number(answerForm.dataset.cardAnswer), answerForm.elements.v.value); return; }
     const cardForm = event.target.closest && event.target.closest('[data-card-save]');
     if (cardForm) { event.preventDefault(); saveCardField(cardForm.dataset.cardSave, cardForm.querySelector('input').value); return; }
     const form = event.target.closest('[data-goal-save]');
