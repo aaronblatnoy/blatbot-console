@@ -262,7 +262,9 @@ export function initDuet(deps) {
       const words = text.split(/\s+/);
       let lo = 1, hi = words.length - 1;
       while (lo < hi) { const mid = Math.ceil((lo + hi) / 2); el.textContent = words.slice(0, mid).join(' '); if (el.scrollWidth <= el.clientWidth + 1) lo = mid; else hi = mid - 1; }
-      let cut = words.slice(0, lo).join(' ').replace(/[\s,;:–—-]+$/, '').replace(/\s+(?:and|or|but|the|a|an|to|with|of|for|in|on|is|it)$/i, '').replace(/[\s,;:–—-]+$/, '');
+      // A cut never ends on a small joining word ("Fellowship of the" ends "Fellowship"), however many there are.
+      let cut = words.slice(0, lo).join(' ');
+      for (let prev = ''; prev !== cut;) { prev = cut; cut = cut.replace(/[\s,;:–—-]+$/, '').replace(/\s+(?:and|or|but|the|a|an|to|with|of|for|in|on|is|it)$/i, ''); }
       el.textContent = cut; el.dataset.shown = cut; el.classList.add('is-cut');
       if (!el.title) el.title = text;
     }

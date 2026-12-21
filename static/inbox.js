@@ -112,7 +112,8 @@ export function clockTime(at) {
 const BOT_MENTION = /(^|\s)@\w*bot\b[,:]?/gi;
 // An aside in brackets ("(4 pictures: ...)") is left for the opened row, so a cut never ends on an open bracket.
 export function firstWords(text) {
-  const said = String(text || '').replace(BOT_MENTION, '$1');
+  // A link is one long word: at rest it is its site's name, so it never shows cut mid-word.
+  const said = String(text || '').replace(BOT_MENTION, '$1').replace(/\bhttps?:\/\/(?:www\.)?([^\/\s?#]+)\S*/gi, '$1');
   const bare = said.replace(/\s*\([^()]*\)?/g, ' ').replace(/\s+([.,;:!?])/g, '$1').replace(/\s+/g, ' ').trim();
   return bare || said.replace(/\s+/g, ' ').trim();
 }
