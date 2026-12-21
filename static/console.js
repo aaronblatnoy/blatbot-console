@@ -3,12 +3,12 @@ import { initPrepared } from './prepared.js';
 import { initMemGraph } from './memgraph.js?v=gearpages1';
 import { initBrain } from './brain.js?v=textepisode1';
 import { initBrainAccess } from './brainaccess.js?v=viewas1';
-import { initGoals } from './goals.js?v=goalsteps1';
+import { initGoals } from './goals.js?v=goallive1';
 import { initTodo } from './todo.js?v=todo3';
 import { initTerminal } from './terminal.js?v=links2';
 import { initDreams } from './dreams.js';
 import { initArchitecture } from './architecture.js?v=gearpages1';
-import { initDuet } from './duet.js?v=goalsteps1';
+import { initDuet } from './duet.js?v=goallive1';
 import { initApprovalCards } from './approvalcard.js?v=proof1';
 import { initTools } from './tools.js?v=tools3';
 import { showText, foldAt, wholeSentences, dropClippedTail } from './clean.js';
@@ -205,7 +205,7 @@ const memgraph = initMemGraph({ api, escapeHTML, icon, showNotice, state, factEp
 const brain = initBrain({ api, escapeHTML, icon, avatar: (...a) => avatar(...a), channelMark: (...a) => channelMark(...a), showNotice, state,
   apiBase: () => API, ownerName: () => duet.owner(), focusNode: id => memgraph.focus(id), accessLine: (e, kind) => access.line(e, kind), reader: () => access.reader() });
 // The Goals view and the Overview diagram's Goals node live in goals.js.
-const goalsView = initGoals({ ownerName: () => duet.owner(), api, post, escapeHTML, icon, relTime, formatTime, showNotice, state });
+const goalsView = initGoals({ ownerName: () => duet.owner(), api, post, escapeHTML, icon, relTime, formatTime, showNotice, state, approvalCards: () => approvalCards });
 // The To do view: the to-do log one workstream at a time (todo.js).
 const todoView = initTodo({ ownerName: () => duet.owner(), api, post, escapeHTML, icon, relTime, formatTime, showNotice, state });
 // The Overview's architecture diagram lives in architecture.js.
