@@ -56,3 +56,17 @@ test('the page keeps its tabs on one line and draws no stamp', () => {
   assert.match(css, /\.pa-tab \{[^}]*white-space: nowrap/);
   assert.match(css, /\.pa-row > \* \{[^}]*white-space: nowrap/);
 });
+
+test('a preview is words a person wrote or nothing: no JSON, no field dump, never the name again', async () => {
+  const { previewOf } = await import('../static/actions.js');
+  assert.equal(previewOf('New note. {"draft": null, "prepared_at": "2030-05-01T10:00:00Z"}. Choose; Choose the club to file the New note under', 'New note'), '');
+  assert.equal(previewOf('Seed swap (Spring fair). Seed swap. Review before sending. Review; Review before sending; Spring fair', 'Seed swap'), 'Spring fair. Review before sending.');
+  assert.equal(previewOf('Plant list. Draft the list for your review. Review; Draft the list for your review', 'Plant list'), 'Draft the list for your review.');
+  assert.equal(previewOf('I would like to join the club. Thank you, Kim. Kim; Lee; kl123', 'An update'), 'I would like to join the club. Thank you, Kim.');
+  assert.equal(previewOf('greenhouse-api. application; exited:unhealthy', 'An update'), 'greenhouse-api.');
+  assert.equal(previewOf('{"a": 1, "b": [1, 2', 'X'), '', 'a JSON object cut short is still dropped');
+  assert.equal(previewOf('photo\nphoto\nphoto', 'Robin'), 'photo');
+  assert.equal(previewOf('Can you water the tomatoes tomorrow', 'Robin'), 'Can you water the tomatoes tomorrow');
+  const html = rowHTML({ request_id: 9, who: 'New note', about: 'New note. {"draft": null}. Choose; Choose one', outcome: 'done', created_at: 1 }, h);
+  assert.doesNotMatch(html, /<i class="row-who">/, 'nothing readable left: no preview at all');
+});

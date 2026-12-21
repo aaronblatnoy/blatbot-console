@@ -1,4 +1,4 @@
-import { tabsHTML, listHTML, ACTIONS_PAGE } from './actions.js?v=pa1';
+import { tabsHTML, listHTML, ACTIONS_PAGE } from './actions.js?v=pa2';
 
 // The Proactive view: what Blatbot does on its own from the feeds it watches. Each row is one
 // prepared action (the work done, the one write held for a yes, how it ended); the sources are

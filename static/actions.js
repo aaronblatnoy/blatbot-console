@@ -36,11 +36,36 @@ export function tabsHTML(totals, current, h) {
   return `<nav class="pa-tabs" aria-label="Outcome">${tab('all', 'All')}${tabs.map(k => tab(k, words(k))).join('')}${menu}</nav>`;
 }
 
+// What a row shows after the name: words a person wrote, or nothing. Never a data dump (a JSON object, even one cut
+// short; a run of short values joined by ";"), never the name again (it is dropped where it opens the text and as a
+// sentence of its own), and nothing said twice. A bracketed aside that opened the text keeps its words.
+const JSON_BIT = /[{[]\s*"[^]*?(?:[}\]](?=\s|[.;,]|$)|$)/g;
+function isDump(sentence) {
+  if (!sentence.includes(';')) return false;
+  const parts = sentence.split(';').map(x => x.trim()).filter(Boolean);
+  // a field's label then its values ("Review; ...", "Choose; ..."), or only short values
+  return parts[0].split(/\s+/).length <= 2 || parts.every(part => part.split(/\s+/).length <= 8 && !/[.!?]$/.test(part));
+}
+const same = (a, b) => a.toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim() === b.toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
+export function previewOf(about, who = '') {
+  let text = String(about || '').replace(JSON_BIT, ' ');
+  const name = String(who || '').trim();
+  if (name && text.trim().toLowerCase().startsWith(name.toLowerCase())) text = text.trim().slice(name.length);
+  const kept = [];
+  for (let part of text.split(/(?<=[.!?])\s+|\n+/)) {
+    part = part.trim().replace(/^[.;,:\s]+/, '').replace(/^\(([^()]*)\)(?=[.\s]|$)/, '$1').trim();
+    const bare = part.replace(/[.!?]+$/, '').trim();
+    if (!bare || isDump(bare) || (name && same(bare, name)) || kept.some(k => same(k.replace(/[.!?]+$/, ''), bare))) continue;
+    kept.push(part);
+  }
+  return kept.join(' ').replace(/\s+/g, ' ').trim();
+}
+
 export function rowHTML(item, h) {
   const id = Number(item.request_id);
   const needs = needsHim(item);
   const done = !needs && h.statusOf('prepared', item.outcome).tone !== 'bad' && item.outcome !== 'preparing';
-  const about = String(item.about || '').replace(/\s+/g, ' ').trim();
+  const about = previewOf(item.about, item.who);
   return `<div class="pa-row${needs ? ' is-needs' : done ? ' is-done' : ''}${h.open === id ? ' is-open' : ''}" role="button" tabindex="0" data-prep-open="${id}" aria-label="${h.esc(item.who || about)}">
     <span class="pa-dot${needs ? ' is-on' : ''}"></span>${markHTML(actionSource(item), h)}<span class="pa-who"><b class="row-who">${h.esc(item.who || '')}</b>${about && about !== item.who ? `<i class="row-who">${h.esc(about)}</i>` : ''}</span><span class="pa-st">${item.outcome ? h.statusHTML('prepared', item.outcome) : ''}</span><span class="pa-when">${h.esc(h.ago(item.created_at))}</span>
   </div>`;
