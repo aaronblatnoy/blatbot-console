@@ -353,7 +353,10 @@ export function initGoals(ctx) {
   // what its last run produced, and Skip and Remove (Remove asks once more).
   function stepOpen(goal, m, model, inNet) {
     const key = `${goal.id}:${m.sid}`;
-    const others = model.filter(x => x.sid !== m.sid && !m.after.includes(x.sid));
+    // offered: every step it does not wait on yet, except itself and the steps that already wait on it (a loop)
+    const later = new Set([m.sid]);
+    for (let grew = true; grew;) { grew = false; for (const x of model) if (!later.has(x.sid) && x.after.some(d => later.has(d))) { later.add(x.sid); grew = true; } }
+    const others = model.filter(x => !later.has(x.sid) && !m.after.includes(x.sid));
     const waits = m.after.map(d => model.find(x => x.sid === d)).filter(Boolean).map(p => `<span class="gn-chip"><span>${esc(p.words)}</span><button type="button" data-unlink="${goal.id}:${esc(p.sid)}>${esc(m.sid)}" aria-label="Stop waiting on ${esc(p.words)}">${icon('close')}</button></span>`).join('');
     const picking = g.picking === key;
     const offer = others.map(x => `<button type="button" class="gn-add-wait" data-link="${goal.id}:${esc(x.sid)}>${esc(m.sid)}"${picking ? '' : ' tabindex="-1"'}><span>${esc(x.words)}</span></button>`).join('');

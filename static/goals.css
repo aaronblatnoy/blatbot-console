@@ -164,8 +164,10 @@
 .goal-card button.goal-run.is-stop:hover { background: rgba(235, 122, 122, .2); }
 .goal-card button.goal-run.is-step, .goal-card .goal-run.is-on.is-step { height: 26px; font-size: 12px; }
 /* running: a turning ring in place of the step's box, and on the card's Run */
-.goal-spin { display: inline-grid; place-items: center; width: 16px; height: 16px; overflow: hidden; border-radius: 50%; }
-.goal-spin svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; animation: goal-turn .9s linear infinite; }
+/* the arc turns inside its own square, so the mark never reaches past its box */
+.goal-spin { display: inline-grid; place-items: center; width: 16px; height: 16px; }
+.goal-spin svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; }
+.goal-spin svg path { transform-box: view-box; transform-origin: 12px 12px; animation: goal-turn .9s linear infinite; }
 .goal-spin svg circle { opacity: .22; }
 @keyframes goal-turn { to { transform: rotate(360deg); } }
 .goal-line .goal-box.is-running { box-shadow: none; color: var(--f-fg, var(--text)); }
@@ -178,7 +180,7 @@
 .goal-result-in span { color: var(--f-muted, var(--muted)); font-size: 12px; white-space: nowrap; font-variant-numeric: tabular-nums; }
 .goal-result.is-open { grid-template-rows: 1fr; }
 .goal-card > .goal-result .goal-result-in { padding-top: 10px; }
-@media (prefers-reduced-motion: reduce) { .goal-result { transition: none; } .goal-spin svg { animation: none; } }
+@media (prefers-reduced-motion: reduce) { .goal-result { transition: none; } .goal-spin svg path { animation: none; } }
 /* what a run made: each a link with its mark */
 .goal-made-list { grid-column: 1 / -1; display: flex; flex-wrap: wrap; gap: 8px; padding-top: 6px; }
 .goal-made { display: inline-flex; align-items: center; gap: 6px; height: 28px; max-width: 100%; padding: 0 10px; border-radius: 7px; white-space: nowrap; overflow: hidden;
