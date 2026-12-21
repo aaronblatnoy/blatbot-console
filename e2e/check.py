@@ -1983,15 +1983,15 @@ def main():
         check(67, 'Approvals has a History section: its rows come from the ledger, share columns, stay on one line, and a row with words opens in place', approvals_history)
 
         GOALS = {'goals': [
-            {'id': 'g1', 'title': 'Reach fifty club members', 'status': 'active', 'progress': 0.4, 'metric': {'current': 20, 'target': 50}, 'set_by': 'stated',
+            {'id': 1, 'title': 'Reach fifty club members', 'status': 'active', 'progress': 0.4, 'metric': {'current': 20, 'target': 50}, 'set_by': 'stated',
              'checklist': [{'text': 'Collect the interest list', 'done': True}, {'text': 'Send the welcome note', 'done': False}, {'text': 'Hold the first meeting', 'done': False}]},
-            {'id': 'g2', 'title': 'Move the website to the new host', 'status': 'blocked', 'progress': 0.2, 'blocker': 'Waiting for the domain to move', 'set_by': 'owner',
+            {'id': 2, 'title': 'Move the website to the new host', 'status': 'blocked', 'progress': 0.2, 'blocker': 'Waiting for the domain to move', 'set_by': 'owner',
              'checklist': [{'text': 'Export the old pages', 'done': True}, {'text': 'Point the domain', 'done': False}]},
-            {'id': 'g3', 'title': 'Tidy the shared drive', 'status': 'waiting', 'progress': None, 'set_by': 'implied', 'checklist': []},
-            {'id': 'g4', 'title': 'Try the new calendar', 'status': 'proposed', 'progress': 0, 'set_by': 'proposed', 'checklist': [{'text': 'Ask the owner', 'done': False}]},
-            {'id': 'g5', 'title': 'Rest the newsletter', 'status': 'paused', 'progress': 0.5, 'set_by': 'owner', 'checklist': []},
-            {'id': 'g6', 'title': 'Finish the annual report', 'status': 'met', 'progress': 1, 'set_by': 'owner', 'checklist': [{'text': 'Write it', 'done': True}]},
-            {'id': 'g7', 'title': 'Learn the old tool', 'status': 'dropped', 'progress': 0.1, 'set_by': 'proposed', 'checklist': [{'text': 'Read the manual', 'done': False}]},
+            {'id': 3, 'title': 'Tidy the shared drive', 'status': 'waiting', 'progress': None, 'set_by': 'implied', 'checklist': []},
+            {'id': 4, 'title': 'Try the new calendar', 'status': 'proposed', 'progress': 0, 'set_by': 'proposed', 'checklist': [{'text': 'Ask the owner', 'done': False}]},
+            {'id': 5, 'title': 'Rest the newsletter', 'status': 'paused', 'progress': 0.5, 'set_by': 'owner', 'checklist': []},
+            {'id': 6, 'title': 'Finish the annual report', 'status': 'met', 'progress': 1, 'set_by': 'owner', 'checklist': [{'text': 'Write it', 'done': True}]},
+            {'id': 7, 'title': 'Learn the old tool', 'status': 'dropped', 'progress': 0.1, 'set_by': 'proposed', 'checklist': [{'text': 'Read the manual', 'done': False}]},
         ], 'settings': {}, 'heartbeat': {}}
         for _g in GOALS['goals']: _g.setdefault('events', []); _g.setdefault('links', []); _g.setdefault('outcome', _g['title']); _g.setdefault('cadence_s', 3600)
         def goals_cards():
