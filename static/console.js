@@ -13,7 +13,7 @@ import { initApprovalCards } from './approvalcard.js?v=fold2';
 import { initTools } from './tools.js?v=tools3';
 import { capabilityGroups, capabilitiesHTML, inListOrder } from './capgroups.js?v=names1';
 import { logoFor } from './logos.js?v=tools2';
-import { inboxEvents, barHTML, inboxListHTML, openedHTML, INBOX_PAGE } from './inbox.js?v=ref1';
+import { inboxEvents, barHTML, inboxListHTML, openedHTML, INBOX_PAGE } from './inbox.js?v=ref2';
 import { showText, foldAt, wholeSentences, dropClippedTail } from './clean.js';
 
 // Config comes from config.js, served beside this page. Every request this client
@@ -1804,7 +1804,7 @@ function segmentedHTML(name, options, current, counts = {}) {
 
 function inboxHelpers() {
   return { esc: escapeHTML, clean, icon, formatTime, surfaceWord, paths: VIEW_PATHS, open: state.inboxOpen, now: Date.now(),
-    status: st => statusHTML('event', st), botAvatar: `${API}/avatar`, botTitle: BOT_TITLE,
+    status: (st, kind = 'event') => statusHTML(kind, st), botAvatar: `${API}/avatar`, botTitle: BOT_TITLE,
     body: (event, lane) => inboxOpenedHTML(event, lane) };
 }
 function inboxOpenedHTML(event, lane) {
@@ -1890,10 +1890,11 @@ document.addEventListener('click', event => {
   else renderInbox();
 });
 
-// The list follows the record by itself: every hint on the event stream that work moved re-reads it, and while
-// the page is on screen it is read again every 20 seconds (the gateway does not yet tell the stream when an event
-// arrives), so a row never needs a reload to show where it stands.
+// The list follows the record by itself: every hint on the event stream that work moved re-reads it, an event that
+// arrives or moves included ("inbox.changed", the gateway's console/timerstate.py). Only until the page has heard
+// that hint once (a gateway older than it never tells it) is the list also read every 20 seconds while on screen.
 state.inboxLimit = 200;
+state.inboxHeard = false;
 async function refreshInbox({ limit } = {}) {
   if (limit) state.inboxLimit = limit;
   try {
@@ -1903,11 +1904,13 @@ async function refreshInbox({ limit } = {}) {
   } catch { /* the rows on screen stay; the next hint or tick reads again */ }
 }
 function inboxListen(source) {
-  for (const kind of ['inbox.changed', 'requests.changed', 'proof.changed', 'todo.changed', 'schedules.changed']) {
+  source.addEventListener('inbox.changed', () => { state.inboxHeard = true; });
+  for (const kind of ['requests.changed', 'proof.changed', 'todo.changed']) {
     source.addEventListener(kind, () => invalidateView('inbox', refreshInbox));
   }
 }
-setInterval(() => {
+const inboxTick = setInterval(() => {
+  if (state.inboxHeard) { clearInterval(inboxTick); return; }
   if (state.activeView === 'inbox' && document.visibilityState === 'visible') refreshInbox();
 }, 20000);
 
@@ -2956,16 +2959,16 @@ const ROUTE_EVENTS = {
   '/tasks': ['request.state_changed'],
   '/schedules': ['schedules.changed'],
   '/followups': ['followups.changed', 'request.state_changed'],
-  '/inbox': ['request.state_changed'],
+  '/inbox': ['request.state_changed', 'inbox.changed'],
   '/outbox': ['request.state_changed'],
   '/suggestions': ['request.state_changed'],
 };
 const LIVE_PAGES = {
   overview: { 'request.state_changed': 'refreshHome', 'schedules.changed': 'refreshHome' },
   approvals: { 'request.state_changed': 'refreshApprovals', 'schedules.changed': 'refreshApprovals', 'proof.changed': 'proofChanged' },
-  inbox: { 'request.state_changed': 'refreshInbox', 'followups.changed': 'refreshInbox' },
+  inbox: { 'request.state_changed': 'refreshInbox', 'followups.changed': 'refreshInbox', 'inbox.changed': 'refreshInbox', 'schedules.changed': 'refreshInbox' },
   runs: { 'request.state_changed': 'refreshActivity' },
-  outbox: { 'request.state_changed': 'refreshMessages', 'followups.changed': 'refreshMessages' },
+  outbox: { 'request.state_changed': 'refreshMessages', 'followups.changed': 'refreshMessages', 'inbox.changed': 'refreshMessages' },
   timers: { 'schedules.changed': 'refreshSchedules', 'followups.changed': 'refreshFollowups', 'request.state_changed': 'refreshFollowups' },
 };
 // A burst of changes (a run moving through its states) reads each page once, a quarter second after the last.

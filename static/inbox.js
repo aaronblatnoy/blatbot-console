@@ -17,13 +17,36 @@ export function eventState(event) {
   if (event?.held) return 'held';
   return ['running', 'pending', 'open'].includes(status) ? status : null;
 }
-// What he must do about it: needs (it waits on him: a request held for his go), live (still moving), failed, closed.
+// The request an event became (the gateway's `outcome`, console/inboxfacts.py), by its stored state, worded by the
+// console's table for a request, so it reads here as it reads on Runs and Approvals.
+const WAITS_ON_HIM = /^(pending|waiting_[a-z]+)$/;
+const REQUEST_LIVE = new Set(['queued', 'approved', 'running']);
+const REQUEST_BAD = new Set(['failed', 'interrupted']);
+export function outcomeState(event) {
+  const state = String(event?.outcome?.state || '');
+  return state || null;
+}
+// The status word of the row: the event's own while it is not finished; once it is, where the request it became
+// stands, when that is not simply done (waiting on him, still working, failed).
+export function rowState(event) {
+  const own = eventState(event);
+  if (own) return { kind: 'event', state: own };
+  const state = outcomeState(event);
+  if (state && (WAITS_ON_HIM.test(state) || REQUEST_LIVE.has(state) || REQUEST_BAD.has(state))) return { kind: 'request', state };
+  return null;
+}
+// What he must do about it: needs (it waits on him: a request held for his go or waiting on his yes), live (still
+// moving), failed, closed.
 export function standing(event) {
-  const s = eventState(event);
-  if (s === 'held') return 'needs';
-  if (s === 'failed') return 'failed';
-  if (s) return 'live';
-  return 'closed';
+  const row = rowState(event);
+  if (!row) return 'closed';
+  if (row.state === 'held' || (row.kind === 'request' && WAITS_ON_HIM.test(row.state))) return 'needs';
+  if (row.state === 'failed' || (row.kind === 'request' && REQUEST_BAD.has(row.state))) return 'failed';
+  return 'live';
+}
+// The short name of what it belongs to (the gateway's `subject`, from the records); empty when none names it.
+export function subjectOf(event) {
+  return String(event?.subject || '').replace(/\s+/g, ' ').trim();
 }
 
 // The tabs: plain words by what he must do, no counts.
@@ -98,6 +121,43 @@ export function fixPage(event) {
   const [route, label] = FIX_PAGE[event.kind] || ['runs', 'Open in Runs'];
   return { route, label };
 }
+// The one action of an opened row: a failure leads to what failed; a request waiting on his yes to Approvals; any
+// other request it became to its run on the Runs page.
+export function actionOf(event) {
+  const fix = fixPage(event);
+  if (fix) return fix;
+  const state = outcomeState(event);
+  if (!state) return null;
+  if (WAITS_ON_HIM.test(state)) return { route: 'approvals', label: 'Open in Approvals' };
+  const task = Number(event.outcome.task_id);
+  return Number.isInteger(task) && task > 0 ? { route: 'runs', label: 'Open in Runs', sub: String(task) } : null;
+}
+
+// The real things the request made, each a link with its real mark: the logo of the product the link is on (a pull
+// request on GitHub, a doc on Google Drive), else the console's mark for that kind of result, as on Goals.
+const MADE_ICON = { merged: 'merge', code: 'code', draft: 'mail', email: 'mail', message: 'chat', calendar: 'calendar',
+  file: 'files', record: 'list', agent: 'code', coursework: 'school', other: 'external' };
+const HOST_PRODUCT = [[/(^|\.)github\.com$/, 'github'], [/^docs\.google\.com$|^drive\.google\.com$/, 'google drive'],
+  [/^mail\.google\.com$/, 'gmail'], [/^calendar\.google\.com$/, 'google calendar'], [/(^|\.)notion\.(so|site)$/, 'notion'],
+  [/(^|\.)linear\.app$/, 'linear'], [/(^|\.)figma\.com$/, 'figma'], [/(^|\.)vercel\.app$/, 'vercel']];
+export function madeMark(made) {
+  let host = '';
+  try { host = new URL(String(made?.link || '')).hostname.toLowerCase(); } catch { host = ''; }
+  const product = HOST_PRODUCT.find(([re]) => re.test(host));
+  const logo = product ? logoFor(product[1]) : '';
+  return logo ? { logo } : { icon: MADE_ICON[made?.kind] || 'external' };
+}
+export function madeHTML(list, h) {
+  const items = (list || []).filter(m => m && (m.title || m.name));
+  if (!items.length) return '';
+  return `<div class="ib-made">${items.map(m => {
+    const mark = madeMark(m);
+    const inner = `${mark.logo ? `<img src="${h.esc(mark.logo)}" alt="" width="14" height="14">` : h.icon(mark.icon)}<span>${h.esc(m.title || m.name)}</span>`;
+    return /^https?:\/\//.test(m.link || '')
+      ? `<a class="ib-made-item" href="${h.esc(m.link)}" target="_blank" rel="noopener" title="${h.esc(m.name || '')}">${inner}</a>`
+      : `<span class="ib-made-item" title="${h.esc(m.name || '')}">${inner}</span>`;
+  }).join('')}</div>`;
+}
 
 const DAY = 86400000;
 function startOfDay(ms) { const d = new Date(ms); d.setHours(0, 0, 0, 0); return d.getTime(); }
@@ -156,18 +216,26 @@ export function inboxListHTML(items, h) {
 export function inboxRowHTML(event, lane, h) {
   const id = Number(event.id);
   const open = h.open?.has(id);
-  const st = eventState(event);
+  const st = rowState(event);
   const stand = standing(event);
   const { who, where } = whoOf(event, lane, h.botTitle);
   const text = firstWords(h.clean(event.preview));
+  const subject = subjectOf(event);
+  // What: the short subject in semibold, then the muted preview on the same line; the preview alone when no record
+  // names it.
+  const what = subject
+    ? `<span class="ib-what"><b class="row-title ib-subject">${h.esc(subject)}</b><span class="row-title ib-preview">${h.esc(text)}</span></span>`
+    : `<span class="row-title">${h.esc(text)}</span>`;
   return `<div class="ib-row is-${stand}${open ? ' is-open' : ''}" data-ev="${id}">
-    <button type="button" class="ib-line" data-ib-toggle="${id}" aria-expanded="${open ? 'true' : 'false'}" aria-controls="ib-open-${id}"><span class="ib-dot${stand === 'needs' ? ' is-on' : ''}"></span>${markHTML(sourceOf(event), h)}<span class="ib-who"><b class="row-who">${h.esc(who)}</b>${where ? `<i class="row-who">${h.esc(where)}</i>` : ''}</span><span class="row-title">${h.esc(text)}</span><span class="ib-state">${st ? h.status(st) : ''}</span><time datetime="${h.esc(new Date(Number(event.created_at) * 1000 || 0).toISOString())}">${h.esc(whenText(event.created_at, h.now))}</time></button>
+    <button type="button" class="ib-line" data-ib-toggle="${id}" aria-expanded="${open ? 'true' : 'false'}" aria-controls="ib-open-${id}"><span class="ib-dot${stand === 'needs' ? ' is-on' : ''}"></span>${markHTML(sourceOf(event), h)}<span class="ib-who"><b class="row-who">${h.esc(who)}</b>${where ? `<i class="row-who">${h.esc(where)}</i>` : ''}</span>${what}<span class="ib-state">${st ? h.status(st.state, st.kind) : ''}</span><time datetime="${h.esc(new Date(Number(event.created_at) * 1000 || 0).toISOString())}">${h.esc(whenText(event.created_at, h.now))}</time></button>
     <div class="ib-open" id="ib-open-${id}"${open ? '' : ' inert'}><div class="ib-open-inner">${open ? h.body(event, lane) : ''}</div></div>
   </div>`;
 }
 
 // What a row opens to: its name, a few fact chips, what was said as a message (the mark, the name, the time and the
-// chat at the right; the whole words; a proof's pictures), Blatbot's own line when it failed, and one named action.
+// chat at the right; the whole words; a proof's pictures), Blatbot's own line when it failed, what became of it as
+// Blatbot's own message (where the request stands, its one-line result, the real things it made as links), and one
+// named action.
 export function openedHTML(event, lane, h) {
   const src = sourceOf(event);
   const { who, where } = whoOf(event, lane, h.botTitle);
@@ -181,15 +249,21 @@ export function openedHTML(event, lane, h) {
   const quote = event.quote ? `<blockquote class="ib-quote">${h.esc(h.clean(event.quote))}</blockquote>` : '';
   const pics = (event.pictures || []).filter(p => p && p.caption);
   const pictures = pics.length ? `<ul class="ib-pictures">${pics.map(p => `<li>${h.icon('image')}<span>${h.esc(p.caption)}</span></li>`).join('')}</ul>` : '';
-  const head = (mark, name, at, right = '') => `<div class="ib-msg-head">${mark}<b>${h.esc(name)}</b><time>${h.esc(at ? h.formatTime(at) : '')}</time>${right ? `<span class="ib-msg-src">${h.esc(right)}</span>` : ''}</div>`;
+  const head = (mark, name, at, right = '', st = '') => `<div class="ib-msg-head">${mark}<b>${h.esc(name)}</b><time>${h.esc(at ? h.formatTime(at) : '')}</time>${right ? `<span class="ib-msg-src">${h.esc(right)}</span>` : ''}${st ? `<span class="ib-msg-st">${st}</span>` : ''}</div>`;
   const message = `<div class="ib-msg">${head(markHTML(src, h), who, event.created_at, src.bot ? '' : where)}${quote}${said ? `<div class="ib-said">${h.esc(said)}</div>` : ''}${pictures}</div>`;
   const failure = event.error ? `<div class="ib-msg is-bot">${head(markHTML({ bot: true }, h), h.botTitle || 'Blatbot', event.finished_at || event.created_at)}<p class="ib-error">${h.esc(h.clean(event.error) || event.error)}</p></div>` : '';
-  const fix = fixPage(event);
-  const action = fix && h.paths?.[fix.route] ? `<div class="ib-actions"><a class="button button-primary" href="${h.esc(h.paths[fix.route])}" data-route="${h.esc(fix.route)}">${h.esc(fix.label)}</a></div>` : '';
-  // Its name: what Blatbot raised, or who said it (the inbox record carries no shorter name of its own).
-  return `<h4 class="ib-name">${h.esc(src.bot && where ? where : who)}</h4>
+  const o = event.outcome;
+  const result = o ? h.clean(o.result || '') : '';
+  const made = o ? madeHTML(o.made, h) : '';
+  const outcome = o && o.state ? `<div class="ib-msg is-bot ib-outcome">${head(markHTML({ bot: true }, h), h.botTitle || 'Blatbot', o.at || event.finished_at, '', h.status(o.state, 'request'))}${result ? `<div class="ib-said">${h.esc(result)}</div>` : ''}${made}</div>` : '';
+  const act = actionOf(event);
+  const href = act && h.paths?.[act.route] ? h.paths[act.route] + (act.sub ? `/${encodeURIComponent(act.sub)}` : '') : '';
+  const action = href ? `<div class="ib-actions"><a class="button button-primary" href="${h.esc(href)}" data-route="${h.esc(act.route)}">${h.esc(act.label)}</a></div>` : '';
+  // Its name: the short subject the records give it; else what Blatbot raised, or who said it.
+  const name = subjectOf(event) || (src.bot && where ? where : who);
+  return `<h4 class="ib-name">${h.esc(name)}</h4>
     ${chips.length ? `<div class="ib-facts">${chips.map(c => `<span class="ib-fact">${h.esc(c)}</span>`).join('')}</div>` : ''}
-    ${message}${failure}${action}`;
+    ${message}${failure}${outcome}${action}`;
 }
 
 // How many rows show before More; More shows this many again.

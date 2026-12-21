@@ -7,7 +7,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import {
   inboxEvents, eventState, standing, whoOf, sourceOf, presentSources, dayLabel, whenText, firstWords, inboxListHTML, openedHTML,
-  fixPage, barHTML, INBOX_TABS,
+  fixPage, barHTML, INBOX_TABS, rowState, subjectOf, actionOf, madeMark, madeHTML,
 } from '../static/inbox.js';
 
 const esc = v => String(v ?? '').replace(/[&<>'"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', "'": '&#39;', '"': '&quot;' })[c]);
@@ -122,7 +122,74 @@ test('a fitted name never ends on a joining word', () => {
 const src = readFileSync(new URL('../static/console.js', import.meta.url), 'utf8');
 test('the page draws through the console\'s one status function, with no card per person', () => {
   const body = src.slice(src.indexOf('function inboxHelpers()'), src.indexOf('function renderOutbox()'));
-  assert.match(body, /status: st => statusHTML\('event', st\)/);
+  assert.match(body, /status: \(st, kind = 'event'\) => statusHTML\(kind, st\)/);
   assert.doesNotMatch(body, /lane-card|statCard|seg-count|Lanes by person/);
   assert.match(src, /event: \{[^}]*open: \['Open', 'run'\], held: \['Held for you', 'wait'\]/);
+});
+
+// The gateway names each event and says what became of it (console/inboxfacts.py, 2026-12-21): the row reads who,
+// the short subject in semibold, then the muted preview; the opened row shows the request it became.
+const PR = 'https://github.com/example-org/example-repo/pull/7';
+const named = ev(5, { subject: 'Fix the leaderboard double count', preview: 'hey can you fix the leaderboard before sunday',
+  outcome: { state: 'done', title: 'Fix the leaderboard double count', result: 'Merged the fix.', at: at(4),
+    made: [{ kind: 'merged', name: 'Pull request merged', title: 'Fix double count', link: PR }, { kind: 'file', name: 'File made', title: 'Notes', link: '' }], task_id: 41 } });
+
+test('a row with a subject: the subject in semibold, then the preview, each fitted on its own', () => {
+  const html = inboxListHTML([{ event: named, lane: { lane: 'person:a', label: 'Robin' } }], h);
+  assert.match(html, /<span class="ib-what"><b class="row-title ib-subject">Fix the leaderboard double count<\/b><span class="row-title ib-preview">hey can you fix the leaderboard before sunday<\/span><\/span>/);
+  const bare = inboxListHTML([{ event: ev(6), lane: { lane: 'person:a', label: 'Robin' } }], h);
+  assert.match(bare, /<\/span><span class="row-title">made-up words 6<\/span><span class="ib-state">/);
+  assert.equal(subjectOf({ subject: '  Two\n words ' }), 'Two words');
+  const css = readFileSync(new URL('../static/inbox.css', import.meta.url), 'utf8');
+  assert.match(css, /\.ib-line \.ib-subject \{[^}]*font-weight: 600/);
+  assert.match(css, /\.ib-what > \.row-title \{[^}]*white-space: nowrap/);
+});
+
+test('a finished event shows where the request it became stands when that is not simply done', () => {
+  assert.equal(rowState(named), null);
+  assert.deepEqual(rowState(ev(7, { outcome: { state: 'running' } })), { kind: 'request', state: 'running' });
+  assert.equal(standing(ev(7, { outcome: { state: 'running' } })), 'live');
+  assert.equal(standing(ev(7, { outcome: { state: 'pending' } })), 'needs');
+  assert.equal(standing(ev(7, { outcome: { state: 'waiting_owner' } })), 'needs');
+  assert.equal(standing(ev(7, { outcome: { state: 'failed' } })), 'failed');
+  assert.equal(standing(ev(7, { outcome: { state: 'rejected' } })), 'closed');
+  assert.deepEqual(rowState(ev(7, { status: 'running', outcome: { state: 'pending' } })), { kind: 'event', state: 'running' });
+  const seen = [];
+  inboxListHTML([{ event: ev(7, { outcome: { state: 'pending' } }), lane: {} }], { ...h, status: (st, kind) => { seen.push([st, kind]); return ''; } });
+  assert.deepEqual(seen, [['pending', 'request']]);
+});
+
+test('opened: named by its subject, then what became of it as Blatbot\'s message with the status, result and what it made', () => {
+  const html = openedHTML(named, { lane: 'person:a', label: 'Robin' }, { ...h, status: (st, kind) => `<span class="st" data-kind="${kind}">${st}</span>` });
+  assert.match(html, /<h4 class="ib-name">Fix the leaderboard double count<\/h4>/);
+  assert.match(html, /<div class="ib-msg is-bot ib-outcome"><div class="ib-msg-head"><span class="ib-mark is-bot">[\s\S]*?<b>Blatbot<\/b><time>May 15<\/time><span class="ib-msg-st"><span class="st" data-kind="request">done<\/span><\/span><\/div><div class="ib-said">Merged the fix.<\/div>/);
+  assert.match(html, /<a class="ib-made-item" href="https:\/\/github\.com\/example-org\/example-repo\/pull\/7" target="_blank" rel="noopener" title="Pull request merged"><img src="[^"]*logos\/github\.svg[^"]*"[^>]*><span>Fix double count<\/span><\/a>/);
+  assert.match(html, /<span class="ib-made-item" title="File made"><span>Notes<\/span><\/span>/);
+  assert.match(html, /<a class="button button-primary" href="\/console\/runs\/41" data-route="runs">Open in Runs<\/a>/);
+  assert.equal((html.match(/button-primary/g) || []).length, 1);
+  assert.doesNotMatch(html.replace(/<[^>]+>/g, ' '), /\b41\b/, 'no raw id in any words');
+});
+
+test('the one action: what failed, else Approvals for a request waiting on him, else its run', () => {
+  assert.deepEqual(actionOf(ev(8, { status: 'failed', kind: 'goal', outcome: { state: 'pending' } })), { route: 'goals', label: 'Open in Goals' });
+  assert.deepEqual(actionOf(ev(8, { outcome: { state: 'pending', task_id: 3 } })), { route: 'approvals', label: 'Open in Approvals' });
+  assert.deepEqual(actionOf(ev(8, { outcome: { state: 'done', task_id: 3 } })), { route: 'runs', label: 'Open in Runs', sub: '3' });
+  assert.equal(actionOf(ev(8)), null);
+  assert.equal(actionOf(ev(8, { outcome: { state: 'done' } })), null);
+});
+
+test('a made thing carries the logo of the product its link is on, else the console\'s mark for its kind', () => {
+  assert.match(madeMark({ kind: 'merged', link: PR }).logo, /github\.svg/);
+  assert.match(madeMark({ kind: 'file', link: 'https://docs.google.com/document/d/x' }).logo, /google_drive\.svg/);
+  assert.deepEqual(madeMark({ kind: 'draft', link: '' }), { icon: 'mail' });
+  assert.deepEqual(madeMark({ kind: 'merged', link: 'https://example.com/x' }), { icon: 'merge' });
+  assert.equal(madeHTML([], h), '');
+});
+
+test('the list re-reads on the gateway\'s inbox hint and drops its 20-second read once it has heard one', () => {
+  assert.match(src, /'\/inbox': \['request\.state_changed', 'inbox\.changed'\]/);
+  assert.match(src, /inbox: \{[^}]*'inbox\.changed': 'refreshInbox'/);
+  const listen = src.slice(src.indexOf('function inboxListen('), src.indexOf('function renderOutbox()'));
+  assert.match(listen, /addEventListener\('inbox\.changed', \(\) => \{ state\.inboxHeard = true; \}\)/);
+  assert.match(listen, /if \(state\.inboxHeard\) \{ clearInterval\(inboxTick\); return; \}/);
 });
