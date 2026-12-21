@@ -1,5 +1,5 @@
 import { kindIcon, loadExtraRules } from './iconrules.js';
-import { initPrepared } from './prepared.js';
+import { initPrepared } from './prepared.js?v=pa1';
 import { initMemGraph } from './memgraph.js?v=gearpages1';
 import { initBrain } from './brain.js?v=textepisode1';
 import { initBrainAccess } from './brainaccess.js?v=viewas1';
@@ -188,7 +188,8 @@ async function api(path, options = {}) {
 
 const post = (path, body) => api(path, { method: 'POST', body: JSON.stringify(body) });
 // The Proactive view and the Overview diagram's External events node live in prepared.js.
-const prepared = initPrepared({ api, post, escapeHTML, icon, kindIcon, relTime, formatTime, showNotice, state, apiBase: () => API });
+const prepared = initPrepared({ api, post, escapeHTML, icon, kindIcon, relTime, formatTime, showNotice, state, apiBase: () => API,
+  statusHTML: (kind, value) => statusHTML(kind, value), statusOf: (kind, value) => statusOf(kind, value), botTitle: BOT_TITLE });
 // The runner terminal on a bot card (terminal.js): a live shell in the bot's own environment.
 const terminal = initTerminal({
   escapeHTML, icon, homeBase: HOME_API, state, configureBot,
@@ -287,6 +288,11 @@ const STATUS = {
   followup: { scheduled: ['Scheduled', 'ok'], due: ['Due now', 'run'], running: ['Running', 'run'], waiting: ['Waiting on you', 'wait'],
     done: ['Done', 'ok'], declined: ['Declined', 'bad'], failed: ['Failed', 'bad'], cancelled: ['Cancelled', 'off'],
     pending: ['Scheduled', 'ok'], fired: ['Done', 'ok'] },
+  // A prepared action on the Proactive page, by its outcome (gate/prepared.py).
+  prepared: { preparing: ['Preparing', 'run'], pending: ['Asked', 'wait'], asked: ['Asked', 'wait'], deferred: ['Asked', 'wait'],
+    done: ['Done', 'ok'], taken: ['Taken', 'ok'], delivered: ['Delivered', 'ok'], already: ['Already done', 'ok'],
+    declined: ['Declined', 'bad'], failed: ['Failed', 'bad'], no_route: ['No way to send', 'bad'],
+    lapsed: ['Lapsed', 'off'], dropped: ['Dropped', 'off'], withdrawn: ['Withdrawn', 'off'], dismissed: ['Dismissed', 'off'] },
   schedule: { proposed: ['Needs your yes', 'wait'], active: ['Scheduled', 'ok'], running: ['Running', 'run'], failing: ['Failing', 'bad'],
     paused: ['Paused', 'off'], ended: ['Ended', 'off'], stopped: ['Stopped', 'off'] },
   suggestion: { pending: ['Suggested', 'run'], accepted: ['Accepted', 'ok'], approved: ['Accepted', 'ok'], dismissed: ['Dismissed', 'off'],
@@ -661,7 +667,6 @@ const REST_LISTS = [
   ['#activity-list', ':scope > .activity-row', 5],
   ['#suggestions-content > .msg-list', ':scope > .msg-row', 6],
   ['#outbox-content .msg-list', ':scope > .msg-row', 3],
-  ['#prep-list-card .prep-table', ':scope > .prep-act:not(.prep-head)', 12],
   ['#goal-list-card .prep-table', ':scope > .goal-row:not(.prep-head)', 8],
   ['#people-list', ':scope > .person-row', 8],
   ['#connections-list .conn-group', ':scope > .conn-row', 8],

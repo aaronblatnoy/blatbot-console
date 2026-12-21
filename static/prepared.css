@@ -160,3 +160,51 @@ button.prep-group-name { justify-self: start; display: inline-flex; align-items:
 .prep-not > div { overflow: hidden; display: grid; }
 .prep-not-row .prep-why { grid-column: 3 / -1; white-space: nowrap; overflow: hidden; min-width: 0; }
 .prep-logo.is-dim { opacity: .45; }
+
+/* ---- Actions (static/actions.js), in the decision-inbox anatomy (2026-12-21) ---------------------------------------
+   Word tabs by outcome on one line with no counts (the one shown underlined; the rest behind More when the line is
+   full); thin rows on fixed columns: a dot when it waits on him, the source's real logo or Blatbot's picture, who with
+   what it is about after it, the outcome's status word (.st, frame.css), when. Waiting on him is brighter and heavier;
+   finished is dimmer. */
+#prep-list-card { container-type: inline-size; }
+#prep-list-card .pa-more { border: 0; width: auto; }
+.pa-tabs { display: flex; align-items: center; gap: 22px; padding: 0 20px; overflow: hidden; border-bottom: var(--f-hair, 1px) solid var(--f-line, rgba(255, 255, 255, .08)); }
+.pa-tab { flex: none; height: 36px; padding: 0; border: 0; background: none; color: var(--f-muted, var(--muted)); font: 500 13px var(--f-sans, inherit);
+  white-space: nowrap; cursor: pointer; box-shadow: inset 0 0 0 transparent; transition: color .15s var(--f-ease, ease), box-shadow .2s var(--f-ease, ease); }
+.pa-tab[hidden] { display: none; }
+.pa-tab:hover { color: var(--f-fg-2, var(--text-2)); }
+.pa-tab[aria-pressed="true"] { color: var(--f-fg, var(--text)); box-shadow: inset 0 -1.5px 0 var(--f-fg, var(--text)); }
+.pa-more { flex: none; appearance: none; -webkit-appearance: none; height: 26px; padding: 0 10px; border: 0; border-radius: 12px; cursor: pointer;
+  background: rgba(236, 239, 247, .05); color: var(--f-muted, var(--muted)); font: 500 12.5px var(--f-sans, inherit); white-space: nowrap; }
+.pa-more[hidden] { display: none; }
+.pa-list { display: flex; flex-direction: column; }
+.pa-row { display: grid; grid-template-columns: 6px 24px minmax(0, 1fr) 104px 72px; column-gap: 12px; align-items: center; min-height: 40px;
+  padding: 0 20px 0 14px; cursor: pointer; transition: background-color .15s var(--f-ease, ease); }
+.pa-row > * { min-width: 0; white-space: nowrap; overflow: hidden; }
+.pa-row + .pa-row { box-shadow: inset 0 var(--f-hair, 1px) 0 rgba(236, 239, 247, .045); }
+.pa-row:not(.pa-head):hover { background: var(--f-hover, rgba(255, 255, 255, .04)); }
+.pa-row.is-open { background: var(--f-hover, rgba(255, 255, 255, .04)); }
+.pa-head { min-height: 32px; cursor: default; color: var(--f-muted, var(--muted)); font: 500 11.5px var(--f-sans, inherit); }
+.pa-head .end, .pa-when { text-align: right; }
+.pa-dot { width: 6px; height: 6px; border-radius: 50%; }
+.pa-dot.is-on { background: var(--waiting, #e3b341); }
+.pa-mark { width: 24px; height: 24px; display: inline-grid; place-items: center; border-radius: 6px; overflow: hidden; }
+.pa-mark.is-logo img { width: 18px; height: 18px; object-fit: contain; display: block; }
+.pa-mark.is-bot { border-radius: 50%; background: var(--f-fill, rgba(255, 255, 255, .04)); }
+.pa-mark.is-bot img { width: 24px; height: 24px; object-fit: cover; display: block; }
+.pa-who { display: flex; align-items: baseline; font-size: 13.5px; }
+.pa-who > * { display: block; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: clip; }
+.pa-who b { flex: 0 1 auto; font-weight: 500; color: var(--f-fg, var(--text)); }
+.pa-who i { flex: 1 1 0; margin-left: 8px; font-style: normal; color: var(--f-muted, var(--muted)); }
+.pa-st { display: flex; align-items: center; }
+.pa-when { color: var(--f-muted, var(--muted)); font-size: 12px; font-variant-numeric: tabular-nums; }
+.pa-row.is-needs .pa-who b { font-weight: 600; }
+.pa-row.is-needs .pa-who i { color: var(--f-fg-2, var(--text-2)); }
+.pa-row.is-done .pa-who b { font-weight: 400; color: var(--f-fg-2, var(--text-2)); }
+.pa-row.is-done .pa-mark { opacity: .6; }
+.pa-more-rows { display: flex; justify-content: center; padding: 6px 16px 14px; }
+@container (max-width: 560px) {
+  .pa-tabs { gap: 16px; padding: 0 14px; }
+  .pa-row { grid-template-columns: 6px 24px minmax(0, 1fr) 88px 60px; column-gap: 10px; padding: 0 14px 0 10px; }
+}
+@media (prefers-reduced-motion: reduce) { .pa-tab, .pa-row { transition: none; } }
