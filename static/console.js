@@ -460,9 +460,9 @@ async function loadView(view = state.activeView, { force = false } = {}) {
     if (view === 'approvals') await refreshApprovals(t);
     if (view === 'runs') await refreshActivity(t);
     if (view === 'inbox' || view === 'outbox') await refreshMessages(t);
-    // Upcoming reads only its own two routes, and draws each as it arrives: the timers come back in a tenth of
-    // a second, the schedules route takes seconds (2026-12-21), and the list never waits for the inbox.
-    if (view === 'timers') await Promise.all([refreshSchedules(t), refreshFollowups(t)]);
+    // Upcoming reads only its own two routes. The timers first: they come back in a tenth of a second, while the
+    // schedules route holds the gateway for seconds (2026-12-21) and anything asked beside it waits behind it.
+    if (view === 'timers') { renderUpcoming(); await refreshFollowups(t); await refreshSchedules(t); }
     if (view === 'memory') { brain.refresh(); access.refresh(); memgraph.refresh(); dreams.refresh(); await refreshMemory(t); }
     if (view === 'permissions') await Promise.all([refreshRoles(t), refreshSettings(t)]);
     if (view === 'scopes') await refreshScopesBreakdown(t);
@@ -2364,7 +2364,8 @@ function upcomingItems() {
     const key = row.state || row.status;
     const live = UP_LIVE_FOLLOWUP.has(key);
     const at = row.at ?? (live ? row.due_at : row.fired_at || row.due_at);
-    const preview = clean(row.message || row.note || '').replace(/\s+/g, ' ').trim();
+    // No raw ids where he reads: a note's "(id ...)" goes and "#1597" reads as a request.
+    const preview = clean(row.message || row.note || '').replace(/\s*\(id [\w-]+\)/gi, '').replace(/#\d+\b/g, 'a request').replace(/\s+/g, ' ').trim();
     items.push({ type: 'followup', id: row.id, kind: 'followup', key, live, at: Number(at) || 0, row,
       name: row.name || 'Follow-up', preview, where: row.for || '', surface: row.surface || '', rhythm: 'Once',
       needsHim: key === 'waiting' });
@@ -2407,7 +2408,7 @@ function upcomingRowHTML(item) {
   if (item.type === 'followup') {
     chips = [upChip(item.live ? upWhen(item.at) : ''), upChip(item.rhythm), upChip(row.asked_by ? `Asked by ${row.asked_by}` : ''), upChip(item.where)].join('');
     body = upSection('Message', row.message ? escapeHTML(row.message) : '')
-      + upSection('Instruction', escapeHTML(clean(row.note)))
+      + upSection('Instruction', escapeHTML(clean(row.note).replace(/\s*\(id [\w-]+\)/gi, '').replace(/#\d+\b/g, 'a request')))
       + upSection(item.key === 'failed' ? 'What failed' : item.key === 'cancelled' ? 'Why' : 'Result', escapeHTML(clean(row.reason || (item.live ? '' : row.result))));
     if (item.key === 'waiting' && row.answer_request_id) controls = '<button class="button button-primary button-small" type="button" data-decision="yes">Approve</button><button class="button button-quiet button-small" type="button" data-decision="no">Decline</button>';
     else if (item.key === 'failed' && row.task_id) controls = `<button class="button button-quiet button-small" type="button" data-task-id="${escapeHTML(row.task_id)}">Open the run</button>`;
@@ -2430,7 +2431,7 @@ function upcomingRowHTML(item) {
       <span class="up-what"><span class="up-subject row-title">${escapeHTML(item.name)}</span><span class="up-preview row-title">${escapeHTML(item.preview)}</span></span>
       <span class="up-rhythm">${escapeHTML(item.rhythm)}</span>
       ${statusHTML(item.kind, item.key)}
-      <time class="up-when" title="${escapeHTML(upWhen(item.at))}">${escapeHTML(item.live ? upWhen(item.at) : relTime(item.at))}</time>
+      <time class="up-when" title="${escapeHTML(relTime(item.at))}">${escapeHTML(upWhen(item.at))}</time>
     </div>
     <div class="up-more"><div class="up-more-in">
       <h3 class="up-title">${escapeHTML(item.name)}</h3>
@@ -2936,6 +2937,52 @@ async function refreshSettings({ throwOnError = false } = {}) {
   }
 }
 
+// Every page that shows a status, and what makes it read again (the owner, 2026-12-21: "this stuff has to get
+// CONSTANTLY UPDATED. if i approve a task, it has to read as approved."). ROUTE_EVENTS: each API route a status
+// page reads, and the events told when a record behind it changes (the gateway's console/timerstate.py tells
+// every request, schedule and follow-up change; proofs tell their own). LIVE_PAGES: each page, and for each
+// event the function that reads it again. connectEvents() wires exactly LIVE_PAGES, and
+// tests/live-pages.test.mjs fails when a page reads a route without hearing that route's events.
+const ROUTE_EVENTS = {
+  '/overview': ['request.state_changed', 'schedules.changed'],
+  '/requests': ['request.state_changed'],
+  '/approvals/ledger': ['request.state_changed'],
+  '/proofs/open': ['proof.changed'],
+  '/tasks': ['request.state_changed'],
+  '/schedules': ['schedules.changed'],
+  '/followups': ['followups.changed', 'request.state_changed'],
+  '/inbox': ['request.state_changed'],
+  '/outbox': ['request.state_changed'],
+  '/suggestions': ['request.state_changed'],
+};
+const LIVE_PAGES = {
+  overview: { 'request.state_changed': 'refreshHome', 'schedules.changed': 'refreshHome' },
+  approvals: { 'request.state_changed': 'refreshApprovals', 'schedules.changed': 'refreshApprovals', 'proof.changed': 'proofChanged' },
+  inbox: { 'request.state_changed': 'refreshInbox', 'followups.changed': 'refreshInbox' },
+  runs: { 'request.state_changed': 'refreshActivity' },
+  outbox: { 'request.state_changed': 'refreshMessages', 'followups.changed': 'refreshMessages' },
+  timers: { 'schedules.changed': 'refreshSchedules', 'followups.changed': 'refreshFollowups', 'request.state_changed': 'refreshFollowups' },
+};
+// A burst of changes (a run moving through its states) reads each page once, a quarter second after the last.
+const liveTimers = new Map();
+function wireLivePages(source) {
+  const read = { refreshHome, refreshApprovals, refreshActivity, refreshMessages, refreshSchedules, refreshFollowups, refreshInbox, proofChanged };
+  for (const [page, on] of Object.entries(LIVE_PAGES)) {
+    for (const [event, name] of Object.entries(on)) {
+      source.addEventListener(event, () => {
+        const key = `${page} ${name}`;
+        clearTimeout(liveTimers.get(key));
+        liveTimers.set(key, setTimeout(() => {
+          liveTimers.delete(key);
+          if (page === 'overview') invalidateHome();
+          else if (name === 'proofChanged') proofChanged();      // it keeps a box he is typing in
+          else invalidateView(page, () => read[name]());
+        }, 250));
+      });
+    }
+  }
+}
+
 function connectEvents() {
   clearTimeout(state.reconnectTimer);
   state.eventSource?.close();
@@ -2962,13 +3009,12 @@ function connectEvents() {
   source.addEventListener('request.state_changed', () => prepared.invalidate());
   source.addEventListener('learned.changed', () => prepared.invalidate());
   source.addEventListener('request.state_changed', () => goalsView.invalidate());
-  source.addEventListener('proof.changed', () => proofChanged());
   // A suggestion answered anywhere, or one an arriving item brought, is read again on the Suggested page.
   for (const kind of ['request.state_changed', 'requests.changed', 'request.created', 'todo.changed']) source.addEventListener(kind, () => todoView.onEvent());
   // A goal that changed (a step started or ended, a press carried out) reaches the to-do log's event too.
   source.addEventListener('todo.changed', () => goalsView.invalidate());
   source.addEventListener('settings.changed', () => prepared.invalidate());
-  source.addEventListener('schedules.changed', () => { invalidateHome(); invalidateView('timers', refreshSchedules); invalidateView('approvals', refreshApprovals); });
+  wireLivePages(source);
   inboxListen(source);
   source.onerror = async () => {
     source.close();
@@ -2991,12 +3037,8 @@ function invalidateHome() {
   duet.invalidate();
 }
 
+// The pages a request change re-reads are in LIVE_PAGES; this keeps the chat shell and the waiting count.
 function handleRequestEvent() {
-  invalidateView('runs', refreshActivity);
-  invalidateView('approvals', refreshApprovals);
-  invalidateView('inbox', refreshMessages);
-  invalidateView('outbox', refreshMessages);
-  invalidateHome();
   duet.invalidate();
   if (state.activeView !== 'overview') refreshWaitingCount().catch(error => showNotice(`Waiting count not refreshed: ${error.message}`, 'error'));
 }
