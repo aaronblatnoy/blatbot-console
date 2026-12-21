@@ -315,15 +315,24 @@ export function initGoals(ctx) {
       const controls = c.done || editingIt ? '' : stepControls(goal, sid, plainWords(c.text), { busy, failed, ready, reply: act.kind === 'reply' });
       const end = editingIt ? `<button type="button" class="goal-del" data-card-del="${id}:${k}" aria-label="Remove step">${icon('trash')}</button>`
         : `<span class="goal-step-end is-cols"><span class="goal-slot">${who}</span><span class="goal-slot">${shown ? runMark(key, shown.state, open) : ''}</span>${controls || '<span class="goal-slot"></span><span class="goal-slot"></span>'}</span>`;
-      return `<div class="goal-line${c.done ? ' is-done' : ''}${k === next ? ' is-next' : ''}${editingIt ? ' is-editing' : ''}${busy ? ' is-running' : ''}">
-        ${box}
+      const grip = steps.length > 1 && !editingIt ? `<button type="button" class="goal-grip" data-card-drag="${id}:${k}" aria-label="Move ${esc(plainWords(c.text))}" title="Drag to move">${icon('sort')}</button>` : '';
+      return `<div class="goal-line${c.done ? ' is-done' : ''}${k === next ? ' is-next' : ''}${editingIt ? ' is-editing' : ''}${busy ? ' is-running' : ''}" data-step-k="${k}" data-step-goal="${id}">
+        ${grip}${box}${k === next ? '<span class="goal-next-mark" role="img" aria-label="Next"></span>' : ''}
         ${editingIt
           ? field(`step:${id}:${k}`, c.text, 'Step')
           : `<button type="button" class="goal-line-text" title="${esc(plainWords(c.text))}" data-card-step="${id}:${k}">${esc(plainWords(c.text))}</button>`}
         ${end}
       </div>${shown ? resultFold(key, shown, open) : ''}`;
     }).join('');
-    const add = `<div class="goal-line is-add${editing(goal, 'add') ? ' is-editing' : ''}"><button type="button" class="goal-box is-plus" data-card-add="${id}" aria-label="Add a step" aria-expanded="${editing(goal, 'add')}">${icon('plus')}</button>${editing(goal, 'add') ? field(`add:${id}`, '', 'New step') : ''}</div>`;
+    // How it works (the owner, 2026-12-21): how often Blatbot works on it and whether it is paused, as values on the
+    // card's last row, each changed in place.
+    const hours = +(Number(goal.cadence_s || 0) / 3600).toFixed(2);
+    const every = editing(goal, 'every')
+      ? `<form class="goal-every-edit" data-card-every="${id}"><input type="number" name="v" value="${esc(hours)}" min="0.25" max="168" step="0.25" aria-label="Every how many hours"><span>h</span></form>`
+      : `<button type="button" class="goal-every" data-card-every-open="${id}" aria-label="Works on it every ${esc(num(hours))} hours">${icon('timers')}<span>${esc(num(hours))} h</span></button>`;
+    const paused = goal.status === 'paused';
+    const rhythm = `<span class="goal-rhythm">${every}<button type="button" class="prep-switch goal-pause${paused ? '' : ' is-on'}" role="switch" aria-checked="${!paused}" aria-label="Working on it" data-card-pause="${id}"><i></i><span>${paused ? 'Paused' : 'Working'}</span></button></span>`;
+    const add = `<div class="goal-line is-add${editing(goal, 'add') ? ' is-editing' : ''}"><button type="button" class="goal-box is-plus" data-card-add="${id}" aria-label="Add a step" aria-expanded="${editing(goal, 'add')}">${icon('plus')}</button>${editing(goal, 'add') ? field(`add:${id}`, '', 'New step') : '<span></span>'}${rhythm}</div>`;
     const choosing = editing(goal, 'status');
     const choices = `<div class="goal-statuses${choosing ? ' is-open' : ''}"><div><div class="goal-status-row">${CHOOSABLE.map(st => `<button type="button" class="goal-choice${goal.status === st ? ' is-on' : ''}" data-card-set="${id}:${st}" aria-pressed="${goal.status === st}"${choosing ? '' : ' tabindex="-1"'}>${stamp(st)}</button>`).join('')}</div></div></div>`;
     const s = STATUS[goal.status] || STATUS.proposed;
@@ -646,6 +655,12 @@ export function initGoals(ctx) {
     let el;
     if ((el = hit('[data-card-fire]'))) { if (!el.disabled) { el.disabled = true; fire(el.dataset.cardFire, el.dataset.action || 'run'); } return; }
     if ((el = hit('[data-card-result]'))) { toggleResult(el.dataset.cardResult, el); return; }
+    if ((el = hit('[data-card-every-open]'))) { setCard({ id: Number(el.dataset.cardEveryOpen), kind: 'every' }); const i = document.querySelector('#goal-list-card .goal-every-edit input'); if (i) { i.focus(); i.select(); } return; }
+    if ((el = hit('[data-card-pause]'))) {
+      const gid = Number(el.dataset.cardPause), goal = g.data.goals.find(x => x.id === gid);
+      if (goal) { el.disabled = true; change(gid, { status: goal.status === 'paused' ? 'active' : 'paused' }); }
+      return;
+    }
     if ((el = hit('[data-card-talk]'))) { toggleTalk(Number(el.dataset.cardTalk), el); return; }
     if ((el = hit('[data-card-pick]'))) {
       const [gid, n] = pair(el.dataset.cardPick);
@@ -677,6 +692,59 @@ export function initGoals(ctx) {
     if (row) { const id = Number(row.dataset.goalOpen); if (g.panel === id) closePanel(); else openPanel(id); return; }
     if (t.closest('[data-goal-close]')) closePanel();
   });
+  // ---- Steps move by drag (the owner, 2026-12-21: "steps can be reordered by drag (and the order saves)") ---------
+  // The grip at a step's start drags it among its goal's steps; on release the new order is the goal's checklist
+  // (POST /goals/update), shown at once. Arrow up and down on the grip move it one place.
+  function moveStep(gid, from, to) {
+    const list = (g.data.goals.find(x => x.id === gid) || {}).checklist || [];
+    if (from === to || to < 0 || to >= list.length) return;
+    const next = list.map(c => ({ ...c }));
+    const [item] = next.splice(from, 1);
+    next.splice(to, 0, item);
+    g.card = null;
+    saveSteps(gid, next);
+  }
+  let drag = null;
+  document.addEventListener('pointerdown', event => {
+    const grip = event.target.closest && event.target.closest('[data-card-drag]');
+    if (!grip || event.button !== 0) return;
+    const [gid, k] = grip.dataset.cardDrag.split(':').map(Number);
+    const row = grip.closest('.goal-line');
+    drag = { gid, from: k, row, startY: event.clientY, moved: false };
+    row.classList.add('is-dragging');
+    grip.setPointerCapture && grip.setPointerCapture(event.pointerId);
+    event.preventDefault();
+  });
+  document.addEventListener('pointermove', event => {
+    if (!drag) return;
+    const dy = event.clientY - drag.startY;
+    if (Math.abs(dy) > 3) drag.moved = true;
+    drag.row.style.transform = `translateY(${dy}px)`;
+  });
+  document.addEventListener('pointerup', event => {
+    if (!drag) return;
+    const { gid, from, row } = drag;
+    const rows = [...document.querySelectorAll(`#goal-list-card .goal-line[data-step-goal="${gid}"]`)];
+    const y = event.clientY;
+    let to = rows.length - 1;
+    for (let n = 0; n < rows.length; n++) {
+      if (rows[n] === row) continue;
+      const r = rows[n].getBoundingClientRect();
+      if (y < r.top + r.height / 2) { to = Number(rows[n].dataset.stepK); if (to > from) to -= 1; break; }
+    }
+    row.style.transform = ''; row.classList.remove('is-dragging');
+    const moved = drag.moved;
+    drag = null;
+    if (moved) moveStep(gid, from, to);
+  });
+  document.addEventListener('keydown', event => {
+    const grip = event.target.closest && event.target.closest('[data-card-drag]');
+    if (grip && (event.key === 'ArrowUp' || event.key === 'ArrowDown')) {
+      event.preventDefault();
+      const [gid, k] = grip.dataset.cardDrag.split(':').map(Number);
+      moveStep(gid, k, k + (event.key === 'ArrowUp' ? -1 : 1));
+    }
+  });
   document.addEventListener('keydown', event => {
     const row = event.target.closest && (event.target.matches('[data-goal-fold]') ? event.target : event.target.closest('[data-goal-open]'));
     if (row && (event.key === 'Enter' || event.key === ' ')) { event.preventDefault(); row.click(); return; }
@@ -687,6 +755,15 @@ export function initGoals(ctx) {
     }
   });
   document.addEventListener('submit', event => {
+    const everyForm = event.target.closest && event.target.closest('[data-card-every]');
+    if (everyForm) {
+      event.preventDefault();
+      const v = Number(everyForm.elements.v.value);
+      const gid = Number(everyForm.dataset.cardEvery);
+      g.card = null;
+      if (v > 0) change(gid, { cadence_hours: v }); else renderList();
+      return;
+    }
     const sayForm = event.target.closest && event.target.closest('[data-card-say]');
     if (sayForm) { event.preventDefault(); say(Number(sayForm.dataset.cardSay), sayForm); return; }
     const answerForm = event.target.closest && event.target.closest('[data-card-answer]');

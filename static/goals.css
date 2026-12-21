@@ -328,3 +328,24 @@ a.goal-made:hover { background: var(--f-line-2, rgba(255, 255, 255, .16)); }
 .goal-step-end.is-cols { display: grid; grid-template-columns: 22px 24px 78px 40px; column-gap: 6px; align-items: center; justify-items: start; }
 .goal-step-end.is-cols > .goal-run, .goal-step-end.is-cols > .goal-skip { justify-self: stretch; justify-content: center; }
 .goal-slot { display: grid; place-items: center; min-width: 0; min-height: 1px; }
+
+/* ---- What it does next and how often (2026-12-21) ------------------------------------------------------------- */
+.goal-line { position: relative; }
+.goal-next-mark { position: absolute; left: 10px; top: 50%; width: 3px; height: 16px; margin-top: -8px; border-radius: 2px; background: var(--f-fg, var(--text)); }
+.goal-card button.goal-grip { position: absolute; left: 2px; top: 50%; width: 18px; height: 24px; margin-top: -12px; display: grid; place-items: center;
+  border-radius: 5px; color: var(--f-muted, var(--muted)); cursor: grab; opacity: 0; touch-action: none; }
+.goal-card button.goal-grip .ic { width: 13px; height: 13px; }
+.goal-line:hover button.goal-grip, .goal-card button.goal-grip:focus-visible { opacity: 1; }
+.goal-line:hover .goal-next-mark { opacity: 0; }
+@media (hover: none) { .goal-card button.goal-grip { opacity: .7; } .goal-next-mark { left: 20px; } }
+.goal-line.is-dragging { z-index: 2; background: var(--f-card, #151a26); box-shadow: 0 6px 18px rgba(0, 0, 0, .35); cursor: grabbing; transition: none; }
+.goal-line.is-add { grid-template-columns: 20px minmax(0, 1fr) auto; }
+.goal-rhythm { display: flex; align-items: center; gap: 10px; }
+.goal-card button.goal-every { display: inline-flex; align-items: center; gap: 6px; height: 26px; padding: 0 9px; border-radius: 7px; white-space: nowrap;
+  color: var(--f-fg-2, var(--text-2)); font-size: 12.5px; font-variant-numeric: tabular-nums; }
+.goal-card button.goal-every:hover { background: var(--f-hover, rgba(255, 255, 255, .06)); color: var(--f-fg, var(--text)); }
+.goal-every .ic { width: 14px; height: 14px; }
+.goal-every-edit { display: flex; align-items: center; gap: 6px; margin: 0; color: var(--f-muted, var(--muted)); font-size: 12.5px; }
+body #goals .goal-every-edit input, body #goals .goal-every-edit input:focus { width: 64px; height: 26px; padding: 0 8px; border-radius: 7px; outline: none; box-shadow: none;
+  border: 1px solid var(--f-line-2, rgba(255, 255, 255, .22)); background: var(--f-fill, rgba(255, 255, 255, .04)); color: var(--f-fg, var(--text)); font: inherit; }
+.goal-card .goal-pause span { white-space: nowrap; font-size: 12.5px; font-weight: 500; }
