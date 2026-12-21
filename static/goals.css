@@ -349,3 +349,11 @@ a.goal-made:hover { background: var(--f-line-2, rgba(255, 255, 255, .16)); }
 body #goals .goal-every-edit input, body #goals .goal-every-edit input:focus { width: 64px; height: 26px; padding: 0 8px; border-radius: 7px; outline: none; box-shadow: none;
   border: 1px solid var(--f-line-2, rgba(255, 255, 255, .22)); background: var(--f-fill, rgba(255, 255, 255, .04)); color: var(--f-fg, var(--text)); font: inherit; }
 .goal-card .goal-pause span { white-space: nowrap; font-size: 12.5px; font-weight: 500; }
+/* a narrow card (beside an opened panel, or a small window): a step's marks and controls take a line under its
+   words, so its words keep their room and end on a whole word */
+@container goalcard (max-width: 600px) {
+  body #goals .goal-line:not(.is-add):not(.is-blocked) { grid-template-columns: 20px minmax(0, 1fr); align-items: center; row-gap: 2px; padding-top: 4px; padding-bottom: 4px; }
+  body #goals .goal-line:not(.is-add):not(.is-blocked) > .goal-step-end { grid-column: 2; justify-self: start; margin-left: -4px; }
+  body #goals .goal-line:not(.is-add):not(.is-blocked) > .goal-box { align-self: start; margin-top: 5px; }
+  body #goals .goal-line.is-done > .goal-step-end:not(:has(.goal-mark, .goal-run, .goal-skip, .goal-who)) { display: none; }
+}
