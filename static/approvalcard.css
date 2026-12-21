@@ -10,7 +10,6 @@
   border: 1px solid var(--line); box-shadow: var(--shadow-2);
   transition: box-shadow .18s var(--ease), border-color .18s var(--ease);
 }
-.acard.is-selected:focus-visible, .acard:focus-visible { border-color: rgba(61, 150, 234, .6); box-shadow: var(--shadow-2), var(--glow); }
 
 /* Its title bar: the kind's mark in a tile, the headline (the card's first line, bold on Telegram). */
 .acard-bar {
