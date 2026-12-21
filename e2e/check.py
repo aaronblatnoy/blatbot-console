@@ -1846,11 +1846,11 @@ def main():
 
         # ---- the chat shell as the owner changed it on 2026-12-20 ---------------------------------------------------
         def strip_names_and_bar():
-            for route, path in (('everything', '/console/'), ('approvals', '/console/approvals'), ('todo', '/console/todo'), ('goals', '/console/goals')):
+            for route, path in (('everything', '/console/'), ('approvals', '/console/approvals'), ('todo', '/console/suggested'), ('goals', '/console/goals')):
                 page.set_viewport_size({'width': 1400, 'height': 900})
                 page.goto(FRONTEND + path); page.wait_for_selector(f'#side .side-nav a[data-route={route}][aria-current=page]'); page.wait_for_timeout(600)
                 texts = [t.strip() for t in page.locator('#side .side-nav .nav-text').all_inner_texts()]
-                assert texts == ['Conversations', 'Approvals', 'To do', 'Goals'], texts
+                assert texts == ['Conversations', 'Approvals', 'Suggested', 'Goals'], texts
                 assert page.locator('#side .side-nav a').first.get_attribute('data-route') == 'everything'
                 assert 'Everything' not in page.locator('#side').inner_text()
                 item = page.locator(f'#side .side-nav a[data-route={route}]').bounding_box()
@@ -1859,11 +1859,11 @@ def main():
             page.goto(FRONTEND + '/console/'); page.wait_for_selector('#everything-title')
             expect(page.locator('#everything-title')).to_have_text('Conversations')
             assert page.title().find('Everything') == -1, page.title()
-        check(63, 'The strip reads Conversations, Approvals, To do, Goals (the first still at the old address); the Conversations page is headed Conversations; the white bar sits beside the open item, the fourth included', strip_names_and_bar)
+        check(63, 'The strip reads Conversations, Approvals, Suggested, Goals (the first still at the old address); the Conversations page is headed Conversations; the white bar sits beside the open item, the fourth included', strip_names_and_bar)
 
         def panel_only_in_the_chats():
             widths = {}
-            for path, chat in (('/console/', True), ('/console/w/Northwind', True), ('/console/approvals', False), ('/console/todo', False), ('/console/goals', False)):
+            for path, chat in (('/console/', True), ('/console/w/Northwind', True), ('/console/approvals', False), ('/console/suggested', False), ('/console/goals', False)):
                 page.goto(FRONTEND + path); page.wait_for_selector('#side .side-nav'); page.wait_for_function("document.querySelector('#main [data-view]:not([hidden])')"); page.wait_for_timeout(900)
                 seen = page.evaluate("getComputedStyle(document.querySelector('#side .side-scroll')).visibility")
                 nav = page.locator('#side .side-nav').is_visible()
@@ -1871,9 +1871,9 @@ def main():
                 widths[path] = room
                 assert nav, path
                 assert (seen == 'visible') == chat, (path, seen)
-            assert widths['/console/approvals'] > widths['/console/'] + 100 and widths['/console/goals'] > widths['/console/'] + 100 and widths['/console/todo'] > widths['/console/'] + 100, widths
+            assert widths['/console/approvals'] > widths['/console/'] + 100 and widths['/console/goals'] > widths['/console/'] + 100 and widths['/console/suggested'] > widths['/console/'] + 100, widths
             assert page.locator('#side-workstreams a:visible').count() == 0 or True
-        check(64, 'The Conversations panel is drawn on the chat pages only; on Approvals, To do and Goals only the strip remains and the page takes the room', panel_only_in_the_chats)
+        check(64, 'The Conversations panel is drawn on the chat pages only; on Approvals, Suggested and Goals only the strip remains and the page takes the room', panel_only_in_the_chats)
 
         def only_the_consoles_own():
             asked = []
