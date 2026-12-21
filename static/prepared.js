@@ -1,3 +1,5 @@
+import { tabsHTML, listHTML, ACTIONS_PAGE } from './actions.js?v=pa1';
+
 // The Proactive view: what Blatbot does on its own from the feeds it watches. Each row is one
 // prepared action (the work done, the one write held for a yes, how it ended); the sources are
 // shown with their health and can be switched or dry-run; the settings change in place.
@@ -35,7 +37,6 @@ export function initPrepared(ctx) {
     ? `<span class="prep-logo" aria-hidden="true">${icon('people')}</span>`
     : `<span class="prep-logo is-none" aria-hidden="true"></span>`;
   const stamp = (spec, word = spec.word) => `<span class="prep-stamp is-${spec.tone}"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10"/><circle class="in" cx="12" cy="12" r="8"/><path d="${spec.mark}"/></svg><b>${esc(word)}</b></span>`;
-  const outcomeStamp = outcome => stamp(OUTCOMES[outcome] || { word: outcome, tone: 'muted', mark: OUTCOMES.lapsed.mark });
   const ago = ts => (ts ? relTime(ts) : '–');
 
   // Chrome once; the parts inside it are redrawn so the side panel keeps its place.
@@ -172,24 +173,41 @@ export function initPrepared(ctx) {
     const card = document.getElementById('prep-list-card');
     if (!card || !prep.data) return;
     const { items, totals } = prep.data;
-    const all = Object.values(totals).reduce((a, b) => a + b, 0);
-    const chips = [`<button type="button" class="prep-chip${prep.filter === 'all' ? ' is-active' : ''}" data-prep-filter="all"><b>All</b><span>${all}</span></button>`]
-      .concat(Object.keys(OUTCOMES).filter(o => totals[o]).map(o => `<button type="button" class="prep-chip${prep.filter === o ? ' is-active' : ''}" data-prep-filter="${o}">${outcomeStamp(o)}<span>${totals[o]}</span></button>`)).join('');
     const shown = items.filter(i => prep.filter === 'all' || i.outcome === prep.filter);
     const open = prep.panel && prep.panel.type === 'row' ? prep.panel.id : null;
-    const rows = shown.map(i => `<div class="prep-row prep-act${open === i.request_id ? ' is-open' : ''}" role="button" tabindex="0" data-prep-open="${i.request_id}" aria-label="${esc(i.about)}">
-        <span class="prep-mark">${logo(i.source_logo, '', (i.source || '') + ' ' + i.source_title)}</span>
-        <span class="prep-mark">${orgLogo(i.org_logo)}</span>
-        <span class="prep-main"><b>${esc(i.who)}</b><span>${esc(i.about)}</span></span>
-        <span class="prep-held${i.held ? '' : ' is-none'}">${i.held ? esc(i.held.words) : '–'}</span>
-        <span class="prep-cell">${outcomeStamp(i.outcome)}</span>
-        <span class="prep-cell end">${esc(ago(i.created_at))}</span>
-      </div>`).join('');
-    card.innerHTML = `<header class="title-bar"><span class="tb-icon tone-waiting">${icon('auto')}</span><h2>Actions</h2><div class="prep-chips">${chips}</div></header>
-      <div class="prep-table">
-        <div class="prep-row prep-head prep-act" aria-hidden="true"><span></span><span></span><span>About</span><span>Held</span><span>Outcome</span><span class="end">When</span></div>
-        ${rows || '<div class="prep-empty">–</div>'}
-      </div>`;
+    const h = { esc, statusHTML: ctx.statusHTML, statusOf: ctx.statusOf, ago, open, botAvatar: ctx.apiBase ? `${ctx.apiBase()}/avatar` : '' };
+    const limit = prep.shown || ACTIONS_PAGE;
+    card.innerHTML = `<header class="title-bar"><span class="tb-icon tone-waiting">${icon('auto')}</span><h2>Actions</h2></header>
+      ${tabsHTML(totals, prep.filter, h)}
+      <div class="pa-list">${shown.length ? listHTML(shown.slice(0, limit), h) : '<div class="prep-empty">–</div>'}</div>
+      ${shown.length > limit ? '<div class="pa-more-rows"><button type="button" class="button button-quiet button-small" data-prep-rows>More</button></div>' : ''}`;
+    fitTabs(card);
+    watchWidth(card);
+  }
+  // The tabs stay on one line: while they run past the card, the last one (never All or the one shown) moves into More.
+  function fitTabs(card) {
+    const bar = card.querySelector('.pa-tabs');
+    const menu = bar && bar.querySelector('[data-prep-more]');
+    if (!bar || !menu) return;
+    const movable = [...bar.querySelectorAll('.pa-tab')].filter(b => b.dataset.prepFilter !== 'all' && b.getAttribute('aria-pressed') !== 'true');
+    while (bar.scrollWidth > bar.clientWidth + 1 && movable.length) {
+      const b = movable.pop();
+      b.hidden = true;
+      const opt = document.createElement('option');
+      opt.value = b.dataset.prepFilter; opt.textContent = b.textContent;
+      menu.insertBefore(opt, menu.options[1] || null);
+      menu.hidden = false;
+    }
+  }
+  // The card narrows when a side panel pushes in, or with the window: the tabs are fitted again at its new width.
+  function watchWidth(card) {
+    if (card._fitWatch) return;
+    let width = Math.round(card.getBoundingClientRect().width);
+    card._fitWatch = new ResizeObserver(entries => {
+      const w = Math.round(entries[0]?.contentRect.width || 0);
+      if (w && w !== width) { width = w; renderList(); }
+    });
+    card._fitWatch.observe(card);
   }
 
   function renderDowngrades() {
@@ -278,7 +296,7 @@ export function initPrepared(ctx) {
   const field = (name, value) => value ? `<div class="prep-kv"><span>${esc(name)}</span><b>${esc(value)}</b></div>` : '';
   function rowPanel(i) {
     const run = i.run || {};
-    return `<header class="prep-side-head">${logo(i.source_logo, '', (i.source || '') + ' ' + i.source_title)}${orgLogo(i.org_logo)}<div><h2>${esc(i.who)}</h2><span class="prep-sub">${esc(i.source_title)} · #${i.request_id}</span></div>${outcomeStamp(i.outcome)}<button type="button" class="prep-close" data-prep-close aria-label="Close"><span aria-hidden="true">&times;</span></button></header>
+    return `<header class="prep-side-head">${logo(i.source_logo, '', (i.source || '') + ' ' + i.source_title)}${orgLogo(i.org_logo)}<div><h2>${esc(i.who)}</h2><span class="prep-sub">${esc(i.source_title)}</span></div>${i.outcome ? ctx.statusHTML('prepared', i.outcome) : ''}<button type="button" class="prep-close" data-prep-close aria-label="Close"><span aria-hidden="true">&times;</span></button></header>
       <div class="prep-side-scroll">
         <blockquote class="prep-quote">${esc(i.about)}</blockquote>
         ${i.held ? `<section class="prep-block"><h3>${esc(i.held.words)}</h3>${i.held.draft ? `<pre class="prep-draft">${esc(i.held.draft)}</pre>` : i.held.fields.map(([k, v]) => field(k, v)).join('')}</section>` : `<section class="prep-block"><h3>${esc(KIND_WORDS[i.kind] || i.kind)}</h3><p class="prep-plain">${esc(i.task)}</p></section>`}
@@ -363,7 +381,8 @@ export function initPrepared(ctx) {
     const dry = t.closest('[data-prep-dry]');
     if (dry) { dryRun(dry.dataset.prepDry); return; }
     const filter = t.closest('[data-prep-filter]');
-    if (filter) { prep.filter = filter.dataset.prepFilter; renderList(); return; }
+    if (filter) { prep.filter = filter.dataset.prepFilter; prep.shown = ACTIONS_PAGE; renderList(); return; }
+    if (t.closest('[data-prep-rows]')) { prep.shown = (prep.shown || ACTIONS_PAGE) + ACTIONS_PAGE; renderList(); return; }
     const row = t.closest('[data-prep-open]');
     if (row) { const id = Number(row.dataset.prepOpen); if (prep.panel && prep.panel.type === 'row' && prep.panel.id === id) closePanel(); else openPanel({ type: 'row', id }); return; }
     if (t.closest('[data-prep-close]')) { closePanel(); return; }
@@ -373,6 +392,11 @@ export function initPrepared(ctx) {
     if (learnEdit) { prep.learnEditing = Number(learnEdit.dataset.learnEdit); prep.learnAdding = false; renderLearned(); return; }
     const learnX = t.closest('[data-learn-retire]');
     if (learnX) { learnCall('/learned/retire', { id: Number(learnX.dataset.learnRetire) }, Number(learnX.dataset.learnRetire)); }
+  });
+  document.addEventListener('change', event => {
+    const menu = event.target.closest && event.target.closest('[data-prep-more]');
+    if (!menu || !menu.value) return;
+    prep.filter = menu.value; prep.shown = ACTIONS_PAGE; renderList();
   });
   document.addEventListener('keydown', event => {
     const row = event.target.closest && event.target.closest('[data-prep-open]');
