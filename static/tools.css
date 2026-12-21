@@ -103,7 +103,6 @@ button.tc-row:hover, .tc-trow:hover { background: var(--f-hover); }
   border: var(--f-hair) solid var(--f-line); border-radius: var(--f-r-md); background: var(--f-page); color: var(--f-muted);
   transition: border-color .15s var(--f-ease), box-shadow .15s var(--f-ease);
 }
-.tc-search:focus-within { border-color: var(--f-ring); box-shadow: 0 0 0 3px rgba(61, 150, 234, .25); }
 .tc-search .ic { flex: none; width: 15px; height: 15px; }
 #tools-host .tc-search input[data-tc-q] { flex: 1; min-width: 0; height: 30px; padding: 0; border: 0; background: none; box-shadow: none; outline: none; color: var(--f-fg); font-size: 13.125px; }
 #tools-host .tc-search input[data-tc-q]::-webkit-search-cancel-button { filter: invert(.7); }
