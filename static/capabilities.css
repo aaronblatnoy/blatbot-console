@@ -1,0 +1,25 @@
+/* The schedule form's Capabilities, sorted by system (static/capgroups.js): "Read" and "Change" headed once at the
+   top; one block per system, its logo and name on the left, its read and change capabilities side by side. */
+
+#schedule-dialog { width: min(760px, 100vw); }
+#schedule-scopes { display: block; container-type: inline-size; }
+.cap-table { display: grid; }
+.cap-head, .cap-group { display: grid; grid-template-columns: 172px minmax(0, 1fr) minmax(0, 1fr); column-gap: 16px; min-width: 0; }
+.cap-head { padding: 0 0 6px; color: var(--f-muted, var(--muted)); font: 600 12px var(--f-sans, var(--sans)); white-space: nowrap; }
+.cap-group { padding: 6px 0; border-top: 1px solid rgba(236, 239, 247, .06); }
+.cap-system { display: flex; align-items: center; gap: 8px; height: 26px; min-width: 0; }
+.cap-logo { width: 18px; height: 18px; flex: none; display: inline-grid; place-items: center; }
+.cap-logo img { width: 18px; height: 18px; object-fit: contain; border-radius: 4px; display: block; }
+.cap-system .row-who { min-width: 0; color: var(--f-fg, var(--text)); font-size: 13px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: clip; }
+.cap-col { display: grid; align-content: start; gap: 0; min-width: 0; }
+.schedule-dialog .cap-item { display: flex; flex-direction: row; align-items: center; gap: 8px; height: 26px; min-width: 0;
+  color: var(--f-fg-2, var(--text-2)); font-size: 13px; font-weight: 400; cursor: pointer; }
+.cap-item input { flex: none; margin: 0; }
+.cap-item .row-title { flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: clip; color: inherit; }
+
+@container (max-width: 520px) {
+  .cap-head { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+  .cap-head > :first-child { display: none; }
+  .cap-group { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+  .cap-system { grid-column: 1 / -1; }
+}

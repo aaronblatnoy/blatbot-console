@@ -8,9 +8,10 @@ import { initTodo } from './todo.js?v=sugg2';
 import { initTerminal } from './terminal.js?v=links2';
 import { initDreams } from './dreams.js';
 import { initArchitecture } from './architecture.js?v=upcoming1';
-import { initDuet } from './duet.js?v=sugg3';
+import { initDuet } from './duet.js?v=caps4';
 import { initApprovalCards } from './approvalcard.js?v=fold2';
 import { initTools } from './tools.js?v=tools3';
+import { capabilityGroups, capabilitiesHTML, inListOrder } from './capgroups.js?v=caps1';
 import { logoFor } from './logos.js?v=tools2';
 import { inboxEvents, presentKinds, inboxListHTML, openedHTML, INBOX_STATUSES, INBOX_PAGE } from './inbox.js?v=upcoming2';
 import { showText, foldAt, wholeSentences, dropClippedTail } from './clean.js';
@@ -2477,6 +2478,7 @@ async function refreshSchedules({ throwOnError = false } = {}) {
     state.schedulesFetched = true;
     state.scheduleKinds = payload.cadence_kinds || [];
     state.capabilityOptions = payload.capability_options || [];
+    loadCapabilityGrouping().catch(() => {});
     state.reportOptions = payload.report_options || [];
     state.weekdayOptions = payload.weekdays || [];
     renderSchedules();
@@ -2623,9 +2625,28 @@ function openScheduleEditor(schedule = null) {
   fillCadenceFields(form, schedule?.cadence_kind, schedule?.cadence);
   $('#schedule-report-options').innerHTML = `<label>Report<select name="report_every_time">${state.reportOptions.map((opt, index) => `<option value="${escapeHTML(opt.value)}" ${(schedule ? String(schedule.report_every_time) === String(opt.value) : index === 0) ? 'selected' : ''}>${escapeHTML(schedule && String(schedule.report_every_time) === String(opt.value) && schedule.report_text ? schedule.report_text : opt.label)}</option>`).join('')}</select></label>`;
   $('#schedule-until').value = schedule?.until ? new Date(Number(schedule.until) * 1000).toISOString().slice(0, 10) : '';
-  const selected = new Set((schedule?.capabilities || []).map(c => c.scope));
-  $('#schedule-scopes').innerHTML = state.capabilityOptions.map(opt => `<label class="scope-option" title="${escapeHTML((opt.tools || []).join(', '))}"><input type="checkbox" name="capabilities" value="${escapeHTML(opt.scope)}" ${selected.has(opt.scope) ? 'checked' : ''}><span class="capability-label">${escapeHTML(opt.label)}</span></label>`).join('');
+  const ticked = new Set((schedule?.capabilities || []).map(c => c.scope));
+  // The grouping is read once (usually already, with the Timers page). Until it is here the section waits empty,
+  // so the list never shows unsorted first; if it cannot be read, the list is drawn in one group.
+  const grouped = state.scopesBreakdown?.length && state.rolesSummary?.systems;
+  if (grouped) drawScheduleCapabilities(ticked); else $('#schedule-scopes').innerHTML = '';
   $('#schedule-dialog').showModal();
+  if (!grouped) loadCapabilityGrouping().catch(() => false).then(() => { if ($('#schedule-dialog').open && !$('#schedule-scopes').children.length) drawScheduleCapabilities(ticked); });
+}
+
+// Capabilities sorted by the system each belongs to in the gateway's scope registry (static/capgroups.js).
+function drawScheduleCapabilities(selected) {
+  const groups = capabilityGroups(state.capabilityOptions, state.scopesBreakdown, state.rolesSummary?.systems);
+  $('#schedule-scopes').innerHTML = capabilitiesHTML(groups, selected, escapeHTML);
+}
+async function loadCapabilityGrouping() {
+  const have = state.scopesBreakdown?.length && state.rolesSummary?.systems;
+  if (have) return false;
+  const [breakdown, summary] = await Promise.all([state.scopesBreakdown?.length ? state.scopesBreakdown : api('/scopes/breakdown'),
+    state.rolesSummary?.systems ? state.rolesSummary : api('/roles/summary')]);
+  state.scopesBreakdown = breakdown || [];
+  if (!state.rolesSummary?.systems) state.rolesSummary = summary;
+  return true;
 }
 
 function cadencePayload(form) {
@@ -2653,7 +2674,8 @@ async function saveSchedule(form) {
   const cadenceKind = data.get('cadence_kind');
   const reportValue = data.get('report_every_time');
   const prompt = data.get('prompt');
-  const scopes = data.getAll('capabilities');
+  // The ticked capabilities in the order the schedule API lists them, whatever order the groups draw them in.
+  const scopes = inListOrder(data.getAll('capabilities'), state.capabilityOptions);
   const id = $('#schedule-id').value;
   const editing = state.editingSchedule;
   // On edit, the contract applies cadence/report/title/until at once but needs a
