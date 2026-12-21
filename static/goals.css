@@ -385,3 +385,7 @@ a.goal-made:hover { background: var(--f-line-2, rgba(255, 255, 255, .16)); }
 .goal-card.force-rows .goal-rows-view { display: block; }
 .goal-finish { display: inline-flex; align-items: center; gap: 5px; white-space: nowrap; color: var(--f-fg-2, var(--text-2)); font-size: 12.5px; font-variant-numeric: tabular-nums; }
 .goal-finish .ic { width: 14px; height: 14px; }
+
+/* the network pans inside its card: its view never grows past the card */
+.goal-lines > .goal-net-view, .goal-lines > .goal-rows-view { min-width: 0; max-width: 100%; }
+.goal-net-scroll { max-width: 100%; }
