@@ -344,12 +344,12 @@ a.goal-made:hover { background: var(--f-line-2, rgba(255, 255, 255, .16)); }
 .gn-edges { position: absolute; left: 0; top: 0; overflow: visible; pointer-events: none; }
 .gn-edge { fill: none; stroke: var(--f-line-2, rgba(255, 255, 255, .28)); stroke-width: 1.5; }
 .gn-edge.is-done { stroke: rgba(111, 207, 151, .35); }
-.gn-edge.is-critical { stroke: #e5b567; stroke-width: 2.2; }
+.gn-edge.is-critical { stroke: rgba(236, 240, 248, .82); stroke-width: 2.4; }
 .gn-edges marker path { fill: var(--f-line-2, rgba(255, 255, 255, .28)); }
-.gn-edges #gn-arrow-crit path { fill: #e5b567; }
+.gn-edges #gn-arrow-crit path { fill: rgba(236, 240, 248, .82); }
 .gn-node { position: absolute; display: grid; grid-template-rows: 1fr 1fr; align-items: center; padding: 6px 10px 6px 10px; border-radius: 10px;
   background: var(--f-fill, rgba(255, 255, 255, .03)); box-shadow: inset 0 0 0 1px var(--f-line, rgba(255, 255, 255, .1)); color: var(--f-fg-2, var(--text-2)); font-size: 13px; }
-.gn-node.is-critical { box-shadow: inset 0 0 0 1.5px rgba(229, 181, 103, .75); color: var(--f-fg, var(--text)); }
+.gn-node.is-critical { box-shadow: inset 0 0 0 2px rgba(236, 240, 248, .7); color: var(--f-fg, var(--text)); }
 .gn-node.st-ready, .gn-node.is-running { color: var(--f-fg, var(--text)); }
 .gn-node.st-done, .gn-node.st-skipped { opacity: .62; }
 .gn-top { display: grid; grid-template-columns: 20px minmax(0, 1fr) auto; column-gap: 10px; align-items: center; min-width: 0; }
@@ -368,21 +368,7 @@ a.goal-made:hover { background: var(--f-line-2, rgba(255, 255, 255, .16)); }
 .goal-net-folds .goal-result-in { padding-left: 24px; }
 .gn-times { grid-column: 1 / -1; display: flex; flex-wrap: wrap; gap: 14px; padding-top: 4px; color: var(--f-fg-2, var(--text-2)); font-size: 12.5px; font-variant-numeric: tabular-nums; }
 .gn-times b { font-weight: 500; color: var(--f-muted, var(--muted)); margin-right: 6px; }
-/* the rows a narrow card falls to: each row shows the steps it waits on as marks */
-.gn-preds { display: flex; gap: 3px; }
-.gn-pred { width: 8px; height: 8px; border-radius: 50%; box-shadow: inset 0 0 0 1.5px var(--f-line-2, rgba(255, 255, 255, .4)); }
-.gn-pred.st-done { background: #6fcf97; box-shadow: none; }
-.goal-line.is-critical .goal-line-text { color: var(--f-fg, var(--text)); }
-.goal-line.is-critical::after { content: ""; position: absolute; left: 12px; top: 50%; width: 3px; height: 16px; margin-top: -8px; border-radius: 2px; background: #e5b567; }
 .goal-line { position: relative; }
-.goal-step-end.is-cols { grid-template-columns: auto 22px 24px 78px 40px; }
-.goal-rows-view { display: none; }
-@container goalcard (max-width: 620px) {
-  .goal-net-view { display: none; }
-  .goal-rows-view { display: block; }
-}
-.goal-card.force-rows .goal-net-view { display: none; }
-.goal-card.force-rows .goal-rows-view { display: block; }
 .goal-finish { display: inline-flex; align-items: center; gap: 5px; white-space: nowrap; color: var(--f-fg-2, var(--text-2)); font-size: 12.5px; font-variant-numeric: tabular-nums; }
 .goal-finish .ic { width: 14px; height: 14px; }
 
@@ -423,3 +409,70 @@ body #goals .gn-hours input, body #goals .gn-hours input:focus { width: 72px; he
 /* the network pans inside its card: its view never grows past the card */
 .goal-lines > .goal-net-view, .goal-lines > .goal-rows-view { min-width: 0; max-width: 100%; }
 .goal-net-scroll { max-width: 100%; }
+
+/* ---- Goals use the width there is (2026-12-21): the page column grows with the window, up to 1280 ---- */
+#goals.f-skin { --f-column: 1280px; --f-col: 1280px; }
+#goals.section { max-width: none; }
+
+/* ---- The critical path has its own look, used for nothing else: heavier and brighter; the other paths thin and dim.
+   Drawn only when the plan has real times (amber stays what it means on this page: waiting on him). ---- */
+.gn-edge { stroke-width: 1.2; stroke: rgba(255, 255, 255, .2); }
+.gn-edge.is-done { stroke: rgba(255, 255, 255, .14); }
+
+/* ---- A node: its whole name on the first line; duration, who, slack, run mark, change and controls in fixed columns */
+.gn-top { grid-template-columns: 20px minmax(0, 1fr); }
+.gn-bot { display: grid; grid-template-columns: 22px 24px 22px minmax(0, 1fr); column-gap: 6px; align-items: center; justify-items: start; }
+.gn-bot.is-timed { grid-template-columns: 40px 22px 48px 24px 22px minmax(0, 1fr); }
+.gn-cell { display: flex; align-items: center; min-width: 0; }
+.gn-bot .gn-ctl { justify-self: end; }
+
+/* ---- The drawing pans inside its card. Wider than the card, its view is cut to whole columns and snaps to them,
+   so a node is never half shown; it opens on the earliest open step; an edge with more beyond it fades and has a
+   named button that way (trackpad and keyboard scroll it too) ---- */
+.gn-pan { display: flex; align-items: center; justify-content: center; gap: 4px; padding: 8px 8px 10px; min-width: 0; }
+.gn-pan.is-whole { justify-content: flex-start; padding-left: 18px; }
+.gn-pan .goal-net-scroll { flex: none; padding: 0; max-width: none; scroll-snap-type: x mandatory; scroll-padding-left: 6px; }
+.gn-pan.is-whole .goal-net-scroll { flex: 1 1 auto; min-width: 0; }
+.gn-pan .gn-node { scroll-snap-align: start; }
+.gn-pan.has-left .goal-net-scroll { -webkit-mask-image: linear-gradient(90deg, transparent, #000 6px); mask-image: linear-gradient(90deg, transparent, #000 6px); }
+.gn-pan.has-right .goal-net-scroll { -webkit-mask-image: linear-gradient(270deg, transparent, #000 6px); mask-image: linear-gradient(270deg, transparent, #000 6px); }
+.gn-pan.has-left.has-right .goal-net-scroll { -webkit-mask-image: linear-gradient(90deg, transparent, #000 6px, #000 calc(100% - 6px), transparent); mask-image: linear-gradient(90deg, transparent, #000 6px, #000 calc(100% - 6px), transparent); }
+.goal-card .gn-pan-btn { flex: none; width: 28px; height: 28px; display: grid; place-items: center; border-radius: 50%; visibility: hidden;
+  background: var(--f-fill-2, #1d2230); box-shadow: inset 0 0 0 1px var(--f-line-2, rgba(255, 255, 255, .22)); color: var(--f-fg, var(--text)); }
+.goal-card .gn-pan-btn:hover { background: var(--f-hover, #262c3c); }
+.gn-pan.is-whole .gn-pan-btn { display: none; }
+.gn-pan-btn .ic { width: 14px; height: 14px; }
+.gn-pan-btn.is-left .ic { transform: rotate(90deg); }
+.gn-pan-btn.is-right .ic { transform: rotate(-90deg); }
+.gn-pan.has-left .gn-pan-btn.is-left, .gn-pan.has-right .gn-pan-btn.is-right { visibility: visible; }
+
+/* ---- The rows, when the drawing does not fit: one line each; what each waits on drawn as lanes in a gutter on the
+   left, each row's state mark on its lane ---- */
+.goal-rows-view { position: relative; }
+.gr-lanes { position: absolute; left: 0; top: 0; width: 100%; overflow: visible; pointer-events: none; }
+.gr-lane { fill: none; stroke: rgba(255, 255, 255, .22); stroke-width: 1.4; }
+.gr-lane.is-done { stroke: rgba(255, 255, 255, .14); }
+.gr-lane.is-critical { stroke: rgba(236, 240, 248, .82); stroke-width: 2.4; }
+body #goals .goal-line.gr-row { grid-template-columns: calc(var(--lanes, 1) * 22px - 2px) minmax(0, 1fr) auto; }
+body #goals .goal-line.gr-row > .goal-box { justify-self: start; margin-left: calc(var(--lane, 0) * 22px); position: relative; z-index: 1; background-color: var(--f-card, #0f131f); }
+body #goals .goal-line.gr-row.is-critical > .goal-box { box-shadow: inset 0 0 0 2px rgba(236, 240, 248, .7); }
+.gr-row .goal-step-end.is-cols { display: grid; grid-template-columns: 22px 24px 78px 40px; column-gap: 6px; align-items: center; justify-items: start; }
+.gr-row .goal-step-end.is-cols.is-timed { grid-template-columns: 40px 52px 22px 24px 78px 40px; }
+@container goalcard (max-width: 600px) {
+  body #goals .goal-line.gr-row:not(.is-add):not(.is-blocked) { grid-template-columns: calc(var(--lanes, 1) * 22px - 2px) minmax(0, 1fr) auto; padding-top: 0; padding-bottom: 0; }
+  body #goals .goal-line.gr-row:not(.is-add):not(.is-blocked) > .goal-step-end { grid-column: auto; justify-self: end; margin-left: 10px; }
+  body #goals .goal-line.gr-row:not(.is-add):not(.is-blocked) > .goal-box { align-self: center; margin-top: 0; }
+  body #goals .goal-line.gr-row.is-done > .goal-step-end:not(:has(.goal-mark, .goal-run, .goal-skip, .goal-who)) { display: grid; }
+  /* a narrow card keeps the name its room: a row's slack is behind its times mark, and Run is a little narrower */
+  .gr-row .goal-step-end.is-cols { grid-template-columns: 22px 24px 66px 40px; }
+  .gr-row .goal-step-end.is-cols.is-timed { grid-template-columns: 40px 22px 24px 66px 40px; }
+  .gr-row .goal-step-end.is-cols.is-timed > :nth-child(2) { display: none; }
+}
+}
+
+/* the switch between the two views, in the card's header */
+.goal-card .goal-view-btn { width: 28px; height: 28px; display: grid; place-items: center; border-radius: 7px; color: var(--f-muted, var(--muted)); }
+.goal-card .goal-view-btn:hover { background: var(--f-hover, rgba(255, 255, 255, .06)); color: var(--f-fg, var(--text)); }
+.goal-view-btn .ic { width: 15px; height: 15px; }
+body #goals .gn-shape-row .gn-name-in, body #goals .gn-shape-row .gn-name-in:focus { width: 100%; min-width: 0; height: 26px; padding: 0 8px; border-radius: 7px; outline: none; box-shadow: none;
+  border: 1px solid var(--f-line-2, rgba(255, 255, 255, .22)); background: var(--f-fill, rgba(255, 255, 255, .04)); color: var(--f-fg, var(--text)); font: inherit; }
