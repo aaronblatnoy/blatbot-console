@@ -1,112 +1,128 @@
-// The event inbox reads as an inbox (owner, 2026-12-21: "like casual rows", "keep it nice and sleek"):
-// one flat list of thin rows, newest first, under plain day headings; a status word only when an event is not
-// simply finished; a row opens in place. Made-up data only.
+// The event inbox reads as an inbox, laid out as the decision inbox he likes (owner, 2026-12-21): word tabs by what
+// he must do, named source chips, thin rows on fixed columns under plain day headings, a status word only when an
+// event is not simply finished, weight by what needs him, a row that opens in place with one named action.
+// Made-up data only.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import {
-  inboxEvents, eventStatus, statusHTML, whoOf, markOf, dayLabel, firstWords, inboxListHTML, openedHTML, fixPage, presentKinds,
+  inboxEvents, eventState, standing, whoOf, sourceOf, presentSources, dayLabel, whenText, firstWords, inboxListHTML, openedHTML,
+  fixPage, barHTML, INBOX_TABS,
 } from '../static/inbox.js';
 
 const esc = v => String(v ?? '').replace(/[&<>'"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', "'": '&#39;', '"': '&quot;' })[c]);
 const NOW = new Date(2030, 4, 15, 15, 0, 0).getTime();
-const at = (hoursAgo) => (NOW - hoursAgo * 3600000) / 1000;
+const at = hoursAgo => (NOW - hoursAgo * 3600000) / 1000;
 const ev = (id, extra = {}) => ({ id, status: 'done', kind: 'message', kind_label: 'Message', surface: 'Telegram', where: '', from: '', own: false,
   quote: '', preview: `made-up words ${id}`, attempts: 1, error: '', created_at: at(id), chars: 10, ...extra });
 const DATA = { counts: {}, lanes: [
   { lane: 'person:a', label: 'Robin', events: [ev(1), ev(30, { status: 'failed', kind: 'goal', kind_label: 'Goal', surface: 'goal', error: 'it broke' })] },
-  { lane: 'owner', label: 'Sam', events: [ev(2, { status: 'running', kind: 'timer', kind_label: 'Timer', surface: 'timer' }), ev(50, { status: 'pending' })] },
+  { lane: 'owner', label: 'Sam', events: [ev(2, { status: 'running', kind: 'timer', kind_label: 'Timer', surface: 'timer' }), ev(50, { held: true })] },
 ] };
-const helpers = { esc, clean: v => String(v || ''), icon: () => '', formatTime: () => 'May 15', surfaceWord: v => v, paths: { goals: '/console/goals', runs: '/console/runs' }, open: new Set(), now: NOW, body: () => '<div class="ib-said">opened</div>' };
+const h = { esc, clean: v => String(v || ''), icon: () => '', formatTime: () => 'May 15', surfaceWord: v => v, paths: { goals: '/console/goals', runs: '/console/runs' },
+  open: new Set(), now: NOW, botAvatar: '/api/avatar', botTitle: 'Blatbot', status: st => `<span class="st" data-tone="x">${st}</span>`, body: () => '<p>opened</p>' };
 
-test('every event of every lane is one list, newest first; the tabs filter it', () => {
+test('one list, newest first; the tabs are what he must do and the chips where it came from', () => {
   assert.deepEqual(inboxEvents(DATA).map(x => x.event.id), [1, 2, 30, 50]);
-  assert.deepEqual(inboxEvents(DATA, { status: 'open' }).map(x => x.event.id), [2, 50]);
-  assert.deepEqual(inboxEvents(DATA, { status: 'failed' }).map(x => x.event.id), [30]);
-  assert.deepEqual(inboxEvents(DATA, { kind: 'timer' }).map(x => x.event.id), [2]);
-  assert.deepEqual(presentKinds(DATA).map(([v]) => v), ['all', 'message', 'timer']);
+  assert.deepEqual(inboxEvents(DATA, { tab: 'needs' }).map(x => x.event.id), [50]);
+  assert.deepEqual(inboxEvents(DATA, { tab: 'live' }).map(x => x.event.id), [2]);
+  assert.deepEqual(inboxEvents(DATA, { tab: 'failed' }).map(x => x.event.id), [30]);
+  assert.deepEqual(inboxEvents(DATA, { tab: 'closed' }).map(x => x.event.id), [1]);
+  assert.deepEqual(inboxEvents(DATA, { source: 'bot' }).map(x => x.event.id), [2, 30]);
+  assert.deepEqual(INBOX_TABS.map(([, w]) => w), ['All', 'Needs you', 'In progress', 'Failed', 'Closed']);
+  assert.deepEqual(presentSources(DATA).map(s => s.key), ['telegram', 'bot']);
 });
 
-test('a status word only when the event is not simply finished, as the one status style', () => {
-  assert.equal(eventStatus(ev(1)), null);
-  assert.deepEqual(eventStatus(ev(1, { status: 'failed' })), { word: 'Failed', tone: 'bad' });
-  assert.deepEqual(eventStatus(ev(1, { held: true })), { word: 'Held', tone: 'wait' });
-  assert.equal(eventStatus(ev(1, { status: 'running' })).tone, 'run');
-  const html = statusHTML(eventStatus(ev(1, { status: 'failed' })), esc);
-  assert.equal(html, '<span class="st" data-tone="bad">Failed</span>');
-  assert.doesNotMatch(html, /svg|pill|stamp|[A-Z]{2}/);
+test('the bar: plain word tabs and named chips, no counts; a menu stands in for the chips when narrow', () => {
+  const bar = barHTML(DATA, { tab: 'all', source: 'all', botTitle: 'Blatbot', botAvatar: '/a' }, esc);
+  assert.doesNotMatch(bar.replace(/<[^>]+>/g, ' '), /\d/);
+  assert.match(bar, /data-ib-source="telegram"[^>]*><img[^>]*telegram\.svg[^>]*><span>Telegram<\/span>/);
+  assert.match(bar, /data-ib-source="bot"[^>]*><img class="is-bot"[^>]*><span>Blatbot<\/span>/);
+  assert.match(bar, /<select class="ib-source-menu" data-ib-source-menu aria-label="From">/);
+  const css = readFileSync(new URL('../static/inbox.css', import.meta.url), 'utf8');
+  assert.match(css, /@container \(max-width: 900px\) \{\s*\.ib-chips > \.ib-chip \{ display: none; \}/);
 });
 
-test('who: the sender of a message, else the chat, else what the event is', () => {
-  assert.equal(whoOf(ev(1, { from: 'Kim' }), { lane: 'tg:-1', label: 'Garden club' }), 'Kim');
-  assert.equal(whoOf(ev(1), { lane: 'tg:-1', label: 'Garden club' }), 'Garden club');
-  assert.equal(whoOf(ev(1, { kind: 'proof', kind_label: 'Proof' }), { lane: 'owner', label: 'Sam' }), 'Proof');
-  assert.equal(whoOf(ev(1, { kind: 'session', kind_label: 'Session' }), { lane: 'session:x', label: 'Someone' }), 'Session');
+test('a status word only when not simply finished; a dot and full weight only when it needs him', () => {
+  assert.equal(eventState(ev(1)), null);
+  assert.equal(eventState(ev(1, { status: 'failed' })), 'failed');
+  assert.equal(eventState(ev(1, { held: true })), 'held');
+  assert.equal(standing(ev(1, { held: true })), 'needs');
+  const html = inboxListHTML(inboxEvents(DATA), h);
+  const row = id => html.split('<div class="ib-row').find(r => r.includes(`data-ev="${id}"`));
+  assert.match(row(50), /^ is-needs/); assert.match(row(50), /ib-dot is-on/);
+  assert.match(row(1), /^ is-closed/); assert.doesNotMatch(row(1), /is-on|class="st"/);
+  assert.match(row(30), /<span class="ib-state"><span class="st" data-tone="x">failed<\/span><\/span>/);
 });
 
-test('the mark is the channel\'s real logo or an engraved stamp of what it is, never a letter', () => {
-  assert.match(markOf(ev(1)).logo, /logos\/telegram\.svg/);
-  assert.match(markOf(ev(1, { surface: 'iMessage' })).logo, /logos\/imessage\.svg/);
-  assert.match(markOf(ev(1, { surface: 'Claude Code session' })).logo, /logos\/claude\.svg/);
-  const timer = markOf(ev(1, { kind: 'timer', surface: 'timer' }));
-  assert.ok(timer.stamp && !timer.logo);
+test('who: the sender with the chat after it only when elsewhere; Blatbot for what it raised; the agent for a session', () => {
+  assert.deepEqual(whoOf(ev(1, { from: 'Kim', where: 'Garden club' }), { lane: 'tg:-1', label: 'Garden club' }), { who: 'Kim', where: 'Garden club' });
+  assert.deepEqual(whoOf(ev(1, { where: 'Sam Lee' }), { lane: 'owner', label: 'Sam' }), { who: 'Sam', where: '' });
+  assert.deepEqual(whoOf(ev(1, { kind: 'proof', kind_label: 'Proof', surface: 'timer' }), { lane: 'owner', label: 'Sam' }), { who: 'Blatbot', where: 'Proof' });
+  assert.deepEqual(whoOf(ev(1, { kind: 'session', surface: 'Claude Code session' }), { lane: 'session:x', label: 'Someone' }), { who: 'Claude Code', where: '' });
 });
 
-test('plain day headings with no counts', () => {
+test('the mark is the real logo of where it came from, or Blatbot\'s own picture', () => {
+  assert.match(sourceOf(ev(1)).logo, /logos\/telegram\.svg/);
+  assert.match(sourceOf(ev(1, { surface: 'iMessage' })).logo, /logos\/imessage\.svg/);
+  assert.match(sourceOf(ev(1, { surface: 'Claude Code session' })).logo, /logos\/claude\.svg/);
+  assert.equal(sourceOf(ev(1, { surface: 'timer' })).bot, true);
+  const html = inboxListHTML(inboxEvents(DATA), h);
+  assert.match(html, /<span class="ib-mark is-bot"><img src="\/api\/avatar"/);
+  assert.doesNotMatch(html, /<svg/);
+});
+
+test('plain day headings, the time at the right', () => {
   assert.equal(dayLabel(at(1), NOW), 'Today');
   assert.equal(dayLabel(at(24), NOW), 'Yesterday');
-  assert.doesNotMatch(dayLabel(at(24 * 5), NOW), /^(Today|Yesterday)$/);
-  const html = inboxListHTML(inboxEvents(DATA), helpers);
-  const days = [...html.matchAll(/<h3 class="ib-day">([^<]*)<\/h3>/g)].map(m => m[1]);
-  assert.deepEqual(days.slice(0, 2), ['Today', 'Yesterday']);
-  for (const d of days) assert.doesNotMatch(d, /\(\d+\)|\d+ (events|items)/);
+  assert.equal(whenText(at(0.1), NOW), '6 min ago');
+  const html = inboxListHTML(inboxEvents(DATA), h);
+  assert.deepEqual([...html.matchAll(/<h3 class="ib-day">([^<]*)<\/h3>/g)].map(m => m[1]).slice(0, 2), ['Today', 'Yesterday']);
 });
 
-test('a row at rest is one line of five cells and opens in place', () => {
-  const html = inboxListHTML(inboxEvents(DATA), helpers);
+test('a row is one line of six fixed cells and opens in place', () => {
+  const html = inboxListHTML(inboxEvents(DATA), h);
   assert.equal((html.match(/class="ib-row/g) || []).length, 4);
-  assert.doesNotMatch(html, /lane-card|stat-card/);
   const row = html.split('<div class="ib-row').find(r => r.includes('data-ev="1"'));
-  assert.match(row, /<button type="button" class="ib-line"[^>]*>(<span class="ib-mark[\s\S]*?<\/span>)<span class="row-who">[^<]*<\/span><span class="row-title">[^<]*<\/span><span class="ib-state"><\/span><time/);
+  assert.match(row, /<button type="button" class="ib-line"[^>]*><span class="ib-dot"><\/span><span class="ib-mark[^"]*">[\s\S]*?<\/span><span class="ib-who"><b class="row-who">Robin<\/b><\/span><span class="row-title">[^<]*<\/span><span class="ib-state"><\/span><time/);
   assert.match(row, /class="ib-open"[^>]* inert><div class="ib-open-inner"><\/div>/);
-  const open = inboxListHTML(inboxEvents(DATA), { ...helpers, open: new Set([1]) });
-  assert.match(open, /class="ib-row is-open" data-ev="1"[\s\S]*?<div class="ib-said">opened<\/div>/);
+  assert.match(inboxListHTML(inboxEvents(DATA), { ...h, open: new Set([1]) }), /class="ib-row is-closed is-open" data-ev="1"[\s\S]*?<p>opened<\/p>/);
+  const css = readFileSync(new URL('../static/inbox.css', import.meta.url), 'utf8');
+  assert.match(css, /\.ib-line > \* \{[^}]*white-space: nowrap/);
+  assert.match(css, /\.ib-open \{[^}]*grid-template-rows: 0fr;[^}]*transition: grid-template-rows/);
+  assert.doesNotMatch(css, /--f-ring|--f-pick|--running|--accent|#3d96ea|61,\s*150,\s*234|122,\s*168,\s*255/i);
+  assert.doesNotMatch(css, /^\.st\b/m, 'the status style is the frame\'s, not a copy');
 });
 
-test('the opened row: the whole message, its facts, and a failure leads to the page that holds it', () => {
+test('opened: its name, fact chips, the message with name and time, Blatbot\'s line on a failure, one named action', () => {
   const failed = ev(30, { status: 'failed', kind: 'goal', kind_label: 'Goal', surface: 'goal', error: 'it broke' });
-  const html = openedHTML(failed, { lane: 'owner', label: 'Sam' }, { ...helpers, whole: 'All of it.\nSecond line.' });
+  const html = openedHTML(failed, { lane: 'owner', label: 'Sam' }, { ...h, whole: 'All of it.\nSecond line.' });
+  assert.match(html, /<h4 class="ib-name">Goal<\/h4>/);
   assert.match(html, /<div class="ib-said">All of it.\nSecond line.<\/div>/);
-  assert.match(html, /class="ib-error">it broke/);
-  assert.match(html, /href="\/console\/goals" data-route="goals">Goals<\/a>/);
-  assert.deepEqual(fixPage(ev(1, { status: 'failed' })), { route: 'runs', label: 'Runs' });
+  assert.match(html, /ib-msg is-bot[\s\S]*class="ib-error">it broke/);
+  assert.equal((html.match(/button-primary/g) || []).length, 1);
+  assert.match(html, /href="\/console\/goals" data-route="goals">Open in Goals<\/a>/);
+  const msg = openedHTML(ev(1, { from: 'Kim', where: 'Garden club', attempts: 3 }), { lane: 'tg:-1', label: 'Garden club' }, h);
+  assert.match(msg, /<span class="ib-fact">Telegram<\/span><span class="ib-fact">Garden club<\/span><span class="ib-fact">Tried 3 times<\/span>/);
+  assert.doesNotMatch(msg, /button-primary/);
   assert.equal(fixPage(ev(1)), null);
 });
 
-test('the first words drop the bot\'s own mention and bracketed asides', () => {
+test('the first words drop the bot\'s mention, a link\'s path and bracketed asides', () => {
   assert.equal(firstWords('@sample_bot  plan the\nparty'), 'plan the party');
   assert.equal(firstWords('Comment: Tab one (2 pictures: a; b). more words'), 'Comment: Tab one. more words');
   assert.equal(firstWords('look https://www.example.com/a/very/long/path?x=1 now'), 'look example.com now');
 });
 
-const css = readFileSync(new URL('../static/inbox.css', import.meta.url), 'utf8');
-test('the rows stay on one line, the fold animates, and nothing is blue', () => {
-  assert.match(css, /\.ib-line > \* \{[^}]*white-space: nowrap/);
-  assert.match(css, /\.ib-open \{[^}]*grid-template-rows: 0fr;[^}]*transition: grid-template-rows/);
-  assert.match(css, /\.ib-row\.is-open > \.ib-open \{ grid-template-rows: 1fr; \}/);
-  assert.doesNotMatch(css, /--f-ring|--f-pick|--running|--accent|#3d96ea|61,\s*150,\s*234|122,\s*168,\s*255/i);
-  assert.doesNotMatch(css, /overflow-x:\s*(auto|scroll)/);
+test('a fitted name never ends on a joining word', () => {
+  const duet = readFileSync(new URL('../static/duet.js', import.meta.url), 'utf8');
+  assert.match(duet, /for \(let prev = ''; prev !== cut;\)/);
 });
 
 const src = readFileSync(new URL('../static/console.js', import.meta.url), 'utf8');
-test('the page draws the list, not a card per person, and its tabs carry no counts', () => {
-  const body = src.slice(src.indexOf('function renderInbox()'), src.indexOf('function renderOutbox()'));
+test('the page draws through the console\'s one status function, with no card per person', () => {
+  const body = src.slice(src.indexOf('function inboxHelpers()'), src.indexOf('function renderOutbox()'));
+  assert.match(body, /status: st => statusHTML\('event', st\)/);
   assert.doesNotMatch(body, /lane-card|statCard|seg-count|Lanes by person/);
-  assert.match(body, /inboxTabsHTML\('Source', presentKinds\(data\), state\.inboxKind\)/);
-  assert.doesNotMatch(src, /inbox: \['inbox', 'Totals'/);
-});
-
-test('a fitted name never ends on a joining word, however many there are', () => {
-  const duet = readFileSync(new URL('../static/duet.js', import.meta.url), 'utf8');
-  assert.match(duet, /for \(let prev = ''; prev !== cut;\)/);
+  assert.match(src, /event: \{[^}]*open: \['Open', 'run'\], held: \['Held for you', 'wait'\]/);
 });

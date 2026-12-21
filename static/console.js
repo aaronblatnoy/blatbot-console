@@ -13,7 +13,7 @@ import { initApprovalCards } from './approvalcard.js?v=fold2';
 import { initTools } from './tools.js?v=tools3';
 import { capabilityGroups, capabilitiesHTML, inListOrder } from './capgroups.js?v=caps1';
 import { logoFor } from './logos.js?v=tools2';
-import { inboxEvents, presentKinds, inboxListHTML, openedHTML, INBOX_STATUSES, INBOX_PAGE } from './inbox.js?v=upcoming2';
+import { inboxEvents, barHTML, inboxListHTML, openedHTML, INBOX_PAGE } from './inbox.js?v=ref1';
 import { showText, foldAt, wholeSentences, dropClippedTail } from './clean.js';
 
 // Config comes from config.js, served beside this page. Every request this client
@@ -276,7 +276,10 @@ const STATUS = {
     done: ['Done', 'ok'], failed: ['Failed', 'bad'], interrupted: ['Interrupted', 'bad'], rejected: ['Declined', 'bad'],
     cancelled: ['Cancelled', 'off'], expired: ['Expired', 'off'], suggested: ['Suggested', 'ok'] },
   task: { open: ['Open', 'run'], running: ['Running', 'run'], done: ['Done', 'ok'], failed: ['Failed', 'bad'], closed: ['Closed', 'off'] },
-  event: { pending: ['Queued', 'run'], queued: ['Queued', 'run'], running: ['Running', 'run'], done: ['Done', 'ok'], failed: ['Failed', 'bad'] },
+  // An inbox event: "open" is a proof review kept open until a later proof answers it; "held" is a message whose
+  // request waits for his go after a usage limit.
+  event: { pending: ['Queued', 'run'], queued: ['Queued', 'run'], running: ['Running', 'run'], done: ['Done', 'ok'], failed: ['Failed', 'bad'],
+    open: ['Open', 'run'], held: ['Held for you', 'wait'] },
   message: { queued: ['Queued', 'run'], sending: ['Sending', 'run'], held: ['Held', 'wait'], failed: ['Failed', 'bad'],
     sent: ['Sent', 'ok'], delivered: ['Delivered', 'ok'], quiet: ['Quiet', 'off'] },
   // A follow-up timer: the gateway's derived state (console/timerstate.py) first; its stored status only on an
@@ -1755,8 +1758,8 @@ function pulseHTML() {
   </div>`;
 }
 
-state.inboxKind = 'all';
-state.inboxStatus = 'all';
+state.inboxTab = 'all';
+state.inboxSource = 'all';
 state.outboxStatus = 'all';
 // The event inbox as an inbox (static/inbox.js): which rows are open, how many show, the whole texts read so far.
 state.inboxOpen = new Set();
@@ -1796,6 +1799,7 @@ function segmentedHTML(name, options, current, counts = {}) {
 
 function inboxHelpers() {
   return { esc: escapeHTML, clean, icon, formatTime, surfaceWord, paths: VIEW_PATHS, open: state.inboxOpen, now: Date.now(),
+    status: st => statusHTML('event', st), botAvatar: `${API}/avatar`, botTitle: BOT_TITLE,
     body: (event, lane) => inboxOpenedHTML(event, lane) };
 }
 function inboxOpenedHTML(event, lane) {
@@ -1806,30 +1810,30 @@ function inboxEventById(id) {
   for (const lane of state.inbox?.lanes || []) for (const event of lane.events || []) if (Number(event.id) === id) return { event, lane };
   return null;
 }
-function inboxTabsHTML(name, options, current) {
-  return `<div class="ib-tabs" role="group" aria-label="${escapeHTML(name)}">${options.map(([value, label]) => `<button type="button" class="ib-tab" data-seg="${escapeHTML(name)}" data-value="${escapeHTML(value)}" aria-pressed="${value === current}">${escapeHTML(label)}</button>`).join('')}</div>`;
-}
 
 function renderInbox() {
   const host = $('#inbox-content');
   if (!host) return;
   host.setAttribute('aria-busy', 'false');
   const data = state.inbox;
-  const items = inboxEvents(data, { kind: state.inboxKind, status: state.inboxStatus });
+  const items = inboxEvents(data, { tab: state.inboxTab, source: state.inboxSource });
   const shown = items.slice(0, state.inboxShown);
   const total = Object.values(data?.counts || {}).reduce((n, v) => n + (Number(v) || 0), 0);
   const loaded = (data?.lanes || []).reduce((n, lane) => n + (lane.events || []).length, 0);
-  const more = items.length > shown.length || (state.inboxStatus === 'all' && state.inboxKind === 'all' && total > loaded && loaded < 1000);
-  const empty = data ? `<p class="empty-line">${loaded ? 'No events match these tabs.' : 'Nothing has come in yet.'}</p>` : '';
-  const next = `<section class="card ib-card">
-      <div class="ib-bar">${inboxTabsHTML('Source', presentKinds(data), state.inboxKind)}${inboxTabsHTML('Status', INBOX_STATUSES, state.inboxStatus)}</div>
-      ${shown.length ? `<div class="ib-list">${inboxListHTML(shown, inboxHelpers())}</div>` : empty}
-      ${more ? '<div class="ib-more"><button type="button" class="button button-secondary button-small" data-ib-more>More</button></div>' : ''}
+  const more = items.length > shown.length || (state.inboxTab === 'all' && state.inboxSource === 'all' && total > loaded && loaded < 1000);
+  const h = inboxHelpers();
+  // Nothing in a tab is a quiet mark, never a sentence.
+  const empty = data ? `<div class="prep-empty ib-empty" aria-hidden="true">${icon('check')}</div>` : '';
+  const next = `<div class="ib-bar">${barHTML(data, { tab: state.inboxTab, source: state.inboxSource, botAvatar: h.botAvatar, botTitle: BOT_TITLE }, escapeHTML)}</div>
+    <section class="card ib-card">
+      ${shown.length ? `<div class="ib-list">${inboxListHTML(shown, h)}</div>` : empty}
+      ${more ? '<div class="ib-more"><button type="button" class="button button-quiet button-small" data-ib-more>More</button></div>' : ''}
     </section>`;
   // A redraw that changes nothing is skipped; one that does keeps focus on the same row.
   if (host._drawn === next) return;
-  const had = host.contains(document.activeElement) ? document.activeElement.closest('[data-ib-toggle], [data-seg], [data-ib-more]') : null;
-  const pick = had?.dataset.ibToggle ? `[data-ib-toggle="${had.dataset.ibToggle}"]` : had?.dataset.seg ? `[data-seg="${CSS.escape(had.dataset.seg)}"][data-value="${CSS.escape(had.dataset.value)}"]` : had ? '[data-ib-more]' : '';
+  const had = host.contains(document.activeElement) ? document.activeElement.closest('[data-ib-toggle], [data-ib-tab], [data-ib-source], [data-ib-source-menu], [data-ib-more]') : null;
+  const pick = !had ? '' : had.dataset.ibToggle ? `[data-ib-toggle="${had.dataset.ibToggle}"]` : had.dataset.ibTab ? `[data-ib-tab="${had.dataset.ibTab}"]`
+    : had.dataset.ibSource ? `[data-ib-source="${had.dataset.ibSource}"]` : had.matches('[data-ib-source-menu]') ? '[data-ib-source-menu]' : '[data-ib-more]';
   host.innerHTML = next;
   host._drawn = next;
   if (pick) host.querySelector(pick)?.focus({ preventScroll: true });
@@ -1857,9 +1861,23 @@ async function toggleInboxRow(id) {
     if (state.inboxOpen.has(id)) { const now = $(`#inbox-content [data-ev="${id}"] .ib-open-inner`); if (now) now.innerHTML = inboxOpenedHTML(found.event, found.lane); }
   }
 }
+document.addEventListener('change', event => {
+  const menu = event.target.closest('#inbox-content [data-ib-source-menu]');
+  if (!menu) return;
+  state.inboxSource = menu.value;
+  state.inboxShown = INBOX_PAGE;
+  renderInbox();
+});
 document.addEventListener('click', event => {
   const toggle = event.target.closest('#inbox-content [data-ib-toggle]');
   if (toggle) { toggleInboxRow(Number(toggle.dataset.ibToggle)); return; }
+  const tab = event.target.closest('#inbox-content [data-ib-tab], #inbox-content [data-ib-source]');
+  if (tab) {
+    if (tab.dataset.ibTab) state.inboxTab = tab.dataset.ibTab; else state.inboxSource = tab.dataset.ibSource;
+    state.inboxShown = INBOX_PAGE;
+    renderInbox();
+    return;
+  }
   if (!event.target.closest('#inbox-content [data-ib-more]')) return;
   const loaded = (state.inbox?.lanes || []).reduce((n, lane) => n + (lane.events || []).length, 0);
   state.inboxShown += INBOX_PAGE;
@@ -3423,10 +3441,10 @@ $('#refresh-goals')?.addEventListener('click', () => goalsView.refresh());
 document.addEventListener('click', event => {
   const seg = event.target.closest('[data-seg]');
   if (!seg) return;
-  const key = { Source: 'inboxKind', Status: 'inboxStatus', 'Outbox status': 'outboxStatus' }[seg.dataset.seg];
+  const key = { 'Outbox status': 'outboxStatus' }[seg.dataset.seg];
   if (!key) return;
   state[key] = seg.dataset.value;
-  if (key === 'outboxStatus') renderOutbox(); else renderInbox();
+  renderOutbox();
 });
 $$('dialog').forEach(dialog => dialog.addEventListener('click', event => {
   if (event.target === dialog) dialog.close();

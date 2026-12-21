@@ -1,90 +1,102 @@
 // The event inbox read as an inbox (owner, 2026-12-21: "event inbox should read like... an actual inbox. like casual
-// rows", "keep it nice and sleek"). One flat list of thin rows on one surface, newest first, under plain day
-// headings. A row at rest is one line in the same columns every time: who it came from as a mark, their name, the
-// first words of the message, its status word only when the event is not simply finished, and the time. A click opens the
-// row in place: the whole message and what the record holds about it. Everything shown comes from GET /inbox.
-// Pure functions: console.js hands in its helpers and draws what these return.
+// rows", "keep it nice and sleek"), laid out as the decision inbox he likes: plain word tabs by what he must do, small
+// named logo chips by where it came from, then one calm surface of thin rows on fixed columns under plain day
+// headings. A row: a dot only when it needs him; the real logo of where it came from (a chat service, a coding agent,
+// the console, or Blatbot's own picture for what it raised itself); who, with a muted bit of where; the words, muted;
+// its status word (the console's one status style) only when it is not simply finished; the time. A row that needs
+// him is brighter and heavier, one dealt with dimmer. A click opens it in place: its name, a few fact chips, what was
+// said as a message, and one named action when there is something to do.
+// Pure functions: console.js hands in its helpers (esc, clean, status, ...) and draws what these return.
 import { logoFor } from './logos.js?v=tools2';
 
-// The event's status, as the one status style of the console (a plain word coloured by tone, in its own column),
-// derived here from the inbox event's own record. Drawn only when the event is not simply finished.
-export const INBOX_STATUS_WORDS = {
-  failed: { word: 'Failed', tone: 'bad' },
-  held: { word: 'Held', tone: 'wait' },
-  running: { word: 'Working', tone: 'run' },
-  pending: { word: 'Queued', tone: 'run' },
-  open: { word: 'Open', tone: 'run' },
-};
-
-export function eventStatus(event) {
+// Which state an event shows, or none when it is simply finished. The word and tone are the console's own table
+// for an inbox event (statusHTML('event', state) in console.js).
+export function eventState(event) {
   const status = String(event?.status || '');
-  if (status === 'failed') return INBOX_STATUS_WORDS.failed;
-  if (event?.held) return INBOX_STATUS_WORDS.held;
-  return INBOX_STATUS_WORDS[status] || null;
+  if (status === 'failed') return 'failed';
+  if (event?.held) return 'held';
+  return ['running', 'pending', 'open'].includes(status) ? status : null;
+}
+// What he must do about it: needs (it waits on him: a request held for his go), live (still moving), failed, closed.
+export function standing(event) {
+  const s = eventState(event);
+  if (s === 'held') return 'needs';
+  if (s === 'failed') return 'failed';
+  if (s) return 'live';
+  return 'closed';
 }
 
-// The tabs the page had before (Source and Status); the Source tabs show only kinds that are in the list.
-export const INBOX_KINDS = [['all', 'All'], ['message', 'Messages'], ['timer', 'Follow-ups'], ['schedule', 'Schedules'], ['webhook', 'Webhooks'], ['approval', 'Your answers']];
-export const INBOX_STATUSES = [['all', 'All'], ['open', 'Open'], ['done', 'Done'], ['failed', 'Failed']];
+// The tabs: plain words by what he must do, no counts.
+export const INBOX_TABS = [['all', 'All'], ['needs', 'Needs you'], ['live', 'In progress'], ['failed', 'Failed'], ['closed', 'Closed']];
 
-export function statusGroup(event) {
-  const s = String(event?.status || '');
-  return s === 'pending' || s === 'running' || s === 'open' ? 'open' : s;
+// Where it came from: a chat service or coding agent by its real logo, the console by its own mark, and everything
+// Blatbot raised itself (a follow-up, a proof review, a goal, an answer, a watched source) by Blatbot's picture.
+const CHANNEL = { telegram: ['telegram', 'Telegram'], imessage: ['imessage', 'iMessage'], whatsapp: ['whatsapp', 'WhatsApp'],
+  'claude code session': ['claude', 'Claude Code'], session: ['claude', 'Claude Code'] };
+export function sourceOf(event) {
+  const surface = String(event?.surface || '').trim().toLowerCase();
+  const hit = CHANNEL[surface];
+  const logo = hit ? logoFor(hit[0]) : '';
+  if (logo) return { key: hit[0], name: hit[1], logo };
+  if (surface === 'console') return { key: 'console', name: 'Console', logo: '/static/brand.svg' };
+  return { key: 'bot', name: '', bot: true };
 }
 
-// Every event of every lane in one list, newest first, each with the lane it came in on.
-export function inboxEvents(data, { kind = 'all', status = 'all' } = {}) {
+// Every event of every lane in one list, newest first, each with the lane it came in on; the tab and the source chip
+// filter it.
+export function inboxEvents(data, { tab = 'all', source = 'all' } = {}) {
   const out = [];
   for (const lane of data?.lanes || []) {
     for (const event of lane.events || []) {
-      if (kind !== 'all' && event.kind !== kind) continue;
-      if (status !== 'all' && statusGroup(event) !== status) continue;
+      if (tab !== 'all' && standing(event) !== tab) continue;
+      if (source !== 'all' && sourceOf(event).key !== source) continue;
       out.push({ event, lane });
     }
   }
   return out.sort((a, b) => (Number(b.event.created_at) || 0) - (Number(a.event.created_at) || 0) || (Number(b.event.id) || 0) - (Number(a.event.id) || 0));
 }
-
-export function presentKinds(data) {
-  const kinds = new Set((data?.lanes || []).flatMap(lane => (lane.events || []).map(e => e.kind)));
-  return INBOX_KINDS.filter(([value]) => value === 'all' || kinds.has(value));
+// The sources in the list, in a fixed order, for the chips.
+const SOURCE_ORDER = ['telegram', 'imessage', 'whatsapp', 'claude', 'console', 'bot'];
+export function presentSources(data) {
+  const seen = new Map();
+  for (const lane of data?.lanes || []) for (const event of lane.events || []) { const s = sourceOf(event); if (!seen.has(s.key)) seen.set(s.key, s); }
+  return SOURCE_ORDER.filter(k => seen.has(k)).map(k => seen.get(k));
 }
 
 const OWNER_LANES = new Set(['owner', 'console:owner']);
-// Who it came from: the sender a message names, else the chat it came in on; an event that is not a message and
-// came in on no named chat is named for what it is (Timer, Proof, Goal).
-export function whoOf(event, lane) {
+// Who it came from and a muted bit of where: the sender a message names (else its chat), with the chat after it when
+// that is somewhere else; Blatbot itself, with what kind of thing it raised; a coding session by its agent's name.
+export function whoOf(event, lane, botTitle = 'Blatbot') {
   const label = String(lane?.label || '').trim();
   const nameless = !label || label === 'Someone';
-  if (event?.kind === 'message') return String(event.from || '').trim() || label || 'Someone';
-  if (nameless || OWNER_LANES.has(String(lane?.lane || ''))) return String(event?.kind_label || '').trim() || label || 'Someone';
-  return label;
+  const where = String(event?.where || '').trim();
+  const src = sourceOf(event);
+  if (event?.kind === 'message') {
+    const who = String(event.from || '').trim() || (nameless ? 'Someone' : label);
+    // The chat after the name only when it is somewhere else (not the sender's own chat under a longer name).
+    const same = !where || where === 'Someone' || where.toLowerCase().startsWith(who.toLowerCase()) || who.toLowerCase().startsWith(where.toLowerCase());
+    return { who, where: same ? '' : where };
+  }
+  if (src.bot) return { who: botTitle, where: String(event?.kind_label || '').trim() };
+  if (src.key === 'claude') return { who: src.name, where: '' };
+  return { who: nameless || OWNER_LANES.has(String(lane?.lane || '')) ? String(event?.kind_label || label || 'Someone') : label, where: '' };
 }
 
-// The mark: the real logo of the channel it came through (Telegram, iMessage, WhatsApp, a Claude Code session),
-// the console's own mark for a message written in the console, and otherwise one engraved stamp that pictures
-// what the event is. Never a letter.
-const CHANNEL_LOGO = { telegram: 'telegram', imessage: 'imessage', whatsapp: 'whatsapp', 'claude code session': 'claude', session: 'claude' };
-const KIND_MARKS = {
-  timer: 'M12 8.2V12l2.6 1.6',
-  schedule: 'M8.6 10.6a3.6 3.6 0 0 1 6.3-1.6M15.4 13.4a3.6 3.6 0 0 1-6.3 1.6M15 7.4v1.8h-1.8M9 16.6v-1.8h1.8',
-  proof: 'M8 8.8h8v6.4H8zM8 13.8l2.4-2.2 1.9 1.7 1.5-1.3L16 13.8',
-  goal: 'M9.4 16.4V7.6M9.4 8h5.4l-1.3 1.9 1.3 1.9H9.4',
-  external: 'M12 7.6v5.2M9.8 10.6 12 12.8l2.2-2.2M8.2 15.6h7.6',
-  webhook: 'M12 7.6v5.2M9.8 10.6 12 12.8l2.2-2.2M8.2 15.6h7.6',
-  answer: 'M8.6 12.4l2.4 2.4 4.4-4.8',
-  approval: 'M8.6 12.4l2.4 2.4 4.4-4.8',
-  session: 'M8.4 9.6l2.4 2.4-2.4 2.4M12.4 14.6h3.2',
-  message: 'M8 9h8v5h-4.4L9.2 16v-2H8z',
-};
-export function markOf(event) {
-  const surface = String(event?.surface || '').trim().toLowerCase();
-  const product = CHANNEL_LOGO[surface];
-  const src = product ? logoFor(product) : '';
-  if (src) return { logo: src, name: event.surface };
-  if (surface === 'console') return { logo: '/static/brand.svg', name: 'Console' };
-  const kind = String(event?.kind || '');
-  return { stamp: KIND_MARKS[kind] || 'M12 11.9v.2', name: String(event?.kind_label || kind || '') };
+// The rows' words: one line with every break made a space; the bot's own mention and a link's path are not words
+// for a row, and a bracketed aside is left for the opened row, so the page's fit (fitWords) never ends inside one.
+const BOT_MENTION = /(^|\s)@\w*bot\b[,:]?/gi;
+export function firstWords(text) {
+  const said = String(text || '').replace(BOT_MENTION, '$1').replace(/\bhttps?:\/\/(?:www\.)?([^/\s?#]+)\S*/gi, '$1');
+  const bare = said.replace(/\s*\([^()]*\)?/g, ' ').replace(/\s+([.,;:!?])/g, '$1').replace(/\s+/g, ' ').trim();
+  return bare || said.replace(/\s+/g, ' ').trim();
+}
+
+// A failure leads to the page that holds what failed: the one action of an opened failed event.
+const FIX_PAGE = { goal: ['goals', 'Open in Goals'], timer: ['timers', 'Open in Upcoming'], schedule: ['timers', 'Open in Upcoming'], proof: ['approvals', 'Open in Approvals'] };
+export function fixPage(event) {
+  if (String(event?.status || '') !== 'failed') return null;
+  const [route, label] = FIX_PAGE[event.kind] || ['runs', 'Open in Runs'];
+  return { route, label };
 }
 
 const DAY = 86400000;
@@ -100,45 +112,36 @@ export function dayLabel(at, now = Date.now()) {
   const sameYear = d.getFullYear() === new Date(now).getFullYear();
   return d.toLocaleDateString(undefined, sameYear ? { weekday: 'short', month: 'short', day: 'numeric' } : { month: 'short', day: 'numeric', year: 'numeric' });
 }
-export function clockTime(at) {
+// The time at the right, under its day heading: "8 min ago" within the hour, then the clock time.
+export function whenText(at, now = Date.now()) {
   const ms = Number(at) * 1000;
   if (!Number.isFinite(ms) || ms <= 0) return '';
+  const ago = Math.max(0, now - ms) / 1000;
+  if (ago < 60) return 'Just now';
+  if (ago < 3600) return `${Math.floor(ago / 60)} min ago`;
   return new Date(ms).toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' });
 }
 
-// One line of text at rest: the words with every line break and run of spaces made one space. The page fits it
-// to its column on a whole word (fitWords in duet.js reads .row-title).
-// A mention of the bot itself ("@sample_bot") is how a group message reached it, not part of what was said.
-const BOT_MENTION = /(^|\s)@\w*bot\b[,:]?/gi;
-// An aside in brackets ("(4 pictures: ...)") is left for the opened row, so a cut never ends on an open bracket.
-export function firstWords(text) {
-  // A link is one long word: at rest it is its site's name, so it never shows cut mid-word.
-  const said = String(text || '').replace(BOT_MENTION, '$1').replace(/\bhttps?:\/\/(?:www\.)?([^\/\s?#]+)\S*/gi, '$1');
-  const bare = said.replace(/\s*\([^()]*\)?/g, ' ').replace(/\s+([.,;:!?])/g, '$1').replace(/\s+/g, ' ').trim();
-  return bare || said.replace(/\s+/g, ' ').trim();
+export function markHTML(src, h) {
+  if (src.logo) return `<span class="ib-mark is-logo"><img src="${h.esc(src.logo)}" alt="" width="20" height="20" loading="lazy"></span>`;
+  return `<span class="ib-mark is-bot">${h.botAvatar ? `<img src="${h.esc(h.botAvatar)}" alt="" width="24" height="24" loading="lazy">` : ''}</span>`;
 }
 
-// A failure leads to the page that holds what failed.
-const FIX_PAGE = { goal: ['goals', 'Goals'], timer: ['timers', 'Upcoming'], schedule: ['timers', 'Upcoming'], proof: ['approvals', 'Approvals'] };
-export function fixPage(event) {
-  if (String(event?.status || '') !== 'failed') return null;
-  const [route, label] = FIX_PAGE[event.kind] || ['runs', 'Runs'];
-  return { route, label };
+// The bar above the list: the tabs at the left, the source chips (logo and name) at the right.
+export function barHTML(data, view, esc) {
+  const tabs = INBOX_TABS.map(([key, word]) => `<button type="button" class="ib-tab" data-ib-tab="${key}" aria-pressed="${key === view.tab}">${esc(word)}</button>`).join('');
+  const sources = presentSources(data);
+  const chip = (key, inner, name) => `<button type="button" class="ib-chip" data-ib-source="${key}" aria-pressed="${key === view.source}">${inner}<span>${esc(name)}</span></button>`;
+  const chips = sources.length > 1 ? [chip('all', '', 'All'), ...sources.map(s => chip(s.key, s.logo
+    ? `<img src="${esc(s.logo)}" alt="" width="14" height="14">`
+    : (view.botAvatar ? `<img class="is-bot" src="${esc(view.botAvatar)}" alt="" width="14" height="14">` : ''), s.name || view.botTitle || 'Blatbot'))].join('') : '';
+  // In a narrow window the same choice is one named menu, so the bar never runs past the page.
+  const menu = sources.length > 1 ? `<select class="ib-source-menu" data-ib-source-menu aria-label="From"><option value="all"${view.source === 'all' ? ' selected' : ''}>Every source</option>${sources.map(s => `<option value="${s.key}"${view.source === s.key ? ' selected' : ''}>${esc(s.name || view.botTitle || 'Blatbot')}</option>`).join('')}</select>` : '';
+  return `<nav class="ib-tabs" aria-label="Inbox">${tabs}</nav>${chips ? `<div class="ib-chips" role="group" aria-label="From">${chips}${menu}</div>` : ''}`;
 }
 
-function stampSVG(path) {
-  return `<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10"/><circle class="in" cx="12" cy="12" r="8"/><path d="${path}"/></svg>`;
-}
-export function statusHTML(spec, esc) {
-  return spec ? `<span class="st" data-tone="${spec.tone}">${esc(spec.word)}</span>` : '';
-}
-export function markHTML(mark, esc) {
-  if (mark.logo) return `<span class="ib-mark" title="${esc(mark.name)}"><img src="${esc(mark.logo)}" alt="" loading="lazy"></span>`;
-  return `<span class="ib-mark is-stamp" title="${esc(mark.name)}">${stampSVG(mark.stamp)}</span>`;
-}
-
-// The list: day headings and rows. `h` carries the page's helpers: esc, clean (what a row may show of a text),
-// open (the ids opened), body (the opened part of one row), now.
+// The list: day headings and rows. `h` carries the page's helpers: esc, clean, status (the status word of a state),
+// open (the ids opened), body (the opened part of one row), now, botAvatar, botTitle.
 export function inboxListHTML(items, h) {
   const out = [];
   let day = null;
@@ -153,35 +156,40 @@ export function inboxListHTML(items, h) {
 export function inboxRowHTML(event, lane, h) {
   const id = Number(event.id);
   const open = h.open?.has(id);
+  const st = eventState(event);
+  const stand = standing(event);
+  const { who, where } = whoOf(event, lane, h.botTitle);
   const text = firstWords(h.clean(event.preview));
-  const spec = eventStatus(event);
-  return `<div class="ib-row${open ? ' is-open' : ''}" data-ev="${id}">
-    <button type="button" class="ib-line" data-ib-toggle="${id}" aria-expanded="${open ? 'true' : 'false'}" aria-controls="ib-open-${id}">${markHTML(markOf(event), h.esc)}<span class="row-who">${h.esc(whoOf(event, lane))}</span><span class="row-title">${h.esc(text)}</span><span class="ib-state">${statusHTML(spec, h.esc)}</span><time datetime="${h.esc(new Date(Number(event.created_at) * 1000 || 0).toISOString())}">${h.esc(clockTime(event.created_at))}</time></button>
+  return `<div class="ib-row is-${stand}${open ? ' is-open' : ''}" data-ev="${id}">
+    <button type="button" class="ib-line" data-ib-toggle="${id}" aria-expanded="${open ? 'true' : 'false'}" aria-controls="ib-open-${id}"><span class="ib-dot${stand === 'needs' ? ' is-on' : ''}"></span>${markHTML(sourceOf(event), h)}<span class="ib-who"><b class="row-who">${h.esc(who)}</b>${where ? `<i class="row-who">${h.esc(where)}</i>` : ''}</span><span class="row-title">${h.esc(text)}</span><span class="ib-state">${st ? h.status(st) : ''}</span><time datetime="${h.esc(new Date(Number(event.created_at) * 1000 || 0).toISOString())}">${h.esc(whenText(event.created_at, h.now))}</time></button>
     <div class="ib-open" id="ib-open-${id}"${open ? '' : ' inert'}><div class="ib-open-inner">${open ? h.body(event, lane) : ''}</div></div>
   </div>`;
 }
 
-// What a row opens to: the whole message (prose runs over lines only here), what it replied to, the pictures a
-// proof carried, and the record's facts about it as named values.
+// What a row opens to: its name, a few fact chips, what was said as a message (the mark, the name, the time and the
+// chat at the right; the whole words; a proof's pictures), Blatbot's own line when it failed, and one named action.
 export function openedHTML(event, lane, h) {
+  const src = sourceOf(event);
+  const { who, where } = whoOf(event, lane, h.botTitle);
   const said = h.whole ?? h.clean(event.preview);
+  const chips = [
+    src.bot ? '' : src.name || h.surfaceWord(event.surface),
+    src.bot ? '' : where,
+    String(event.kind_label || '').startsWith('Added to ') ? event.kind_label : '',
+    Number(event.attempts) > 1 ? `Tried ${event.attempts} times` : '',
+  ].filter(Boolean);
   const quote = event.quote ? `<blockquote class="ib-quote">${h.esc(h.clean(event.quote))}</blockquote>` : '';
   const pics = (event.pictures || []).filter(p => p && p.caption);
   const pictures = pics.length ? `<ul class="ib-pictures">${pics.map(p => `<li>${h.icon('image')}<span>${h.esc(p.caption)}</span></li>`).join('')}</ul>` : '';
-  const where = String(event.where || '').trim();
-  const facts = [
-    ['Channel', h.surfaceWord(event.surface)],
-    ['Chat', where && where !== whoOf(event, lane) && where !== 'Someone' ? where : ''],
-    ['Kind', event.kind_label && event.kind_label !== whoOf(event, lane) ? event.kind_label : ''],
-    ['Came in', event.created_at ? h.formatTime(event.created_at) : ''],
-    ['Handled', event.finished_at ? h.formatTime(event.finished_at) : ''],
-    ['Tries', Number(event.attempts) > 1 ? String(event.attempts) : ''],
-  ].filter(([, v]) => v);
-  const error = event.error ? `<p class="ib-error">${h.esc(h.clean(event.error) || event.error)}</p>` : '';
+  const head = (mark, name, at, right = '') => `<div class="ib-msg-head">${mark}<b>${h.esc(name)}</b><time>${h.esc(at ? h.formatTime(at) : '')}</time>${right ? `<span class="ib-msg-src">${h.esc(right)}</span>` : ''}</div>`;
+  const message = `<div class="ib-msg">${head(markHTML(src, h), who, event.created_at, src.bot ? '' : where)}${quote}${said ? `<div class="ib-said">${h.esc(said)}</div>` : ''}${pictures}</div>`;
+  const failure = event.error ? `<div class="ib-msg is-bot">${head(markHTML({ bot: true }, h), h.botTitle || 'Blatbot', event.finished_at || event.created_at)}<p class="ib-error">${h.esc(h.clean(event.error) || event.error)}</p></div>` : '';
   const fix = fixPage(event);
-  const go = fix && h.paths?.[fix.route] ? `<p class="ib-go"><a class="button button-secondary button-small" href="${h.esc(h.paths[fix.route])}" data-route="${h.esc(fix.route)}">${h.esc(fix.label)}</a></p>` : '';
-  return `${quote}${said ? `<div class="ib-said">${h.esc(said)}</div>` : ''}${pictures}${error}${go}
-    <dl class="ib-facts">${facts.map(([k, v]) => `<div><dt>${h.esc(k)}</dt><dd>${h.esc(v)}</dd></div>`).join('')}</dl>`;
+  const action = fix && h.paths?.[fix.route] ? `<div class="ib-actions"><a class="button button-primary" href="${h.esc(h.paths[fix.route])}" data-route="${h.esc(fix.route)}">${h.esc(fix.label)}</a></div>` : '';
+  // Its name: what Blatbot raised, or who said it (the inbox record carries no shorter name of its own).
+  return `<h4 class="ib-name">${h.esc(src.bot && where ? where : who)}</h4>
+    ${chips.length ? `<div class="ib-facts">${chips.map(c => `<span class="ib-fact">${h.esc(c)}</span>`).join('')}</div>` : ''}
+    ${message}${failure}${action}`;
 }
 
 // How many rows show before More; More shows this many again.
