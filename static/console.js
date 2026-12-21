@@ -11,7 +11,7 @@ import { initArchitecture } from './architecture.js?v=upcoming1';
 import { initDuet } from './duet.js?v=caps4';
 import { initApprovalCards } from './approvalcard.js?v=fold2';
 import { initTools } from './tools.js?v=tools3';
-import { capabilityGroups, capabilitiesHTML, inListOrder } from './capgroups.js?v=caps1';
+import { capabilityGroups, capabilitiesHTML, inListOrder } from './capgroups.js?v=names1';
 import { logoFor } from './logos.js?v=tools2';
 import { inboxEvents, barHTML, inboxListHTML, openedHTML, INBOX_PAGE } from './inbox.js?v=ref1';
 import { showText, foldAt, wholeSentences, dropClippedTail } from './clean.js';
