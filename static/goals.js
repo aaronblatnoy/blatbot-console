@@ -196,10 +196,9 @@ export function initGoals(ctx) {
   }
   // The conversation is redrawn on its own, so the box keeps what he is typing and the fold keeps its place.
   function redrawTalk(id) {
-    const fold = document.querySelector(`#goal-list-card [data-talk-fold="${id}"] .goal-msgs, #goal-list-card [data-talk-fold="${id}"] .goal-talk-in`);
     const goal = (g.data.goals || []).find(x => x.id === id);
     const host = document.querySelector(`#goal-list-card [data-talk-fold="${id}"] .goal-talk-in`);
-    if (!host || !goal || !fold) return;
+    if (!host || !goal) return;
     const tmp = document.createElement('div');
     tmp.innerHTML = talkFold(goal);
     const fresh = tmp.querySelector('.goal-msgs');
