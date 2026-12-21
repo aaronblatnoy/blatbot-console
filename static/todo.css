@@ -1,9 +1,8 @@
 /* Suggested view (todo.js): the tasks Blatbot suggests, one flat list of thin rows on one surface under plain day
-   headings. A row: its mark, the task on one line, when it was suggested; a click opens it in place (the fold's rows
+   headings. A row: its mark, the task on one line, where it stands, when it was suggested; a click opens it in place (the fold's rows
    go 0fr to 1fr), with what it is, why now and its card's buttons. Rows and headings share one left and right edge.
-   The page uses the width the window has, like Goals. */
+   The page uses the width the window has (frame.css). */
 
-#todo.f-skin { --f-column: 1280px; --f-col: 1280px; }
 #todo-content { display: grid; align-content: start; min-width: 0; max-width: var(--f-col); margin: 0 auto; }
 #todo .sg-card { padding: 4px 0 6px; }
 
