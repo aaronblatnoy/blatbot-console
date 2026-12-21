@@ -441,6 +441,11 @@ body[data-side="main"] #approvals .pb-icon, body[data-side="main"] :is(#goals, #
 body[data-side="main"] #approvals .pb-icon .ic, body[data-side="main"] :is(#goals, #todo) .pb-icon .ic { width: 15px; height: 15px; }
 body[data-side="main"] #approvals-content, body[data-side="main"] :is(#goal-layout, #todo-layout) { max-width: var(--f-col); margin: 0 auto; }
 body[data-side="main"] :is(#goal-layout, #todo-layout).is-open { max-width: calc(var(--f-col) + 440px); }
+/* These pages use the width the window has (the owner, 2026-12-21: "why the margins"): the column grows with the
+   window up to 1280. Keyed on the page's own section (To do may become Suggested); a conversation keeps its
+   reading column. */
+:is(#approvals, #todo, #suggested, #goals).f-skin { --f-column: 1280px; --f-col: 1280px; }
+:is(#approvals, #todo, #suggested, #goals).section { max-width: none; }
 
 /* buttons, as the frame draws them */
 body[data-side="main"] :is(#approvals, #goals, #todo, #newbot) .button {
