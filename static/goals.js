@@ -110,11 +110,49 @@ export function initGoals(ctx) {
     return `<button type="button" class="goal-mark is-${m.tone}" data-card-result="${key}" aria-expanded="${open}" aria-label="${esc(m.word)}" title="${esc(m.word)}"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="${m.path}"/></svg></button>`;
   }
   // What a run came to, opened in place under its row (prose after a click may run over lines).
+  // What a run came to, opened in place under its row (prose after a click may run over lines): its own line, then
+  // the real things it made, each a link with its mark (a pull request, a draft, a file, a page), never an id.
+  const MADE_ICON = { merged: 'merge', code: 'code', draft: 'mail', email: 'mail', message: 'chat', calendar: 'calendar',
+    file: 'files', record: 'list', agent: 'code', coursework: 'school', other: 'external' };
+  function madeLinks(run) {
+    return (run.made || []).map(m => {
+      const inner = `${icon(MADE_ICON[m.kind] || 'external')}<span>${esc(m.title || m.name)}</span>`;
+      return /^https?:\/\//.test(m.link || '')
+        ? `<a class="goal-made" href="${esc(m.link)}" target="_blank" rel="noopener" title="${esc(m.name)}">${inner}</a>`
+        : `<span class="goal-made" title="${esc(m.name)}">${inner}</span>`;
+    }).join('');
+  }
   function resultFold(key, run, open) {
     if (!run) return '';
     const line = run.line || (run.state === 'yes' ? 'Waiting on your yes.' : '');
-    if (!line) return '';
-    return `<div class="goal-result${open ? ' is-open' : ''}" data-result-fold="${key}"><div><div class="goal-result-in"><p>${esc(line.replace(/\s*#\d+\b/g, ''))}</p>${run.at ? `<span>${esc(relTime(run.at))}</span>` : ''}</div></div></div>`;
+    const made = madeLinks(run);
+    if (!line && !made) return '';
+    return `<div class="goal-result${open ? ' is-open' : ''}" data-result-fold="${key}"><div><div class="goal-result-in">${line ? `<p>${esc(line.replace(/\s*#\d+\b/g, ''))}</p>` : '<p></p>'}${run.at ? `<span>${esc(relTime(run.at))}</span>` : ''}${made ? `<div class="goal-made-list">${made}</div>` : ''}</div></div></div>`;
+  }
+  const STEP_WORD = { done: 'Done', skipped: 'Skipped', running: 'Running', failed: 'Failed', him: 'Waiting on you',
+    ready: 'Ready', later: 'Waiting on another step' };
+  const STEP_GLYPH = { failed: '<i class="g-x"></i>', him: '<i class="g-him"></i>', ready: '<i class="g-dot"></i>' };
+  function whoOf(act, onHim) {
+    if (onHim) return ['user', 'You'];
+    if (act.kind === 'build') return ['code', 'A coding agent'];
+    if (act.kind === 'reply') return ['mail', 'Someone else'];
+    if (act.kind === 'goal') return ['goal', 'Its own goal'];
+    return ['auto', 'Blatbot'];
+  }
+  // A step's controls, always shown on an open step: its one main control for its state, then Skip.
+  function stepControls(goal, sid, words, st) {
+    const key = pressKey(goal.id, sid);
+    const p = g.pressing.get(key);
+    if (p || queuedFor(goal, sid)) {
+      const word = { stop: 'Stopping', skip: 'Skipping' }[(p || {}).action] || 'Starting';
+      return `<button type="button" class="goal-run is-on is-step" disabled aria-label="${esc(words)}: ${word}">${spinner(word)}<span>${word}</span></button>`;
+    }
+    let main = '';
+    if (st.busy) main = `<button type="button" class="goal-run is-step is-stop" data-card-fire="${key}" data-action="stop" aria-label="Stop ${esc(words)}">${icon('close')}<span>Stop</span></button>`;
+    else if (st.failed) main = `<button type="button" class="goal-run is-step" data-card-fire="${key}" data-action="run" aria-label="Retry ${esc(words)}">${icon('refresh')}<span>Retry</span></button>`;
+    else if (st.ready && !st.reply) main = `<button type="button" class="goal-run is-step" data-card-fire="${key}" data-action="run" aria-label="Run ${esc(words)}">${icon('runs')}<span>Run</span></button>`;
+    const skip = `<button type="button" class="goal-skip" data-card-fire="${key}" data-action="skip" aria-label="Skip ${esc(words)}">Skip</button>`;
+    return main + skip;
   }
   function runButton(goal, sid, label) {
     const key = pressKey(goal.id, sid);
@@ -255,21 +293,31 @@ export function initGoals(ctx) {
       : ask && ask.kind === 'yes' ? `<div class="goal-line is-blocked is-yes"><span class="goal-box is-stuck" aria-hidden="true">${icon('approvals')}</span><span class="goal-line-text">Your yes</span><a class="goal-act" href="/console/approvals" data-route="approvals">Review</a></div>`
       : goal.status === 'blocked' && goal.blocker ? `<div class="goal-line is-blocked"><span class="goal-box is-stuck" aria-hidden="true">${icon('stuck')}</span><span class="goal-line-text" title="${esc(plainWords(goal.blocker))}">${esc(plainWords(stepLead(goal.blocker)))}</span><button type="button" class="goal-act" data-card-set="${id}:active">Unblock</button></div>` : '';
     const acts = new Map((((goal.project || {}).plan || {}).activities || []).map(a => [a.id, a]));
+    // A step is a live thing (the owner, 2026-12-21): at rest its state, who does it, its newest run's outcome and its
+    // controls, all marks and named buttons. Ready: Run. Running: Stop. Failed: Retry. Any open step: Skip. Its box
+    // still ticks or unticks it.
     const lines = steps.map((c, k) => {
       const sid = stepId(c, k), act = acts.get(sid) || {}, run = act.run || null, key = pressKey(id, sid);
       const busy = !c.done && ((run && run.state === 'running') || act.state === 'running');
       const local = g.notStarted.get(key);
       const shown = busy ? null : local ? { state: 'none', line: local.line, at: local.at } : run;
       const open = g.results.has(key);
+      const failed = !c.done && !busy && (act.state === 'failed' || act.state === 'declined' || (run && run.state === 'failed'));
+      const onHim = !c.done && !busy && (act.state === 'yes' || (run && run.state === 'yes') || (ask && ask.kind === 'answer' && k === next));
+      const ready = !c.done && !busy && !failed && !onHim && (act.ready || act.state === 'todo' && !(act.after || []).length);
+      const state = c.done ? (act.skipped ? 'skipped' : 'done') : busy ? 'running' : failed ? 'failed' : onHim ? 'him' : ready ? 'ready' : 'later';
       const box = busy || starting(goal, sid)
         ? `<span class="goal-box is-running">${spinner(busy ? 'Running' : 'Starting')}</span>`
-        : `<button type="button" class="goal-box" role="checkbox" aria-checked="${!!c.done}" aria-label="${esc(plainWords(c.text))}" data-card-toggle="${id}:${k}">${c.done ? icon('check') : ''}</button>`;
-      const canRun = !c.done && !busy && act.kind !== 'reply' && !editing(goal, 'step', k);
-      const end = editing(goal, 'step', k) ? `<button type="button" class="goal-del" data-card-del="${id}:${k}" aria-label="Remove step">${icon('trash')}</button>`
-        : `<span class="goal-step-end">${shown ? runMark(key, shown.state, open) : ''}${canRun ? runButton(goal, sid, `Run ${plainWords(c.text)}`) : ''}</span>`;
-      return `<div class="goal-line${c.done ? ' is-done' : ''}${k === next ? ' is-next' : ''}${editing(goal, 'step', k) ? ' is-editing' : ''}${busy ? ' is-running' : ''}">
+        : `<button type="button" class="goal-box st-${state}" role="checkbox" aria-checked="${!!c.done}" aria-label="${esc(plainWords(c.text))}: ${esc(STEP_WORD[state])}" title="${esc(STEP_WORD[state])}" data-card-toggle="${id}:${k}">${c.done ? icon('check') : STEP_GLYPH[state] || ''}</button>`;
+      const editingIt = editing(goal, 'step', k);
+      const [whoIcon, whoName] = c.done ? [] : whoOf(act, onHim);
+      const who = whoIcon ? `<span class="goal-who" role="img" aria-label="${esc(whoName)}" title="${esc(whoName)}">${icon(whoIcon)}</span>` : '';
+      const controls = c.done || editingIt ? '' : stepControls(goal, sid, plainWords(c.text), { busy, failed, ready, reply: act.kind === 'reply' });
+      const end = editingIt ? `<button type="button" class="goal-del" data-card-del="${id}:${k}" aria-label="Remove step">${icon('trash')}</button>`
+        : `<span class="goal-step-end">${who}${shown ? runMark(key, shown.state, open) : ''}${controls}</span>`;
+      return `<div class="goal-line${c.done ? ' is-done' : ''}${k === next ? ' is-next' : ''}${editingIt ? ' is-editing' : ''}${busy ? ' is-running' : ''}">
         ${box}
-        ${editing(goal, 'step', k)
+        ${editingIt
           ? field(`step:${id}:${k}`, c.text, 'Step')
           : `<button type="button" class="goal-line-text" title="${esc(plainWords(c.text))}" data-card-step="${id}:${k}">${esc(plainWords(c.text))}</button>`}
         ${end}
@@ -478,7 +526,7 @@ export function initGoals(ctx) {
     (window.crypto || {}).getRandomValues ? window.crypto.getRandomValues(b) : b.forEach((_, i) => { b[i] = Math.floor(Math.random() * 256); });
     return Array.from(b, x => x.toString(16).padStart(2, '0')).join('');
   }
-  async function fire(key) {
+  async function fire(key, action = 'run') {
     const [idText, sid = ''] = String(key).split(':');
     const id = Number(idText);
     const goal = g.data.goals.find(x => x.id === id);
@@ -486,10 +534,10 @@ export function initGoals(ctx) {
     const k = (goal.checklist || []).findIndex((c, n) => stepId(c, n) === sid);
     const text = sid && k >= 0 ? goal.checklist[k].text : '';
     const press = pressId();
-    g.pressing.set(key, { press, before: ((goal.drive || {}).press || {}).at || 0, since: Date.now() });
+    g.pressing.set(key, { press, action, before: ((goal.drive || {}).press || {}).at || 0, since: Date.now() });
     g.notStarted.delete(key); g.results.delete(key);
     renderList();
-    try { await post('/goals/fire', { goal_id: id, step: sid, text, press }); }
+    try { await post('/goals/fire', { goal_id: id, step: sid, text, press, action }); }
     catch (error) { g.pressing.delete(key); renderList(); showNotice(`Not started: ${error.message}`, 'error', 8000); return; }
     await refresh();
   }
@@ -579,7 +627,7 @@ export function initGoals(ctx) {
     const pair = text => { const [a, b] = String(text).split(':'); return [Number(a), b]; };
     const steps = id => ((g.data.goals.find(x => x.id === id) || {}).checklist || []).map(c => ({ ...c }));
     let el;
-    if ((el = hit('[data-card-fire]'))) { if (!el.disabled) { el.disabled = true; fire(el.dataset.cardFire); } return; }
+    if ((el = hit('[data-card-fire]'))) { if (!el.disabled) { el.disabled = true; fire(el.dataset.cardFire, el.dataset.action || 'run'); } return; }
     if ((el = hit('[data-card-result]'))) { toggleResult(el.dataset.cardResult, el); return; }
     if ((el = hit('[data-card-talk]'))) { toggleTalk(Number(el.dataset.cardTalk), el); return; }
     if ((el = hit('[data-card-pick]'))) {

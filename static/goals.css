@@ -175,9 +175,7 @@
 .goal-run.is-on, .goal-card button.goal-run.is-on { background: var(--f-fill, rgba(255, 255, 255, .04)); color: var(--f-fg-2, var(--text-2)); cursor: default; }
 /* a step's Run sits at its row's end, shown when the row is pointed at or reached by keyboard (always on touch) */
 .goal-step-end { display: flex; align-items: center; gap: 6px; margin-left: 10px; min-width: 0; }
-.goal-card button.goal-run.is-step { height: 26px; font-size: 12px; opacity: 0; }
-.goal-line:hover button.goal-run.is-step, .goal-line:focus-within button.goal-run.is-step, .goal-card button.goal-run.is-step:focus-visible { opacity: 1; }
-@media (hover: none) { .goal-card button.goal-run.is-step { opacity: 1; } }
+.goal-card button.goal-run.is-step, .goal-card .goal-run.is-on.is-step { height: 26px; font-size: 12px; }
 /* the outcome mark: a ring with its sign, in the run's tone; it opens the run's line */
 .goal-card button.goal-mark { width: 24px; height: 24px; display: grid; place-items: center; border-radius: 7px; color: var(--f-muted, var(--muted)); flex: none; }
 .goal-card button.goal-mark:hover, .goal-card button.goal-mark[aria-expanded="true"] { background: var(--f-hover, rgba(255, 255, 255, .06)); }
@@ -270,3 +268,49 @@ body #goals .goal-say input, body #goals .goal-say input:focus { flex: 1; min-wi
 .goal-say .ic { width: 15px; height: 15px; }
 @media (max-width: 760px) { .goal-talk-in { padding-left: 16px; padding-right: 14px; } .goal-msg p { max-width: 90%; } }
 @media (prefers-reduced-motion: reduce) { .goal-talk { transition: none; } .goal-msg.is-typing i { animation: none; } }
+
+/* ---- A step is a live thing (2026-12-21): its state in its box, who does it, its controls always shown -------- */
+.goal-step-end { gap: 8px; }
+.goal-who { display: grid; place-items: center; width: 22px; height: 22px; color: var(--f-muted, var(--muted)); flex: none; }
+.goal-who .ic { width: 14px; height: 14px; }
+.goal-card button.goal-run.is-stop { background: rgba(235, 122, 122, .12); color: #eb7a7a; }
+.goal-card button.goal-run.is-stop:hover { background: rgba(235, 122, 122, .2); }
+.goal-card button.goal-skip { height: 26px; padding: 0 9px; border-radius: 7px; color: var(--f-muted, var(--muted)); font-size: 12px; font-weight: 500; white-space: nowrap; }
+.goal-card button.goal-skip:hover { background: var(--f-hover, rgba(255, 255, 255, .06)); color: var(--f-fg, var(--text)); }
+.goal-line .goal-box i { display: block; }
+.goal-line .goal-box .g-dot { width: 6px; height: 6px; border-radius: 50%; background: currentColor; }
+.goal-line .goal-box .g-x { width: 10px; height: 10px; background: linear-gradient(45deg, transparent 44%, currentColor 44% 56%, transparent 56%), linear-gradient(-45deg, transparent 44%, currentColor 44% 56%, transparent 56%); }
+.goal-line .goal-box .g-him { width: 9px; height: 9px; border-right: 2px solid currentColor; border-top: 2px solid currentColor; transform: rotate(45deg) translate(-1px, 1px); }
+.goal-line .goal-box.st-ready { box-shadow: inset 0 0 0 1.5px var(--f-fg, var(--text)); color: var(--f-fg, var(--text)); }
+.goal-line .goal-box.st-later { opacity: .55; }
+.goal-line .goal-box.st-failed { box-shadow: inset 0 0 0 1.5px rgba(235, 122, 122, .7); color: #eb7a7a; }
+.goal-line .goal-box.st-him { box-shadow: inset 0 0 0 1.5px rgba(229, 181, 103, .8); color: #e5b567; }
+.goal-line.is-done .goal-box.st-skipped { background: rgba(255, 255, 255, .06); color: var(--f-muted, var(--muted)); }
+/* what a run made, opened under its row: each a link with its mark */
+.goal-made-list { grid-column: 1 / -1; display: flex; flex-wrap: wrap; gap: 8px; padding-top: 6px; }
+.goal-made { display: inline-flex; align-items: center; gap: 6px; height: 28px; max-width: 100%; padding: 0 10px; border-radius: 7px; white-space: nowrap; overflow: hidden;
+  background: var(--f-fill-2, rgba(255, 255, 255, .08)); color: var(--f-fg, var(--text)); font-size: 12.5px; text-decoration: none; }
+a.goal-made:hover { background: var(--f-line-2, rgba(255, 255, 255, .16)); }
+.goal-made .ic { width: 14px; height: 14px; flex: none; }
+.goal-made span { overflow: hidden; }
+
+/* A card is laid out by its own width, not the window's (2026-12-21): beside an opened goal's panel a card is narrow
+   in a wide window, and its name must keep its line. Under 760 the meter takes a line of its own; under 480 the name
+   has the first line to itself and the status, the card's work and its chevron share the next. */
+.goal-card { container: goalcard / inline-size; }
+@container goalcard (max-width: 760px) {
+  body #goals .goal-card > .title-bar { flex-wrap: wrap; height: auto; min-height: 52px; row-gap: 10px; padding-top: 12px; padding-bottom: 14px; }
+  body #goals .goal-card > .title-bar h2 { flex: 1 1 0; min-width: 0; }
+  body #goals .goal-card-meta { display: contents; }
+  body #goals .goal-card-meta .prep-stamp { flex: none; }
+  body #goals .goal-card-meta .goal-meter { flex: 0 0 100%; width: 100%; order: 5; }
+  body #goals .goal-card > .title-bar .goal-work { order: 2; margin-left: 8px; }
+  body #goals .goal-card > .title-bar .goal-more { order: 3; }
+}
+@container goalcard (max-width: 480px) {
+  body #goals .goal-card > .title-bar h2 { flex: 1 1 calc(100% - 44px); }
+  body #goals .goal-card > .title-bar .goal-work { margin-left: auto; }
+  .goal-line { padding: 0 14px 0 16px; }
+  .goal-result-in, .goal-answer { padding-left: 50px; padding-right: 14px; }
+  .goal-talk-in { padding-left: 16px; padding-right: 14px; }
+}
