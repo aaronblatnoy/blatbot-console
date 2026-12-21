@@ -145,9 +145,9 @@ export function initGoals(ctx) {
     const p = g.pressing.get(key);
     if (p || queuedFor(goal, sid)) {
       const word = { stop: 'Stopping', skip: 'Skipping' }[(p || {}).action] || 'Starting';
-      return `<button type="button" class="goal-run is-on is-step" disabled aria-label="${esc(words)}: ${word}">${spinner(word)}<span>${word}</span></button>`;
+      return `<button type="button" class="goal-run is-on is-step" disabled aria-label="${esc(words)}: ${word}">${spinner(word)}<span>${word}</span></button><span class="goal-slot"></span>`;
     }
-    let main = '';
+    let main = '<span class="goal-slot"></span>';
     if (st.busy) main = `<button type="button" class="goal-run is-step is-stop" data-card-fire="${key}" data-action="stop" aria-label="Stop ${esc(words)}">${icon('close')}<span>Stop</span></button>`;
     else if (st.failed) main = `<button type="button" class="goal-run is-step" data-card-fire="${key}" data-action="run" aria-label="Retry ${esc(words)}">${icon('refresh')}<span>Retry</span></button>`;
     else if (st.ready && !st.reply) main = `<button type="button" class="goal-run is-step" data-card-fire="${key}" data-action="run" aria-label="Run ${esc(words)}">${icon('runs')}<span>Run</span></button>`;
@@ -314,7 +314,7 @@ export function initGoals(ctx) {
       const who = whoIcon ? `<span class="goal-who" role="img" aria-label="${esc(whoName)}" title="${esc(whoName)}">${icon(whoIcon)}</span>` : '';
       const controls = c.done || editingIt ? '' : stepControls(goal, sid, plainWords(c.text), { busy, failed, ready, reply: act.kind === 'reply' });
       const end = editingIt ? `<button type="button" class="goal-del" data-card-del="${id}:${k}" aria-label="Remove step">${icon('trash')}</button>`
-        : `<span class="goal-step-end">${who}${shown ? runMark(key, shown.state, open) : ''}${controls}</span>`;
+        : `<span class="goal-step-end is-cols"><span class="goal-slot">${who}</span><span class="goal-slot">${shown ? runMark(key, shown.state, open) : ''}</span>${controls || '<span class="goal-slot"></span><span class="goal-slot"></span>'}</span>`;
       return `<div class="goal-line${c.done ? ' is-done' : ''}${k === next ? ' is-next' : ''}${editingIt ? ' is-editing' : ''}${busy ? ' is-running' : ''}">
         ${box}
         ${editingIt
