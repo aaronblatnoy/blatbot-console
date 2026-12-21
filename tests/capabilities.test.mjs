@@ -67,3 +67,20 @@ test('a fitted label never ends inside a bracket it does not close', () => {
   const duet = readFileSync(new URL('../static/duet.js', import.meta.url), 'utf8');
   assert.match(duet, /cut\.split\('\('\)\.length > cut\.split\('\)'\)\.length/);
 });
+
+test('a system is named as a person writes it: no "conn" marker, the product\'s own capitals from its description', async () => {
+  const { systemName, capabilityGroups: groupsOf } = await import('../static/capgroups.js');
+  assert.equal(systemName('conn_leafy', 'Conn leafy', 'Leafy (an MCP server added from the Mac): plants'), 'Leafy');
+  assert.equal(systemName('plantiq', 'Plantiq', 'PlantIQ: soil data for gardens'), 'PlantIQ');
+  assert.equal(systemName('seed_crm', 'Seed crm', 'The Seed CRM for the garden club'), 'Seed CRM');
+  assert.equal(systemName('garden_files', 'Garden files', 'Files in the shed. Garden plans live here'), 'Garden files', 'a word capitalised only because it starts a sentence keeps lower case');
+  assert.equal(systemName('garden_planner', 'The garden planner', ''), 'The garden planner', 'a label someone wrote is kept');
+  const opts = [{ scope: 'a', label: 'read the main board' }, { scope: 'b', label: 'read the club board' }];
+  const bd = [{ system: 'boardly', description: 'Boardly boards', scopes: [{ name: 'a', kind: 'read' }] },
+    { system: 'boardly_club', description: 'The Club workspace of Boardly', scopes: [{ name: 'b', kind: 'read' }] }];
+  const g = groupsOf(opts, bd, [{ system: 'boardly', system_label: 'Boardly' }, { system: 'boardly_club', system_label: 'Boardly club' }]);
+  assert.deepEqual(g.map(x => [x.name, x.workspace]), [['Boardly', ''], ['Boardly', 'Club']]);
+  assert.match(capabilitiesHTML(g, new Set(), esc), /<span class="row-who" title="Boardly">Boardly<\/span><i class="cap-ws">Club<\/i>/);
+  const src = readFileSync(new URL('../static/capgroups.js', import.meta.url), 'utf8');
+  assert.doesNotMatch(src, /\[\s*'[a-z]+'\s*,\s*'[a-z]+'/, 'no hand-made list of names');
+});
