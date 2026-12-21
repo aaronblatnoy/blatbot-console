@@ -11,6 +11,7 @@ import { initArchitecture } from './architecture.js?v=upcoming1';
 import { initDuet } from './duet.js?v=sugg3';
 import { initApprovalCards } from './approvalcard.js?v=fold2';
 import { initTools } from './tools.js?v=tools3';
+import { logoFor } from './logos.js?v=tools2';
 import { inboxEvents, presentKinds, inboxListHTML, openedHTML, INBOX_STATUSES, INBOX_PAGE } from './inbox.js?v=upcoming2';
 import { showText, foldAt, wholeSentences, dropClippedTail } from './clean.js';
 
@@ -455,7 +456,9 @@ async function loadView(view = state.activeView, { force = false } = {}) {
     if (view === 'approvals') await refreshApprovals(t);
     if (view === 'runs') await refreshActivity(t);
     if (view === 'inbox' || view === 'outbox') await refreshMessages(t);
-    if (view === 'timers') await Promise.all([refreshSchedules(t), refreshMessages(t)]);
+    // Upcoming reads only its own two routes, and draws each as it arrives: the timers come back in a tenth of
+    // a second, the schedules route takes seconds (2026-12-21), and the list never waits for the inbox.
+    if (view === 'timers') await Promise.all([refreshSchedules(t), refreshFollowups(t)]);
     if (view === 'memory') { brain.refresh(); access.refresh(); memgraph.refresh(); dreams.refresh(); await refreshMemory(t); }
     if (view === 'permissions') await Promise.all([refreshRoles(t), refreshSettings(t)]);
     if (view === 'scopes') await refreshScopesBreakdown(t);
@@ -652,11 +655,9 @@ const REST_SECTIONS = {
 // [container selector, the rows in it, how many show at rest]
 const REST_LISTS = [
   ['#activity-list', ':scope > .activity-row', 5],
-  ['#followups-content > .msg-list', ':scope > .msg-row', 8],
   ['#suggestions-content > .msg-list', ':scope > .msg-row', 6],
   ['#outbox-content .msg-list', ':scope > .msg-row', 3],
   ['#prep-list-card .prep-table', ':scope > .prep-act:not(.prep-head)', 12],
-  ['#schedules-list', ':scope > .schedule-card', 4],
   ['#goal-list-card .prep-table', ':scope > .goal-row:not(.prep-head)', 8],
   ['#people-list', ':scope > .person-row', 8],
   ['#connections-list .conn-group', ':scope > .conn-row', 8],
@@ -1788,14 +1789,6 @@ function timerCounts() {
   return { followups: (state.followups?.pending || 0) + followSchedules, schedules: active.length - followSchedules };
 }
 
-function followupRowHTML(row) {
-  return `<li class="msg-row"${rowOpenAttrs}>
-    ${statusHTML('followup', row.state || row.status)}
-    <span class="msg-main"><span class="msg-meta at-open">${avatar(row.for)}<strong>${escapeHTML(row.for)}</strong></span><span class="msg-text">${foldedText(clean(row.note).replace(/\s*\(id [\w-]+\)/gi, '').replace(/#\d+\b/g, 'a request') || 'Check back', 150)}</span>${row.result ? `<span class="msg-meta at-open">${foldedText(clean(row.result), 150)}</span>` : ''}</span>
-    <time title="${escapeHTML(formatTime(row.due_at))}">${escapeHTML(row.status === 'pending' ? relTime(row.due_at) : relTime(row.fired_at || row.due_at))}</time>
-  </li>`;
-}
-
 function segmentedHTML(name, options, current, counts = {}) {
   return `<div class="segmented" role="group" aria-label="${escapeHTML(name)}">${options.map(([value, label]) => `<button type="button" data-seg="${escapeHTML(name)}" data-value="${escapeHTML(value)}" aria-pressed="${value === current}">${escapeHTML(label)}${counts[value] != null && Number(counts[value]) !== 0 ? ` <span class="seg-count">${escapeHTML(counts[value])}</span>` : ''}</button>`).join('')}</div>`;
 }
@@ -1968,12 +1961,7 @@ function renderSuggestions() {
 }
 
 function renderFollowups() {
-  const host = $('#followups-content');
-  if (!host) return;
-  const timers = state.followups?.rows || [];
-  const followSchedules = (state.schedules || []).some(isFollowupSchedule);
-  host.innerHTML = state.followups && !state.followups.available && !followSchedules ? '<p class="empty-line">Follow-up timers are off on this server.</p>'
-    : timers.length ? `<ul class="msg-list">${timers.slice(0, 30).map(followupRowHTML).join('')}</ul>` : followSchedules ? '' : '<p class="empty-line">No follow-ups set.</p>';
+  renderUpcoming();
   updateTimersBadge();
 }
 
@@ -2014,6 +2002,17 @@ async function refreshMessages({ throwOnError = false } = {}) {
   } catch (error) {
     if (throwOnError) throw error;
     showNotice(`Messages not refreshed: ${error.message}`, 'error');
+  }
+}
+
+// The follow-up timers alone, for the Upcoming list (refreshMessages reads four routes).
+async function refreshFollowups({ throwOnError = false } = {}) {
+  try {
+    state.followups = await api('/followups');
+    renderFollowups();
+  } catch (error) {
+    if (throwOnError) throw error;
+    showNotice(`Follow-ups not refreshed: ${error.message}`, 'error');
   }
 }
 
@@ -2295,37 +2294,168 @@ function scheduleHistoryBlock(schedule) {
 }
 
 function renderSchedules() {
-  const host = $('#schedules-list');
-  host.setAttribute('aria-busy', 'false');
-  const plain = state.schedules.filter(schedule => !isFollowupSchedule(schedule));
-  const follow = state.schedules.filter(isFollowupSchedule);
-  const followHost = $('#followup-schedules');
-  if (followHost) followHost.innerHTML = follow.map(scheduleCardHTML).join('');
-  host.innerHTML = plain.length ? plain.map(scheduleCardHTML).join('') : '<div class="panel"><p class="empty-line">No schedules yet.</p></div>';
-  tickScheduleClocks();
+  renderUpcoming();
   updateTimersBadge();
-  renderFollowups();
 }
 
-function scheduleCardHTML(schedule) {
-  return `<article class="schedule-card panel" data-schedule-id="${escapeHTML(schedule.id)}">
-    <div class="schedule-head">
-      <div><h3>${escapeHTML(schedule.title)}</h3></div>
-      ${isFollowupSchedule(schedule) ? '<span class="pill tone-accent">Follow-up</span>' : ''}<span class="state state-${stateClassForSchedule(schedule)}">${escapeHTML(schedule.state_label)}</span>
-    </div>
-    ${isFollowupSchedule(schedule) ? `<p class="schedule-stop">Stops when: ${escapeHTML(schedule.cadence.stop_when)}</p>` : ''}
-    <p class="schedule-cadence">${escapeHTML(sentenceCase(schedule.cadence_text))}${schedule.next_run_text ? ` &middot; <span data-next-run-text>${escapeHTML(schedule.next_run_text)}</span> <span class="muted" data-next-run-rel="${escapeHTML(schedule.next_run_in_seconds ?? '')}" data-next-run-fetched="${Date.now()}"></span>` : ''}</p>
-    ${scheduleLastRunBlock(schedule)}
-    ${scheduleMissingBlock(schedule)}
-    ${(schedule.capabilities || []).length ? `<div class="tag-line">${scheduleCapabilitiesBlock(schedule)}</div>` : ''}
-    ${state.scheduleErrors.has(schedule.id) ? `<p class="schedule-inline-error">${escapeHTML(state.scheduleErrors.get(schedule.id))}</p>` : ''}
-    <div class="schedule-action-row">
-      <div class="schedule-actions">${scheduleActionButtons(schedule)}</div>
-      <button class="button button-quiet button-small schedule-history-toggle" type="button" data-schedule-history="${escapeHTML(schedule.id)}" aria-expanded="${state.scheduleHistoryOpen.has(schedule.id)}">${state.scheduleHistoryOpen.has(schedule.id) ? 'Hide history' : 'Run history'}</button>
-    </div>
-    <div class="schedule-history-panel" data-schedule-history-panel="${escapeHTML(schedule.id)}">${state.scheduleHistoryOpen.has(schedule.id) ? scheduleHistoryBlock(schedule) : ''}</div>
-  </article>`;
+// ---- Upcoming: one list of what Blatbot will do at a time ----------------------------------------------
+// A follow-up timer and a schedule are two records to the gateway and one thing to the owner: something the
+// bot will do at a time (the owner, 2026-12-21: "the scheduled tasks should be somewhat nicely formatted
+// instead of blobs of text", "SCHEDULES ARE NOWHERE TO BE FOUND IN THIS VIEW"). One list, soonest first; what
+// finished, stopped or was cancelled folds shut below, newest first. A row is the reference's anatomy: a dot
+// when it needs him, the mark of where it acts, where it goes, a short name in semibold with a muted preview,
+// its rhythm, its status word, when it runs. It opens in place to its facts as quiet chips, what will be sent
+// as its own block, and its controls with one named primary action. Nothing is merged or folded away from the
+// upcoming part: two rows for the same job at the same minute both show.
+// Only the owner's own follow-up timers are scheduled work. The gate's own timers (kind proof: a proof review;
+// goal; ready and wait; remind and checkback on an ask) are records of other things, with their own pages.
+const UPCOMING_FOLLOWUP_KINDS = new Set(['']);
+const UP_LIVE_FOLLOWUP = new Set(['scheduled', 'due', 'running', 'waiting', 'pending']);
+const UP_LIVE_SCHEDULE = new Set(['proposed', 'active']);
+const UP_TZ = 'America/New_York';
+// "Fri Jan 15, 9:00 AM": the date and time it runs, in his time zone.
+function upWhen(ts) {
+  const n = Number(ts);
+  if (!n) return '';
+  const p = Object.fromEntries(new Intl.DateTimeFormat('en-US', { timeZone: UP_TZ, weekday: 'short', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' })
+    .formatToParts(new Date(n * 1000)).map(x => [x.type, x.value]));
+  return `${p.weekday} ${p.month} ${p.day}, ${p.hour}:${p.minute} ${p.dayPeriod}`;
 }
+// The real logo of where it acts (the chat service), else the channel's own mark, else the bot itself.
+function upMark(surface) {
+  const key = String(surface || '').toLowerCase();
+  const file = key && key !== 'console' ? logoFor(key) : '';
+  if (file) return `<img class="up-logo" src="${escapeHTML(file)}" alt="" aria-hidden="true">`;
+  if (key && key !== 'console') return channelMark(key);
+  return `<img class="up-logo up-logo-bot" src="${HOME_API}/avatar" alt="" aria-hidden="true">`;
+}
+function scheduleStatusKey(sch) {
+  if (sch.state === 'active' && sch.state_label === 'Running') return 'running';
+  if (sch.state === 'active' && sch.state_label === 'Failing') return 'failing';
+  if (sch.state === 'ended' && sch.state_label === 'Stopped') return 'stopped';
+  return sch.state;
+}
+// One item per record, in the one shape the list draws.
+function upcomingItems() {
+  const items = [];
+  for (const row of state.followups?.rows || []) {
+    // A gateway that does not send the kind yet: the gate's own timers (a proof review) belong to no task.
+    const kind = 'kind' in row ? String(row.kind || '') : (Number(row.task_id) ? '' : 'gate');
+    if (!UPCOMING_FOLLOWUP_KINDS.has(kind)) continue;
+    const key = row.state || row.status;
+    const live = UP_LIVE_FOLLOWUP.has(key);
+    const at = row.at ?? (live ? row.due_at : row.fired_at || row.due_at);
+    const preview = clean(row.message || row.note || '').replace(/\s+/g, ' ').trim();
+    items.push({ type: 'followup', id: row.id, kind: 'followup', key, live, at: Number(at) || 0, row,
+      name: row.name || 'Follow-up', preview, where: row.for || '', surface: row.surface || '', rhythm: 'Once',
+      needsHim: key === 'waiting' });
+  }
+  for (const sch of state.schedules || []) {
+    if (sch.system) continue;
+    const key = scheduleStatusKey(sch);
+    const live = UP_LIVE_SCHEDULE.has(sch.state);
+    const at = Number(sch.next_run) || (live ? 0 : Number(sch.last_run?.started_at) || 0);
+    items.push({ type: 'schedule', id: sch.id, kind: 'schedule', key, live, at, row: sch,
+      name: sch.title || 'Schedule', preview: clean(sch.prompt || '').replace(/\s+/g, ' ').trim(),
+      where: sch.where || '', surface: sch.surface || '', rhythm: sch.cadence_kind === 'once' ? 'Once' : sentenceCase(sch.cadence_text || ''),
+      needsHim: sch.state === 'proposed' || Boolean(sch.repair_plan) });
+  }
+  return items;
+}
+function upcomingSplit(items) {
+  const soon = items.filter(i => i.live).sort((a, b) => (a.at || Infinity) - (b.at || Infinity) || a.name.localeCompare(b.name));
+  const past = items.filter(i => !i.live).sort((a, b) => b.at - a.at);
+  return { soon, past };
+}
+const upChip = text => text ? `<span class="up-chip">${escapeHTML(text)}</span>` : '';
+const upSection = (label, body) => body ? `<div class="up-section"><span class="up-label">${escapeHTML(label)}</span><div class="up-block">${body}</div></div>` : '';
+// Its controls: one named primary action when it needs him, every other control quiet.
+function upScheduleControls(sch) {
+  const actions = sch.actions || [];
+  const primary = actions.find(a => a === 'approve' || a === 'repair');
+  return actions.map(action => {
+    const kind = action === primary ? 'button-primary' : 'button-quiet';
+    return `<button class="button ${kind} button-small" type="button" data-schedule-action="${escapeHTML(action)}">${escapeHTML(ACTION_LABELS[action] || sentenceCase(action))}</button>`;
+  }).join('');
+}
+function upcomingRowHTML(item) {
+  const row = item.row;
+  const key = `${item.type}:${item.id}`;
+  const open = Boolean(state.upOpen?.has(key));
+  let chips = '';
+  let body = '';
+  let controls = '';
+  if (item.type === 'followup') {
+    chips = [upChip(item.live ? upWhen(item.at) : ''), upChip(item.rhythm), upChip(row.asked_by ? `Asked by ${row.asked_by}` : ''), upChip(item.where)].join('');
+    body = upSection('Message', row.message ? escapeHTML(row.message) : '')
+      + upSection('Instruction', escapeHTML(clean(row.note)))
+      + upSection(item.key === 'failed' ? 'What failed' : item.key === 'cancelled' ? 'Why' : 'Result', escapeHTML(clean(row.reason || (item.live ? '' : row.result))));
+    if (item.key === 'waiting' && row.answer_request_id) controls = '<button class="button button-primary button-small" type="button" data-decision="yes">Approve</button><button class="button button-quiet button-small" type="button" data-decision="no">Decline</button>';
+    else if (item.key === 'failed' && row.task_id) controls = `<button class="button button-quiet button-small" type="button" data-task-id="${escapeHTML(row.task_id)}">Open the run</button>`;
+  } else {
+    const last = row.last_run ? `Last ran ${row.last_run.started_text || upWhen(row.last_run.started_at)}${row.last_run.outcome_label ? `, ${String(row.last_run.outcome_label).toLowerCase()}` : ''}` : '';
+    chips = [upChip(item.live ? upWhen(row.next_run) : ''), upChip(item.rhythm), upChip(row.cadence?.stop_when ? `Stops when ${row.cadence.stop_when}` : ''), upChip(last), upChip(item.where)].join('');
+    body = upSection('Instruction', escapeHTML(clean(row.prompt)))
+      + upSection('Needs', escapeHTML(row.attention || ''))
+      + upSection('Not done', escapeHTML(state.scheduleErrors?.get(row.id) || ''));
+    controls = `${upScheduleControls(row)}<button class="button button-quiet button-small schedule-history-toggle" type="button" data-schedule-history="${escapeHTML(row.id)}" aria-expanded="${state.scheduleHistoryOpen.has(row.id)}">${state.scheduleHistoryOpen.has(row.id) ? 'Hide history' : 'Run history'}</button>`;
+    body += `<div class="schedule-history-panel" data-schedule-history-panel="${escapeHTML(row.id)}">${state.scheduleHistoryOpen.has(row.id) ? scheduleHistoryBlock(row) : ''}</div>`;
+  }
+  const ids = item.type === 'schedule' ? ` data-schedule-id="${escapeHTML(row.id)}"`
+    : ` data-followup-id="${escapeHTML(row.id)}"${item.key === 'waiting' && row.answer_request_id ? ` data-request-id="${escapeHTML(row.answer_request_id)}"` : ''}`;
+  return `<li class="up-row${open ? ' is-open' : ''}${item.needsHim ? ' needs-him' : ''}${item.live ? '' : ' is-past'}" data-up-key="${escapeHTML(key)}"${ids}>
+    <div class="up-head" role="button" tabindex="0" aria-expanded="${open}">
+      <span class="up-dot" aria-hidden="true"></span>
+      <span class="up-mark">${upMark(item.surface)}</span>
+      <span class="up-where row-who">${escapeHTML(item.where)}</span>
+      <span class="up-what"><span class="up-subject row-title">${escapeHTML(item.name)}</span><span class="up-preview row-title">${escapeHTML(item.preview)}</span></span>
+      <span class="up-rhythm">${escapeHTML(item.rhythm)}</span>
+      ${statusHTML(item.kind, item.key)}
+      <time class="up-when" title="${escapeHTML(upWhen(item.at))}">${escapeHTML(item.live ? upWhen(item.at) : relTime(item.at))}</time>
+    </div>
+    <div class="up-more"><div class="up-more-in">
+      <h3 class="up-title">${escapeHTML(item.name)}</h3>
+      ${chips.trim() ? `<div class="up-chips">${chips}</div>` : ''}
+      ${body}
+      ${controls ? `<div class="up-controls">${controls}</div>` : ''}
+    </div></div>
+  </li>`;
+}
+function renderUpcoming() {
+  const host = $('#upcoming-list');
+  if (!host) return;
+  host.setAttribute('aria-busy', 'false');
+  const { soon, past } = upcomingSplit(upcomingItems());
+  const pastOpen = Boolean(state.upPastOpen);
+  // Until both routes have answered, an empty list is not yet "nothing".
+  const known = Boolean(state.followups) && Boolean(state.schedulesFetched);
+  host.innerHTML = `${soon.length ? `<ul class="up-list">${soon.map(upcomingRowHTML).join('')}</ul>` : known ? '<p class="empty-line">Nothing scheduled.</p>' : ''}${past.length ? `<section class="up-past${pastOpen ? ' is-open' : ''}">
+      <button class="up-past-head" type="button" data-up-past aria-expanded="${pastOpen}"><span>Finished and cancelled</span>${icon('chev')}</button>
+      <div class="up-more"><div class="up-more-in"><ul class="up-list">${past.slice(0, 40).map(upcomingRowHTML).join('')}</ul></div></div>
+    </section>` : ''}`;
+}
+document.addEventListener('click', event => {
+  const past = event.target.closest('[data-up-past]');
+  if (past) {
+    state.upPastOpen = !state.upPastOpen;
+    past.closest('.up-past').classList.toggle('is-open', state.upPastOpen);
+    past.setAttribute('aria-expanded', String(state.upPastOpen));
+    return;
+  }
+  const head = event.target.closest('.up-head');
+  if (!head || event.target.closest('a, button, input, select, textarea')) return;
+  const row = head.closest('.up-row');
+  if (!state.upOpen) state.upOpen = new Set();
+  const open = !row.classList.contains('is-open');
+  row.classList.toggle('is-open', open);
+  head.setAttribute('aria-expanded', String(open));
+  if (open) state.upOpen.add(row.dataset.upKey); else state.upOpen.delete(row.dataset.upKey);
+});
+document.addEventListener('keydown', event => {
+  if (!event.target.matches?.('.up-head') || !['Enter', ' '].includes(event.key)) return;
+  event.preventDefault();
+  event.target.click();
+});
 
 // Updates only the relative "in 3 h 20 m" text on a timer, without re-rendering the
 // whole list (which would collapse any open run-history <details>).
@@ -2344,6 +2474,7 @@ async function refreshSchedules({ throwOnError = false } = {}) {
   try {
     const payload = await api('/schedules');
     state.schedules = payload.schedules || [];
+    state.schedulesFetched = true;
     state.scheduleKinds = payload.cadence_kinds || [];
     state.capabilityOptions = payload.capability_options || [];
     state.reportOptions = payload.report_options || [];
