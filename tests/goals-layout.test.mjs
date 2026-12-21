@@ -113,7 +113,7 @@ test('the opened goal shows a label and value only when there is a value, and ne
   assert.ok(panel, 'panelHTML found');
   assert.ok(!/<h3>Checklist<\/h3>|data-goal-item/.test(panel), 'the steps are repeated in the panel');
   assert.ok(!/'–'|>–</.test(panel.replace(/m\.target == null \? '–'/, '')), 'a dash stands in for a value in the panel');
-  for (const name of ['Metric', 'Now', 'Target', 'Due', 'Cadence', 'Check', 'Next check']) {
+  for (const name of ['Metric', 'Now', 'Target', 'Due', 'How often', 'Check', 'Next check']) {
     assert.match(panel, new RegExp(`\\? kv\\('${name}'`), `${name} is drawn without a value`);
   }
   assert.match(panel, /kv\('Status', statusControl\)/);
