@@ -98,6 +98,7 @@ export function initGoals(ctx) {
     yes: { word: 'Waiting on you', tone: 'waiting', path: 'M7 12h8M12 8l4 4-4 4' },
     declined: { word: 'Stopped', tone: 'muted', path: 'M8.5 12h7' },
     none: { word: 'Not started', tone: 'muted', path: 'M12 7.5v5M12 15.8v.4' },
+    times: { word: 'Times', tone: 'muted', path: 'M12 8v4l2.5 2' },
   };
   const stepId = (c, k) => c.id || `s${k + 1}`;
   const pressKey = (id, sid) => (sid ? `${id}:${sid}` : `${id}`);
@@ -284,6 +285,127 @@ export function initGoals(ctx) {
     loadTalk(id);
   }
 
+  // ---- One step, as both views draw it --------------------------------------------------------------------------
+  function stepModel(goal, c, k, acts, next, ask, plan) {
+    const id = goal.id;
+    const sid = stepId(c, k), act = acts.get(sid) || {}, run = act.run || null, key = pressKey(id, sid);
+    const busy = !c.done && ((run && run.state === 'running') || act.state === 'running');
+    const local = g.notStarted.get(key);
+    const shown = busy ? null : local ? { state: 'none', line: local.line, at: local.at } : run;
+    const open = g.results.has(key);
+    const failed = !c.done && !busy && (act.state === 'failed' || act.state === 'declined' || (run && run.state === 'failed'));
+    const onHim = !c.done && !busy && (act.state === 'yes' || (run && run.state === 'yes') || (ask && ask.kind === 'answer' && k === next));
+    const ready = !c.done && !busy && !failed && !onHim && !!act.ready;
+    const state = c.done ? (act.skipped ? 'skipped' : 'done') : busy ? 'running' : failed ? 'failed' : onHim ? 'him' : ready ? 'ready' : 'later';
+    const box = busy || starting(goal, sid)
+      ? `<span class="goal-box is-running">${spinner(busy ? 'Running' : 'Starting')}</span>`
+      : `<button type="button" class="goal-box st-${state}" role="checkbox" aria-checked="${!!c.done}" aria-label="${esc(plainWords(c.text))}: ${esc(STEP_WORD[state])}" title="${esc(STEP_WORD[state])}" data-card-toggle="${id}:${k}">${c.done ? icon('check') : STEP_GLYPH[state] || ''}</button>`;
+    const editingIt = editing(goal, 'step', k);
+    const [whoIcon, whoName] = c.done ? [] : whoOf(act, onHim);
+    const who = whoIcon ? `<span class="goal-who" role="img" aria-label="${esc(whoName)}" title="${esc(whoName)}">${icon(whoIcon)}</span>` : '';
+    const controls = c.done || editingIt ? '' : stepControls(goal, sid, plainWords(c.text), { busy, failed, ready, reply: act.kind === 'reply' });
+    const name = editingIt ? field(`step:${id}:${k}`, c.text, 'Step')
+      : `<button type="button" class="goal-line-text" title="${esc(plainWords(c.text))}" data-card-step="${id}:${k}">${esc(plainWords(c.text))}</button>`;
+    const timed = !!plan.timed;
+    return { c, k, sid, act, run, key, busy, shown, open, state, box, who, controls, name, editingIt, timed,
+      critical: !c.done && !!act.critical, after: act.after || [] };
+  }
+  // A step's result opened in place: its run's line and what it made, and, when the plan has real times, its early
+  // and late start and finish (the critical path method's two passes) and its slack.
+  function stepFold(m, where) {
+    const a = m.act;
+    const times = m.timed && a.earliest_start != null
+      ? `<div class="gn-times"><span><b>Early</b>${esc(num(a.earliest_start))}–${esc(num(a.early_finish))} h</span><span><b>Late</b>${esc(num(a.latest_start))}–${esc(num(a.late_finish))} h</span><span><b>Slack</b>${esc(num(a.slack_hours))} h</span></div>` : '';
+    if (!m.shown && !times) return '';
+    const run = m.shown || {};
+    const line = run.line ? `<p>${esc(String(run.line).replace(/\s*#\d+\b/g, ''))}</p>` : '<p></p>';
+    const made = madeLinks(run);
+    return `<div class="goal-result${m.open ? ' is-open' : ''}" data-result-fold="${m.key}" data-fold-where="${where}"><div><div class="goal-result-in">${line}${run.at ? `<span>${esc(relTime(run.at))}</span>` : ''}${made ? `<div class="goal-made-list">${made}</div>` : ''}${times}</div></div></div>`;
+  }
+  function stepRow(goal, m) {
+    const id = goal.id;
+    const names = new Map((((goal.project || {}).plan || {}).activities || []).map(a => [a.id, a]));
+    // the steps it waits on, as marks in their state (named on hover): the network's arrows, in a row
+    const preds = m.after.map(d => { const p = names.get(d) || {}; return `<span class="gn-pred st-${p.state === 'done' ? 'done' : 'open'}" role="img" aria-label="Waits on ${esc(plainWords(p.text || ''))}" title="Waits on ${esc(plainWords(p.text || ''))}"></span>`; }).join('');
+    const end = m.editingIt ? `<button type="button" class="goal-del" data-card-del="${id}:${m.k}" aria-label="Remove step">${icon('trash')}</button>`
+      : `<span class="goal-step-end is-cols"><span class="goal-slot gn-preds">${preds}${m.act.hours_set ? `<span class="gn-dur" title="Duration">${esc(num(m.act.hours))} h</span>` : ''}</span><span class="goal-slot">${m.who}</span><span class="goal-slot">${m.shown ? runMark(m.key, m.shown.state, m.open) : (m.timed && m.act.earliest_start != null ? runMark(m.key, 'times', m.open) : '')}</span>${m.controls || '<span class="goal-slot"></span><span class="goal-slot"></span>'}</span>`;
+    return `<div class="goal-line${m.c.done ? ' is-done' : ''}${m.critical ? ' is-critical' : ''}${m.editingIt ? ' is-editing' : ''}${m.busy ? ' is-running' : ''}">
+        ${m.box}${m.name}${end}
+      </div>${stepFold(m, 'row')}`;
+  }
+  // The network: one node per step on columns by how many steps come before it, parallel paths on rows of their own,
+  // an arrow from each step it waits on; the critical path (computed by the gateway's critical path method) drawn
+  // apart. Every word sits in a node. A chain draws as one row. The card's own area pans sideways when it is wider.
+  const NODE = { w: 248, h: 78, gx: 44, gy: 14, pad: 6 };
+  function layoutNet(model) {
+    const by = new Map(model.map(m => [m.sid, m]));
+    const level = new Map();
+    const lvl = (sid, seen = new Set()) => {
+      if (level.has(sid)) return level.get(sid);
+      if (seen.has(sid)) return 0;
+      seen.add(sid);
+      const m = by.get(sid);
+      const v = m ? Math.max(-1, ...m.after.filter(d => by.has(d)).map(d => lvl(d, seen))) + 1 : 0;
+      level.set(sid, v);
+      return v;
+    };
+    model.forEach(m => lvl(m.sid));
+    const cols = new Map();
+    model.forEach(m => { const c = level.get(m.sid); if (!cols.has(c)) cols.set(c, []); cols.get(c).push(m); });
+    const rowOf = new Map();
+    [...cols.keys()].sort((a, b) => a - b).forEach(c => {
+      const used = new Set();
+      for (const m of cols.get(c)) {
+        const pref = m.after.map(d => rowOf.get(d)).filter(r => r != null);
+        let r = pref.find(x => !used.has(x));
+        if (r == null) { r = 0; while (used.has(r)) r++; }
+        used.add(r); rowOf.set(m.sid, r);
+      }
+    });
+    const pos = new Map(model.map(m => [m.sid, { x: NODE.pad + level.get(m.sid) * (NODE.w + NODE.gx), y: NODE.pad + rowOf.get(m.sid) * (NODE.h + NODE.gy) }]));
+    const width = NODE.pad * 2 + (Math.max(0, ...level.values()) + 1) * (NODE.w + NODE.gx) - NODE.gx;
+    const height = NODE.pad * 2 + (Math.max(0, ...rowOf.values()) + 1) * (NODE.h + NODE.gy) - NODE.gy;
+    return { pos, width, height };
+  }
+  function networkHTML(goal, model, plan) {
+    if (!model.length) return '';
+    const { pos, width, height } = layoutNet(model);
+    const by = new Map(model.map(m => [m.sid, m]));
+    const edges = [];
+    for (const m of model) {
+      for (const d of m.after) {
+        const a = pos.get(d), b = pos.get(m.sid);
+        if (!a || !b) continue;
+        const x1 = a.x + NODE.w, y1 = a.y + NODE.h / 2, x2 = b.x - 2, y2 = b.y + NODE.h / 2, mid = (x1 + x2) / 2;
+        const crit = by.get(d) && by.get(d).critical && m.critical;
+        const done = by.get(d) && by.get(d).c.done;
+        edges.push(`<path class="gn-edge${crit ? ' is-critical' : ''}${done ? ' is-done' : ''}" d="M${x1} ${y1} C${mid} ${y1} ${mid} ${y2} ${x2} ${y2}" marker-end="url(#gn-arrow${crit ? '-crit' : ''})"/>`);
+      }
+    }
+    const nodes = model.map(m => {
+      const p = pos.get(m.sid);
+      const dur = m.act.hours_set ? `<span class="gn-dur" role="img" aria-label="${esc(num(m.act.hours))} hours" title="Duration">${esc(num(m.act.hours))} h</span>` : '';
+      const slack = m.timed && !m.c.done && !m.critical && m.act.slack_hours != null ? `<span class="gn-slack" role="img" aria-label="Slack ${esc(num(m.act.slack_hours))} hours" title="Slack">+${esc(num(m.act.slack_hours))} h</span>` : '';
+      const mark = m.shown ? runMark(m.key, m.shown.state, m.open) : (m.timed && m.act.earliest_start != null ? runMark(m.key, 'times', m.open) : '<span class="goal-slot"></span>');
+      return `<div class="gn-node st-${m.state}${m.critical ? ' is-critical' : ''}${m.busy ? ' is-running' : ''}" style="left:${p.x}px;top:${p.y}px;width:${NODE.w}px;height:${NODE.h}px" data-node="${esc(m.sid)}">
+          <div class="gn-top">${m.box}${m.name}${dur}</div>
+          <div class="gn-bot">${m.who || '<span class="goal-slot"></span>'}${mark}${slack}<span class="gn-ctl">${m.controls}</span></div>
+        </div>`;
+    }).join('');
+    const svg = `<svg class="gn-edges" width="${width}" height="${height}" aria-hidden="true"><defs>
+        <marker id="gn-arrow" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L8 4L0 8z"/></marker>
+        <marker id="gn-arrow-crit" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L8 4L0 8z"/></marker>
+      </defs>${edges.join('')}</svg>`;
+    const folds = model.map(m => stepFold(m, 'net')).join('');
+    return `<div class="goal-net-scroll" tabindex="0" aria-label="Steps"><div class="goal-net" style="width:${width}px;height:${height}px">${svg}${nodes}</div></div><div class="goal-net-folds">${folds}</div>`;
+  }
+
+  // The goal's computed finish (the critical path method's length of what is left), only when its plan has real times.
+  function finishMark(goal) {
+    const plan = (goal.project || {}).plan || {};
+    if (!plan.timed || plan.finish_hours == null) return '';
+    return `<span class="goal-finish" role="img" aria-label="Finishes in ${esc(num(plan.finish_hours))} hours" title="Finish">${icon('timers')}<span>${esc(num(plan.finish_hours))} h</span></span>`;
+  }
   function goalCard(goal, open) {
     const id = goal.id;
     const steps = goal.checklist || [];
@@ -295,34 +417,13 @@ export function initGoals(ctx) {
     const acts = new Map((((goal.project || {}).plan || {}).activities || []).map(a => [a.id, a]));
     // A step is a live thing (the owner, 2026-12-21): at rest its state, who does it, its newest run's outcome and its
     // controls, all marks and named buttons. Ready: Run. Running: Stop. Failed: Retry. Any open step: Skip. Its box
-    // still ticks or unticks it.
-    const lines = steps.map((c, k) => {
-      const sid = stepId(c, k), act = acts.get(sid) || {}, run = act.run || null, key = pressKey(id, sid);
-      const busy = !c.done && ((run && run.state === 'running') || act.state === 'running');
-      const local = g.notStarted.get(key);
-      const shown = busy ? null : local ? { state: 'none', line: local.line, at: local.at } : run;
-      const open = g.results.has(key);
-      const failed = !c.done && !busy && (act.state === 'failed' || act.state === 'declined' || (run && run.state === 'failed'));
-      const onHim = !c.done && !busy && (act.state === 'yes' || (run && run.state === 'yes') || (ask && ask.kind === 'answer' && k === next));
-      const ready = !c.done && !busy && !failed && !onHim && (act.ready || act.state === 'todo' && !(act.after || []).length);
-      const state = c.done ? (act.skipped ? 'skipped' : 'done') : busy ? 'running' : failed ? 'failed' : onHim ? 'him' : ready ? 'ready' : 'later';
-      const box = busy || starting(goal, sid)
-        ? `<span class="goal-box is-running">${spinner(busy ? 'Running' : 'Starting')}</span>`
-        : `<button type="button" class="goal-box st-${state}" role="checkbox" aria-checked="${!!c.done}" aria-label="${esc(plainWords(c.text))}: ${esc(STEP_WORD[state])}" title="${esc(STEP_WORD[state])}" data-card-toggle="${id}:${k}">${c.done ? icon('check') : STEP_GLYPH[state] || ''}</button>`;
-      const editingIt = editing(goal, 'step', k);
-      const [whoIcon, whoName] = c.done ? [] : whoOf(act, onHim);
-      const who = whoIcon ? `<span class="goal-who" role="img" aria-label="${esc(whoName)}" title="${esc(whoName)}">${icon(whoIcon)}</span>` : '';
-      const controls = c.done || editingIt ? '' : stepControls(goal, sid, plainWords(c.text), { busy, failed, ready, reply: act.kind === 'reply' });
-      const end = editingIt ? `<button type="button" class="goal-del" data-card-del="${id}:${k}" aria-label="Remove step">${icon('trash')}</button>`
-        : `<span class="goal-step-end is-cols"><span class="goal-slot">${who}</span><span class="goal-slot">${shown ? runMark(key, shown.state, open) : ''}</span>${controls || '<span class="goal-slot"></span><span class="goal-slot"></span>'}</span>`;
-      return `<div class="goal-line${c.done ? ' is-done' : ''}${k === next ? ' is-next' : ''}${editingIt ? ' is-editing' : ''}${busy ? ' is-running' : ''}">
-        ${box}
-        ${editingIt
-          ? field(`step:${id}:${k}`, c.text, 'Step')
-          : `<button type="button" class="goal-line-text" title="${esc(plainWords(c.text))}" data-card-step="${id}:${k}">${esc(plainWords(c.text))}</button>`}
-        ${end}
-      </div>${shown ? resultFold(key, shown, open) : ''}`;
-    }).join('');
+    // still ticks or unticks it. The steps are a network, not a line (the owner, 2026-12-21: "it's not just a casual
+    // straight line"): drawn as activities on nodes, left to right, an arrow from each step it waits on; in a narrow
+    // card each row shows the steps it waits on as marks.
+    const plan = (goal.project || {}).plan || {};
+    const model = steps.map((c, k) => stepModel(goal, c, k, acts, next, ask, plan));
+    const lines = model.map(m => stepRow(goal, m)).join('');
+    const net = networkHTML(goal, model, plan);
     const add = `<div class="goal-line is-add${editing(goal, 'add') ? ' is-editing' : ''}"><button type="button" class="goal-box is-plus" data-card-add="${id}" aria-label="Add a step" aria-expanded="${editing(goal, 'add')}">${icon('plus')}</button>${editing(goal, 'add') ? field(`add:${id}`, '', 'New step') : ''}</div>`;
     const choosing = editing(goal, 'status');
     const choices = `<div class="goal-statuses${choosing ? ' is-open' : ''}"><div><div class="goal-status-row">${CHOOSABLE.map(st => `<button type="button" class="goal-choice${goal.status === st ? ' is-on' : ''}" data-card-set="${id}:${st}" aria-pressed="${goal.status === st}"${choosing ? '' : ' tabindex="-1"'}>${stamp(st)}</button>`).join('')}</div></div></div>`;
@@ -353,12 +454,12 @@ export function initGoals(ctx) {
     const headMark = last ? runMark(headKey, last.state, headOpen) : '';
     const talkBtn = `<button type="button" class="goal-talk-btn" data-card-talk="${id}" aria-expanded="${g.talkOpen.has(id)}" aria-label="Messages">${icon('bubble')}</button>`;
     return `<section class="card goal-card${open === id ? ' is-open' : ''}" aria-label="${esc(goal.title)}">
-        <header class="title-bar"><span class="tb-icon tone-running">${goalIcon()}</span><h2>${title}</h2><span class="goal-card-meta">${statusBtn}${meter(goal)}</span><span class="goal-work">${headMark}${talkBtn}${work}</span><button type="button" class="goal-more" data-goal-open="${id}" aria-expanded="${open === id}" aria-label="Details">${icon('chev')}</button></header>
+        <header class="title-bar"><span class="tb-icon tone-running">${goalIcon()}</span><h2>${title}</h2><span class="goal-card-meta">${statusBtn}${finishMark(goal)}${meter(goal)}</span><span class="goal-work">${headMark}${talkBtn}${work}</span><button type="button" class="goal-more" data-goal-open="${id}" aria-expanded="${open === id}" aria-label="Details">${icon('chev')}</button></header>
         ${live}${heldCard}
         ${last ? resultFold(headKey, last, headOpen) : ''}
         ${talkFold(goal)}
         ${choices}
-        <div class="goal-lines">${blocked}${lines}${add}</div>
+        <div class="goal-lines">${blocked}<div class="goal-net-view">${net}</div><div class="goal-rows-view">${lines}</div>${add}</div>
       </section>`;
   }
   function restBand(status, word, mark, goals, open) {
@@ -585,8 +686,7 @@ export function initGoals(ctx) {
     const on = !g.results.has(key);
     if (on) g.results.add(key); else g.results.delete(key);
     button.setAttribute('aria-expanded', String(on));
-    const fold = document.querySelector(`#goal-list-card [data-result-fold="${key}"]`);
-    if (fold) fold.classList.toggle('is-open', on);
+    document.querySelectorAll(`#goals [data-result-fold="${key}"]`).forEach(fold => fold.classList.toggle('is-open', on));
   }
 
   async function change(id, changes) {
