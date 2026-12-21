@@ -420,12 +420,17 @@ export function initGoals(ctx) {
     layout.classList.add('is-open'); side.setAttribute('aria-hidden', 'false');
     if (matchMedia('(max-width: 1100px)').matches) document.getElementById('goals').scrollIntoView({ block: 'start' });
     renderList();
+    refitAfterPush();
   }
+  // The panel pushes the cards narrower over its animation: once it settles, the cards are drawn again so every name
+  // is fitted to its new width on a whole word.
+  function refitAfterPush() { clearTimeout(g.refit); g.refit = setTimeout(() => renderList(), 380); }
   function closePanel() {
     const { layout, side } = parts();
     g.panel = null; g.editing = ''; g.choosing = false;
     layout.classList.remove('is-open'); side.setAttribute('aria-hidden', 'true');
     renderList();
+    refitAfterPush();
   }
   const kv = (name, inner) => `<div class="goal-kv"><span>${esc(name)}</span><div>${inner}</div></div>`;
   function editable(key, shown, input) {

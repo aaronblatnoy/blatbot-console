@@ -319,3 +319,11 @@ a.goal-made:hover { background: var(--f-line-2, rgba(255, 255, 255, .16)); }
 .goal-step-end.is-cols { display: grid; grid-template-columns: 22px 24px 78px 40px; column-gap: 6px; align-items: center; justify-items: start; }
 .goal-step-end.is-cols > .goal-run, .goal-step-end.is-cols > .goal-skip { justify-self: stretch; justify-content: center; }
 .goal-slot { display: grid; place-items: center; min-width: 0; min-height: 1px; }
+/* a narrow card (beside an opened panel, or a small window): a step's marks and controls take a line under its
+   words, so its words keep their room and end on a whole word */
+@container goalcard (max-width: 600px) {
+  body #goals .goal-line:not(.is-add):not(.is-blocked) { grid-template-columns: 20px minmax(0, 1fr); align-items: center; row-gap: 2px; padding-top: 4px; padding-bottom: 4px; }
+  body #goals .goal-line:not(.is-add):not(.is-blocked) > .goal-step-end { grid-column: 2; justify-self: start; margin-left: -4px; }
+  body #goals .goal-line:not(.is-add):not(.is-blocked) > .goal-box { align-self: start; margin-top: 5px; }
+  body #goals .goal-line.is-done > .goal-step-end:not(:has(.goal-mark, .goal-run, .goal-skip, .goal-who)) { display: none; }
+}
