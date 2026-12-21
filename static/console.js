@@ -8,8 +8,8 @@ import { initTodo } from './todo.js?v=todo3';
 import { initTerminal } from './terminal.js?v=links2';
 import { initDreams } from './dreams.js';
 import { initArchitecture } from './architecture.js?v=gearpages1';
-import { initDuet } from './duet.js?v=nowrap1';
-import { initApprovalCards } from './approvalcard.js?v=card1';
+import { initDuet } from './duet.js?v=proof1';
+import { initApprovalCards } from './approvalcard.js?v=proof1';
 import { initTools } from './tools.js?v=tools3';
 import { showText, foldAt, wholeSentences, dropClippedTail } from './clean.js';
 
@@ -41,6 +41,7 @@ function withBot(path) {
 }
 
 const state = {
+  proofs: [],
   overview: null,
   home: null,
   streamState: 'connecting',
@@ -369,7 +370,7 @@ function oldHashTarget() {
 }
 
 function updateWaitingCount() {
-  const count = pendingRequests().length;
+  const count = pendingRequests().length + (state.proofs || []).length;
   for (const navBadge of $$('#nav-waiting-count, #duet-waiting-count')) {
     navBadge.hidden = !count;
     navBadge.textContent = count;
@@ -2701,6 +2702,7 @@ function connectEvents() {
   source.addEventListener('request.state_changed', () => prepared.invalidate());
   source.addEventListener('learned.changed', () => prepared.invalidate());
   source.addEventListener('request.state_changed', () => goalsView.invalidate());
+  source.addEventListener('proof.changed', () => proofChanged());
   source.addEventListener('todo.changed', event => { try { todoView.onEvent(JSON.parse(event.data || '{}')); } catch { todoView.onEvent({}); } });
   source.addEventListener('settings.changed', () => prepared.invalidate());
   source.addEventListener('schedules.changed', () => { invalidateHome(); invalidateView('timers', refreshSchedules); invalidateView('approvals', refreshApprovals); });
@@ -3544,9 +3546,10 @@ function loopHTML() {
 // ---- Approvals: deferred tool calls and access asks -----------------------------------------------
 async function refreshApprovals({ throwOnError = false } = {}) {
   try {
-    const [pending, schedules, ledger] = await Promise.all([api('/requests?state=pending'), api('/schedules').catch(() => null), api('/approvals/ledger?limit=200').catch(() => null)]);
+    const [pending, schedules, ledger, proofs] = await Promise.all([api('/requests?state=pending'), api('/schedules').catch(() => null), api('/approvals/ledger?limit=200').catch(() => null), api('/proofs/open').catch(() => null)]);
     if (ledger) state.approvalsLedger = ledger.rows || [];
     await foldGone(pending);
+    if (proofs) { await foldGoneProofs(proofs.proofs || []); state.proofs = proofs.proofs || []; }
     state.requests = [...pending, ...state.requests.filter(request => request.state !== 'pending')]
       .sort((a, b) => new Date(b.created_at) - new Date(a.created_at));
     if (schedules) state.schedules = schedules.schedules || state.schedules;
@@ -3595,14 +3598,16 @@ function renderApprovals() {
   if (!host) return;
   host.setAttribute('aria-busy', 'false');
   // A live update must not throw away an edit the owner is typing into a waiting request.
+  const proofDrafts = keepProofDrafts(host);
   const drafts = $$('[data-waiting-index]', host).filter(card => $('.decision-note', card)).map(card => ({ id: card.dataset.requestId, open: !$('.decision-note', card).hidden, text: $('textarea', card)?.value || '', more: $('[data-card-more]', card)?.getAttribute('aria-expanded') === 'true' })).filter(d => d.open || d.text || d.more);
   const focusedId = document.activeElement?.closest?.('[data-waiting-index] textarea') ? document.activeElement.closest('[data-waiting-index]').dataset.requestId : null;
   const waiting = pendingRequests();
+  const proofs = state.proofs || [];
   state.selectedWaiting = Math.max(0, Math.min(state.selectedWaiting, waiting.length - 1));
   const held = (state.schedules || []).filter(s => s.needs_approval);
   const access = waiting.filter(r => (r.outcome?.text || '').startsWith('Asked you for access')).length;
   // With the cards served, the page is the cards: the counts over them are the list itself again.
-  const cards = waiting.some(request => request.card);
+  const cards = waiting.some(request => request.card) || proofs.length > 0;
   // A tile counts what waits; a kind with nothing waiting is not drawn (the lists below show it all).
   const tiles = cards ? '' : [waiting.length - access ? statCard({ label: 'Deferred tool calls', icon: 'runs', value: waiting.length - access, tone: 'waiting' }) : '',
     access ? statCard({ label: 'Access asks', icon: 'permissions', value: access, tone: 'waiting' }) : '',
@@ -3610,7 +3615,7 @@ function renderApprovals() {
   host.innerHTML = `${tiles ? `<div class="stat-cards">${tiles}</div>` : ''}
     <section class="card">
       <header class="title-bar"><span class="tb-icon tone-waiting">${icon('approvals')}</span><h2>Waiting on you</h2></header>
-      <div id="waiting-list" class="waiting-list${cards ? ' acard-list' : ''}">${waiting.length ? waiting.map((request, index) => requestCard(request, index)).join('') : `<div class="approval-empty"><span class="tb-icon">${icon('done')}</span><span>Nothing is waiting on you.</span></div>`}</div>
+      <div id="waiting-list" class="waiting-list${cards ? ' acard-list' : ''}">${proofs.map(proof => approvalCards.proofHtml(proof)).join('')}${waiting.length || proofs.length ? waiting.map((request, index) => requestCard(request, index)).join('') : `<div class="approval-empty"><span class="tb-icon">${icon('done')}</span><span>Nothing is waiting on you.</span></div>`}</div>
     </section>
     ${held.length ? `<section class="card">
       <header class="title-bar"><span class="tb-icon tone-waiting">${icon('schedule')}</span><h2>Schedules waiting for your yes</h2></header>
@@ -3625,8 +3630,98 @@ function renderApprovals() {
     $('textarea', card).value = draft.text;
     if (draft.id === focusedId) $('textarea', card).focus({ preventScroll: true });
   });
+  restoreProofDrafts(host, proofDrafts);
   updateWaitingCount();
 }
+
+// ---- Proofs waiting on him (the owner, 2026-12-20: "i should be able to approve from blatbot console") ----------
+// Each open proof is a card (approvalcard.js proofHtml). A press here is the same press as a tap on Telegram: the
+// gateway records it once and edits the Telegram buttons; a tap on Telegram reaches this page as "proof.changed".
+function keepProofDrafts(host) {
+  return $$('.acard[data-proof-key]', host).map(card => {
+    const note = $('.proof-words', card);
+    const area = note && $('textarea', note);
+    return { key: card.dataset.proofKey, open: !!note && !note.hidden, kind: note?.dataset.kind || '', text: area?.value || '',
+      focused: !!area && document.activeElement === area };
+  }).filter(d => d.open || d.text);
+}
+function restoreProofDrafts(host, drafts) {
+  for (const draft of drafts) {
+    const card = $(`.acard[data-proof-key="${CSS.escape(draft.key)}"]`, host);
+    const button = card && draft.kind && $(`[data-proof-words="${CSS.escape(draft.kind)}"]`, card);
+    if (!button) continue;
+    approvalCards.toggleWords(button);
+    const area = $('.proof-words textarea', card);
+    area.value = draft.text;
+    if (!draft.focused) area.blur();
+  }
+}
+async function foldGoneProofs(next) {
+  const still = new Set(next.map(proof => proof.key));
+  const gone = (state.proofs || []).filter(proof => !still.has(proof.key));
+  await Promise.all(gone.map(proof => approvalCards.foldAway($(`#approvals .acard[data-proof-key="${CSS.escape(proof.key)}"]`))));
+}
+async function reviewProof(card, verdict, words = '') {
+  if (!card || card.dataset.busy || !verdict) return;
+  if (verdict !== 'approve' && !words.trim()) { $('.proof-words textarea', card)?.focus(); return; }
+  card.dataset.busy = '1';
+  $$('button', card).forEach(button => { button.disabled = true; });
+  let line = '';
+  let settled = false;
+  try {
+    const result = await post('/proofs/review', { key: card.dataset.proofKey, verdict, ...(verdict === 'approve' ? {} : { words: words.trim() }) });
+    line = result?.line || '';
+    settled = true;
+  } catch (error) {
+    line = error.payload?.line || error.message;
+    settled = error.status === 409;
+    if (!settled) showNotice(`Not sent: ${line}`, 'error', 8000);
+  }
+  if (settled) {
+    if (line) showNotice(line);
+    await approvalCards.foldAway(card);
+    state.proofs = (state.proofs || []).filter(proof => proof.key !== card.dataset.proofKey);
+  } else {
+    delete card.dataset.busy;
+    $$('button', card).forEach(button => { button.disabled = false; });
+  }
+  await refreshApprovals();
+}
+let proofRefreshTimer = 0;
+function proofChanged() {
+  // A press makes several writes in a row: one refresh after they settle, never under his typing.
+  clearTimeout(proofRefreshTimer);
+  proofRefreshTimer = setTimeout(() => {
+    if (state.activeView === 'approvals') refreshApprovals();
+    else { state.invalidated.approvals = true; api('/proofs/open').then(out => { state.proofs = out.proofs || []; updateWaitingCount(); }).catch(() => {}); }
+  }, 300);
+}
+document.addEventListener('click', event => {
+  const card = event.target.closest?.('.acard[data-proof-key]');
+  if (!card) return;
+  const proof = (state.proofs || []).find(p => p.key === card.dataset.proofKey);
+  const shot = event.target.closest('[data-proof-shot]');
+  if (shot) { approvalCards.toggleShot(shot, proof); return; }
+  if (event.target.closest('.proof-big')) {
+    const open = $('[data-proof-shot][aria-expanded="true"]', card);
+    if (open && !event.target.closest('video')) approvalCards.toggleShot(open, proof);
+    return;
+  }
+  const words = event.target.closest('[data-proof-words]');
+  if (words) { approvalCards.toggleWords(words); return; }
+  if (event.target.closest('[data-proof-verdict]')) { reviewProof(card, 'approve'); return; }
+  if (event.target.closest('[data-proof-send]')) {
+    const note = $('.proof-words', card);
+    reviewProof(card, note.dataset.kind, $('textarea', note).value);
+  }
+});
+document.addEventListener('keydown', event => {
+  if (event.key !== 'Enter' || event.shiftKey || event.isComposing || !event.target.matches?.('.proof-words textarea')) return;
+  event.preventDefault();
+  const card = event.target.closest('.acard[data-proof-key]');
+  reviewProof(card, $('.proof-words', card).dataset.kind, event.target.value);
+});
+
 
 // ---- Memory ------------------------------------------------------------------------------------
 async function refreshMemory({ throwOnError = false } = {}) {

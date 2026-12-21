@@ -145,5 +145,80 @@ export function initApprovalCards(ctx) {
     button.textContent = open ? 'Hide' : 'More';
   }
 
-  return { html, foldAway, toggleFold };
+  // A proof waiting on him (GET /console/api/proofs/open), drawn as the card he gets on Telegram: its pictures as
+  // thumbnails that open larger in place, its caption as the headline, then its own buttons. What it shows and what
+  // Approve does sit behind More. Disapprove and Comment open a box in place; his words go with the press.
+  function proofHtml(proof) {
+    const key = esc(proof.key);
+    const uid = `proof-${key}-${++seq}`;
+    const src = n => esc(`${apiBase()}/proofs/picture?key=${encodeURIComponent(proof.key)}&n=${Number(n)}`);
+    const pics = proof.pictures || [];
+    const thumb = p => `<button class="proof-thumb" type="button" data-proof-shot="${Number(p.n)}" aria-expanded="false" aria-controls="${uid}-big" aria-label="${text(p.caption || proof.title)}">
+        ${p.kind === 'clip' ? `<video src="${src(p.n)}#t=0.1" muted playsinline preload="metadata"></video>` : `<img src="${src(p.n)}" alt="" loading="lazy">`}
+      </button>`;
+    const more = [proof.about ? `<p class="acard-part">${lines(proof.about)}</p>` : '', proof.on_approve ? `<p class="acard-part">${lines(proof.on_approve)}</p>` : ''].join('');
+    const foldId = more ? `${uid}-fold` : '';
+    const labels = proof.labels || { approve: 'Approve', disapprove: 'Disapprove', comment: 'Comment' };
+    return `<article class="acard kind-proof" data-proof-key="${key}" tabindex="0" aria-labelledby="${uid}-head">
+      <header class="title-bar acard-bar">
+        <span class="acard-mark kind-proof" aria-hidden="true">${icon('image')}</span>
+        <h3 class="acard-head" id="${uid}-head">${text(proof.title)}</h3>
+      </header>
+      ${pics.length ? `<div class="proof-shots">${pics.map(thumb).join('')}</div>
+      <div class="proof-big" id="${uid}-big" data-open="false"><div class="proof-big-inner"></div></div>` : ''}
+      ${foldId ? `<div class="acard-fold" id="${foldId}" data-open="false"><div class="acard-fold-inner">${more}</div></div>` : ''}
+      <div class="decision-note acard-edit proof-words" hidden>
+        <textarea aria-label="${text(labels.comment)}" rows="3"></textarea>
+        <button class="button button-primary" type="button" data-proof-send>${text(labels.comment)}</button>
+      </div>
+      <footer class="acard-actions">
+        <button class="button button-primary" type="button" data-proof-verdict="approve">${text(labels.approve)}</button>
+        <button class="button button-quiet" type="button" data-proof-words="disapprove" aria-expanded="false">${text(labels.disapprove)}</button>
+        <button class="button button-quiet" type="button" data-proof-words="comment" aria-expanded="false">${text(labels.comment)}</button>
+        ${foldId ? `<button class="button button-quiet acard-more" type="button" data-card-more aria-expanded="false" aria-controls="${foldId}">More</button>` : ''}
+      </footer>
+    </article>`;
+  }
+
+  // A thumbnail opens its picture larger in place, under the row of thumbnails; the same one again closes it.
+  function toggleShot(button, proof) {
+    const card = button.closest('.acard');
+    const big = card?.querySelector('.proof-big');
+    if (!big) return;
+    const n = Number(button.dataset.proofShot);
+    const open = !(big.dataset.open === 'true' && big.dataset.shot === String(n));
+    card.querySelectorAll('[data-proof-shot]').forEach(b => b.setAttribute('aria-expanded', String(open && b === button)));
+    if (open) {
+      const p = (proof?.pictures || []).find(x => Number(x.n) === n) || { kind: button.querySelector('video') ? 'clip' : 'photo' };
+      const url = `${apiBase()}/proofs/picture?key=${encodeURIComponent(card.dataset.proofKey)}&n=${n}`;
+      big.firstElementChild.innerHTML = `${p.kind === 'clip' ? `<video src="${esc(url)}" controls playsinline></video>` : `<img src="${esc(url)}" alt="">`}${p.caption ? `<p class="proof-caption">${text(p.caption)}</p>` : ''}`;
+      big.dataset.shot = String(n);
+    }
+    big.dataset.open = String(open);
+  }
+
+  // Disapprove or Comment: the box opens in place, its send button named as the press; the same button closes it.
+  function toggleWords(button) {
+    const card = button.closest('.acard');
+    const note = card?.querySelector('.proof-words');
+    if (!note) return;
+    const kind = button.dataset.proofWords;
+    const open = note.hidden || note.dataset.kind !== kind;
+    card.querySelectorAll('[data-proof-words]').forEach(b => {
+      b.dataset.label = b.dataset.label || b.textContent.trim();
+      const on = open && b === button;
+      b.setAttribute('aria-expanded', String(on));
+      b.textContent = on ? 'Cancel' : b.dataset.label;
+    });
+    note.hidden = !open;
+    if (open) {
+      note.dataset.kind = kind;
+      const send = note.querySelector('[data-proof-send]');
+      send.textContent = button.dataset.label;
+      note.querySelector('textarea').setAttribute('aria-label', button.dataset.label);
+      note.querySelector('textarea').focus();
+    }
+  }
+
+  return { html, foldAway, toggleFold, proofHtml, toggleShot, toggleWords };
 }
