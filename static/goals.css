@@ -385,3 +385,38 @@ a.goal-made:hover { background: var(--f-line-2, rgba(255, 255, 255, .16)); }
 .goal-card.force-rows .goal-rows-view { display: block; }
 .goal-finish { display: inline-flex; align-items: center; gap: 5px; white-space: nowrap; color: var(--f-fg-2, var(--text-2)); font-size: 12.5px; font-variant-numeric: tabular-nums; }
 .goal-finish .ic { width: 14px; height: 14px; }
+
+/* ---- He shapes the network (2026-12-21): named controls in a fold under it; arrows and node edges as second ways - */
+.goal-card .gn-shape { width: 22px; height: 22px; display: grid; place-items: center; border-radius: 6px; color: var(--f-muted, var(--muted)); }
+.goal-card .gn-shape:hover, .goal-card .gn-shape[aria-expanded="true"] { background: var(--f-hover, rgba(255, 255, 255, .06)); color: var(--f-fg, var(--text)); }
+.gn-shape .ic { width: 13px; height: 13px; }
+.gn-top { grid-template-columns: 20px minmax(0, 1fr) auto auto; }
+.goal-card button.gn-dur { cursor: pointer; }
+.gn-link { position: absolute; right: -6px; top: 50%; width: 12px; height: 12px; margin-top: -6px; border-radius: 50%; cursor: crosshair; touch-action: none;
+  background: var(--f-card, #151a26); box-shadow: inset 0 0 0 1.5px var(--f-line-2, rgba(255, 255, 255, .35)); }
+.gn-node:hover .gn-link, .gn-node.is-linking .gn-link { box-shadow: inset 0 0 0 2px var(--f-fg, var(--text)); }
+.gn-node.is-linking { box-shadow: inset 0 0 0 1.5px var(--f-fg, var(--text)); }
+.gn-hit { fill: none; stroke: transparent; stroke-width: 12; pointer-events: stroke; cursor: pointer; }
+.gn-edges { pointer-events: none; }
+.gn-edges .gn-hit { pointer-events: stroke; }
+.gn-edge.is-picked { stroke: var(--f-fg, var(--text)); stroke-width: 2.4; }
+.gn-shape-in { display: grid; gap: 8px; padding: 6px 20px 12px 24px; font-size: 12.5px; }
+.gn-shape-row, .gn-add-after { display: grid; grid-template-columns: 78px minmax(0, 1fr) auto; align-items: center; gap: 10px; margin: 0; }
+.gn-shape-row b, .gn-add-after b { font-weight: 500; color: var(--f-muted, var(--muted)); white-space: nowrap; }
+.gn-add-after { padding: 4px 20px 12px 58px; }
+.gn-chips { display: flex; flex-wrap: wrap; gap: 6px; min-width: 0; }
+.gn-none { color: var(--f-muted, var(--muted)); }
+.gn-chip { display: inline-flex; align-items: center; gap: 4px; height: 26px; padding: 0 4px 0 10px; border-radius: 7px; white-space: nowrap;
+  background: var(--f-fill-2, rgba(255, 255, 255, .08)); color: var(--f-fg, var(--text)); }
+.gn-chip.is-picked { box-shadow: inset 0 0 0 1.5px var(--f-fg, var(--text)); }
+.goal-card .gn-chip button { width: 20px; height: 20px; display: grid; place-items: center; border-radius: 5px; color: var(--f-muted, var(--muted)); }
+.goal-card .gn-chip button:hover { background: rgba(235, 122, 122, .16); color: #eb7a7a; }
+.gn-chip .ic { width: 12px; height: 12px; }
+.goal-card button.gn-add-wait { display: inline-flex; align-items: center; gap: 5px; height: 26px; padding: 0 10px 0 7px; border-radius: 7px; white-space: nowrap;
+  box-shadow: inset 0 0 0 1px var(--f-line-2, rgba(255, 255, 255, .22)); color: var(--f-fg-2, var(--text-2)); }
+.goal-card button.gn-add-wait:hover, .goal-card button.gn-add-wait.is-on { background: var(--f-fill-2, rgba(255, 255, 255, .08)); color: var(--f-fg, var(--text)); }
+.gn-add-wait .ic { width: 12px; height: 12px; }
+.gn-hours { display: inline-flex; align-items: center; gap: 6px; color: var(--f-muted, var(--muted)); }
+body #goals .gn-hours input, body #goals .gn-hours input:focus { width: 72px; height: 26px; padding: 0 8px; border-radius: 7px; outline: none; box-shadow: none;
+  border: 1px solid var(--f-line-2, rgba(255, 255, 255, .22)); background: var(--f-fill, rgba(255, 255, 255, .04)); color: var(--f-fg, var(--text)); font: inherit; }
+.goal-card button.gn-save { height: 26px; padding: 0 12px; border-radius: 7px; background: var(--f-fill-2, rgba(255, 255, 255, .08)); color: var(--f-fg, var(--text)); font-weight: 500; white-space: nowrap; }

@@ -3,7 +3,7 @@ import { initPrepared } from './prepared.js';
 import { initMemGraph } from './memgraph.js?v=gearpages1';
 import { initBrain } from './brain.js?v=textepisode1';
 import { initBrainAccess } from './brainaccess.js?v=viewas1';
-import { initGoals } from './goals.js?v=goalnet1';
+import { initGoals } from './goals.js?v=goalshape1';
 import { initTodo } from './todo.js?v=todo3';
 import { initTerminal } from './terminal.js?v=links2';
 import { initDreams } from './dreams.js';
