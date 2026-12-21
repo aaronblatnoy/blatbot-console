@@ -212,6 +212,14 @@ A connection's mark is the real logo of the product it is (`static/logos.js` cho
 
 `python3 stub/server.py` serves about 3,000 made-up tools on about 50 made-up connections (`stub/tools_fixture.py`, the same every run; `STUB_TOOLS_DELAY` holds each answer back to watch a save). `e2e/check_tools.py` starts the stub and the page on free ports and checks the section; `TOOLS_SHOTS=<folder>` also saves its pictures.
 
+## The one way a status is shown (2026-12-21)
+
+The owner rejected the pills and the stamps ("those fucking pills look retarded"). A status anywhere is `<span class="st" data-tone="wait|run|ok|bad|off">Word</span>` (the block at the end of `frame.css`): a plain word in sentence case, 12.5px, weight 500, no border, fill, icon or capitals, in its own fixed column. Amber when it needs him, red when it failed or was declined, the normal text colour while it works, muted when done, sent or scheduled, dimmest when cancelled or expired. The word and the tone come from the kind of record and its state, one table per kind (`STATUS` in `console.js`: request, task, inbox event, outgoing message, follow-up timer, schedule, suggestion, connection), never from one map keyed only on a stored state name: that is how timers that were merely set read "Waiting on you" (he asked: "what does waiting on you mean???"). Held by `tests/status-words.test.mjs`.
+
+## Upcoming (2026-12-21)
+
+The page of what Blatbot will do at a time is Upcoming (`/console/upcoming`; the old `/console/timers` still opens it): the menu, its heading and the tab say Upcoming, and the word Timers is on no screen. Suggestions and Not wanted are on the Proactive page, not here ("suggestions shouldn't be in timers"). New schedule is a quiet named button with its plus mark in the page header. Held by `tests/upcoming-page.test.mjs`.
+
 ## End-to-end checks
 
 `e2e/check_cards.py` (run by `e2e/run.sh` after the calm check) answers the waiting asks with made-up cards in the gateway's shape (`e2e/cards_stub.json`: an email, a web step, a question with answers, an ask with a conversation behind More) and checks the headline, words and trigger line, the buttons and the decision each posts, More, nothing cut, 390 wide, the Overview's block, and the page as it was with no card served.
@@ -226,6 +234,6 @@ A connection's mark is the real logo of the product it is (`static/logos.js` cho
 - No data in the frontend. People, roles, scopes, counts, statuses, bot values and every list come from the API at render time. What lives here is layout, wording, icons and fonts.
 - No build step and no dependency outside the Python standard library. Nothing is requested from any outside host: fonts, icons, the memory graph's layout and the brand mark are all in this repo, and `config.js` points only at the console's own API.
 - Generic line icons for the console's own parts, drawn in its colours on its dark surface, no light tiles. A connection's row in the Tools section carries the real logo of the product it is (see Tools above). Person photos, the bot's picture and those logos are the only images.
-- Calm (`static/calm.css`, held by `e2e/check_calm.py`). Every page and card header is a designed title bar; cards are raised; status is a pill in its colour (amber waiting on the owner, blue running, green done, red failing now). A chip never shows a zero or a normal state (On, Live, Done, Sent, Connected, Ready): those read as nothing, and the row still opens to them. One indicator of whether the bot is up, on the rail.
+- Calm (`static/calm.css`, held by `e2e/check_calm.py`). Every page and card header is a designed title bar; cards are raised; status is one plain word in its own column (see The one way a status is shown). A chip never shows a zero or a normal state (On, Live, Done, Sent, Connected, Ready): those read as nothing, and the row still opens to them. One indicator of whether the bot is up, on the rail.
 - No emojis in the code, markup or comments.
 - Side panels slide in beside the page and push it over; they never float above it.
