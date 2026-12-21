@@ -40,7 +40,7 @@
   --f-r-xl: 16.8px;
   --f-ease: cubic-bezier(.23, 1, .32, 1);
   --f-slide: cubic-bezier(.32, .72, 0, 1);
-  --f-strip: 76px;
+  --f-strip: 96px;
   --f-gap: 8px;
   --f-panel-w: 268px;
   --f-side-w: calc(var(--f-strip) + var(--f-gap) + var(--f-panel-w));
@@ -122,7 +122,7 @@ body[data-side="main"] .side-nav {
 body[data-side="main"] .side-nav a {
   position: relative; display: flex; flex-direction: column; align-items: center; justify-content: flex-start; gap: 4px;
   min-height: 60px; height: 60px; padding: 4px 0; border-radius: var(--f-r-md); background: none; box-shadow: none;
-  color: rgba(236, 239, 247, .72); font-size: 11.25px; font-weight: 500; letter-spacing: -.01em; line-height: 1.15; text-align: center;
+  color: rgba(236, 239, 247, .72); font-size: 11px; font-weight: 500; letter-spacing: -.01em; line-height: 1.15; text-align: center;
   transition: color .15s var(--f-ease);
 }
 body[data-side="main"] .side-nav a .ic {
