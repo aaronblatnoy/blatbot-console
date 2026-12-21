@@ -463,42 +463,42 @@ export function initGoals(ctx) {
     const target = metric.target != null ? `<line class="goal-target" x1="4" x2="356" y1="${Y(Number(metric.target)).toFixed(1)}" y2="${Y(Number(metric.target)).toFixed(1)}"/>` : '';
     return `<svg class="goal-spark" viewBox="0 0 360 60" role="img" aria-label="${esc(metric.name || 'History')}">${target}<path d="${line}"/></svg>`;
   }
+  // ---- The side panel (the owner, 2026-12-21: "not just get a meaningless blob of text"; "replace the label/value
+  // blob with the run history as rows and the things the goal has produced") ---------------------------------------
+  // The name (a click opens the outcome in place), the status and meter, then Runs: each run a row on shared columns
+  // (its outcome mark, what it was: a look at the goal or the step by its words, when), the mark opening its line and
+  // what it made; then Made: every thing its runs produced, each a link with its mark; then Due, changed in place;
+  // and the log folded away. No id anywhere.
   function panelHTML(goal) {
-    const m = goal.metric || {};
-    const statusControl = g.choosing
-      ? `<div class="goal-choices">${CHOOSABLE.map(s => `<button type="button" class="goal-choice${s === goal.status ? ' is-on' : ''}" data-goal-status="${s}">${stamp(s)}</button>`).join('')}</div>`
-      : `<button type="button" class="goal-status-btn" data-goal-choose aria-label="Status: ${esc((STATUS[goal.status] || {}).word || goal.status)}">${stamp(goal.status)}</button>`;
-    const target = editable('target', m.target == null ? '–' : `${num(m.target)}${m.unit ? ` ${m.unit}` : ''}`,
-      `<input type="number" name="v" value="${esc(m.target ?? '')}" step="any" aria-label="Target">`);
-    const dueEdit = editable('due', due(goal.due_at), `<input type="date" name="v" value="${goal.due_at ? new Date(goal.due_at * 1000).toISOString().slice(0, 10) : ''}" aria-label="Due">`);
-    const cadence = editable('cadence', `${num(goal.cadence_s / 3600)} h`, `<input type="number" name="v" value="${esc(+(goal.cadence_s / 3600).toFixed(2))}" min="0.25" max="168" step="0.25" aria-label="Cadence"><span class="prep-unit">h</span>`);
-    const checklist = (goal.checklist || []).map((c, k) => `<button type="button" class="goal-check${c.done ? ' is-done' : ''}" data-goal-item="${k}" aria-pressed="${!!c.done}"><span class="goal-box" aria-hidden="true">${c.done ? icon('check') : ''}</span><span>${esc(c.text)}</span></button>`).join('');
-    const events = (goal.events || []).map(e => `<div class="goal-event"><span class="prep-logo" aria-hidden="true">${icon(EVENT_ICON[e.kind] || 'list')}</span><span class="goal-event-text">${esc(e.text || e.kind)}</span><span class="prep-cell end">${esc(ago(e.created_at))}</span></div>`).join('');
-    const inShell = document.body.dataset.side === 'main';
-    const links = (goal.links || []).map(l => {
-      const label = `#${l.request_id}${l.role ? ` ${esc(l.role)}` : ''}`;
-      const target = l.role === 'check' ? 'proactive' : 'approvals';
-      return inShell && target === 'proactive' ? `<span class="tag goal-link">${label}</span>` : `<a class="tag goal-link" href="/console/${target}" data-route="${target}">${label}</a>`;
+    const id = goal.id;
+    const drive = goal.drive || {};
+    const runs = (drive.runs || []).map((r, n) => {
+      const key = `r:${id}:${n}`;
+      const open = g.results.has(key);
+      const mark = r.state === 'running' ? `<span class="gp-state">${spinner('Running')}</span>` : runMark(key, r.state, open);
+      const what = r.step ? plainWords(r.step) : 'Look';
+      return `<div class="gp-row">${mark}<span class="gp-name" title="${esc(what)}">${esc(what)}</span><span class="gp-when">${esc(r.at ? relTime(r.at) : '')}</span></div>${r.state === 'running' ? '' : resultFold(key, { ...r, at: null }, open)}`;
     }).join('');
-    return `<header class="prep-side-head"><span class="prep-logo" aria-hidden="true">${goalIcon()}</span><div><h2>${esc(goal.title)}</h2><span class="prep-sub">${esc(goal.kind)}</span></div><button type="button" class="prep-close" data-goal-close aria-label="Close"><span aria-hidden="true">&times;</span></button></header>
+    const made = (drive.made || []).map(m => {
+      const inner = `${icon(MADE_ICON[m.kind] || 'external')}<span class="gp-name" title="${esc(m.name)}">${esc(m.title || m.name)}</span><span class="gp-when">${esc(m.at ? relTime(m.at) : '')}</span>`;
+      return /^https?:\/\//.test(m.link || '') ? `<a class="gp-row is-made" href="${esc(m.link)}" target="_blank" rel="noopener">${inner}</a>` : `<div class="gp-row is-made">${inner}</div>`;
+    }).join('');
+    const dueEdit = editable('due', due(goal.due_at), `<input type="date" name="v" value="${goal.due_at ? new Date(goal.due_at * 1000).toISOString().slice(0, 10) : ''}" aria-label="Due">`);
+    const events = (goal.events || []).filter(e => !['linked', 'look', 'check'].includes(e.kind)).slice(0, 25)
+      .map(e => `<div class="goal-event"><span class="prep-logo" aria-hidden="true">${icon(EVENT_ICON[e.kind] || 'list')}</span><span class="goal-event-text">${esc(String(e.text || e.kind).replace(/\s*#\d+\b/g, ''))}</span><span class="prep-cell end">${esc(ago(e.created_at))}</span></div>`).join('');
+    const outOpen = g.results.has(`o:${id}`);
+    const logOpen = g.results.has(`l:${id}`);
+    const statusControl = g.choosing
+      ? `<div class="goal-choices">${CHOOSABLE.map(st => `<button type="button" class="goal-choice${st === goal.status ? ' is-on' : ''}" data-goal-status="${st}">${stamp(st)}</button>`).join('')}</div>`
+      : `<button type="button" class="goal-status-btn" data-goal-choose aria-label="Status: ${esc((STATUS[goal.status] || {}).word || goal.status)}">${stamp(goal.status)}</button>`;
+    return `<header class="prep-side-head"><span class="prep-logo" aria-hidden="true">${goalIcon()}</span><div><h2><button type="button" class="gp-title" data-panel-fold="o:${id}" aria-expanded="${outOpen}" title="${esc(goal.title)}">${esc(goal.title)}</button></h2></div><button type="button" class="prep-close" data-goal-close aria-label="Close"><span aria-hidden="true">&times;</span></button></header>
+      <div class="gp-fold${outOpen ? ' is-open' : ''}" data-fold="o:${id}"><div><p class="gp-outcome">${esc(goal.outcome)}</p></div></div>
       <div class="prep-side-scroll">
-        <blockquote class="prep-quote">${esc(goal.outcome)}</blockquote>
-        <section class="prep-block">
-          ${kv('Status', statusControl)}
-          ${goal.blocker ? kv('Blocker', `<b class="goal-blocker">${esc(goal.blocker)}</b>`) : ''}
-          ${kv('Metric', `<b>${esc(m.name || '–')}</b>`)}
-          ${kv('Now', `<b>${esc(m.current == null ? '–' : `${num(m.current)}${m.unit ? ` ${m.unit}` : ''}`)}</b>`)}
-          ${kv('Target', target)}
-          ${kv('Due', dueEdit)}
-          ${kv('Cadence', cadence)}
-          ${kv('Check', `<b>${esc(goal.check || '–')}</b>`)}
-          ${kv('Next check', `<b>${esc(goal.next_check_at ? formatTime(goal.next_check_at) : '–')}</b>`)}
-        </section>
-        ${spark(goal.events || [], m) ? `<section class="prep-block"><h3>History</h3>${spark(goal.events || [], m)}</section>` : ''}
-        <section class="prep-block"><h3>Checklist</h3><div class="goal-checklist">${checklist || '<span class="prep-plain">–</span>'}</div></section>
-        ${links ? `<section class="prep-block"><h3>Asks and runs</h3><div class="prep-tools">${links}</div></section>` : ''}
-        <section class="prep-block"><h3>Log</h3><div class="goal-events">${events || '<span class="prep-plain">–</span>'}</div></section>
-        ${(goal.notes || []).length ? `<details class="prep-notes"><summary>Notes</summary>${goal.notes.map(n => `<p class="prep-plain">${esc(n.text)}</p>`).join('')}</details>` : ''}
+        <section class="prep-block gp-block"><div class="gp-status">${statusControl}${meter(goal)}</div></section>
+        ${runs ? `<section class="prep-block gp-block"><h3>Runs</h3><div class="gp-rows">${runs}</div></section>` : ''}
+        ${made ? `<section class="prep-block gp-block"><h3>Made</h3><div class="gp-rows">${made}</div></section>` : ''}
+        <section class="prep-block gp-block"><div class="gp-rows"><div class="gp-row is-kv"><span class="gp-key">Due</span>${dueEdit}</div></div></section>
+        ${events ? `<section class="prep-block gp-block"><h3><button type="button" class="gp-fold-head" data-panel-fold="l:${id}" aria-expanded="${logOpen}">Log<span class="gp-chev" aria-hidden="true">${icon('chev')}</span></button></h3><div class="gp-fold${logOpen ? ' is-open' : ''}" data-fold="l:${id}"><div><div class="goal-events">${events}</div></div></div></section>` : ''}
       </div>`;
   }
   function renderPanel() {
@@ -589,7 +589,7 @@ export function initGoals(ctx) {
     const on = !g.results.has(key);
     if (on) g.results.add(key); else g.results.delete(key);
     button.setAttribute('aria-expanded', String(on));
-    const fold = document.querySelector(`#goal-list-card [data-result-fold="${key}"]`);
+    const fold = document.querySelector(`#goals [data-result-fold="${key}"]`);
     if (fold) fold.classList.toggle('is-open', on);
   }
 
@@ -659,6 +659,14 @@ export function initGoals(ctx) {
     if ((el = hit('[data-card-pause]'))) {
       const gid = Number(el.dataset.cardPause), goal = g.data.goals.find(x => x.id === gid);
       if (goal) { el.disabled = true; change(gid, { status: goal.status === 'paused' ? 'active' : 'paused' }); }
+      return;
+    }
+    if ((el = hit('[data-panel-fold]'))) {
+      const key = el.dataset.panelFold, on = !g.results.has(key);
+      if (on) g.results.add(key); else g.results.delete(key);
+      el.setAttribute('aria-expanded', String(on));
+      const fold = document.querySelector(`#goal-side-body [data-fold="${key}"]`);
+      if (fold) fold.classList.toggle('is-open', on);
       return;
     }
     if ((el = hit('[data-card-talk]'))) { toggleTalk(Number(el.dataset.cardTalk), el); return; }
