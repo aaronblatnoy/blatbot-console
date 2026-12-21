@@ -37,7 +37,7 @@ export function initGoals(ctx) {
   const originIcon = by => originIconFor(by, ctx.ownerName && ctx.ownerName());
   const esc = ctx.escapeHTML;
   const g = { data: null, panel: null, editing: '', choosing: false, busy: new Set(), help: new Set(), folds: new Set(), card: null, loop: null, loopAt: 0, loopBusy: false,
-    pressing: new Map(), notStarted: new Map(), results: new Set(), pollTimer: 0, answering: new Map(), talk: new Map(), talkOpen: new Set(), talkTimer: 0, pending: [], shaping: '', shapeEdge: '', addAfter: new Map() };
+    pressing: new Map(), notStarted: new Map(), results: new Set(), pollTimer: 0, answering: new Map(), talk: new Map(), talkOpen: new Set(), talkTimer: 0, pending: [], shaping: '', shapeEdge: '', addAfter: new Map(), pan: new Map(), cardW: 0, resizeT: 0 };
 
   const stamp = status => {
     const s = STATUS[status] || STATUS.proposed;
@@ -308,7 +308,7 @@ export function initGoals(ctx) {
       : `<button type="button" class="goal-line-text" title="${esc(plainWords(c.text))}" data-card-step="${id}:${k}">${esc(plainWords(c.text))}</button>`;
     const timed = !!plan.timed;
     return { c, k, sid, act, run, key, busy, shown, open, state, box, who, controls, name, editingIt, timed,
-      critical: !c.done && !!act.critical, after: act.after || [] };
+      critical: !c.done && timed && !!act.critical, after: act.after || [] };
   }
   // A step's result opened in place: its run's line and what it made, and, when the plan has real times, its early
   // and late start and finish (the critical path method's two passes) and its slack.
@@ -322,22 +322,93 @@ export function initGoals(ctx) {
     const made = madeLinks(run);
     return `<div class="goal-result${m.open ? ' is-open' : ''}" data-result-fold="${m.key}" data-fold-where="${where}"><div><div class="goal-result-in">${line}${run.at ? `<span>${esc(relTime(run.at))}</span>` : ''}${made ? `<div class="goal-made-list">${made}</div>` : ''}${times}</div></div></div>`;
   }
-  function stepRow(goal, m) {
+  // A row: one line (its state mark on its lane in the gutter, its name, then fixed columns: duration and slack when
+  // the plan has real times, who does it, its run's mark, its controls). What it waits on is the lanes.
+  function stepRow(goal, m, timed) {
     const id = goal.id;
-    const names = new Map((((goal.project || {}).plan || {}).activities || []).map(a => [a.id, a]));
-    // the steps it waits on, as marks in their state (named on hover): the network's arrows, in a row
-    const preds = m.after.map(d => { const p = names.get(d) || {}; return `<span class="gn-pred st-${p.state === 'done' ? 'done' : 'open'}" role="img" aria-label="Waits on ${esc(plainWords(p.text || ''))}" title="Waits on ${esc(plainWords(p.text || ''))}"></span>`; }).join('');
+    const dur = timed ? `<span class="goal-slot gn-cell">${m.act.hours_set ? `<span class="gn-dur" title="Duration">${esc(num(m.act.hours))} h</span>` : ''}</span><span class="goal-slot gn-cell">${!m.c.done && !m.critical && m.act.slack_hours != null ? `<span class="gn-slack" role="img" aria-label="Slack ${esc(num(m.act.slack_hours))} hours" title="Slack">+${esc(num(m.act.slack_hours))} h</span>` : ''}</span>` : '';
     const end = m.editingIt ? `<button type="button" class="goal-del" data-card-del="${id}:${m.k}" aria-label="Remove step">${icon('trash')}</button>`
-      : `<span class="goal-step-end is-cols"><span class="goal-slot gn-preds">${preds}${m.act.hours_set ? `<span class="gn-dur" title="Duration">${esc(num(m.act.hours))} h</span>` : ''}</span><span class="goal-slot">${m.who}</span><span class="goal-slot">${m.shown ? runMark(m.key, m.shown.state, m.open) : (m.timed && m.act.earliest_start != null ? runMark(m.key, 'times', m.open) : '')}</span>${m.controls || '<span class="goal-slot"></span><span class="goal-slot"></span>'}</span>`;
-    return `<div class="goal-line${m.c.done ? ' is-done' : ''}${m.critical ? ' is-critical' : ''}${m.editingIt ? ' is-editing' : ''}${m.busy ? ' is-running' : ''}">
+      : `<span class="goal-step-end is-cols${timed ? ' is-timed' : ''}">${dur}<span class="goal-slot">${m.who}</span><span class="goal-slot">${m.shown ? runMark(m.key, m.shown.state, m.open) : (m.timed && m.act.earliest_start != null ? runMark(m.key, 'times', m.open) : '')}</span>${m.controls || '<span class="goal-slot"></span><span class="goal-slot"></span>'}</span>`;
+    return `<div class="goal-line gr-row${m.c.done ? ' is-done' : ''}${m.critical ? ' is-critical' : ''}${m.editingIt ? ' is-editing' : ''}${m.busy ? ' is-running' : ''}" data-row="${esc(m.sid)}" style="--lane:${m.lane || 0}">
         ${m.box}${m.name}${end}
       </div>${stepFold(m, 'row')}`;
+  }
+  // The lanes beside the rows (the way a commit graph is drawn beside a list): rows in an order that puts every step
+  // after the steps it waits on; each edge from a step to one that waits on it travels down a lane of its own, the
+  // first one out of a step on the step's own lane, a second one branching to a new lane; edges into a step join on
+  // the lowest of their lanes. A plain chain is one straight lane.
+  function laneModel(model) {
+    const by = new Map(model.map(m => [m.sid, m]));
+    const pos = new Map(model.map((m, n) => [m.sid, n]));
+    const left = new Map(model.map(m => [m.sid, m.after.filter(d => by.has(d) && d !== m.sid).length]));
+    const order = [], done = new Set();
+    while (order.length < model.length) {
+      const next = model.find(m => !done.has(m.sid) && left.get(m.sid) === 0) || model.find(m => !done.has(m.sid));
+      done.add(next.sid); order.push(next);
+      for (const m of model) if (!done.has(m.sid) && m.after.includes(next.sid)) left.set(m.sid, left.get(m.sid) - 1);
+    }
+    const row = new Map(order.map((m, n) => [m.sid, n]));
+    const succ = new Map(model.map(m => [m.sid, []]));
+    for (const m of model) for (const d of m.after) if (by.has(d) && row.get(d) < row.get(m.sid)) succ.get(d).push(m.sid);
+    for (const list of succ.values()) list.sort((a, b) => row.get(a) - row.get(b) || pos.get(a) - pos.get(b));
+    const slots = [];          // slot -> the edge travelling down it, or null
+    const laneOf = new Map();
+    const edges = [];
+    const free = () => { let k = slots.indexOf(null); if (k < 0) { k = slots.length; slots.push(null); } return k; };
+    for (const m of order) {
+      const into = [];
+      slots.forEach((e, k) => { if (e && e.to === m.sid) into.push(k); });
+      const lane = into.length ? Math.min(...into) : free();
+      into.forEach(k => { slots[k] = null; });
+      laneOf.set(m.sid, lane);
+      succ.get(m.sid).forEach((to, n) => {
+        const k = n === 0 && slots[lane] === null ? lane : free();
+        const e = { from: m.sid, to, lane: k };
+        slots[k] = e; edges.push(e);
+      });
+    }
+    return { order, laneOf, edges, lanes: Math.max(1, slots.length) };
+  }
+  const LANE = 22;
+  // Drawn once the rows are laid out (and again when a fold under a row opens or the card changes width).
+  function drawLanes(view) {
+    const svg = view.querySelector('.gr-lanes');
+    if (!svg) return;
+    const lanes = JSON.parse(view.dataset.lanes || '{"edges":[]}');
+    const top = view.getBoundingClientRect().top;
+    const yOf = sid => { const r = view.querySelector(`[data-row="${CSS.escape(sid)}"] > .goal-box`); if (!r) return null; const b = r.getBoundingClientRect(); return b.top - top + b.height / 2; };
+    const xOf = k => 24 + k * LANE + 10;
+    const laneOf = new Map(Object.entries(lanes.laneOf || {}));
+    const paths = [];
+    for (const e of lanes.edges) {
+      const y1 = yOf(e.from), y2 = yOf(e.to);
+      if (y1 == null || y2 == null) continue;
+      const a = xOf(laneOf.get(e.from)), b = xOf(e.lane), c = xOf(laneOf.get(e.to));
+      const bend = 14;
+      let d = `M${a} ${y1 + 9}`;
+      d += a === b ? ` L${b} ${y1 + 9 + bend}` : ` C${a} ${y1 + 9 + bend / 2} ${b} ${y1 + 9 + bend / 2} ${b} ${y1 + 9 + bend}`;
+      d += ` L${b} ${y2 - 9 - bend}`;
+      d += b === c ? ` L${c} ${y2 - 9}` : ` C${b} ${y2 - 9 - bend / 2} ${c} ${y2 - 9 - bend / 2} ${c} ${y2 - 9}`;
+      paths.push(`<path class="gr-lane${e.critical ? ' is-critical' : ''}${e.done ? ' is-done' : ''}" d="${d}"/>`);
+    }
+    svg.setAttribute('height', String(view.scrollHeight));
+    svg.innerHTML = paths.join('');
+  }
+  function rowsHTML(goal, model, plan) {
+    const lm = laneModel(model);
+    const by = new Map(model.map(m => [m.sid, m]));
+    for (const m of model) m.lane = lm.laneOf.get(m.sid);
+    const edges = lm.edges.map(e => ({ ...e, critical: by.get(e.from).critical && by.get(e.to).critical, done: by.get(e.from).c.done }));
+    const data = esc(JSON.stringify({ edges, laneOf: Object.fromEntries(lm.laneOf) }));
+    return `<div class="goal-rows-view" data-lanes="${data}" style="--lanes:${lm.lanes}"><svg class="gr-lanes" aria-hidden="true"></svg>${lm.order.map(m => stepRow(goal, m, !!plan.timed)).join('')}</div>`;
   }
   // The network: one node per step on columns by how many steps come before it, parallel paths on rows of their own,
   // an arrow from each step it waits on; the critical path (computed by the gateway's critical path method) drawn
   // apart. Every word sits in a node. A chain draws as one row. The card's own area pans sideways when it is wider.
   const NODE = { w: 248, h: 78, gx: 44, gy: 14, pad: 6 };
-  function layoutNet(model) {
+  // A node is wider when its plan has real times: its second line then also holds the duration and the slack.
+  const nodeW = timed => (timed ? 308 : 264);
+  function layoutNet(model, w = nodeW(false)) {
     const by = new Map(model.map(m => [m.sid, m]));
     const level = new Map();
     const lvl = (sid, seen = new Set()) => {
@@ -362,10 +433,10 @@ export function initGoals(ctx) {
         used.add(r); rowOf.set(m.sid, r);
       }
     });
-    const pos = new Map(model.map(m => [m.sid, { x: NODE.pad + level.get(m.sid) * (NODE.w + NODE.gx), y: NODE.pad + rowOf.get(m.sid) * (NODE.h + NODE.gy) }]));
-    const width = NODE.pad * 2 + (Math.max(0, ...level.values()) + 1) * (NODE.w + NODE.gx) - NODE.gx;
+    const pos = new Map(model.map(m => [m.sid, { x: NODE.pad + level.get(m.sid) * (w + NODE.gx), y: NODE.pad + rowOf.get(m.sid) * (NODE.h + NODE.gy) }]));
+    const width = NODE.pad * 2 + (Math.max(0, ...level.values()) + 1) * (w + NODE.gx) - NODE.gx;
     const height = NODE.pad * 2 + (Math.max(0, ...rowOf.values()) + 1) * (NODE.h + NODE.gy) - NODE.gy;
-    return { pos, width, height };
+    return { pos, width, height, w };
   }
   // ---- He shapes the network (2026-12-21): what a step waits on, its duration, a new step with its predecessors ----
   // Every change is a named control in a fold that opens under the network: the steps it waits on as chips, each with
@@ -380,6 +451,7 @@ export function initGoals(ctx) {
     const can = others.filter(x => !m.after.includes(x.sid)).map(x => `<button type="button" class="gn-add-wait" data-link="${goal.id}:${esc(x.sid)}>${esc(m.sid)}">${icon('plus')}<span>${esc(plainWords(x.c.text))}</span></button>`).join('');
     const hours = m.act.hours_set ? +Number(m.act.hours).toFixed(2) : '';
     return `<div class="goal-result gn-shape-fold${open ? ' is-open' : ''}" data-shape-fold="${key}"><div><div class="gn-shape-in">
+        <form class="gn-shape-row" data-name-form="${key}"><b>Step</b><input type="text" name="v" class="gn-name-in" value="${esc(m.c.text)}" maxlength="200" aria-label="Step name" autocomplete="off" spellcheck="false"><button type="submit" class="gn-save">Save</button></form>
         <div class="gn-shape-row"><b>Waits on</b><span class="gn-chips">${waits || '<span class="gn-none">–</span>'}</span></div>
         <div class="gn-shape-row"><b>Wait on</b><span class="gn-chips">${can || '<span class="gn-none">–</span>'}</span></div>
         <form class="gn-shape-row" data-hours-form="${key}"><b>Duration</b><span class="gn-hours"><input type="number" name="v" min="0" max="1440" step="0.25" value="${esc(hours)}" aria-label="Duration in hours"><span>h</span><button type="submit" class="gn-save">Save</button></span></form>
@@ -422,14 +494,14 @@ export function initGoals(ctx) {
 
   function networkHTML(goal, model, plan) {
     if (!model.length) return '';
-    const { pos, width, height } = layoutNet(model);
+    const { pos, width, height, w } = layoutNet(model, nodeW(!!plan.timed));
     const by = new Map(model.map(m => [m.sid, m]));
     const edges = [];
     for (const m of model) {
       for (const d of m.after) {
         const a = pos.get(d), b = pos.get(m.sid);
         if (!a || !b) continue;
-        const x1 = a.x + NODE.w, y1 = a.y + NODE.h / 2, x2 = b.x - 2, y2 = b.y + NODE.h / 2, mid = (x1 + x2) / 2;
+        const x1 = a.x + w, y1 = a.y + NODE.h / 2, x2 = b.x - 2, y2 = b.y + NODE.h / 2, mid = (x1 + x2) / 2;
         const crit = by.get(d) && by.get(d).critical && m.critical;
         const done = by.get(d) && by.get(d).c.done;
         const picked = g.shapeEdge === `${goal.id}:${d}>${m.sid}`;
@@ -442,10 +514,12 @@ export function initGoals(ctx) {
       const shape = `<button type="button" class="gn-shape" data-shape-open="${goal.id}:${esc(m.sid)}" aria-label="Change ${esc(plainWords(m.c.text))}: what it waits on, its duration" aria-expanded="${g.shaping === `${goal.id}:${m.sid}`}" title="Change">${icon('edit')}</button>`;
       const link = `<span class="gn-link" data-link-from="${goal.id}:${esc(m.sid)}" role="button" tabindex="-1" aria-label="Drag to the step this one waits on" title="Drag to a step it waits on"></span>`;
       const slack = m.timed && !m.c.done && !m.critical && m.act.slack_hours != null ? `<span class="gn-slack" role="img" aria-label="Slack ${esc(num(m.act.slack_hours))} hours" title="Slack">+${esc(num(m.act.slack_hours))} h</span>` : '';
+      // the name opens the node: its whole name (to rename it), what it waits on and its duration
+      const netName = m.editingIt ? m.name : `<button type="button" class="goal-line-text" title="${esc(plainWords(m.c.text))}" data-shape-open="${goal.id}:${esc(m.sid)}" aria-expanded="${g.shaping === `${goal.id}:${m.sid}`}">${esc(plainWords(m.c.text))}</button>`;
       const mark = m.shown ? runMark(m.key, m.shown.state, m.open) : (m.timed && m.act.earliest_start != null ? runMark(m.key, 'times', m.open) : '<span class="goal-slot"></span>');
-      return `<div class="gn-node st-${m.state}${m.critical ? ' is-critical' : ''}${m.busy ? ' is-running' : ''}" style="left:${p.x}px;top:${p.y}px;width:${NODE.w}px;height:${NODE.h}px" data-node="${esc(m.sid)}">
-          <div class="gn-top">${m.box}${m.name}${dur}${shape}</div>${link}
-          <div class="gn-bot">${m.who || '<span class="goal-slot"></span>'}${mark}${slack}<span class="gn-ctl">${m.controls}</span></div>
+      return `<div class="gn-node st-${m.state}${m.critical ? ' is-critical' : ''}${m.busy ? ' is-running' : ''}" style="left:${p.x}px;top:${p.y}px;width:${w}px;height:${NODE.h}px" data-node="${esc(m.sid)}">
+          <div class="gn-top">${m.box}${netName}</div>${link}
+          <div class="gn-bot${m.timed ? ' is-timed' : ''}">${m.timed ? `<span class="gn-cell">${dur}</span>` : ''}<span class="goal-slot">${m.who}</span>${m.timed ? `<span class="gn-cell">${slack}</span>` : ''}${mark}${shape}<span class="gn-ctl">${m.controls}</span></div>
         </div>`;
     }).join('');
     const svg = `<svg class="gn-edges" width="${width}" height="${height}" aria-hidden="true"><defs>
@@ -453,7 +527,9 @@ export function initGoals(ctx) {
         <marker id="gn-arrow-crit" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L8 4L0 8z"/></marker>
       </defs>${edges.join('')}</svg>`;
     const folds = model.map(m => stepFold(m, 'net')).join('') + model.map(m => shapeFold(goal, m, model)).join('');
-    return `<div class="goal-net-scroll" tabindex="0" aria-label="Steps"><div class="goal-net" style="width:${width}px;height:${height}px">${svg}${nodes}</div></div><div class="goal-net-folds">${folds}</div>`;
+    const first = model.find(m => ['running', 'ready', 'him', 'failed'].includes(m.state)) || model.find(m => !m.c.done);
+    const at = first ? pos.get(first.sid).x : 0;
+    return `<div class="gn-pan" data-pan-goal="${goal.id}" data-first="${at}"><button type="button" class="gn-pan-btn is-left" data-pan="${goal.id}:-1" aria-label="Earlier steps" title="Earlier steps">${icon('chev')}</button><div class="goal-net-scroll" tabindex="0" aria-label="Steps"><div class="goal-net" style="width:${width}px;height:${height}px">${svg}${nodes}</div></div><button type="button" class="gn-pan-btn is-right" data-pan="${goal.id}:1" aria-label="Later steps" title="Later steps">${icon('chev')}</button></div><div class="goal-net-folds">${folds}</div>`;
   }
 
   // The goal's computed finish (the critical path method's length of what is left), only when its plan has real times.
@@ -461,6 +537,49 @@ export function initGoals(ctx) {
     const plan = (goal.project || {}).plan || {};
     if (!plan.timed || plan.finish_hours == null) return '';
     return `<span class="goal-finish" role="img" aria-label="Finishes in ${esc(num(plan.finish_hours))} hours" title="Finish">${icon('timers')}<span>${esc(num(plan.finish_hours))} h</span></span>`;
+  }
+  const VIEW_KEY = 'blatbot.goals.view';
+  function savedViews() { try { const v = JSON.parse(localStorage.getItem(VIEW_KEY) || '{}'); return v && typeof v === 'object' ? v : {}; } catch { return {}; } }
+  function viewOf(goal, model) {
+    const own = savedViews()[goal.id];
+    if (own === 'net' || own === 'rows') return own;
+    if (!model.length) return 'rows';
+    // the drawing only when the whole network fits the card without panning (the card's padding is 24 + 20)
+    return layoutNet(model, nodeW(!!((goal.project || {}).plan || {}).timed)).width + 44 <= (g.cardW || 0) ? 'net' : 'rows';
+  }
+  function setView(id) {
+    const goal = (g.data.goals || []).find(x => x.id === id);
+    const card = document.querySelector(`#goal-list-card .goal-card [data-card-view="${id}"]`);
+    const now = card && card.getAttribute('aria-pressed') === 'true' ? 'net' : 'rows';
+    const views = savedViews();
+    views[id] = now === 'net' ? 'rows' : 'net';
+    try { localStorage.setItem(VIEW_KEY, JSON.stringify(views)); } catch { /* this page still switches */ }
+    g.viewOverride = { ...(g.viewOverride || {}), [id]: views[id] };
+    if (goal) renderList();
+  }
+  // After the cards are drawn: each drawing panned to its earliest open step (or where he left it), its edges faded
+  // and its pan buttons shown only where there is more; each list's lanes drawn beside its rows.
+  function afterDraw(host) {
+    host.querySelectorAll('.gn-pan').forEach(pan => {
+      const sc = pan.querySelector('.goal-net-scroll');
+      const id = Number(pan.dataset.panGoal);
+      const kept = g.pan.get(id);
+      sc.scrollLeft = kept != null ? kept : Math.max(0, Number(pan.dataset.first || 0) - 12);
+      const edges = () => {
+        pan.classList.toggle('has-left', sc.scrollLeft > 2);
+        pan.classList.toggle('has-right', sc.scrollLeft + sc.clientWidth < sc.scrollWidth - 2);
+      };
+      sc.addEventListener('scroll', () => { g.pan.set(id, sc.scrollLeft); edges(); }, { passive: true });
+      edges();
+    });
+    host.querySelectorAll('.goal-rows-view').forEach(view => {
+      drawLanes(view);
+      if (window.ResizeObserver) { const ro = new ResizeObserver(() => drawLanes(view)); ro.observe(view); }
+    });
+  }
+  function panBy(id, dir) {
+    const sc = document.querySelector(`#goal-list-card [data-pan-goal="${id}"] .goal-net-scroll`);
+    if (sc) sc.scrollBy({ left: dir * Math.max(300, sc.clientWidth - 300), behavior: 'smooth' });
   }
   function goalCard(goal, open) {
     const id = goal.id;
@@ -478,8 +597,8 @@ export function initGoals(ctx) {
     // card each row shows the steps it waits on as marks.
     const plan = (goal.project || {}).plan || {};
     const model = steps.map((c, k) => stepModel(goal, c, k, acts, next, ask, plan));
-    const lines = model.map(m => stepRow(goal, m)).join('');
-    const net = networkHTML(goal, model, plan);
+    const view = viewOf(goal, model);
+    const body = view === 'net' ? `<div class="goal-net-view">${networkHTML(goal, model, plan)}</div>` : rowsHTML(goal, model, plan);
     const adding = editing(goal, 'add');
     const picks = g.addAfter.get(id) || new Set();
     const addAfter = adding ? `<div class="gn-add-after"><b>Waits on</b><span class="gn-chips">${model.map(m => `<button type="button" class="gn-add-wait${picks.has(m.sid) ? ' is-on' : ''}" data-add-after="${id}:${esc(m.sid)}" aria-pressed="${picks.has(m.sid)}">${icon(picks.has(m.sid) ? 'check' : 'plus')}<span>${esc(plainWords(m.c.text))}</span></button>`).join('')}</span><button type="button" class="gn-save" data-add-save="${id}">Add</button></div>` : '';
@@ -511,14 +630,15 @@ export function initGoals(ctx) {
     const cards = ctx.approvalCards && ctx.approvalCards();
     const heldCard = heldReq && heldReq.card && cards ? `<div class="goal-held acard-list">${cards.html(heldReq, 0)}</div>` : '';
     const headMark = last ? runMark(headKey, last.state, headOpen) : '';
+    const viewBtn = model.length > 1 ? `<button type="button" class="goal-view-btn" data-card-view="${id}" aria-pressed="${view === 'net'}" aria-label="${view === 'net' ? 'Show as rows' : 'Show as network'}" title="${view === 'net' ? 'Rows' : 'Network'}">${icon(view === 'net' ? 'list' : 'graph')}</button>` : '';
     const talkBtn = `<button type="button" class="goal-talk-btn" data-card-talk="${id}" aria-expanded="${g.talkOpen.has(id)}" aria-label="Messages">${icon('bubble')}</button>`;
     return `<section class="card goal-card${open === id ? ' is-open' : ''}" aria-label="${esc(goal.title)}">
-        <header class="title-bar"><span class="tb-icon tone-running">${goalIcon()}</span><h2>${title}</h2><span class="goal-card-meta">${statusBtn}${finishMark(goal)}${meter(goal)}</span><span class="goal-work">${headMark}${talkBtn}${work}</span><button type="button" class="goal-more" data-goal-open="${id}" aria-expanded="${open === id}" aria-label="Details">${icon('chev')}</button></header>
+        <header class="title-bar"><span class="tb-icon tone-running">${goalIcon()}</span><h2>${title}</h2><span class="goal-card-meta">${statusBtn}${finishMark(goal)}${meter(goal)}</span><span class="goal-work">${headMark}${viewBtn}${talkBtn}${work}</span><button type="button" class="goal-more" data-goal-open="${id}" aria-expanded="${open === id}" aria-label="Details">${icon('chev')}</button></header>
         ${live}${heldCard}
         ${last ? resultFold(headKey, last, headOpen) : ''}
         ${talkFold(goal)}
         ${choices}
-        <div class="goal-lines">${blocked}<div class="goal-net-view">${net}</div><div class="goal-rows-view">${lines}</div>${add}</div>
+        <div class="goal-lines">${blocked}${body}${add}</div>
       </section>`;
   }
   function restBand(status, word, mark, goals, open) {
@@ -545,8 +665,11 @@ export function initGoals(ctx) {
     // In the order they were set, so a card never changes place because something on it was changed.
     const live = all.filter(goal => LIVE.has(goal.status)).sort((a, b) => (Number(a.created_at) || 0) - (Number(b.created_at) || 0) || a.id - b.id);
     const known = new Set([...LIVE, ...REST.map(r => r[0])]);
+    const card = host.querySelector('.goal-card');
+    g.cardW = card ? card.clientWidth : host.clientWidth;
     host.innerHTML = live.map(goal => goalCard(goal, open)).join('')
       + REST.map(([status, word, mark]) => restBand(status, word, mark, all.filter(goal => goal.status === status || (status === 'dropped' && !known.has(goal.status))), open)).join('');
+    afterDraw(host);
   }
   const goalIcon = () => icon('goal');
 
@@ -818,6 +941,8 @@ export function initGoals(ctx) {
     let el;
     if ((el = hit('[data-card-fire]'))) { if (!el.disabled) { el.disabled = true; fire(el.dataset.cardFire, el.dataset.action || 'run'); } return; }
     if ((el = hit('[data-card-result]'))) { toggleResult(el.dataset.cardResult, el); return; }
+    if ((el = hit('[data-card-view]'))) { setView(Number(el.dataset.cardView)); return; }
+    if ((el = hit('[data-pan]'))) { const [gid, dir] = el.dataset.pan.split(':'); panBy(Number(gid), Number(dir)); return; }
     if ((el = hit('[data-shape-open]'))) { toggleShape(el.dataset.shapeOpen); return; }
     if ((el = hit('[data-edge]'))) { const [gid, rest] = el.dataset.edge.split(':'); const to = rest.split('>')[1]; toggleShape(`${gid}:${to}`, el.dataset.edge); return; }
     if ((el = hit('[data-unlink]'))) { const [gid, rest] = el.dataset.unlink.split(':'); const [from, to] = rest.split('>'); el.disabled = true; g.shapeEdge = ''; unlinkStep(Number(gid), from, to); return; }
@@ -861,6 +986,11 @@ export function initGoals(ctx) {
     if (row) { const id = Number(row.dataset.goalOpen); if (g.panel === id) closePanel(); else openPanel(id); return; }
     if (t.closest('[data-goal-close]')) closePanel();
   });
+  // A new width may change which view fits: the cards are drawn again once the window stops changing.
+  window.addEventListener('resize', () => {
+    clearTimeout(g.resizeT);
+    g.resizeT = setTimeout(() => { if (ctx.state.activeView === 'goals') renderList(); }, 200);
+  });
   let linking = null;
   document.addEventListener('pointerdown', event => {
     const h = event.target.closest && event.target.closest('[data-link-from]');
@@ -897,6 +1027,14 @@ export function initGoals(ctx) {
       const [gid, sid] = hoursForm.dataset.hoursForm.split(':');
       const v = Number(hoursForm.elements.v.value);
       if (v >= 0) shapePlan(Number(gid), plan => { const a = plan.find(x => x.id === sid); if (a) a.hours = v; });
+      return;
+    }
+    const nameForm = event.target.closest && event.target.closest('[data-name-form]');
+    if (nameForm) {
+      event.preventDefault();
+      const [gid, sid] = nameForm.dataset.nameForm.split(':');
+      const v = String(nameForm.elements.v.value || '').replace(/\s+/g, ' ').trim();
+      if (v) shapePlan(Number(gid), plan => { const a = plan.find(x => x.id === sid); if (a) a.text = v; });
       return;
     }
     const sayForm = event.target.closest && event.target.closest('[data-card-say]');
