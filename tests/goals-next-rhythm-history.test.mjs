@@ -109,3 +109,8 @@ test('the opened goal shows History as rows (no Log of text lines), and no Histo
   assert.match(CSS, /\.gh-fold \{[^}]*grid-template-rows: 0fr;[^}]*transition: grid-template-rows/);
   assert.ok(!/request_id\}|#\$\{/.test(JS.match(/function historyRows[\s\S]*?\n  \}/)[0]), 'a raw id in the history');
 });
+
+test('a preview with no room for a whole word is left out, never shown cut', () => {
+  assert.match(JS, /function dropCutPreviews\(body\)[\s\S]*?el\.scrollWidth > el\.clientWidth \+ 1[\s\S]*?el\.style\.display = 'none'/);
+  assert.match(JS, /dropCutPreviews\(body\);/);
+});

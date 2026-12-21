@@ -967,7 +967,7 @@ export function initGoals(ctx) {
   function dropCutPreviews(body) {
     requestAnimationFrame(() => requestAnimationFrame(() => body.querySelectorAll('.gh-what > span').forEach(el => {
       const text = el.textContent.trim();
-      if (el.scrollWidth > el.clientWidth + 1 || /^(?:the|a|an|to|of|for|in|on|and|or|but|with|is|it)$/i.test(text)) el.hidden = true;
+      if (el.scrollWidth > el.clientWidth + 1 || /^(?:the|a|an|to|of|for|in|on|and|or|but|with|is|it)$/i.test(text)) el.style.display = 'none';
     })));
   }
   // ---- A card's controls ---------------------------------------------------------------------------------
