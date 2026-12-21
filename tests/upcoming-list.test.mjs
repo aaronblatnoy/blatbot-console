@@ -76,3 +76,8 @@ test('the opened row animates and has one primary action at most', () => {
   assert.match(controls, /action === primary \? 'button-primary' : 'button-quiet'/);
   assert.doesNotMatch(css, /border-radius: 999px/);
 });
+
+test('no raw ids in a row: a request number reads as a request', () => {
+  const { upcomingItems } = load({ followups: { rows: [fu(1, { note: 'Remind Robin about #1597 (id ab12-cd)' })] } });
+  assert.equal(upcomingItems()[0].preview, 'Remind Robin about a request');
+});

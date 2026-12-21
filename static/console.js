@@ -2346,7 +2346,8 @@ function upcomingItems() {
     const key = row.state || row.status;
     const live = UP_LIVE_FOLLOWUP.has(key);
     const at = row.at ?? (live ? row.due_at : row.fired_at || row.due_at);
-    const preview = clean(row.message || row.note || '').replace(/\s+/g, ' ').trim();
+    // No raw ids where he reads: a note's "(id ...)" goes and "#1597" reads as a request.
+    const preview = clean(row.message || row.note || '').replace(/\s*\(id [\w-]+\)/gi, '').replace(/#\d+\b/g, 'a request').replace(/\s+/g, ' ').trim();
     items.push({ type: 'followup', id: row.id, kind: 'followup', key, live, at: Number(at) || 0, row,
       name: row.name || 'Follow-up', preview, where: row.for || '', surface: row.surface || '', rhythm: 'Once',
       needsHim: key === 'waiting' });
@@ -2389,7 +2390,7 @@ function upcomingRowHTML(item) {
   if (item.type === 'followup') {
     chips = [upChip(item.live ? upWhen(item.at) : ''), upChip(item.rhythm), upChip(row.asked_by ? `Asked by ${row.asked_by}` : ''), upChip(item.where)].join('');
     body = upSection('Message', row.message ? escapeHTML(row.message) : '')
-      + upSection('Instruction', escapeHTML(clean(row.note)))
+      + upSection('Instruction', escapeHTML(clean(row.note).replace(/\s*\(id [\w-]+\)/gi, '').replace(/#\d+\b/g, 'a request')))
       + upSection(item.key === 'failed' ? 'What failed' : item.key === 'cancelled' ? 'Why' : 'Result', escapeHTML(clean(row.reason || (item.live ? '' : row.result))));
     if (item.key === 'waiting' && row.answer_request_id) controls = '<button class="button button-primary button-small" type="button" data-decision="yes">Approve</button><button class="button button-quiet button-small" type="button" data-decision="no">Decline</button>';
     else if (item.key === 'failed' && row.task_id) controls = `<button class="button button-quiet button-small" type="button" data-task-id="${escapeHTML(row.task_id)}">Open the run</button>`;
@@ -2412,7 +2413,7 @@ function upcomingRowHTML(item) {
       <span class="up-what"><span class="up-subject row-title">${escapeHTML(item.name)}</span><span class="up-preview row-title">${escapeHTML(item.preview)}</span></span>
       <span class="up-rhythm">${escapeHTML(item.rhythm)}</span>
       ${statusHTML(item.kind, item.key)}
-      <time class="up-when" title="${escapeHTML(upWhen(item.at))}">${escapeHTML(item.live ? upWhen(item.at) : relTime(item.at))}</time>
+      <time class="up-when" title="${escapeHTML(relTime(item.at))}">${escapeHTML(upWhen(item.at))}</time>
     </div>
     <div class="up-more"><div class="up-more-in">
       <h3 class="up-title">${escapeHTML(item.name)}</h3>
