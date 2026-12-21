@@ -54,6 +54,12 @@
 .ib-who b { flex: 0 1 auto; font-weight: 500; color: var(--f-fg-2, var(--text-2)); }
 .ib-who i { flex: 1 1 0; margin-left: 8px; font-style: normal; color: var(--f-muted, var(--muted)); }
 .ib-line .row-title { color: var(--f-muted, var(--muted)); font-size: 13.5px; text-overflow: clip; }
+/* What: the short subject in semibold, then the muted preview on the same line (the subject keeps up to about three
+   fifths of the cell; the preview takes the rest and is fitted by whole words). */
+.ib-what { display: flex; align-items: baseline; gap: 8px; min-width: 0; }
+.ib-what > .row-title { display: block; min-width: 0; overflow: hidden; white-space: nowrap; }
+.ib-line .ib-subject { flex: 0 1 auto; max-width: 60%; font-weight: 600; color: var(--f-fg-2, var(--text-2)); }
+.ib-what > .ib-preview { flex: 1 1 0; }
 .ib-state { display: flex; align-items: center; }
 .ib-line time { color: var(--f-muted, var(--muted)); font-size: 12px; text-align: right; font-variant-numeric: tabular-nums; }
 
@@ -62,6 +68,8 @@
 .ib-row.is-needs .row-title { color: var(--f-fg-2, var(--text-2)); }
 .ib-row:is(.is-live, .is-failed) .ib-who b { color: var(--f-fg, var(--text)); }
 .ib-row:is(.is-live, .is-failed) .row-title { color: var(--f-fg-2, var(--text-2)); }
+.ib-row:is(.is-needs, .is-live, .is-failed) .ib-subject { color: var(--f-fg, var(--text)); }
+.ib-row.is-closed .ib-subject { font-weight: 500; }
 .ib-row.is-closed .ib-who b { font-weight: 400; }
 .ib-row.is-closed .ib-mark { opacity: .6; }
 
@@ -96,16 +104,27 @@
 .ib-pictures .ic { width: 15px; height: 15px; flex: none; margin-top: 2px; color: var(--f-muted, var(--muted)); }
 .ib-error { margin-top: 4px; margin-bottom: 0; color: var(--failed); font-size: 14px; line-height: 1.55; }
 .ib-actions { display: flex; gap: 6px; margin-top: 16px; padding-left: 34px; }
+/* What became of it: Blatbot's own message, its status word at the right of its head, its result, what it made. */
+.ib-msg-st { margin-left: auto; white-space: nowrap; }
+.ib-made { display: flex; flex-wrap: wrap; gap: 8px; margin: 8px 0 0 34px; }
+.ib-made-item { display: inline-flex; align-items: center; gap: 7px; height: 28px; max-width: 100%; padding: 0 10px; border-radius: 8px; white-space: nowrap; overflow: hidden;
+  background: rgba(236, 239, 247, .05); color: var(--f-fg-2, var(--text-2)); font-size: 12.5px; text-decoration: none; transition: background-color .15s var(--f-ease, ease); }
+a.ib-made-item:hover { background: rgba(236, 239, 247, .1); color: var(--f-fg, var(--text)); }
+.ib-made-item img, .ib-made-item .ic { width: 14px; height: 14px; flex: none; object-fit: contain; }
+.ib-made-item span { overflow: hidden; white-space: nowrap; }
 
 .ib-more { display: flex; justify-content: center; padding: 6px 16px 14px; }
 
 @container (max-width: 760px) {
-  .ib-line { grid-template-columns: 6px 24px 128px minmax(0, 1fr) 76px 76px; column-gap: 10px; padding: 0 14px 0 10px; }
+  .ib-line { grid-template-columns: 6px 24px 128px minmax(0, 1fr) 100px 72px; column-gap: 10px; padding: 0 14px 0 10px; }
+  .ib-who i { display: none; }
   .ib-open-inner > * { margin-left: calc(10px + 6px + 10px + 24px + 10px); margin-right: 14px; }
   .ib-day { padding-left: 14px; padding-right: 14px; }
 }
 @container (max-width: 520px) {
-  .ib-line { grid-template-columns: 6px 24px 96px minmax(0, 1fr) 64px 72px; }
+  .ib-line { grid-template-columns: 6px 24px 96px minmax(0, 1fr) 100px 64px; }
+  .ib-what > .ib-preview { display: none; }
+  .ib-line .ib-subject { max-width: none; }
 }
 
-@media (prefers-reduced-motion: reduce) { .ib-open, .ib-line, .ib-tab, .ib-chip, .ib-mark { transition: none; } }
+@media (prefers-reduced-motion: reduce) { .ib-open, .ib-line, .ib-tab, .ib-chip, .ib-mark, .ib-made-item { transition: none; } }
