@@ -763,26 +763,24 @@ export function initGoals(ctx) {
       `<input type="number" name="v" value="${esc(m.target ?? '')}" step="any" aria-label="Target">`);
     const dueEdit = editable('due', due(goal.due_at), `<input type="date" name="v" value="${goal.due_at ? new Date(goal.due_at * 1000).toISOString().slice(0, 10) : ''}" aria-label="Due">`);
     const cadence = editable('cadence', `${num(goal.cadence_s / 3600)} h`, `<input type="number" name="v" value="${esc(+(goal.cadence_s / 3600).toFixed(2))}" min="0.25" max="168" step="0.25" aria-label="Cadence"><span class="prep-unit">h</span>`);
-    const checklist = (goal.checklist || []).map((c, k) => `<button type="button" class="goal-check${c.done ? ' is-done' : ''}" data-goal-item="${k}" aria-pressed="${!!c.done}"><span class="goal-box" aria-hidden="true">${c.done ? icon('check') : ''}</span><span>${esc(c.text)}</span></button>`).join('');
     const events = (goal.events || []).map(e => `<div class="goal-event"><span class="prep-logo" aria-hidden="true">${icon(EVENT_ICON[e.kind] || 'list')}</span><span class="goal-event-text">${esc(String(e.text || e.kind).replace(/\s*#\d+\b/g, ''))}</span><span class="prep-cell end">${esc(ago(e.created_at))}</span></div>`).join('');
     return `<header class="prep-side-head"><span class="prep-logo" aria-hidden="true">${goalIcon()}</span><div><h2>${esc(goal.title)}</h2><span class="prep-sub">${esc(goal.kind)}</span></div><button type="button" class="prep-close" data-goal-close aria-label="Close"><span aria-hidden="true">&times;</span></button></header>
       <div class="prep-side-scroll">
         ${talkBlock(goal)}
-        <blockquote class="prep-quote">${esc(goal.outcome)}</blockquote>
+        ${goal.outcome ? `<blockquote class="prep-quote">${esc(goal.outcome)}</blockquote>` : ''}
         <section class="prep-block">
           ${kv('Status', statusControl)}
           ${goal.blocker ? kv('Blocker', `<b class="goal-blocker">${esc(goal.blocker)}</b>`) : ''}
-          ${kv('Metric', `<b>${esc(m.name || '–')}</b>`)}
-          ${kv('Now', `<b>${esc(m.current == null ? '–' : `${num(m.current)}${m.unit ? ` ${m.unit}` : ''}`)}</b>`)}
-          ${kv('Target', target)}
-          ${kv('Due', dueEdit)}
-          ${kv('Cadence', cadence)}
-          ${kv('Check', `<b>${esc(goal.check || '–')}</b>`)}
-          ${kv('Next check', `<b>${esc(goal.next_check_at ? formatTime(goal.next_check_at) : '–')}</b>`)}
+          ${m.name ? kv('Metric', `<b>${esc(m.name)}</b>`) : ''}
+          ${m.current != null ? kv('Now', `<b>${esc(`${num(m.current)}${m.unit ? ` ${m.unit}` : ''}`)}</b>`) : ''}
+          ${m.target != null ? kv('Target', target) : ''}
+          ${goal.due_at ? kv('Due', dueEdit) : ''}
+          ${goal.cadence_s ? kv('Cadence', cadence) : ''}
+          ${goal.check ? kv('Check', `<b>${esc(goal.check)}</b>`) : ''}
+          ${goal.next_check_at ? kv('Next check', `<b>${esc(formatTime(goal.next_check_at))}</b>`) : ''}
         </section>
         ${spark(goal.events || [], m) ? `<section class="prep-block"><h3>History</h3>${spark(goal.events || [], m)}</section>` : ''}
-        <section class="prep-block"><h3>Checklist</h3><div class="goal-checklist">${checklist || '<span class="prep-plain">–</span>'}</div></section>
-        <section class="prep-block"><h3>Log</h3><div class="goal-events">${events || '<span class="prep-plain">–</span>'}</div></section>
+        ${events ? `<section class="prep-block"><h3>Log</h3><div class="goal-events">${events}</div></section>` : ''}
         ${(goal.notes || []).length ? `<details class="prep-notes"><summary>Notes</summary>${goal.notes.map(n => `<p class="prep-plain">${esc(n.text)}</p>`).join('')}</details>` : ''}
       </div>`;
   }
@@ -948,12 +946,6 @@ export function initGoals(ctx) {
     if (t.closest('[data-goal-choose]')) { g.choosing = true; renderPanel(); return; }
     const st = t.closest('[data-goal-status]');
     if (st) { g.choosing = false; change(g.panel, { status: st.dataset.goalStatus }); return; }
-    const item = t.closest('[data-goal-item]');
-    if (item) {
-      const goal = g.data.goals.find(x => x.id === g.panel);
-      const list = (goal.checklist || []).map((c, k) => (k === Number(item.dataset.goalItem) ? { ...c, done: !c.done } : c));
-      change(g.panel, { checklist: list }); return;
-    }
     const hit = sel => { const el = t.closest(sel); return el ? el : null; };
     const pair = text => { const [a, b] = String(text).split(':'); return [Number(a), b]; };
     const steps = id => ((g.data.goals.find(x => x.id === id) || {}).checklist || []).map(c => ({ ...c }));
