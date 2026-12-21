@@ -37,7 +37,7 @@ export function initGoals(ctx) {
   const originIcon = by => originIconFor(by, ctx.ownerName && ctx.ownerName());
   const esc = ctx.escapeHTML;
   const g = { data: null, panel: null, editing: '', choosing: false, busy: new Set(), help: new Set(), folds: new Set(), card: null, loop: null, loopAt: 0, loopBusy: false,
-    pressing: new Map(), notStarted: new Map(), results: new Set(), pollTimer: 0, answering: new Map() };
+    pressing: new Map(), notStarted: new Map(), results: new Set(), pollTimer: 0, answering: new Map(), talk: new Map(), talkOpen: new Set(), talkTimer: 0 };
 
   const stamp = status => {
     const s = STATUS[status] || STATUS.proposed;
@@ -161,6 +161,91 @@ export function initGoals(ctx) {
     }
   }
 
+  // ---- Talk to it (the owner, 2026-12-21: a message box on a goal; the reply shows on that goal) -----------------
+  // The bubble in a card's header opens its conversation in place: his messages from this box and the replies to
+  // them, then the box. What he types is his own message about this goal, through the console's one intake
+  // (POST /owner/message with the goal), and the reply is written back to the console; console-asked is
+  // console-answered. While a reply is awaited the box shows the typing mark and the page looks again every few
+  // seconds.
+  function talkFold(goal) {
+    const id = goal.id;
+    const open = g.talkOpen.has(id);
+    const t = g.talk.get(id) || { messages: [], sending: [] };
+    const rows = [...(t.messages || [])];
+    for (const s of t.sending) if (!rows.some(r => r.who === 'you' && r.text === s.text && r.at >= s.at - 120)) rows.push({ who: 'you', text: s.text, at: s.at, state: s.state });
+    rows.sort((a, b) => a.at - b.at);
+    const lastHis = [...rows].reverse().find(r => r.who === 'you');
+    const awaiting = lastHis && !rows.some(r => r.who === 'bot' && r.at >= lastHis.at) && lastHis.state !== 'failed';
+    const msgs = rows.map(r => `<div class="goal-msg is-${r.who === 'you' ? 'his' : 'bot'}${r.state === 'failed' ? ' is-failed' : ''}"><p>${esc(String(r.text || '').replace(/\s*#\d+\b/g, ''))}</p></div>`).join('')
+      + (awaiting ? `<div class="goal-msg is-bot is-typing" role="status" aria-label="Writing"><i></i><i></i><i></i></div>` : '');
+    return `<div class="goal-talk${open ? ' is-open' : ''}" data-talk-fold="${id}"><div><div class="goal-talk-in">
+        ${msgs ? `<div class="goal-msgs">${msgs}</div>` : ''}
+        <form class="goal-say" data-card-say="${id}" autocomplete="off"><input type="text" name="v" maxlength="8000" aria-label="Message" spellcheck="true"><button type="submit" aria-label="Send">${icon('send')}</button></form>
+      </div></div></div>`;
+  }
+  async function loadTalk(id) {
+    try {
+      const res = await api(`/goals/talk?goal_id=${id}`);
+      const t = g.talk.get(id) || { messages: [], sending: [] };
+      t.messages = res.messages || [];
+      t.sending = t.sending.filter(s => !t.messages.some(r => r.who === 'you' && r.text === s.text && r.at >= s.at - 120));
+      g.talk.set(id, t);
+      redrawTalk(id);
+    } catch (error) { showNotice(`Messages not read: ${error.message}`, 'error'); }
+    watchTalk();
+  }
+  // The conversation is redrawn on its own, so the box keeps what he is typing and the fold keeps its place.
+  function redrawTalk(id) {
+    const goal = (g.data.goals || []).find(x => x.id === id);
+    const host = document.querySelector(`#goal-list-card [data-talk-fold="${id}"] .goal-talk-in`);
+    if (!host || !goal) return;
+    const tmp = document.createElement('div');
+    tmp.innerHTML = talkFold(goal);
+    const fresh = tmp.querySelector('.goal-msgs');
+    const old = host.querySelector('.goal-msgs');
+    if (old && fresh) old.replaceWith(fresh); else if (fresh) host.prepend(fresh); else if (old) old.remove();
+    const list = host.querySelector('.goal-msgs');
+    if (list) list.scrollTop = list.scrollHeight;
+  }
+  function watchTalk() {
+    clearTimeout(g.talkTimer);
+    const waiting = [...g.talkOpen].some(id => {
+      const t = g.talk.get(id);
+      if (!t) return false;
+      const rows = [...t.messages, ...t.sending.map(s => ({ who: 'you', ...s }))];
+      const lastHis = rows.filter(r => r.who === 'you').sort((a, b) => b.at - a.at)[0];
+      return lastHis && lastHis.state !== 'failed' && !t.messages.some(r => r.who === 'bot' && r.at >= lastHis.at) && Date.now() / 1000 - lastHis.at < 20 * 60;
+    });
+    if (waiting && ctx.state.activeView === 'goals') g.talkTimer = setTimeout(() => [...g.talkOpen].forEach(loadTalk), 3000);
+  }
+  function toggleTalk(id, button) {
+    const on = !g.talkOpen.has(id);
+    if (on) g.talkOpen.add(id); else g.talkOpen.delete(id);
+    button.setAttribute('aria-expanded', String(on));
+    const fold = document.querySelector(`#goal-list-card [data-talk-fold="${id}"]`);
+    if (fold) fold.classList.toggle('is-open', on);
+    if (on) { loadTalk(id); setTimeout(() => { const input = fold && fold.querySelector('.goal-say input'); if (input) input.focus(); }, 60); }
+  }
+  async function say(id, form) {
+    const input = form.elements.v;
+    const text = String(input.value || '').trim();
+    if (!text) return;
+    const t = g.talk.get(id) || { messages: [], sending: [] };
+    const entry = { text, at: Date.now() / 1000, state: 'waiting', cid: pressId() };
+    t.sending.push(entry); g.talk.set(id, t);
+    input.value = '';
+    redrawTalk(id);
+    try {
+      const res = await post('/owner/message', { text, client_id: entry.cid, goal: id });
+      if (!res || res.ok === false) throw new Error((res && res.error) || 'Not sent');
+    } catch (error) {
+      entry.state = 'failed'; redrawTalk(id);
+      showNotice(`Not sent: ${error.message}`, 'error', 8000);
+      return;
+    }
+    loadTalk(id);
+  }
+
   function goalCard(goal, open) {
     const id = goal.id;
     const steps = goal.checklist || [];
@@ -207,9 +292,11 @@ export function initGoals(ctx) {
       ? `<span class="goal-run is-on" role="status" aria-label="Running">${spinner('Running')}<span>Running</span></span>`
       : runButton(goal, '', `Run ${goal.title}`);
     const headMark = last ? runMark(headKey, last.state, headOpen) : '';
+    const talkBtn = `<button type="button" class="goal-talk-btn" data-card-talk="${id}" aria-expanded="${g.talkOpen.has(id)}" aria-label="Messages">${icon('bubble')}</button>`;
     return `<section class="card goal-card${open === id ? ' is-open' : ''}" aria-label="${esc(goal.title)}">
-        <header class="title-bar"><span class="tb-icon tone-running">${goalIcon()}</span><h2>${title}</h2><span class="goal-card-meta">${statusBtn}${meter(goal)}</span><span class="goal-work">${headMark}${work}</span><button type="button" class="goal-more" data-goal-open="${id}" aria-expanded="${open === id}" aria-label="Details">${icon('chev')}</button></header>
+        <header class="title-bar"><span class="tb-icon tone-running">${goalIcon()}</span><h2>${title}</h2><span class="goal-card-meta">${statusBtn}${meter(goal)}</span><span class="goal-work">${headMark}${talkBtn}${work}</span><button type="button" class="goal-more" data-goal-open="${id}" aria-expanded="${open === id}" aria-label="Details">${icon('chev')}</button></header>
         ${last ? resultFold(headKey, last, headOpen) : ''}
+        ${talkFold(goal)}
         ${choices}
         <div class="goal-lines">${blocked}${lines}${add}</div>
       </section>`;
@@ -231,8 +318,8 @@ export function initGoals(ctx) {
     if (!host || !g.data) return;
     // A name or a step being typed is never drawn over by a refresh (the page looks again while work runs).
     if (g.card && g.card.kind !== 'status' && host.querySelector('.goal-edit input') === document.activeElement) return;
-    const typing = host.querySelector('.goal-answer input');
-    if (typing && typing === document.activeElement && typing.value) return;
+    const typing = host.querySelector('.goal-answer input, .goal-say input');
+    if (typing && document.activeElement && document.activeElement.matches('.goal-answer input, .goal-say input') && document.activeElement.value) return;
     const open = g.panel;
     const all = g.data.goals || [];
     // In the order they were set, so a card never changes place because something on it was changed.
@@ -494,6 +581,7 @@ export function initGoals(ctx) {
     let el;
     if ((el = hit('[data-card-fire]'))) { if (!el.disabled) { el.disabled = true; fire(el.dataset.cardFire); } return; }
     if ((el = hit('[data-card-result]'))) { toggleResult(el.dataset.cardResult, el); return; }
+    if ((el = hit('[data-card-talk]'))) { toggleTalk(Number(el.dataset.cardTalk), el); return; }
     if ((el = hit('[data-card-pick]'))) {
       const [gid, n] = pair(el.dataset.cardPick);
       const ask = ((g.data.goals.find(x => x.id === gid) || {}).drive || {}).ask;
@@ -534,6 +622,8 @@ export function initGoals(ctx) {
     }
   });
   document.addEventListener('submit', event => {
+    const sayForm = event.target.closest && event.target.closest('[data-card-say]');
+    if (sayForm) { event.preventDefault(); say(Number(sayForm.dataset.cardSay), sayForm); return; }
     const answerForm = event.target.closest && event.target.closest('[data-card-answer]');
     if (answerForm) { event.preventDefault(); answerAsk(Number(answerForm.dataset.cardAnswer), answerForm.elements.v.value); return; }
     const cardForm = event.target.closest && event.target.closest('[data-card-save]');
