@@ -1,75 +1,212 @@
-// The To do view: the owner's to-do log, one workstream at a time (the gateway's gate/todos.py). A strip of his
-// workstreams, then that workstream's open entries in rows that share columns with their heading: where it
-// stands, the to-do, whose it is (the assistant's or his), where it came from, what it waits on and when it is
-// due. A click opens a side panel that pushes the list over with the rest and his two controls: check it off,
-// or put it in another workstream. The log of closed entries opens from the header; + adds one to this workstream. Nothing here decides
-// anything: every value comes from /todos. It follows the gateway's live updates (todo.changed) without a
-// reload: rows rise in, slide to their new place and fold away. Loaded by console.js.
+// The Suggested view (the strip's "Suggested", /console/suggested; the older /console/todo opens it too): the tasks
+// Blatbot suggests to the owner, the same ones it sends him as suggestion cards (the gateway's gate/suggestions.py,
+// read from GET /console/api/suggestions). One flat list of thin rows on one surface, under plain day headings. A row
+// at rest is the mark of the service the task concerns (its real logo, else a small circled mark of the kind of
+// task), the task's first sentence on one line ending on a whole word, where it stands (a plain word in its own
+// column: Waiting on you, Started, Skipped, Lapsed) and when it was suggested. A click opens it in place: what it
+// is and why now, and the buttons of its card that the console can answer, through the same route as any card's
+// (POST /console/api/requests/decide): the action's own verb (yes) and Skip (no); More unfolds what it would run.
+// One answered anywhere (Telegram or here) reads as answered at once: the page re-reads the list on the event
+// stream's request events. Nothing here decides anything: every value comes from /suggestions. Loaded by console.js.
+import { logoFor } from './logos.js?v=tools2';
 
-const STATE = {
-  todo: { word: 'To do', tone: 'muted', mark: 'M12 8v4l2.5 1.5' },
-  doing: { word: 'Doing', tone: 'running', mark: 'M9 8.5l6 3.5-6 3.5z' },
-  waiting: { word: 'Waiting on you', tone: 'waiting', mark: 'M12 7.5v5M12 15.8v.4' },
-  done: { word: 'Done', tone: 'done', mark: 'M8.5 12.5l2.6 2.6 4.6-5' },
+// A suggestion that lapsed can still be taken for a day (the gateway's suggestions.EXPIRE_S and decide()).
+export const OPEN_FOR_S = 24 * 3600;
+export const LIMIT = 60;
+
+// The verb on a suggestion's first button, as its Telegram card names it (gate/writekinds.py): the soft form of the
+// kind's default write (DEFAULT_BY_OFFER_KIND, soft_form). A reply or a follow-up ends in a send, so its button is
+// Draft; work ends in a saved file, so Save; a fix ends in a merge and a retry in a start, both shown as Draft.
+const VERB = { reply: 'Draft', followup: 'Draft', fix: 'Draft', retry: 'Draft', work: 'Save', prep: 'Save', info: 'Save', deadline: 'Save', other: 'Save' };
+export const verbFor = kind => VERB[String(kind || '').toLowerCase()] || 'Save';
+
+
+// A small circled mark, one picture per kind of task, for a task that concerns
+// no service with a logo of its own.
+const KIND_MARK = {
+  reply: 'M11 9l-3 3 3 3M8 12h4.5a3 3 0 0 1 3 3',
+  followup: 'M12 8.5V12l2.5 1.5',
+  deadline: 'M9.5 16.5v-9h5.5l-1.3 2 1.3 2H9.5',
+  work: 'M10.2 8.8l5 3.2-5 3.2z',
+  prep: 'M9 9.5h6M9 12h6M9 14.5h3.5',
+  fix: 'M12.8 8l-3.3 4.4h2.9L11.2 16l3.6-4.6h-2.9z',
+  retry: 'M15.2 11.2a3.4 3.4 0 1 1-1.1-2.6M14.4 7.6v1.8h-1.8',
+  info: 'M12 11.2v4M12 8.6v.3',
+  other: 'M12 8.8v6.4M8.8 12h6.4',
 };
-const ORIGIN_ICON = { ask: 'chat', source: 'inbox', suggestion: 'auto', goal: 'goal', proof: 'image', owner: 'user', followup: 'followup', feed: 'inbox' };
-const SOURCE_ICON = { coursework: 'school', mail: 'mail', calendar: 'calendar', meetings: 'notes' };
-const CLOSED_BY = { work: 'Done', owner: 'Checked off', lapsed: 'Lapsed' };
+const KIND_WORD = { reply: 'Reply', followup: 'Follow-up', deadline: 'Deadline', work: 'Work', prep: 'Preparation', fix: 'Fix', retry: 'Retry', info: 'Information', other: 'Task' };
+
+// The service a task concerns, read from what it rests on (its refs: "mail:<box>:<message>", "coursework …",
+// "event …", "PR …"), as the product whose real logo the row carries. The first rule that matches wins.
+const SERVICE = [
+  [/\b(?:outlook|office ?365|exchange)\b/, 'outlook'],
+  [/^(?:mail|email|message)[:\s]|\b(?:unread mail|e-?mails?)\b|[_-]mail\b/, 'gmail'],
+  [/^event\b|\bcalendar\b|\binvite\b/, 'google calendar'],
+  [/^coursework\b|\bbrightspace\b|\bd2l\b/, 'd2l'],
+  [/\bpr #?\d|\bpull request\b|\bgithub\b/, 'github'],
+  [/\bimessage\b|^mac[_-]messages\b|\bsms\b/, 'imessage'],
+  [/\btelegram\b/, 'telegram'], [/\bslack\b/, 'slack'], [/\bwhatsapp\b/, 'whatsapp'], [/\blinkedin\b/, 'linkedin'],
+  [/\bgranola\b|\bmeeting notes\b/, 'granola'], [/\bdrive\b|\bdocs?\b|\bsheets?\b/, 'drive'],
+];
+export function serviceOf(refs) {
+  for (const raw of refs || []) {
+    const ref = String(raw || '').trim().toLowerCase();
+    if (!ref) continue;
+    const hit = SERVICE.find(([re]) => re.test(ref));
+    if (hit) return hit[1];
+    // A source named after a product ("<product>_feed:…") is that product, when it has a logo here.
+    const source = ref.includes(':') ? ref.split(':')[0] : '';
+    if (source && logoFor(source)) return source;
+  }
+  return '';
+}
+export function markOf(row) {
+  const service = serviceOf(row && row.refs);
+  const logo = service ? logoFor(service) : '';
+  if (logo) return { logo, name: service };
+  const kind = KIND_MARK[String(row && row.kind || '').toLowerCase()] ? String(row.kind).toLowerCase() : 'other';
+  return { kind };
+}
+
+// No raw id reaches him (the cards' rule): a request's, a follow-up's or a schedule's number, a message's handle in
+// brackets, a UUID.
+export function noIds(text) {
+  return String(text || '')
+    .replace(/\s*\((?:[^()]*?:)?[0-9a-f]{12,}\)/gi, '')
+    .replace(/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/gi, '')
+    .replace(/\b(follow-?ups?|requests?|schedules?|PRs?|asks?|tasks?|goals?|cards?|runs?)\s+#\d+(?:\s*[-–]\s*#\d+)?/gi, '$1')
+    .replace(/\s*#\d{3,}\b/g, '')
+    .replace(/[ \t]{2,}/g, ' ').replace(/\s+([,.;:])/g, '$1').trim();
+}
+
+// The words of a suggestion as he reads them: without ids, and without a raw structure the model left in them.
+export function wordsOf(text) {
+  const plain = noIds(String(text || '').replace(/\s*\{\s*"[\s\S]*$/, ''));
+  return plain.replace(/[\s:;,–—-]+$/, '');
+}
+// A row's name: its first sentence (who asked or what came up, or what it would do), the whole of it opened below.
+export function nameOf(text) {
+  const words = wordsOf(text);
+  const first = words.split(/(?<=[.!?])\s+(?=["“'(]?[A-Z0-9])/)[0] || words;
+  return first.replace(/[.!]+$/, '');
+}
+
+// Open: still his to take (waiting, or lapsed under a day ago). Every other one he answered, or it lapsed for good.
+export function isOpen(row, nowS = Date.now() / 1000) {
+  if (!row) return false;
+  if (row.status === 'pending') return true;
+  return row.status === 'expired' && nowS - Number(row.created_at || 0) < OPEN_FOR_S;
+}
+
+// Where a suggestion stands, read from its record (the one status style: a plain word coloured by its tone, in its
+// own column): waiting on him while he can still take it (pending, or lapsed under a day ago, which a late yes still
+// runs); Started once he took it (his card settles to "Started."); Skipped when he skipped it; Lapsed after that day.
+export function statusOf(row, nowS = Date.now() / 1000) {
+  if (isOpen(row, nowS)) return { word: 'Waiting on you', tone: 'wait' };
+  if (row && row.status === 'accepted') return { word: 'Started', tone: 'ok' };
+  if (row && row.status === 'dismissed') return { word: 'Skipped', tone: 'off' };
+  return { word: 'Lapsed', tone: 'off' };
+}
+
+// The rows shown: what was sent to him as a card (one that never reached him is not his to see), newest first.
+export function shownRows(data) {
+  const rows = Array.isArray(data && data.rows) ? data.rows : [];
+  return rows.filter(r => r && r.id != null && r.status !== 'failed' && String(r.text || '').trim())
+    .sort((a, b) => Number(b.created_at || 0) - Number(a.created_at || 0));
+}
+
+const toDate = s => new Date(Number(s || 0) * 1000);
+const dayStart = d => new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime();
+export function dayLabel(ts, now = new Date()) {
+  const d = toDate(ts);
+  const days = Math.round((dayStart(now) - dayStart(d)) / 86400000);
+  if (days <= 0) return 'Today';
+  if (days === 1) return 'Yesterday';
+  if (days < 7) return new Intl.DateTimeFormat(undefined, { weekday: 'long' }).format(d);
+  return new Intl.DateTimeFormat(undefined, { weekday: 'short', month: 'short', day: 'numeric' }).format(d);
+}
+export function groupByDay(rows, now = new Date()) {
+  const out = [];
+  for (const r of rows) {
+    const key = dayStart(toDate(r.created_at));
+    const last = out[out.length - 1];
+    if (last && last.key === key) last.rows.push(r);
+    else out.push({ key, label: dayLabel(r.created_at, now), rows: [r] });
+  }
+  return out;
+}
+export const clock = ts => new Intl.DateTimeFormat(undefined, { hour: 'numeric', minute: '2-digit' }).format(toDate(ts));
+
+const esc = value => String(value ?? '').replace(/[&<>'"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', "'": '&#39;', '"': '&quot;' })[c]);
+const circled = (path, label) => `<span class="sg-kind" role="img" aria-label="${esc(label)}"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="${path}"/></svg></span>`;
+
+export function markHTML(row) {
+  const m = markOf(row);
+  if (m.logo) return `<span class="sg-mark is-logo"><img src="${esc(m.logo)}" alt="" width="20" height="20" loading="lazy"></span>`;
+  return `<span class="sg-mark">${circled(KIND_MARK[m.kind], KIND_WORD[m.kind] || 'Task')}</span>`;
+}
+export function statusHTML(row, nowS = Date.now() / 1000) {
+  const st = statusOf(row, nowS);
+  return `<span class="st" data-tone="${st.tone}">${esc(st.word)}</span>`;
+}
+
+// One row and what opens under it. `view`: which one is open, which has More open, which is being answered.
+export function itemHTML(row, view = {}, nowS = Date.now() / 1000) {
+  const id = String(row.id);
+  const open = view.open === id;
+  const more = open && view.more === id;
+  const busy = view.busy && view.busy.get ? view.busy.get(id) : '';
+  const live = isOpen(row, nowS);
+  const text = wordsOf(row.text);
+  const name = nameOf(row.text);
+  const why = noIds(row.why);
+  const task = noIds(row.task);
+  const verb = verbFor(row.kind);
+  const dis = busy ? ' disabled' : '';
+  const actions = live
+    ? `<button type="button" class="button button-primary${busy === 'yes' ? ' is-busy' : ''}" data-sg-act="yes"${dis}>${esc(verb)}</button><button type="button" class="button button-secondary${busy === 'no' ? ' is-busy' : ''}" data-sg-act="no"${dis}>Skip</button>`
+    : '';
+  const moreBtn = task && task !== text ? `<button type="button" class="button button-quiet sg-more-btn" data-sg-more aria-expanded="${more}">${more ? 'Hide' : 'More'}</button>` : '';
+  return `<div class="sg-item${open ? ' is-open' : ''}${live ? '' : ' is-done'}" data-sg="${esc(id)}">
+    <div class="prep-row sg-row" role="button" tabindex="0" aria-expanded="${open}" data-sg-open="${esc(id)}" aria-label="${esc(name)}">${markHTML(row)}<span class="prep-name sg-name">${esc(name)}</span><span class="sg-st">${statusHTML(row, nowS)}</span><time class="sg-when" datetime="${esc(toDate(row.created_at).toISOString())}">${esc(clock(row.created_at))}</time></div>
+    <div class="sg-fold"><div class="sg-fold-in"><div class="sg-body">
+      <p class="sg-what">${esc(text)}</p>
+      ${why ? `<p class="sg-why"><span class="sg-trig" aria-hidden="true">↩</span>${esc(why)}</p>` : ''}
+      ${moreBtn ? `<div class="sg-task-fold${more ? ' is-open' : ''}"><div class="sg-fold-in"><p class="sg-task">${esc(task)}</p></div></div>` : ''}
+      ${actions || moreBtn ? `<div class="sg-actions">${actions}${moreBtn}</div>` : ''}
+    </div></div></div>
+  </div>`;
+}
+
+export function listHTML(rows, view = {}, now = new Date()) {
+  if (!rows.length) return '<div class="prep-empty sg-empty" aria-hidden="true"><svg class="ic"><use href="#i-check"/></svg></div>';
+  const nowS = now.getTime() / 1000;
+  return groupByDay(rows, now).map(g => `<div class="sg-day" role="heading" aria-level="2">${esc(g.label)}</div>${g.rows.map(r => itemHTML(r, view, nowS)).join('')}`).join('');
+}
 
 export function initTodo(ctx) {
-  const { api, post, icon, relTime, formatTime, showNotice, state } = ctx;
-  const esc = ctx.escapeHTML;
-  const t = { list: null, data: null, name: '', panel: null, moving: false, closed: false, busy: false, adding: false };
-
-  const stamp = s => {
-    const st = STATE[s] || STATE.todo;
-    return `<span class="prep-stamp is-${st.tone} st-${esc(String(s))}"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10"/><circle class="in" cx="12" cy="12" r="8"/><path d="${st.mark}"/></svg><b>${esc(st.word)}</b></span>`;
-  };
-  // Whose it is: the assistant's own picture, or his.
-  const botSrc = () => { const av = document.querySelector('#bot-switch .brand-avatar'); return av && !av.hidden ? av.getAttribute('src') || '' : ''; };
-  const whose = e => {
-    if (e.path === 'owner') return `<span class="todo-whose is-owner" title="${esc(ctx.ownerName ? ctx.ownerName() : '')}">${icon('user')}</span>`;
-    const src = botSrc();
-    return `<span class="todo-whose is-bot">${src ? `<img src="${esc(src)}" alt="" width="22" height="22">` : icon('chat')}</span>`;
-  };
-  const originIcon = o => (o.kind === 'source' && SOURCE_ICON[o.source]) || ORIGIN_ICON[o.kind] || 'inbox';
-  const originName = o => {
-    if (o.kind === 'ask') return o.who || o.surface || '–';
-    if (o.kind === 'goal') return o.goal || 'Goal';
-    if (o.kind === 'source') return o.source ? o.source.replace(/_/g, ' ').replace(/^./, c => c.toUpperCase()) : '–';
-    if (o.kind === 'owner') return ctx.ownerName ? ctx.ownerName() : '–';
-    return { suggestion: 'Suggestion', proof: 'Proof', followup: 'Follow-up', feed: 'Feed' }[o.kind] || '–';
-  };
-  const due = ts => (ts ? formatTime(ts) : '–');
+  const { api, post, showNotice, state } = ctx;
+  const t = { data: null, open: '', more: '', busy: new Map(), drawn: '' };
 
   function frame() {
     const host = document.getElementById('todo-content');
-    if (!host || host.dataset.ready) return host;
-    host.dataset.ready = '1';
-    host.innerHTML = '<section class="card" id="todo-list-card"></section>';
+    if (!host) return null;
+    if (!host.dataset.ready) { host.dataset.ready = '1'; host.innerHTML = '<section class="card sg-card" id="sg-list"></section>'; }
     return host;
   }
 
-  // ---- The strip of workstreams --------------------------------------------------------------------------
-  function renderTabs() {
-    const host = document.getElementById('todo-tabs');
-    if (!host || !t.list) return;
-    host.innerHTML = t.list.workstreams.map(w => `<a href="/console/todo/${encodeURIComponent(w.name)}" data-route="todo" data-todo-ws="${esc(w.name)}"${w.name === t.name ? ' aria-current="page"' : ''} class="todo-tab${w.unsorted ? ' is-unsorted' : ''}">${esc(w.name)}</a>`).join('');
-  }
-
-  // ---- The list -----------------------------------------------------------------------------------------
-  // Rows move, never jump: what stays slides from where it was, what is new rises in, what closed folds away
-  // (FLIP on the row's id). Nothing animates under reduced motion.
+  // Rows move, never jump: what stays slides from where it was, what is new rises in (FLIP on the row's id). Nothing
+  // animates under reduced motion.
   const still = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
   function positions() {
     const at = new Map();
-    document.querySelectorAll('#todo-list-card [data-todo-open]').forEach(r => at.set(r.dataset.todoOpen, r.getBoundingClientRect().top));
+    document.querySelectorAll('#sg-list [data-sg]').forEach(r => at.set(r.dataset.sg, r.getBoundingClientRect().top));
     return at;
   }
   function settle(before) {
-    if (!before || still()) return;
-    document.querySelectorAll('#todo-list-card [data-todo-open]').forEach(r => {
-      const was = before.get(r.dataset.todoOpen);
+    if (!before || !before.size || still()) return;
+    document.querySelectorAll('#sg-list [data-sg]').forEach(r => {
+      const was = before.get(r.dataset.sg);
       if (was === undefined) {
         r.animate([{ opacity: 0, transform: 'translateY(6px)' }, { opacity: 1, transform: 'none' }], { duration: 240, easing: 'cubic-bezier(.2,.7,.2,1)' });
         return;
@@ -78,157 +215,105 @@ export function initTodo(ctx) {
       if (dy) r.animate([{ transform: `translateY(${dy}px)` }, { transform: 'none' }], { duration: 260, easing: 'cubic-bezier(.2,.7,.2,1)' });
     });
   }
-  function fold(id) {
-    const row = document.querySelector(`#todo-list-card [data-todo-open="${CSS.escape(String(id))}"]`);
-    if (!row || still()) return Promise.resolve();
-    const h = row.getBoundingClientRect().height;
-    return row.animate([{ opacity: 1, height: `${h}px` }, { opacity: 0, height: '0px', paddingTop: '0px', paddingBottom: '0px' }],
-      { duration: 220, easing: 'cubic-bezier(.4,0,.2,1)', fill: 'forwards' }).finished.catch(() => {});
-  }
 
-  function renderList() {
-    const card = document.getElementById('todo-list-card');
-    if (!card || !t.data) return;
-    const rows = t.data.entries.map(e => `<div class="prep-row todo-row${t.panel === e.id ? ' is-open' : ''}" role="button" tabindex="0" data-todo-open="${e.id}" aria-label="${esc(e.title)}">
-        <span class="prep-cell">${stamp(t.closed ? 'done' : e.state)}</span>
-        <span class="prep-name" title="${esc(e.title)}">${esc(e.title)}</span>
-        <span class="prep-cell todo-whose-cell">${whose(e)}</span>
-        <span class="prep-cell todo-from"><span class="prep-logo" aria-hidden="true">${icon(originIcon(e.origin || {}))}</span><span>${esc(originName(e.origin || {}))}</span></span>
-        <span class="prep-cell todo-deps">${e.depends_on && e.depends_on.some(d => d.state !== 'done') ? `${icon('split')}` : ''}</span>
-        <span class="prep-cell end">${esc(t.closed ? (e.closed_at ? relTime(e.closed_at) : '–') : due(e.due_at))}</span>
-      </div>`).join('');
-    const addBtn = t.closed ? '' : `<button type="button" class="side-icon todo-add-btn" data-todo-adding aria-expanded="${t.adding}" aria-label="Add a to-do">${icon('plus')}</button>`;
-    const addForm = t.adding && !t.closed ? `<form class="todo-add" data-todo-add><input name="text" maxlength="300" autocomplete="off" aria-label="To do"${t.busy ? ' disabled' : ''}><button type="submit" class="button button-primary"${t.busy ? ' disabled' : ''}>${icon('plus')}<span>Add</span></button></form>` : '';
-    card.innerHTML = `<header class="title-bar"><span class="tb-icon">${icon(t.closed ? 'archive' : 'tasks')}</span><h2>${esc(t.data.name)}</h2>${addBtn}</header>${addForm}
-      <div class="prep-table">
-        <div class="prep-row prep-head todo-row" aria-hidden="true"><span></span><span>To do</span><span>Whose</span><span>From</span><span>After</span><span class="end">${t.closed ? 'Closed' : 'Due'}</span></div>
-        ${rows || `<div class="prep-empty">${icon('check')}</div>`}
-      </div>`;
+  function renderOff() {
+    const bar = document.querySelector('#todo .pb-actions');
+    if (!bar) return;
+    // Suggestions turned off: the one way to turn them on, as a value that leads to its setting.
+    bar.innerHTML = t.data && t.data.enabled === false ? '<a class="button button-secondary sg-off" href="/console/settings" data-route="settings">Off</a>' : '';
   }
-
-  // ---- The side panel: pushes the list over, never floats ----------------------------------------------
-  const parts = () => ({ layout: document.getElementById('todo-layout'), side: document.getElementById('todo-side'), body: document.getElementById('todo-side-body') });
-  function openPanel(id) {
-    t.panel = id; t.moving = false;
-    const { layout, side } = parts();
-    renderPanel();
-    layout.classList.add('is-open'); side.setAttribute('aria-hidden', 'false');
-    renderList();
-  }
-  function closePanel() {
-    const { layout, side } = parts();
-    t.panel = null; t.moving = false;
-    layout.classList.remove('is-open'); side.setAttribute('aria-hidden', 'true');
-    renderList();
-  }
-  const kv = (name, inner) => `<div class="goal-kv"><span>${esc(name)}</span><div>${inner}</div></div>`;
-  function panelHTML(e) {
-    const o = e.origin || {};
-    const deps = (e.depends_on || []).map(d => `<div class="todo-dep">${stamp(d.state)}<span>${esc(d.title)}</span></div>`).join('');
-    const session = e.task_id ? `<a class="tag" href="/console/s/${encodeURIComponent(e.task_id)}" data-route="session">${icon('terminal')}<span>Session</span></a>` : '';
-    const moveTo = t.moving
-      ? `<div class="goal-choices">${t.list.workstreams.filter(w => w.name !== t.data.name).map(w => `<button type="button" class="goal-choice" data-todo-move="${esc(w.name)}">${esc(w.name)}</button>`).join('')}</div>`
-      : `<button type="button" class="prep-value" data-todo-moving>${esc(t.data.name)}</button>`;
-    return `<header class="prep-side-head"><span class="prep-logo" aria-hidden="true">${icon(originIcon(o))}</span><div><h2>${esc(e.title)}</h2></div><button type="button" class="prep-close" data-todo-close aria-label="Close"><span aria-hidden="true">&times;</span></button></header>
-      <div class="prep-side-scroll">
-        <section class="prep-block">
-          ${kv('State', stamp(t.closed ? 'done' : e.state))}
-          ${kv('Whose', whose(e))}
-          ${kv('From', `<b>${esc(originName(o))}${o.surface && o.kind === 'ask' && o.who ? ` · ${esc(o.surface)}` : ''}</b>`)}
-          ${kv('Workstream', t.closed ? `<b>${esc(t.data.name)}</b>` : moveTo)}
-          ${e.due_at ? kv('Due', `<b>${esc(due(e.due_at))}</b>`) : ''}
-          ${kv('Logged', `<b>${esc(relTime(e.created_at))}</b>`)}
-          ${t.closed ? kv('Closed', `<b>${esc(CLOSED_BY[e.closed_by] || 'Done')}</b>`) : ''}
-        </section>
-        ${deps ? `<section class="prep-block"><h3>After</h3><div class="todo-deps-list">${deps}</div></section>` : ''}
-        ${e.comment ? `<section class="prep-block"><h3>Comment</h3><blockquote class="prep-quote">${esc(e.comment)}</blockquote></section>` : ''}
-        ${session ? `<section class="prep-block"><div class="prep-tools">${session}</div></section>` : ''}
-        ${t.closed ? '' : `<section class="prep-block todo-actions"><button type="button" class="button button-primary" data-todo-done${t.busy ? ' disabled' : ''}>${icon('check')}<span>Done</span></button></section>`}
-      </div>`;
-  }
-  function renderPanel() {
-    const { body } = parts();
-    if (!body || !t.data || t.panel == null) return;
-    const e = t.data.entries.find(x => x.id === t.panel);
-    body.innerHTML = e ? panelHTML(e) : '';
-  }
-
-  // ---- Data ---------------------------------------------------------------------------------------------
   function render() {
     const host = frame();
-    if (!host) return;
+    const card = document.getElementById('sg-list');
+    if (!host || !card || !t.data) return;
     host.setAttribute('aria-busy', 'false');
-    renderTabs(); renderList();
-    const logBtn = document.getElementById('todo-log');
-    if (logBtn) logBtn.setAttribute('aria-pressed', String(t.closed));
-    if (t.panel != null) { if (t.data.entries.some(x => x.id === t.panel)) renderPanel(); else closePanel(); }
-  }
-  async function refresh({ throwOnError = false, moving = false } = {}) {
-    const before = moving ? positions() : null;
-    try {
-      if (!t.list) t.list = await api('/todos');
-      const wanted = state.todoKey || t.name || (t.list.workstreams[0] || {}).name || 'Unsorted';
-      if (wanted !== t.name) { t.panel = null; parts().layout?.classList.remove('is-open'); }
-      t.name = wanted;
-      t.data = await api(`/todos?workstream=${encodeURIComponent(wanted)}${t.closed ? '&closed=1' : ''}`);
-      t.name = t.data.name;
-      render();
-      settle(before);
-    } catch (error) {
-      if (throwOnError) throw error;
-      showNotice(`To do not refreshed: ${error.message}`, 'error');
-    }
-  }
-  async function act(path, body, failed) {
-    t.busy = true; renderPanel();
-    try { await post(path, body); t.panel = null; parts().layout?.classList.remove('is-open'); await refresh(); }
-    catch (error) { showNotice(`${failed}: ${error.message}`, 'error', 8000); }
-    finally { t.busy = false; renderPanel(); }
+    renderOff();
+    const html = listHTML(shownRows(t.data), { open: t.open, more: t.more, busy: t.busy });
+    if (html === t.drawn) return;
+    const focused = document.activeElement && document.activeElement.closest ? document.activeElement.closest('[data-sg]') : null;
+    const before = positions();
+    card.innerHTML = html;
+    t.drawn = html;
+    settle(before);
+    if (focused) document.querySelector(`#sg-list [data-sg-open="${CSS.escape(focused.dataset.sg)}"]`)?.focus({ preventScroll: true });
   }
 
-  // ---- Events --------------------------------------------------------------------------------------------
+  async function refresh({ throwOnError = false } = {}) {
+    try {
+      t.data = await api(`/suggestions?limit=${LIMIT}`);
+      render();
+    } catch (error) {
+      if (throwOnError) throw error;
+      showNotice(`Suggested not refreshed: ${error.message}`, 'error');
+    }
+  }
+
+  // Open and close in place, animated (the fold's rows go 0fr to 1fr), one at a time.
+  function setOpen(id) {
+    t.open = id; t.more = '';
+    document.querySelectorAll('#sg-list [data-sg]').forEach(el => {
+      const on = el.dataset.sg === id;
+      el.classList.toggle('is-open', on);
+      el.querySelector('[data-sg-open]')?.setAttribute('aria-expanded', String(on));
+      const fold = el.querySelector('.sg-task-fold');
+      if (fold && !on) fold.classList.remove('is-open');
+      const btn = el.querySelector('[data-sg-more]');
+      if (btn && !on) { btn.textContent = 'More'; btn.setAttribute('aria-expanded', 'false'); }
+    });
+    t.drawn = '';
+  }
+  function setMore(id) {
+    const on = t.more !== id;
+    t.more = on ? id : '';
+    const el = document.querySelector(`#sg-list [data-sg="${CSS.escape(id)}"]`);
+    el?.querySelector('.sg-task-fold')?.classList.toggle('is-open', on);
+    const btn = el?.querySelector('[data-sg-more]');
+    if (btn) { btn.textContent = on ? 'Hide' : 'More'; btn.setAttribute('aria-expanded', String(on)); }
+    t.drawn = '';
+  }
+
+  // His answer: the same route a card's button takes from the console, the same answer as the Telegram button.
+  async function act(id, decision) {
+    if (t.busy.has(id)) return;
+    t.busy.set(id, decision); t.drawn = ''; render();
+    try {
+      await post('/requests/decide', { id: Number(id), decision });
+    } catch (error) {
+      showNotice(error.message, 'error', 8000);
+    } finally {
+      t.busy.delete(id); t.drawn = '';
+      await refresh();
+    }
+  }
+
   document.addEventListener('click', event => {
     const el = event.target;
     if (!el.closest || !el.closest('#todo')) return;
-    if (el.closest('[data-todo-adding]')) { t.adding = !t.adding; renderList(); if (t.adding) document.querySelector('.todo-add input')?.focus(); return; }
-    if (el.closest('#todo-log')) { t.closed = !t.closed; t.panel = null; parts().layout?.classList.remove('is-open'); refresh(); return; }
-    if (el.closest('[data-todo-done]')) { act('/todos/done', { id: t.panel }, 'Not checked off'); return; }
-    if (el.closest('[data-todo-moving]')) { t.moving = true; renderPanel(); return; }
-    const mv = el.closest('[data-todo-move]');
-    if (mv) { act('/todos/move', { id: t.panel, to: mv.dataset.todoMove }, 'Not moved'); return; }
-    const row = el.closest('[data-todo-open]');
-    if (row) { const id = Number(row.dataset.todoOpen); if (t.panel === id) closePanel(); else openPanel(id); return; }
-    if (el.closest('[data-todo-close]')) closePanel();
-  });
-  document.addEventListener('submit', async event => {
-    const form = event.target.closest && event.target.closest('[data-todo-add]');
-    if (!form) return;
-    event.preventDefault();
-    const text = form.elements.text.value.trim();
-    if (!text || t.busy) return;
-    t.busy = true;
-    try { await post('/todos/add', { text, workstream: t.name }); t.adding = false; await refresh(); }
-    catch (error) { showNotice(`Not added: ${error.message}`, 'error', 8000); }
-    finally { t.busy = false; renderList(); }
+    const item = el.closest('[data-sg]');
+    const actBtn = el.closest('[data-sg-act]');
+    if (actBtn && item) { act(item.dataset.sg, actBtn.dataset.sgAct); return; }
+    if (el.closest('[data-sg-more]') && item) { setMore(item.dataset.sg); return; }
+    const row = el.closest('[data-sg-open]');
+    if (row) setOpen(t.open === row.dataset.sgOpen ? '' : row.dataset.sgOpen);
   });
   document.addEventListener('keydown', event => {
-    const row = event.target.closest && event.target.closest('[data-todo-open]');
+    const row = event.target.closest && event.target.closest('[data-sg-open]');
     if (row && (event.key === 'Enter' || event.key === ' ')) { event.preventDefault(); row.click(); return; }
-    if (event.key === 'Escape' && state.activeView === 'todo') {
-      if (t.adding) { t.adding = false; renderList(); } else if (t.moving) { t.moving = false; renderPanel(); } else if (t.panel != null) closePanel();
-    }
+    if (event.key === 'Escape' && state.activeView === 'todo' && t.open) setOpen('');
   });
 
-  // The gateway's live updates (todo.changed: an entry added, changed or closed in one workstream). The list in
-  // view follows at once; a closed row folds away first. Changes come one after another, so they are joined.
+  // The event stream (console.js hands each request event, and the to-do log's, here): a suggestion answered on
+  // Telegram or here, or a new one carried by an arriving item, is read again at once. A new card from the daily
+  // sweep and a lapse publish no event of their own, so the list is also read again while it is in view, every
+  // minute and whenever the window comes back.
   let pending = null;
-  async function onEvent(ev) {
-    if (state.activeView !== 'todo' || !t.data) return;
-    if (ev && ev.workstream && ev.workstream !== t.data.name) return;
-    if (ev && ev.action === 'closed' && !t.closed) await fold(ev.id);
+  function onEvent() {
+    if (state.activeView !== 'todo') return;
     if (pending) return;
-    pending = Promise.resolve().then(() => refresh({ moving: true })).finally(() => { pending = null; });
+    pending = new Promise(r => setTimeout(r, 250)).then(() => refresh()).finally(() => { pending = null; });
   }
+  setInterval(() => { if (state.activeView === 'todo' && document.visibilityState === 'visible') refresh(); }, 60000);
+  document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') onEvent(); });
 
-  return { refresh, onEvent, invalidate: () => { t.list = null; if (state.activeView === 'todo') refresh(); } };
+  return { refresh, onEvent, invalidate: () => { if (state.activeView === 'todo') refresh(); } };
 }

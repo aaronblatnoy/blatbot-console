@@ -16,7 +16,7 @@
   <link rel="stylesheet" href="/static/dreams.css?v=gearpages1">
   <link rel="stylesheet" href="/static/brain.css?v=gearpages1">
   <link rel="stylesheet" href="/static/goals.css?v=goalrows1">
-  <link rel="stylesheet" href="/static/todo.css?v=nowrap1">
+  <link rel="stylesheet" href="/static/todo.css?v=sugg1">
   <link rel="stylesheet" href="/static/architecture.css?v=gearpages1">
   <link rel="stylesheet" href="/static/vendor/xterm-5.5.0/xterm.css?v=duet20261210a">
   <link rel="stylesheet" href="/static/terminal.css?v=gearpages1">
@@ -122,7 +122,7 @@
       <span class="strip-bar" aria-hidden="true"></span>
       <a href="/console/" data-route="everything"><svg class="ic"><use href="#i-layers"/></svg><span class="nav-text">Conversations</span></a>
       <a href="/console/approvals" data-route="approvals"><svg class="ic"><use href="#i-tasks"/></svg><span class="nav-text">Approvals</span><span id="duet-waiting-count" class="side-dot" hidden></span></a>
-      <a href="/console/todo" data-route="todo"><svg class="ic"><use href="#i-check"/></svg><span class="nav-text">To do</span></a>
+      <a href="/console/suggested" data-route="todo"><svg class="ic"><use href="#i-auto"/></svg><span class="nav-text">Suggested</span></a>
       <a href="/console/goals" data-route="goals"><svg class="ic"><use href="#i-goal"/></svg><span class="nav-text">Goals</span></a>
     </nav>
     <div class="side-scroll">
@@ -508,15 +508,11 @@
     <section id="todo" class="section f-skin" data-view="todo" aria-labelledby="todo-title" hidden>
       <header class="page-bar">
         <button class="side-icon chan-side-toggle" type="button" data-side-open aria-label="Show sidebar"><svg class="ic"><use href="#i-panel"/></svg></button>
-        <span class="pb-icon"><svg class="ic"><use href="#i-check"/></svg></span>
-        <h1 id="todo-title">To do</h1>
-        <div class="pb-actions"><button id="todo-log" class="button button-secondary" type="button" aria-pressed="false" aria-label="Log"><svg class="ic"><use href="#i-archive"/></svg></button></div>
+        <span class="pb-icon"><svg class="ic"><use href="#i-auto"/></svg></span>
+        <h1 id="todo-title">Suggested</h1>
+        <div class="pb-actions"></div>
       </header>
-      <nav id="todo-tabs" class="todo-tabs" aria-label="Workstreams"></nav>
-      <div id="todo-layout" class="prep-layout">
-        <div id="todo-content" aria-live="polite" aria-busy="true"></div>
-        <aside id="todo-side" class="prep-side" aria-hidden="true" aria-label="Details"><div id="todo-side-body" class="prep-side-inner"></div></aside>
-      </div>
+      <div id="todo-content" aria-live="polite" aria-busy="true"></div>
     </section>
 
     <section id="pages" class="section f-skin f-wide" data-view="pages" aria-labelledby="pages-title" hidden>
@@ -625,6 +621,6 @@
     </fieldset>
   </template>
 
-  <script type="module" src="/static/console.js?v=inbox1-goalrows1"></script>
+  <script type="module" src="/static/console.js?v=sugg2-goalrows1"></script>
 </body>
 </html>
