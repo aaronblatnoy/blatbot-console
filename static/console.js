@@ -4,11 +4,11 @@ import { initMemGraph } from './memgraph.js?v=gearpages1';
 import { initBrain } from './brain.js?v=textepisode1';
 import { initBrainAccess } from './brainaccess.js?v=viewas1';
 import { initGoals } from './goals.js?v=goalpanel1';
-import { initTodo } from './todo.js?v=sugg1';
+import { initTodo } from './todo.js?v=sugg2';
 import { initTerminal } from './terminal.js?v=links2';
 import { initDreams } from './dreams.js';
 import { initArchitecture } from './architecture.js?v=upcoming1';
-import { initDuet } from './duet.js?v=caps1';
+import { initDuet } from './duet.js?v=caps4';
 import { initApprovalCards } from './approvalcard.js?v=fold2';
 import { initTools } from './tools.js?v=tools3';
 import { capabilityGroups, capabilitiesHTML, inListOrder } from './capgroups.js?v=caps1';
@@ -211,7 +211,7 @@ const brain = initBrain({ api, escapeHTML, icon, avatar: (...a) => avatar(...a),
 // The Goals view and the Overview diagram's Goals node live in goals.js.
 const goalsView = initGoals({ ownerName: () => duet.owner(), api, post, escapeHTML, icon, relTime, formatTime, showNotice, state, approvalCards: () => approvalCards });
 // The Suggested view: the tasks Blatbot suggests, as their cards' rows (todo.js).
-const todoView = initTodo({ ownerName: () => duet.owner(), api, post, escapeHTML, icon, relTime, formatTime, showNotice, state });
+const todoView = initTodo({ ownerName: () => duet.owner(), api, post, escapeHTML, icon, relTime, formatTime, showNotice, state, apiBase: () => API, botTitle: BOT_TITLE });
 // The Overview's architecture diagram lives in architecture.js.
 const architecture = initArchitecture({
   api, icon, kindIcon, state, escapeHTML,

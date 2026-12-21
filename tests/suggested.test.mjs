@@ -4,7 +4,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { verbFor, statusOf, isOpen, shownRows, serviceOf, markOf, noIds, nameOf, wordsOf, itemHTML, listHTML, groupByDay, OPEN_FOR_S } from '../static/todo.js';
+import { verbFor, statusOf, isOpen, shownRows, serviceOf, markOf, noIds, nameOf, wordsOf, itemHTML, listHTML, groupByDay, OPEN_FOR_S, tabOf, tabsHTML, whenText, DAYS_OVER, EMPTY } from '../static/todo.js';
 
 const read = p => readFileSync(new URL(`../${p}`, import.meta.url), 'utf8');
 const NOW = 1_800_000_000;
@@ -36,7 +36,7 @@ test('only what reached him is listed, newest first', () => {
   assert.deepEqual(shownRows(null), []);
 });
 
-test('a row carries the real logo of the service it concerns, else a stamp of its kind', () => {
+test('a row carries the real logo of where it came from, Blatbot\'s own picture for its own, never a line icon', () => {
   assert.equal(serviceOf(['mail:box-a:00aa11bb22cc33dd']), 'gmail');
   assert.equal(serviceOf(['coursework Homework 4']), 'd2l');
   assert.equal(serviceOf(['event 11am Weekly sync']), 'google calendar');
@@ -44,13 +44,22 @@ test('a row carries the real logo of the service it concerns, else a stamp of it
   assert.equal(serviceOf(['mac_messages:mac:+15555550100:abc']), 'imessage');
   assert.match(markOf(row()).logo, /\/static\/logos\/gmail\.svg/);
   assert.match(markOf(row({ refs: ['coursework Homework 4'] })).logo, /d2l\.svg/);
-  assert.deepEqual(markOf(row({ refs: ['club_tasks:7'], kind: 'deadline' })), { kind: 'deadline' });
-  assert.deepEqual(markOf(row({ refs: [], kind: 'group post' })), { kind: 'other' });
-  // never a letter code or an invented tile: a logo file, or the small circled mark with no words in it
-  const mark = itemHTML(row({ refs: [] }), {}, NOW);
-  assert.match(mark, /class="sg-kind" role="img" aria-label="Reply"/);
-  assert.doesNotMatch(mark, /prep-stamp|<b>/);
-  assert.doesNotMatch(strip(mark.split('<span class="prep-name')[0]), /\w/);
+  // what Blatbot raised by itself: its own picture
+  for (const refs of [[], ['follow-up #61'], ['schedule #12', 'request #700'], ['goal 4']]) assert.deepEqual(markOf(row({ refs })), { bot: true }, refs.join());
+  // the gateway's source: the product's own file when there is one, else the gateway's logo of the connection's domain
+  assert.match(markOf(row({ refs: ['club_tasks:7'], source: { key: 'club_tasks', group: 'Work', connection: 'sample-app', title: 'Sample App', logo: 'sample.example' } }), '/console/api').logo,
+    /^\/console\/api\/connections\/logo\/sample\.example$/);
+  assert.match(markOf(row({ source: { key: 'inbox_a', group: 'Mail', connection: 'box-a', title: 'Box A', logo: 'google.com' } }), '/api').logo, /gmail\.svg/);
+  assert.match(markOf(row({ refs: [], source: { key: 'work_chat', group: 'Chats', connection: 'telegram', title: 'Work chats', logo: '' } }), '/api').logo, /telegram\.svg/);
+  assert.deepEqual(markOf(row({ refs: [], source: { key: '', title: '' } })), { bot: true });
+  assert.deepEqual(markOf(row({ refs: ['club_tasks:7'] })), {});
+  // the marks drawn: an image, or nothing; never a drawn icon
+  for (const r of [row(), row({ refs: [] }), row({ refs: ['club_tasks:7'] })]) {
+    const head = itemHTML(r, { botAvatar: '/console/api/avatar' }, NOW).split('<span class="prep-name')[0];
+    assert.doesNotMatch(head, /<svg|<path|<circle|sg-kind|prep-stamp/);
+    assert.doesNotMatch(strip(head), /\w/);
+  }
+  assert.match(itemHTML(row({ refs: [] }), { botAvatar: '/console/api/avatar' }, NOW), /class="sg-mark is-bot"><img src="\/console\/api\/avatar"/);
 });
 
 test('no raw id reaches him', () => {
@@ -75,19 +84,20 @@ test('at rest a row is its mark, its name, where it stands and when; nothing els
   const words = strip(head);
   const lead = 'Sam Doe asked on the club form whether he can join Waiting on you ';
   assert.ok(words.startsWith(lead), words);
-  assert.match(words.slice(lead.length), /^\d{1,2}:\d{2}\s?(AM|PM)?$/i);
+  assert.equal(words.slice(lead.length), '10 min ago');
   assert.match(head, /<span class="sg-st"><span class="st" data-tone="wait">Waiting on you<\/span><\/span>/);
-  assert.match(html, /class="sg-item"/);
+  assert.match(html, /class="sg-item is-needs"/);
   assert.match(html, /aria-expanded="false"/);
 });
 
 test('opened, an open suggestion shows what and why and its card\'s named buttons: the verb, Skip, More', () => {
   const html = itemHTML(row(), { open: '41' }, NOW);
-  assert.match(html, /class="sg-item is-open"/);
+  assert.match(html, /class="sg-item is-open is-needs"/);
   assert.match(html, /<p class="sg-what">Sam Doe asked on the club form whether he can join\. I would check the policy and draft a reply\.<\/p>/);
   assert.match(html, /<p class="sg-why">[\s\S]*He wrote a few minutes ago\.<\/p>/);
   assert.match(html, /data-sg-act="yes"[^>]*>Draft<\/button>/);
-  assert.match(html, /data-sg-act="no"[^>]*>Skip<\/button>/);
+  assert.match(html, /class="button button-quiet" data-sg-act="no"[^>]*>Skip<\/button>/);
+  assert.equal((html.match(/button-primary/g) || []).length, 1);
   assert.match(html, /data-sg-more aria-expanded="false">More<\/button>/);
   assert.match(itemHTML(row(), { open: '41', more: '41' }, NOW), /data-sg-more aria-expanded="true">Hide<\/button>/);
   // every control is named in words; none is an icon alone
@@ -122,12 +132,16 @@ test('a pressed button is held until the answer is back', () => {
 test('days are plain headings with no counts; an empty list is the quiet mark alone', () => {
   const now = new Date(NOW * 1000);
   const rows = [row({ id: 1, created_at: NOW - 60 }), row({ id: 2, created_at: NOW - 86400 - 60 }), row({ id: 3, created_at: NOW - 9 * 86400 })];
+  // a short list has no headings; the time says how long ago, then the date
+  assert.doesNotMatch(listHTML(rows, {}, now), /sg-day/);
+  for (let i = 4; i <= DAYS_OVER + 1; i++) rows.push(row({ id: i, created_at: NOW - 9 * 86400 - i }));
   const groups = groupByDay(rows, now);
   assert.equal(groups[0].label, 'Today');
   assert.equal(groups[1].label, 'Yesterday');
   const html = listHTML(rows, {}, now);
   const heads = [...html.matchAll(/<div class="sg-day"[^>]*>([^<]*)<\/div>/g)].map(m => m[1]);
   assert.equal(heads.length, 3);
+  assert.match(html, /<time[^>]*>\d{1,2}:\d{2}\s?(AM|PM)?<\/time>/i);
   for (const h of heads) assert.doesNotMatch(h, /\(\d+\)|\b\d+ (items?|tasks?|suggestions?)\b/i);
   const empty = listHTML([], {}, now);
   assert.match(empty, /prep-empty/);
@@ -175,11 +189,47 @@ test('the Suggested stylesheet draws no blue edge and no focus ring of its own',
   assert.doesNotMatch(css, /--accent|--f-ring|--f-pick|rgba\(61, 150, 234/);
 });
 
-test('the one status style is the shared block, word for word', () => {
+test('the time at the right: how long ago, then the date', () => {
+  assert.equal(whenText(NOW - 20, NOW), 'Just now');
+  assert.equal(whenText(NOW - 8 * 60, NOW), '8 min ago');
+  assert.equal(whenText(NOW - 3 * 3600 - 5, NOW), '3 h ago');
+  assert.match(whenText(NOW - 3 * 86400, NOW), /^[A-Z][a-z]{2} \d{1,2}$/);
+});
+
+test('tabs by what he must do, plain words, no counts, Needs you first', () => {
+  assert.equal(tabOf(row(), NOW), 'needs');
+  assert.equal(tabOf(row({ status: 'expired', created_at: NOW - 3600 }), NOW), 'needs');
+  assert.equal(tabOf(row({ status: 'accepted' }), NOW), 'started');
+  assert.equal(tabOf(row({ status: 'dismissed' }), NOW), 'closed');
+  assert.equal(tabOf(row({ status: 'expired', created_at: NOW - 2 * OPEN_FOR_S }), NOW), 'closed');
+  const html = tabsHTML('needs');
+  assert.deepEqual([...html.matchAll(/>([^<]+)<\/button>/g)].map(m => m[1]), ['Needs you', 'Started', 'Closed']);
+  assert.match(html, /data-sg-tab="needs" aria-pressed="true"/);
+  assert.doesNotMatch(strip(html), /\d/);
+  const data = { rows: [row({ id: 1 }), row({ id: 2, status: 'accepted' }), row({ id: 3, status: 'dismissed' })] };
+  assert.deepEqual(shownRows(data, 'needs', NOW).map(r => r.id), [1]);
+  assert.deepEqual(shownRows(data, 'started', NOW).map(r => r.id), [2]);
+  assert.deepEqual(shownRows(data, 'closed', NOW).map(r => r.id), [3]);
+  assert.equal(listHTML(shownRows({ rows: [] }, 'needs', NOW)), EMPTY);
+  assert.equal(strip(EMPTY), '');
+  assert.match(read('static/todo.js'), /tab: 'needs'/);
+});
+
+test('needs him reads brighter and heavier, dealt with dimmer', () => {
+  assert.match(itemHTML(row(), {}, NOW), /class="sg-item is-needs"/);
+  assert.match(itemHTML(row({ status: 'accepted' }), {}, NOW), /class="sg-item is-done"/);
   const css = read('static/todo.css');
-  assert.ok(css.includes(`.st { display: inline-block; font: 500 12.5px/1.3 var(--f-sans, inherit); letter-spacing: 0; text-transform: none; white-space: nowrap; color: var(--f-muted); background: none; border: 0; padding: 0; }
-.st[data-tone="wait"] { color: var(--f-amber, #e3b341); }
-.st[data-tone="bad"] { color: var(--f-red, #f0736a); }
-.st[data-tone="run"] { color: var(--f-fg); }
-.st[data-tone="off"] { color: color-mix(in srgb, var(--f-muted) 62%, transparent); }`));
+  assert.match(css, /\.sg-item\.is-needs \.sg-name \{ color: var\(--f-fg[^}]*font-weight: 600/);
+  assert.match(css, /\.sg-item\.is-done \.sg-name \{ color: var\(--f-muted[^}]*font-weight: 400/);
+});
+
+test('with the card\'s headline from the gateway: who (then where), what (then why now), status, when', () => {
+  const r = row({ title: 'Draft a reply about joining', who: 'Sam Doe', source: { key: 'forms', group: 'Clubs', connection: 'sample-site', title: 'Club site', logo: 'club.example' } });
+  const html = itemHTML(r, { apiBase: '/api' }, NOW);
+  assert.match(html, /class="sg-item is-needs has-subject"/);
+  assert.match(html, /<span class="sg-who"><b>Sam Doe<\/b><i>Club site<\/i><\/span><span class="sg-what-line"><b>Draft a reply about joining<\/b><i>He wrote a few minutes ago\.<\/i><\/span>/);
+  assert.doesNotMatch(html, /prep-name sg-name/);
+  // what Blatbot raised itself names Blatbot as who
+  const own = itemHTML(row({ refs: [], title: 'Check the deploy lock', who: '', source: null }), { botTitle: 'Blatbot' }, NOW);
+  assert.match(own, /<span class="sg-who"><b>Blatbot<\/b><\/span>/);
 });

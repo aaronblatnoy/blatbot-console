@@ -1,18 +1,21 @@
 // The Suggested view (the strip's "Suggested", /console/suggested; the older /console/todo opens it too): the tasks
 // Blatbot suggests to the owner, the same ones it sends him as suggestion cards (the gateway's gate/suggestions.py,
-// read from GET /console/api/suggestions). One flat list of thin rows on one surface, under plain day headings. A row
-// at rest is the mark of the service the task concerns (its real logo, else a small circled mark of the kind of
-// task), the task's first sentence on one line ending on a whole word, where it stands (a plain word in its own
-// column: Waiting on you, Started, Skipped, Lapsed) and when it was suggested. A click opens it in place: what it
-// is and why now, and the buttons of its card that the console can answer, through the same route as any card's
-// (POST /console/api/requests/decide): the action's own verb (yes) and Skip (no); More unfolds what it would run.
-// One answered anywhere (Telegram or here) reads as answered at once: the page re-reads the list on the event
-// stream's request events. Nothing here decides anything: every value comes from /suggestions. Loaded by console.js.
+// read from GET /console/api/suggestions). Laid out as the decision inbox he likes (2026-12-21): plain word tabs by
+// what he must do (Needs you first and shown first, Started, Closed; no counts), then one calm surface of thin rows on
+// fixed columns: the real logo of where it came from (the mail, the chat service, the deal product, the course site;
+// Blatbot's own picture when it came from Blatbot itself), who it concerns in medium weight with where after it muted,
+// the card's own headline in semibold with why now after it muted, where it stands as one plain word, and when. A row
+// that needs him is brighter and heavier; one dealt with is dimmer. A click opens it in place: what it is and why now,
+// ONE primary button in the card's own verb and a quiet Skip, both through the route a card's buttons take in the
+// console (POST /console/api/requests/decide), and More, which unfolds what it would run. Answered anywhere, it moves
+// at once: the page re-reads the list on the event stream's request events. Every value comes from /suggestions.
 import { logoFor } from './logos.js?v=tools2';
 
 // A suggestion that lapsed can still be taken for a day (the gateway's suggestions.EXPIRE_S and decide()).
 export const OPEN_FOR_S = 24 * 3600;
 export const LIMIT = 60;
+// Above this many rows a tab's list is split under plain day headings.
+export const DAYS_OVER = 8;
 
 // The verb on a suggestion's first button, as its Telegram card names it (gate/writekinds.py): the soft form of the
 // kind's default write (DEFAULT_BY_OFFER_KIND, soft_form). A reply or a follow-up ends in a send, so its button is
@@ -20,24 +23,11 @@ export const LIMIT = 60;
 const VERB = { reply: 'Draft', followup: 'Draft', fix: 'Draft', retry: 'Draft', work: 'Save', prep: 'Save', info: 'Save', deadline: 'Save', other: 'Save' };
 export const verbFor = kind => VERB[String(kind || '').toLowerCase()] || 'Save';
 
-
-// A small circled mark, one picture per kind of task, for a task that concerns
-// no service with a logo of its own.
-const KIND_MARK = {
-  reply: 'M11 9l-3 3 3 3M8 12h4.5a3 3 0 0 1 3 3',
-  followup: 'M12 8.5V12l2.5 1.5',
-  deadline: 'M9.5 16.5v-9h5.5l-1.3 2 1.3 2H9.5',
-  work: 'M10.2 8.8l5 3.2-5 3.2z',
-  prep: 'M9 9.5h6M9 12h6M9 14.5h3.5',
-  fix: 'M12.8 8l-3.3 4.4h2.9L11.2 16l3.6-4.6h-2.9z',
-  retry: 'M15.2 11.2a3.4 3.4 0 1 1-1.1-2.6M14.4 7.6v1.8h-1.8',
-  info: 'M12 11.2v4M12 8.6v.3',
-  other: 'M12 8.8v6.4M8.8 12h6.4',
-};
-const KIND_WORD = { reply: 'Reply', followup: 'Follow-up', deadline: 'Deadline', work: 'Work', prep: 'Preparation', fix: 'Fix', retry: 'Retry', info: 'Information', other: 'Task' };
-
-// The service a task concerns, read from what it rests on (its refs: "mail:<box>:<message>", "coursework …",
-// "event …", "PR …"), as the product whose real logo the row carries. The first rule that matches wins.
+// ---- Where it came from, as a real logo -------------------------------------------------------------------------
+// The gateway names each suggestion's source (its feed, the connection behind it, that connection's name and logo
+// domain). Without it the source is read from what the suggestion rests on (its refs: "mail:<box>:<message>",
+// "coursework …", "event …", "PR …"). What Blatbot itself raised (a follow-up, a schedule, a request, a goal, a wait)
+// carries Blatbot's own picture. Never a line icon.
 const SERVICE = [
   [/\b(?:outlook|office ?365|exchange)\b/, 'outlook'],
   [/^(?:mail|email|message)[:\s]|\b(?:unread mail|e-?mails?)\b|[_-]mail\b/, 'gmail'],
@@ -48,6 +38,8 @@ const SERVICE = [
   [/\btelegram\b/, 'telegram'], [/\bslack\b/, 'slack'], [/\bwhatsapp\b/, 'whatsapp'], [/\blinkedin\b/, 'linkedin'],
   [/\bgranola\b|\bmeeting notes\b/, 'granola'], [/\bdrive\b|\bdocs?\b|\bsheets?\b/, 'drive'],
 ];
+// What Blatbot raised by itself: its follow-ups, schedules, requests, goals and waits, and the daily sweep's own ideas.
+const OWN = /^(?:follow-?ups?|schedules?|requests?|goals?|wait|asks?|runs?|tasks?)\b[\s:#]/i;
 export function serviceOf(refs) {
   for (const raw of refs || []) {
     const ref = String(raw || '').trim().toLowerCase();
@@ -60,12 +52,25 @@ export function serviceOf(refs) {
   }
   return '';
 }
-export function markOf(row) {
+const GROUP_PRODUCT = { mail: 'gmail', calendar: 'google calendar', school: 'd2l' };
+// { logo } with a picture's address, { bot: true } for Blatbot's own, or {} when the source is not known yet.
+export function markOf(row, apiBase = '') {
+  const src = row && row.source && typeof row.source === 'object' ? row.source : null;
+  if (src) {
+    const conn = String(src.connection || '');
+    const byGroup = /outlook|office|exchange/i.test(conn) ? 'outlook' : GROUP_PRODUCT[String(src.group || '').toLowerCase()];
+    const local = (byGroup && logoFor(byGroup)) || (conn && logoFor(conn)) || '';
+    if (local) return { logo: local };
+    const domain = String(src.logo || '').toLowerCase();
+    if (/^[a-z0-9][a-z0-9.-]{1,78}\.[a-z]{2,}$/.test(domain) && apiBase) return { logo: `${apiBase}/connections/logo/${domain}` };
+  }
   const service = serviceOf(row && row.refs);
   const logo = service ? logoFor(service) : '';
-  if (logo) return { logo, name: service };
-  const kind = KIND_MARK[String(row && row.kind || '').toLowerCase()] ? String(row.kind).toLowerCase() : 'other';
-  return { kind };
+  if (logo) return { logo };
+  const refs = (row && row.refs) || [];
+  if (!src && (!refs.length || refs.every(r => OWN.test(String(r || '').trim())))) return { bot: true };
+  if (src && !src.key) return { bot: true };
+  return {};
 }
 
 // No raw id reaches him (the cards' rule): a request's, a follow-up's or a schedule's number, a message's handle in
@@ -84,7 +89,7 @@ export function wordsOf(text) {
   const plain = noIds(String(text || '').replace(/\s*\{\s*"[\s\S]*$/, ''));
   return plain.replace(/[\s:;,–—-]+$/, '');
 }
-// A row's name: its first sentence (who asked or what came up, or what it would do), the whole of it opened below.
+// A row's name while the gateway gives no headline: its first sentence, the whole of it opened below.
 export function nameOf(text) {
   const words = wordsOf(text);
   const first = words.split(/(?<=[.!?])\s+(?=["“'(]?[A-Z0-9])/)[0] || words;
@@ -108,10 +113,17 @@ export function statusOf(row, nowS = Date.now() / 1000) {
   return { word: 'Lapsed', tone: 'off' };
 }
 
+// The tabs, by what he must do: Needs you (his to take), Started (he took it), Closed (skipped, or lapsed for good).
+export const TABS = [['needs', 'Needs you'], ['started', 'Started'], ['closed', 'Closed']];
+export function tabOf(row, nowS = Date.now() / 1000) {
+  if (isOpen(row, nowS)) return 'needs';
+  return row && row.status === 'accepted' ? 'started' : 'closed';
+}
+
 // The rows shown: what was sent to him as a card (one that never reached him is not his to see), newest first.
-export function shownRows(data) {
+export function shownRows(data, tab = '', nowS = Date.now() / 1000) {
   const rows = Array.isArray(data && data.rows) ? data.rows : [];
-  return rows.filter(r => r && r.id != null && r.status !== 'failed' && String(r.text || '').trim())
+  return rows.filter(r => r && r.id != null && r.status !== 'failed' && String(r.text || '').trim() && (!tab || tabOf(r, nowS) === tab))
     .sort((a, b) => Number(b.created_at || 0) - Number(a.created_at || 0));
 }
 
@@ -136,21 +148,32 @@ export function groupByDay(rows, now = new Date()) {
   return out;
 }
 export const clock = ts => new Intl.DateTimeFormat(undefined, { hour: 'numeric', minute: '2-digit' }).format(toDate(ts));
+// When, at the right: "8 min ago" within the hour, "3 h ago" within the day, then the date. Under a day heading the
+// clock time (the day is the heading).
+export function whenText(ts, nowS = Date.now() / 1000, underDay = false) {
+  if (underDay) return clock(ts);
+  const ago = Math.max(0, nowS - Number(ts || 0));
+  if (ago < 60) return 'Just now';
+  if (ago < 3600) return `${Math.floor(ago / 60)} min ago`;
+  if (ago < 86400) return `${Math.floor(ago / 3600)} h ago`;
+  return new Intl.DateTimeFormat(undefined, { month: 'short', day: 'numeric' }).format(toDate(ts));
+}
 
 const esc = value => String(value ?? '').replace(/[&<>'"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', "'": '&#39;', '"': '&quot;' })[c]);
-const circled = (path, label) => `<span class="sg-kind" role="img" aria-label="${esc(label)}"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="${path}"/></svg></span>`;
 
-export function markHTML(row) {
-  const m = markOf(row);
+export function markHTML(row, ctx = {}) {
+  const m = markOf(row, ctx.apiBase || '');
   if (m.logo) return `<span class="sg-mark is-logo"><img src="${esc(m.logo)}" alt="" width="20" height="20" loading="lazy"></span>`;
-  return `<span class="sg-mark">${circled(KIND_MARK[m.kind], KIND_WORD[m.kind] || 'Task')}</span>`;
+  if (m.bot) return `<span class="sg-mark is-bot">${ctx.botAvatar ? `<img src="${esc(ctx.botAvatar)}" alt="" width="24" height="24" loading="lazy">` : ''}</span>`;
+  return '<span class="sg-mark is-none"></span>';
 }
 export function statusHTML(row, nowS = Date.now() / 1000) {
   const st = statusOf(row, nowS);
   return `<span class="st" data-tone="${st.tone}">${esc(st.word)}</span>`;
 }
 
-// One row and what opens under it. `view`: which one is open, which has More open, which is being answered.
+// One row and what opens under it. `view`: which one is open, which has More open, which is being answered, whether
+// the list is under day headings, and the page's values (apiBase, botAvatar, botTitle).
 export function itemHTML(row, view = {}, nowS = Date.now() / 1000) {
   const id = String(row.id);
   const open = view.open === id;
@@ -158,17 +181,25 @@ export function itemHTML(row, view = {}, nowS = Date.now() / 1000) {
   const busy = view.busy && view.busy.get ? view.busy.get(id) : '';
   const live = isOpen(row, nowS);
   const text = wordsOf(row.text);
-  const name = nameOf(row.text);
   const why = noIds(row.why);
   const task = noIds(row.task);
   const verb = verbFor(row.kind);
   const dis = busy ? ' disabled' : '';
+  // The card's own headline when the gateway gives it: who, where, what and why now on one line, each in its column.
+  const subject = noIds(row.title || '');
+  const src = row.source && typeof row.source === 'object' ? row.source : null;
+  const mark = markOf(row, view.apiBase || '');
+  const who = noIds(row.who || '') || (mark.bot ? (view.botTitle || 'Blatbot') : '');
+  const where = src && src.title && src.title !== who ? noIds(src.title) : '';
+  const words = subject
+    ? `<span class="sg-who"><b>${esc(who)}</b>${where ? `<i>${esc(where)}</i>` : ''}</span><span class="sg-what-line"><b>${esc(subject)}</b>${why ? `<i>${esc(why)}</i>` : ''}</span>`
+    : `<span class="prep-name sg-name">${esc(nameOf(row.text))}</span>`;
   const actions = live
-    ? `<button type="button" class="button button-primary${busy === 'yes' ? ' is-busy' : ''}" data-sg-act="yes"${dis}>${esc(verb)}</button><button type="button" class="button button-secondary${busy === 'no' ? ' is-busy' : ''}" data-sg-act="no"${dis}>Skip</button>`
+    ? `<button type="button" class="button button-primary${busy === 'yes' ? ' is-busy' : ''}" data-sg-act="yes"${dis}>${esc(verb)}</button><button type="button" class="button button-quiet${busy === 'no' ? ' is-busy' : ''}" data-sg-act="no"${dis}>Skip</button>`
     : '';
   const moreBtn = task && task !== text ? `<button type="button" class="button button-quiet sg-more-btn" data-sg-more aria-expanded="${more}">${more ? 'Hide' : 'More'}</button>` : '';
-  return `<div class="sg-item${open ? ' is-open' : ''}${live ? '' : ' is-done'}" data-sg="${esc(id)}">
-    <div class="prep-row sg-row" role="button" tabindex="0" aria-expanded="${open}" data-sg-open="${esc(id)}" aria-label="${esc(name)}">${markHTML(row)}<span class="prep-name sg-name">${esc(name)}</span><span class="sg-st">${statusHTML(row, nowS)}</span><time class="sg-when" datetime="${esc(toDate(row.created_at).toISOString())}">${esc(clock(row.created_at))}</time></div>
+  return `<div class="sg-item${open ? ' is-open' : ''}${live ? ' is-needs' : ' is-done'}${subject ? ' has-subject' : ''}" data-sg="${esc(id)}">
+    <div class="prep-row sg-row" role="button" tabindex="0" aria-expanded="${open}" data-sg-open="${esc(id)}" aria-label="${esc(subject || nameOf(row.text))}">${markHTML(row, view)}${words}<span class="sg-st">${statusHTML(row, nowS)}</span><time class="sg-when" datetime="${esc(toDate(row.created_at).toISOString())}">${esc(whenText(row.created_at, nowS, view.underDay))}</time></div>
     <div class="sg-fold"><div class="sg-fold-in"><div class="sg-body">
       <p class="sg-what">${esc(text)}</p>
       ${why ? `<p class="sg-why"><span class="sg-trig" aria-hidden="true">↩</span>${esc(why)}</p>` : ''}
@@ -178,20 +209,32 @@ export function itemHTML(row, view = {}, nowS = Date.now() / 1000) {
   </div>`;
 }
 
+export const EMPTY = '<div class="prep-empty sg-empty" aria-hidden="true"><svg class="ic"><use href="#i-check"/></svg></div>';
 export function listHTML(rows, view = {}, now = new Date()) {
-  if (!rows.length) return '<div class="prep-empty sg-empty" aria-hidden="true"><svg class="ic"><use href="#i-check"/></svg></div>';
+  if (!rows.length) return EMPTY;
   const nowS = now.getTime() / 1000;
-  return groupByDay(rows, now).map(g => `<div class="sg-day" role="heading" aria-level="2">${esc(g.label)}</div>${g.rows.map(r => itemHTML(r, view, nowS)).join('')}`).join('');
+  if (rows.length <= DAYS_OVER) return rows.map(r => itemHTML(r, { ...view, underDay: false }, nowS)).join('');
+  return groupByDay(rows, now).map(g => `<div class="sg-day" role="heading" aria-level="2">${esc(g.label)}</div>${g.rows.map(r => itemHTML(r, { ...view, underDay: true }, nowS)).join('')}`).join('');
 }
+
+export function tabsHTML(current) {
+  return TABS.map(([key, word]) => `<button type="button" class="sg-tab" data-sg-tab="${key}" aria-pressed="${key === current}">${esc(word)}</button>`).join('');
+}
+
 
 export function initTodo(ctx) {
   const { api, post, showNotice, state } = ctx;
-  const t = { data: null, open: '', more: '', busy: new Map(), drawn: '' };
+  const t = { data: null, open: '', more: '', busy: new Map(), drawn: '', tab: 'needs' };
+  const apiBase = () => (ctx.apiBase ? ctx.apiBase() : '');
+  const botAvatar = () => (apiBase() ? `${apiBase()}/avatar` : '');
 
   function frame() {
     const host = document.getElementById('todo-content');
     if (!host) return null;
-    if (!host.dataset.ready) { host.dataset.ready = '1'; host.innerHTML = '<section class="card sg-card" id="sg-list"></section>'; }
+    if (!host.dataset.ready) {
+      host.dataset.ready = '1';
+      host.innerHTML = '<nav class="sg-tabs" id="sg-tabs" aria-label="Suggested"></nav><section class="card sg-card" id="sg-list"></section>';
+    }
     return host;
   }
 
@@ -216,6 +259,13 @@ export function initTodo(ctx) {
     });
   }
 
+  // The page's fit (fitWords in duet.js) runs on any change to the page: once the fonts are in, the rows are touched
+  // again so every name and preview ends on a whole word at its real width.
+  function refit(card) {
+    const touch = () => { const n = document.createComment(''); card.appendChild(n); requestAnimationFrame(() => n.remove()); };
+    requestAnimationFrame(() => (document.fonts && document.fonts.ready ? document.fonts.ready.then(touch) : touch()));
+  }
+
   function renderOff() {
     const bar = document.querySelector('#todo .pb-actions');
     if (!bar) return;
@@ -228,13 +278,16 @@ export function initTodo(ctx) {
     if (!host || !card || !t.data) return;
     host.setAttribute('aria-busy', 'false');
     renderOff();
-    const html = listHTML(shownRows(t.data), { open: t.open, more: t.more, busy: t.busy });
+    const tabs = document.getElementById('sg-tabs');
+    if (tabs) { const th = tabsHTML(t.tab); if (tabs.innerHTML !== th) tabs.innerHTML = th; }
+    const html = listHTML(shownRows(t.data, t.tab), { open: t.open, more: t.more, busy: t.busy, apiBase: apiBase(), botAvatar: botAvatar(), botTitle: ctx.botTitle || 'Blatbot' });
     if (html === t.drawn) return;
     const focused = document.activeElement && document.activeElement.closest ? document.activeElement.closest('[data-sg]') : null;
     const before = positions();
     card.innerHTML = html;
     t.drawn = html;
     settle(before);
+    refit(card);
     if (focused) document.querySelector(`#sg-list [data-sg-open="${CSS.escape(focused.dataset.sg)}"]`)?.focus({ preventScroll: true });
   }
 
@@ -289,6 +342,8 @@ export function initTodo(ctx) {
   document.addEventListener('click', event => {
     const el = event.target;
     if (!el.closest || !el.closest('#todo')) return;
+    const tab = el.closest('[data-sg-tab]');
+    if (tab) { if (t.tab !== tab.dataset.sgTab) { t.tab = tab.dataset.sgTab; t.open = ''; t.more = ''; t.drawn = ''; render(); } return; }
     const item = el.closest('[data-sg]');
     const actBtn = el.closest('[data-sg-act]');
     if (actBtn && item) { act(item.dataset.sg, actBtn.dataset.sgAct); return; }
