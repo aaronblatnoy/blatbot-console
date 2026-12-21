@@ -264,7 +264,12 @@ export function initDuet(deps) {
       while (lo < hi) { const mid = Math.ceil((lo + hi) / 2); el.textContent = words.slice(0, mid).join(' '); if (el.scrollWidth <= el.clientWidth + 1) lo = mid; else hi = mid - 1; }
       // A cut never ends on a small joining word ("Fellowship of the" ends "Fellowship"), however many there are.
       let cut = words.slice(0, lo).join(' ');
-      for (let prev = ''; prev !== cut;) { prev = cut; cut = cut.replace(/[\s,;:–—-]+$/, '').replace(/\s+(?:and|or|but|the|a|an|to|with|of|for|in|on|is|it)$/i, ''); }
+      // Nor inside a bracket it never closes: "Planner (the demo board" ends "Planner".
+      for (let prev = ''; prev !== cut;) {
+        prev = cut;
+        if (cut.split('(').length > cut.split(')').length && cut.lastIndexOf('(') > 0) cut = cut.slice(0, cut.lastIndexOf('('));
+        cut = cut.replace(/[\s,;:–—-]+$/, '').replace(/\s+(?:and|or|but|the|a|an|to|with|of|for|in|on|is|it)$/i, '');
+      }
       el.textContent = cut; el.dataset.shown = cut; el.classList.add('is-cut');
       if (!el.title) el.title = text;
     }
