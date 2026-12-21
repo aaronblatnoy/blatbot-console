@@ -3,14 +3,15 @@ import { initPrepared } from './prepared.js';
 import { initMemGraph } from './memgraph.js?v=gearpages1';
 import { initBrain } from './brain.js?v=textepisode1';
 import { initBrainAccess } from './brainaccess.js?v=viewas1';
-import { initGoals } from './goals.js?v=goalview2';
-import { initTodo } from './todo.js?v=todo3';
+import { initGoals } from './goals.js?v=goalrows1';
+import { initTodo } from './todo.js?v=sugg1';
 import { initTerminal } from './terminal.js?v=links2';
 import { initDreams } from './dreams.js';
 import { initArchitecture } from './architecture.js?v=upcoming1';
-import { initDuet } from './duet.js?v=goallive1';
+import { initDuet } from './duet.js?v=fit2';
 import { initApprovalCards } from './approvalcard.js?v=proof1';
 import { initTools } from './tools.js?v=tools3';
+import { inboxEvents, presentKinds, inboxListHTML, openedHTML, INBOX_STATUSES, INBOX_PAGE } from './inbox.js?v=upcoming2';
 import { showText, foldAt, wholeSentences, dropClippedTail } from './clean.js';
 
 // Config comes from config.js, served beside this page. Every request this client
@@ -118,13 +119,13 @@ const VIEW_PATHS = {
   settings: '/console/settings',
   proactive: '/console/proactive',
   goals: '/console/goals',
-  todo: '/console/todo',
+  todo: '/console/suggested',
   newbot: '/console/bots/new',
 };
 // Pages that live under another menu item: the menu marks the parent as current.
 const NAV_PARENT = { scopes: 'permissions', card: 'overview' };
 const VIEW_TITLES = { everything: 'Conversations', channel: 'Channel', workstream: 'Workstream', session: 'Session', overview: 'Overview', card: 'Overview', approvals: 'Approvals', runs: 'Runs', inbox: 'Event inbox', timers: 'Upcoming', memory: 'Memory',
-  permissions: 'Permissions', scopes: 'Every permission', outbox: 'Outbox', people: 'People', groups: 'Group chats', connections: 'Connections', bots: 'Bot', newbot: 'New bot', pages: 'Pages', settings: 'Settings', proactive: 'Proactive', goals: 'Goals', todo: 'To do' };
+  permissions: 'Permissions', scopes: 'Every permission', outbox: 'Outbox', people: 'People', groups: 'Group chats', connections: 'Connections', bots: 'Bot', newbot: 'New bot', pages: 'Pages', settings: 'Settings', proactive: 'Proactive', goals: 'Goals', todo: 'Suggested' };
 // The chat views sit in the new sidebar; every other view is the console as it was, with its own sidebar.
 const CHAT_VIEWS = new Set(['everything', 'channel', 'workstream', 'session', 'newbot']);
 // Approvals and Goals also open inside the chat shell (its sidebar stays); the same pages open
@@ -138,6 +139,7 @@ const OLD_PATHS = {
   health: VIEW_PATHS.settings, scopes: VIEW_PATHS.scopes, overview: VIEW_PATHS.overview, approvals: VIEW_PATHS.approvals,
   runs: VIEW_PATHS.runs, inbox: VIEW_PATHS.inbox, timers: VIEW_PATHS.timers, memory: VIEW_PATHS.memory, permissions: VIEW_PATHS.permissions,
   outbox: VIEW_PATHS.outbox, people: VIEW_PATHS.people, groups: VIEW_PATHS.groups, connections: VIEW_PATHS.connections, bots: VIEW_PATHS.bots, pages: VIEW_PATHS.pages, settings: VIEW_PATHS.settings,
+  todo: VIEW_PATHS.todo,
 };
 const OLD_DEEP_PATHS = { '/console/people/roles': VIEW_PATHS.permissions, '/console/people/groups': VIEW_PATHS.groups, '/console/scopes': VIEW_PATHS.scopes };
 // Plain words for values the backend stores as code names. The stored value is unchanged.
@@ -206,7 +208,7 @@ const brain = initBrain({ api, escapeHTML, icon, avatar: (...a) => avatar(...a),
   apiBase: () => API, ownerName: () => duet.owner(), focusNode: id => memgraph.focus(id), accessLine: (e, kind) => access.line(e, kind), reader: () => access.reader() });
 // The Goals view and the Overview diagram's Goals node live in goals.js.
 const goalsView = initGoals({ ownerName: () => duet.owner(), api, post, escapeHTML, icon, relTime, formatTime, showNotice, state, approvalCards: () => approvalCards });
-// The To do view: the to-do log one workstream at a time (todo.js).
+// The Suggested view: the tasks Blatbot suggests, as their cards' rows (todo.js).
 const todoView = initTodo({ ownerName: () => duet.owner(), api, post, escapeHTML, icon, relTime, formatTime, showNotice, state });
 // The Overview's architecture diagram lives in architecture.js.
 const architecture = initArchitecture({
@@ -656,7 +658,6 @@ const REST_LISTS = [
   ['#prep-list-card .prep-table', ':scope > .prep-act:not(.prep-head)', 12],
   ['#schedules-list', ':scope > .schedule-card', 4],
   ['#goal-list-card .prep-table', ':scope > .goal-row:not(.prep-head)', 8],
-  ['#inbox-content .lane-grid', ':scope > .lane-card', 4],
   ['#people-list', ':scope > .person-row', 8],
   ['#connections-list .conn-group', ':scope > .conn-row', 8],
   ['#groups-list', ':scope > .group-card', 10],
@@ -1752,35 +1753,13 @@ function pulseHTML() {
   </div>`;
 }
 
-const INBOX_KINDS = [['all', 'All'], ['message', 'Messages'], ['timer', 'Follow-ups'], ['schedule', 'Schedules'], ['webhook', 'Webhooks'], ['approval', 'Your answers']];
-const INBOX_STATUSES = [['all', 'All'], ['open', 'Open'], ['done', 'Done'], ['failed', 'Failed']];
 state.inboxKind = 'all';
 state.inboxStatus = 'all';
 state.outboxStatus = 'all';
-
-function inboxEventMatches(event) {
-  const kindOk = state.inboxKind === 'all' || event.kind === state.inboxKind;
-  const status = event.status === 'pending' || event.status === 'running' ? 'open' : event.status;
-  return kindOk && (state.inboxStatus === 'all' || status === state.inboxStatus);
-}
-
-function inboxLaneHTML(lane) {
-  const busy = (lane.counts.pending || 0) + (lane.counts.running || 0);
-  const events = (lane.events || []).filter(inboxEventMatches);
-  if (!events.length) return '';
-  const row = event => `<li class="msg-row"${rowOpenAttrs}>
-      ${statusHTML('event', event.status)}
-      <span class="msg-main"><span class="msg-meta at-open">${event.kind === 'timer' ? `<span class="chan chan-other">${icon('timers')}</span>` : channelMark(event.surface)}<span class="pill">${escapeHTML(event.kind_label)}</span>${event.where && event.where !== lane.label ? `<span class="pill">${escapeHTML(event.where)}</span>` : ''}</span><span class="msg-text">${foldedText(clean(event.preview) || (event.kind === 'timer' ? 'Checking back on its own' : 'No text'), 180)}</span>${event.error ? `<span class="msg-error at-open">${escapeHTML(event.error)}</span>` : ''}</span>
-      <time title="${escapeHTML(formatTime(event.created_at))}">${escapeHTML(relTime(event.created_at))}</time>
-    </li>`;
-  const isGroup = String(lane.lane || '').startsWith('tg:-');
-  return `<article class="lane-card${busy ? ' is-busy' : ''}">
-    <header class="lane-head"><span class="who-line">${avatar(lane.label, isGroup ? 'group' : '')}<strong>${escapeHTML(lane.label)}</strong></span>
-      <span class="lane-counts">${busy ? `<span class="pill tone-running">${busy} open</span>` : ''}${lane.counts.failed ? `<span class="pill tone-failed">${lane.counts.failed} failed</span>` : ''}</span></header>
-    <ul class="msg-list">${events.slice(0, 1).map(row).join('')}</ul>
-    ${events.length > 1 ? `<details class="lane-more"><summary><span class="pill tone-accent">Show ${events.length - 1} more</span></summary><ul class="msg-list">${events.slice(1).map(row).join('')}</ul></details>` : ''}
-  </article>`;
-}
+// The event inbox as an inbox (static/inbox.js): which rows are open, how many show, the whole texts read so far.
+state.inboxOpen = new Set();
+state.inboxShown = INBOX_PAGE;
+state.inboxWhole = new Map();
 
 // An item on the Claude Code session surface: when it was sent, delivered and acted on, as marks (values only).
 function sessionTimes(row) {
@@ -1821,31 +1800,99 @@ function segmentedHTML(name, options, current, counts = {}) {
   return `<div class="segmented" role="group" aria-label="${escapeHTML(name)}">${options.map(([value, label]) => `<button type="button" data-seg="${escapeHTML(name)}" data-value="${escapeHTML(value)}" aria-pressed="${value === current}">${escapeHTML(label)}${counts[value] != null && Number(counts[value]) !== 0 ? ` <span class="seg-count">${escapeHTML(counts[value])}</span>` : ''}</button>`).join('')}</div>`;
 }
 
+function inboxHelpers() {
+  return { esc: escapeHTML, clean, icon, formatTime, surfaceWord, paths: VIEW_PATHS, open: state.inboxOpen, now: Date.now(),
+    body: (event, lane) => inboxOpenedHTML(event, lane) };
+}
+function inboxOpenedHTML(event, lane) {
+  const whole = state.inboxWhole.get(Number(event.id));
+  return openedHTML(event, lane, { ...inboxHelpers(), whole: whole && whole !== '[withheld]' ? clean(whole) : undefined });
+}
+function inboxEventById(id) {
+  for (const lane of state.inbox?.lanes || []) for (const event of lane.events || []) if (Number(event.id) === id) return { event, lane };
+  return null;
+}
+function inboxTabsHTML(name, options, current) {
+  return `<div class="ib-tabs" role="group" aria-label="${escapeHTML(name)}">${options.map(([value, label]) => `<button type="button" class="ib-tab" data-seg="${escapeHTML(name)}" data-value="${escapeHTML(value)}" aria-pressed="${value === current}">${escapeHTML(label)}</button>`).join('')}</div>`;
+}
+
 function renderInbox() {
   const host = $('#inbox-content');
   if (!host) return;
   host.setAttribute('aria-busy', 'false');
-  const counts = state.inbox?.counts || {};
-  const lanes = state.inbox?.lanes || [];
-  const all = lanes.flatMap(lane => lane.events || []);
-  const kindCounts = { all: all.length };
-  all.forEach(event => { kindCounts[event.kind] = (kindCounts[event.kind] || 0) + 1; });
-  const kinds = INBOX_KINDS.filter(([value]) => value === 'all' || kindCounts[value]);
-  const open = (counts.pending || 0) + (counts.running || 0);
-  const lanesHTML = lanes.map(inboxLaneHTML).filter(Boolean);
-  host.innerHTML = `<div class="stat-cards">
-      ${statCard({ label: 'Waiting', icon: 'inbox', value: counts.pending || 0, tone: counts.pending ? 'waiting' : '' })}
-      ${statCard({ label: 'Being handled', icon: 'running', value: counts.running || 0, tone: counts.running ? 'running' : '' })}
-      ${'' /* Done is the normal end of an event: its count is under the Done filter, not a tile at rest. */}
-      ${statCard({ label: 'Failed', icon: 'stuck', value: counts.failed || 0, tone: counts.failed ? 'failed' : '' })}
-      ${statCard({ label: 'Events per hour', icon: 'chart', chart: sparkBars(hourBuckets(all.map(e => e.created_at), 24), 'flow'), axis: ['24h ago', 'Now'] })}
-    </div>
-    <section class="card">
-      <header class="title-bar"><span class="tb-icon">${icon('user')}</span><h2>Lanes by person</h2>
-        <div class="tb-actions">${segmentedHTML('Source', kinds, state.inboxKind, kindCounts)}${segmentedHTML('Status', INBOX_STATUSES, state.inboxStatus)}</div></header>
-      ${lanesHTML.length ? `<div class="lane-grid card-body">${lanesHTML.join('')}</div>` : `<p class="empty-line">${lanes.length ? 'No events match these filters.' : 'Nothing has come in yet.'}</p>`}
+  const data = state.inbox;
+  const items = inboxEvents(data, { kind: state.inboxKind, status: state.inboxStatus });
+  const shown = items.slice(0, state.inboxShown);
+  const total = Object.values(data?.counts || {}).reduce((n, v) => n + (Number(v) || 0), 0);
+  const loaded = (data?.lanes || []).reduce((n, lane) => n + (lane.events || []).length, 0);
+  const more = items.length > shown.length || (state.inboxStatus === 'all' && state.inboxKind === 'all' && total > loaded && loaded < 1000);
+  const empty = data ? `<p class="empty-line">${loaded ? 'No events match these tabs.' : 'Nothing has come in yet.'}</p>` : '';
+  const next = `<section class="card ib-card">
+      <div class="ib-bar">${inboxTabsHTML('Source', presentKinds(data), state.inboxKind)}${inboxTabsHTML('Status', INBOX_STATUSES, state.inboxStatus)}</div>
+      ${shown.length ? `<div class="ib-list">${inboxListHTML(shown, inboxHelpers())}</div>` : empty}
+      ${more ? '<div class="ib-more"><button type="button" class="button button-secondary button-small" data-ib-more>More</button></div>' : ''}
     </section>`;
+  // A redraw that changes nothing is skipped; one that does keeps focus on the same row.
+  if (host._drawn === next) return;
+  const had = host.contains(document.activeElement) ? document.activeElement.closest('[data-ib-toggle], [data-seg], [data-ib-more]') : null;
+  const pick = had?.dataset.ibToggle ? `[data-ib-toggle="${had.dataset.ibToggle}"]` : had?.dataset.seg ? `[data-seg="${CSS.escape(had.dataset.seg)}"][data-value="${CSS.escape(had.dataset.value)}"]` : had ? '[data-ib-more]' : '';
+  host.innerHTML = next;
+  host._drawn = next;
+  if (pick) host.querySelector(pick)?.focus({ preventScroll: true });
 }
+
+// A row opens in place (its fold eases open); the whole text of a long message is read once, on first open.
+async function toggleInboxRow(id) {
+  const row = $(`#inbox-content [data-ev="${id}"]`);
+  const found = inboxEventById(id);
+  if (!row || !found) return;
+  const open = !state.inboxOpen.has(id);
+  if (open) state.inboxOpen.add(id); else state.inboxOpen.delete(id);
+  const inner = row.querySelector('.ib-open-inner');
+  if (open) inner.innerHTML = inboxOpenedHTML(found.event, found.lane);
+  row.querySelector('.ib-open').toggleAttribute('inert', !open);
+  row.querySelector('[data-ib-toggle]').setAttribute('aria-expanded', String(open));
+  requestAnimationFrame(() => row.classList.toggle('is-open', open));
+  $('#inbox-content')._drawn = null;
+  const preview = String(found.event.preview || '');
+  if (open && Number(found.event.chars) > preview.length && !state.inboxWhole.has(id)) {
+    try {
+      const res = await api(`/messages/text?in=${id}&out=`);
+      state.inboxWhole.set(id, String(res?.in?.[id] ?? res?.in?.[String(id)] ?? '[withheld]'));
+    } catch { return; }
+    if (state.inboxOpen.has(id)) { const now = $(`#inbox-content [data-ev="${id}"] .ib-open-inner`); if (now) now.innerHTML = inboxOpenedHTML(found.event, found.lane); }
+  }
+}
+document.addEventListener('click', event => {
+  const toggle = event.target.closest('#inbox-content [data-ib-toggle]');
+  if (toggle) { toggleInboxRow(Number(toggle.dataset.ibToggle)); return; }
+  if (!event.target.closest('#inbox-content [data-ib-more]')) return;
+  const loaded = (state.inbox?.lanes || []).reduce((n, lane) => n + (lane.events || []).length, 0);
+  state.inboxShown += INBOX_PAGE;
+  if (state.inboxShown > loaded && loaded < 1000) refreshInbox({ limit: Math.min(1000, loaded + 200) });
+  else renderInbox();
+});
+
+// The list follows the record by itself: every hint on the event stream that work moved re-reads it, and while
+// the page is on screen it is read again every 20 seconds (the gateway does not yet tell the stream when an event
+// arrives), so a row never needs a reload to show where it stands.
+state.inboxLimit = 200;
+async function refreshInbox({ limit } = {}) {
+  if (limit) state.inboxLimit = limit;
+  try {
+    state.inbox = await api(`/inbox?limit=${state.inboxLimit}`);
+    renderInbox();
+    updateNavCounts();
+  } catch { /* the rows on screen stay; the next hint or tick reads again */ }
+}
+function inboxListen(source) {
+  for (const kind of ['inbox.changed', 'requests.changed', 'proof.changed', 'todo.changed', 'schedules.changed']) {
+    source.addEventListener(kind, () => invalidateView('inbox', refreshInbox));
+  }
+}
+setInterval(() => {
+  if (state.activeView === 'inbox' && document.visibilityState === 'visible') refreshInbox();
+}, 20000);
 
 function renderOutbox() {
   const host = $('#outbox-content');
@@ -1960,7 +2007,7 @@ function updateMessagesBadge() {
 
 async function refreshMessages({ throwOnError = false } = {}) {
   try {
-    const [inbox, outbox, followups, suggestions] = await Promise.all([api('/inbox'), api('/outbox'), api('/followups'),
+    const [inbox, outbox, followups, suggestions] = await Promise.all([api(`/inbox?limit=${state.inboxLimit || 200}`), api('/outbox'), api('/followups'),
       api('/suggestions').catch(() => null)]);
     Object.assign(state, { inbox, outbox, followups, suggestions });
     renderMessages();
@@ -2745,11 +2792,13 @@ function connectEvents() {
   source.addEventListener('learned.changed', () => prepared.invalidate());
   source.addEventListener('request.state_changed', () => goalsView.invalidate());
   source.addEventListener('proof.changed', () => proofChanged());
-  source.addEventListener('todo.changed', event => { try { todoView.onEvent(JSON.parse(event.data || '{}')); } catch { todoView.onEvent({}); } });
+  // A suggestion answered anywhere, or one an arriving item brought, is read again on the Suggested page.
+  for (const kind of ['request.state_changed', 'requests.changed', 'request.created', 'todo.changed']) source.addEventListener(kind, () => todoView.onEvent());
   // A goal that changed (a step started or ended, a press carried out) reaches the to-do log's event too.
   source.addEventListener('todo.changed', () => goalsView.invalidate());
   source.addEventListener('settings.changed', () => prepared.invalidate());
   source.addEventListener('schedules.changed', () => { invalidateHome(); invalidateView('timers', refreshSchedules); invalidateView('approvals', refreshApprovals); });
+  inboxListen(source);
   source.onerror = async () => {
     source.close();
     if (state.eventSource !== source) return;
@@ -3548,7 +3597,6 @@ function drawCardScreen() {
 const PAGE_PARTS = {
   runs: ['runs', 'Engines'],
   memory: ['memory', 'Layers'],
-  inbox: ['inbox', 'Totals', ['lanes', 'done']],
   outbox: ['outbox', 'Totals', ['sent', 'quiet']],
 };
 // What a click on each Layers tile opens: a section of this page, or the page that lists the thing.

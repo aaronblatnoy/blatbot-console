@@ -7,6 +7,7 @@ import { readFileSync } from 'node:fs';
 const html = readFileSync(new URL('../index.html', import.meta.url), 'utf8');
 const js = readFileSync(new URL('../static/console.js', import.meta.url), 'utf8');
 const arch = readFileSync(new URL('../static/architecture.js', import.meta.url), 'utf8');
+const inbox = readFileSync(new URL('../static/inbox.js', import.meta.url), 'utf8');
 const page = html.match(/<section id="timers"[\s\S]*?<\/section>/)[0];
 
 test('the menu, the heading and the address say Upcoming', () => {
@@ -22,6 +23,7 @@ test('the word Timers is on no screen', () => {
   assert.doesNotMatch(visible, /\bTimers\b/);
   assert.doesNotMatch(js, /(?:linkLabel|title): 'Timers'|\['timer', 'Timers'\]/);
   assert.doesNotMatch(arch, /title: 'Timers'/);
+  assert.doesNotMatch(inbox, /'Timers'/);
 });
 
 test('suggestions are not on Upcoming; they are on Proactive', () => {
