@@ -3544,12 +3544,20 @@ function loopHTML() {
 }
 
 // ---- Approvals: deferred tool calls and access asks -----------------------------------------------
+// Waiting on you shows the proofs of the last three days (the owner, 2026-12-20): an older one nobody answered stays
+// open on Telegram, where it was sent, and is not a thing waiting here.
+const PROOF_WAITS_DAYS = 3;
+function recentProofs(list) {
+  const since = Date.now() / 1000 - PROOF_WAITS_DAYS * 86400;
+  return (list || []).filter(proof => Number(proof.at) >= since);
+}
+
 async function refreshApprovals({ throwOnError = false } = {}) {
   try {
     const [pending, schedules, ledger, proofs] = await Promise.all([api('/requests?state=pending'), api('/schedules').catch(() => null), api('/approvals/ledger?limit=200').catch(() => null), api('/proofs/open').catch(() => null)]);
     if (ledger) state.approvalsLedger = ledger.rows || [];
     await foldGone(pending);
-    if (proofs) { await foldGoneProofs(proofs.proofs || []); state.proofs = proofs.proofs || []; }
+    if (proofs) { const fresh = recentProofs(proofs.proofs); await foldGoneProofs(fresh); state.proofs = fresh; }
     state.requests = [...pending, ...state.requests.filter(request => request.state !== 'pending')]
       .sort((a, b) => new Date(b.created_at) - new Date(a.created_at));
     if (schedules) state.schedules = schedules.schedules || state.schedules;
@@ -3693,7 +3701,7 @@ function proofChanged() {
   clearTimeout(proofRefreshTimer);
   proofRefreshTimer = setTimeout(() => {
     if (state.activeView === 'approvals') refreshApprovals();
-    else { state.invalidated.approvals = true; api('/proofs/open').then(out => { state.proofs = out.proofs || []; updateWaitingCount(); }).catch(() => {}); }
+    else { state.invalidated.approvals = true; api('/proofs/open').then(out => { state.proofs = recentProofs(out.proofs); updateWaitingCount(); }).catch(() => {}); }
   }, 300);
 }
 document.addEventListener('click', event => {
