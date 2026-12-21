@@ -314,3 +314,8 @@ a.goal-made:hover { background: var(--f-line-2, rgba(255, 255, 255, .16)); }
   .goal-result-in, .goal-answer { padding-left: 50px; padding-right: 14px; }
   .goal-talk-in { padding-left: 16px; padding-right: 14px; }
 }
+
+/* a step's end on shared columns: who, outcome, its main control, Skip; an empty slot keeps the column */
+.goal-step-end.is-cols { display: grid; grid-template-columns: 22px 24px 78px 40px; column-gap: 6px; align-items: center; justify-items: start; }
+.goal-step-end.is-cols > .goal-run, .goal-step-end.is-cols > .goal-skip { justify-self: stretch; justify-content: center; }
+.goal-slot { display: grid; place-items: center; min-width: 0; min-height: 1px; }
