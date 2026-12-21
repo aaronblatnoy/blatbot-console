@@ -78,6 +78,7 @@ export function initGoals(ctx) {
   // Goals no longer worked toward (dropped, met, paused) and ones only proposed sit under their own folded bands,
   // as rows. A card or a row opens the goal's side panel.
   const LIVE = new Set(['active', 'waiting', 'blocked']);
+  const DRIVE_LIVE = LIVE;
   const REST = [['proposed', 'Proposed', 'auto'], ['paused', 'Paused', 'timers'], ['met', 'Met', 'done'], ['dropped', 'Dropped', 'trash']];
   // Everything on a card is a control (the owner, 2026-12-20: "i want to be able to manipulate goals when i click on
   // the various items"). A step's box ticks it; a step's words, and the goal's name, change in place (Enter keeps,
@@ -395,42 +396,72 @@ export function initGoals(ctx) {
     const target = metric.target != null ? `<line class="goal-target" x1="4" x2="356" y1="${Y(Number(metric.target)).toFixed(1)}" y2="${Y(Number(metric.target)).toFixed(1)}"/>` : '';
     return `<svg class="goal-spark" viewBox="0 0 360 60" role="img" aria-label="${esc(metric.name || 'History')}">${target}<path d="${line}"/></svg>`;
   }
+  // ---- The side panel (the owner, 2026-12-21: "not just get a meaningless blob of text"; "text slop is categorically
+  // unacceptable") -----------------------------------------------------------------------------------------------------
+  // What he can act on, in marks and controls: the goal's steps with their state, who does each and their newest run
+  // (a mark that opens its line, and Run); the goal's runs, newest first, each opening its line; its timing (target,
+  // due, how often it is looked at), each changed in place; and its log folded away. The outcome opens under the
+  // name on a click. No id anywhere.
+  const STEP_STATE = {
+    done: ['Done', 'is-done', 'M8.5 12.5l2.6 2.6 4.6-5'], running: ['Running', 'is-running', ''],
+    yes: ['Waiting on your yes', 'is-waiting', 'M7 12h8M12 8l4 4-4 4'], waiting: ['Waiting on a reply', 'is-waiting', 'M12 8v4l2.5 2'],
+    failed: ['Failed', 'is-failed', 'M9.2 9.2l5.6 5.6M14.8 9.2l-5.6 5.6'], declined: ['Declined', 'is-muted', 'M8.5 12h7'],
+    todo: ['To do', 'is-todo', ''], ready: ['Ready', 'is-ready', 'M12 12h.01'],
+  };
+  const WHO = { read: ['auto', 'Blatbot'], step: ['auto', 'Blatbot'], action: ['approvals', 'Blatbot, after your yes'],
+    build: ['code', 'A coding agent, after your yes'], reply: ['user', 'Someone else'], goal: ['goal', 'Its own goal'] };
+  function stepMark(a, busy) {
+    const key = busy ? 'running' : a.state === 'todo' && a.ready ? 'ready' : (STEP_STATE[a.state] ? a.state : 'todo');
+    const [word, cls, path] = STEP_STATE[key];
+    if (key === 'running') return `<span class="gp-state is-running">${spinner(word)}</span>`;
+    return `<span class="gp-state ${cls}" role="img" aria-label="${esc(word)}" title="${esc(word)}"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8"/>${path ? `<path d="${path}"/>` : ''}</svg></span>`;
+  }
   function panelHTML(goal) {
     const m = goal.metric || {};
-    const statusControl = g.choosing
-      ? `<div class="goal-choices">${CHOOSABLE.map(s => `<button type="button" class="goal-choice${s === goal.status ? ' is-on' : ''}" data-goal-status="${s}">${stamp(s)}</button>`).join('')}</div>`
-      : `<button type="button" class="goal-status-btn" data-goal-choose aria-label="Status: ${esc((STATUS[goal.status] || {}).word || goal.status)}">${stamp(goal.status)}</button>`;
+    const id = goal.id;
+    const drive = goal.drive || {};
+    const acts = (((goal.project || {}).plan || {}).activities || []);
+    const steps = acts.map(a => {
+      const key = `p:${id}:${a.id}`;
+      const run = a.run || null;
+      const busy = a.state !== 'done' && ((run && run.state === 'running') || a.state === 'running' || starting(goal, a.id));
+      const local = g.notStarted.get(pressKey(id, a.id));
+      const shown = busy ? null : local ? { state: 'none', line: local.line, at: local.at } : run;
+      const open = g.results.has(key);
+      const [whoIcon, whoName] = WHO[a.kind] || WHO.read;
+      const canRun = DRIVE_LIVE.has(goal.status) && a.state !== 'done' && !busy && a.kind !== 'reply';
+      return `<div class="gp-row${a.state === 'done' ? ' is-done' : ''}${a.critical && a.state !== 'done' ? ' is-path' : ''}">${stepMark(a, busy)}<span class="gp-name" title="${esc(plainWords(a.text))}">${esc(plainWords(a.text))}</span><span class="gp-who" role="img" aria-label="${esc(whoName)}" title="${esc(whoName)}">${icon(whoIcon)}</span><span class="gp-end">${shown ? runMark(key, shown.state, open) : ''}${canRun ? runButton(goal, a.id, `Run ${plainWords(a.text)}`) : ''}</span></div>${shown ? resultFold(key, shown, open) : ''}`;
+    }).join('');
+    const runs = (drive.runs || []).map((r, n) => {
+      const key = `r:${id}:${n}`;
+      const open = g.results.has(key);
+      const mark = r.state === 'running' ? `<span class="gp-state is-running">${spinner('Running')}</span>` : runMark(key, r.state, open);
+      return `<div class="gp-row is-run">${mark}<span class="gp-name">${esc(r.step ? plainWords(r.step) : 'Look')}</span><span class="gp-when">${esc(r.at ? relTime(r.at) : '')}</span></div>${r.state === 'running' ? '' : resultFold(key, { ...r, at: null }, open)}`;
+    }).join('');
     const target = editable('target', m.target == null ? '–' : `${num(m.target)}${m.unit ? ` ${m.unit}` : ''}`,
       `<input type="number" name="v" value="${esc(m.target ?? '')}" step="any" aria-label="Target">`);
     const dueEdit = editable('due', due(goal.due_at), `<input type="date" name="v" value="${goal.due_at ? new Date(goal.due_at * 1000).toISOString().slice(0, 10) : ''}" aria-label="Due">`);
     const cadence = editable('cadence', `${num(goal.cadence_s / 3600)} h`, `<input type="number" name="v" value="${esc(+(goal.cadence_s / 3600).toFixed(2))}" min="0.25" max="168" step="0.25" aria-label="Cadence"><span class="prep-unit">h</span>`);
-    const checklist = (goal.checklist || []).map((c, k) => `<button type="button" class="goal-check${c.done ? ' is-done' : ''}" data-goal-item="${k}" aria-pressed="${!!c.done}"><span class="goal-box" aria-hidden="true">${c.done ? icon('check') : ''}</span><span>${esc(c.text)}</span></button>`).join('');
-    const events = (goal.events || []).map(e => `<div class="goal-event"><span class="prep-logo" aria-hidden="true">${icon(EVENT_ICON[e.kind] || 'list')}</span><span class="goal-event-text">${esc(e.text || e.kind)}</span><span class="prep-cell end">${esc(ago(e.created_at))}</span></div>`).join('');
-    const inShell = document.body.dataset.side === 'main';
-    const links = (goal.links || []).map(l => {
-      const label = `#${l.request_id}${l.role ? ` ${esc(l.role)}` : ''}`;
-      const target = l.role === 'check' ? 'proactive' : 'approvals';
-      return inShell && target === 'proactive' ? `<span class="tag goal-link">${label}</span>` : `<a class="tag goal-link" href="/console/${target}" data-route="${target}">${label}</a>`;
-    }).join('');
-    return `<header class="prep-side-head"><span class="prep-logo" aria-hidden="true">${goalIcon()}</span><div><h2>${esc(goal.title)}</h2><span class="prep-sub">${esc(goal.kind)}</span></div><button type="button" class="prep-close" data-goal-close aria-label="Close"><span aria-hidden="true">&times;</span></button></header>
+    const events = (goal.events || []).filter(e => !['linked', 'look', 'check'].includes(e.kind)).slice(0, 25)
+      .map(e => `<div class="goal-event"><span class="prep-logo" aria-hidden="true">${icon(EVENT_ICON[e.kind] || 'list')}</span><span class="goal-event-text">${esc(String(e.text || e.kind).replace(/\s*#\d+\b/g, ''))}</span><span class="prep-cell end">${esc(ago(e.created_at))}</span></div>`).join('');
+    const outOpen = g.results.has(`o:${id}`);
+    const logOpen = g.results.has(`l:${id}`);
+    const statusControl = g.choosing
+      ? `<div class="goal-choices">${CHOOSABLE.map(s => `<button type="button" class="goal-choice${s === goal.status ? ' is-on' : ''}" data-goal-status="${s}">${stamp(s)}</button>`).join('')}</div>`
+      : `<button type="button" class="goal-status-btn" data-goal-choose aria-label="Status: ${esc((STATUS[goal.status] || {}).word || goal.status)}">${stamp(goal.status)}</button>`;
+    return `<header class="prep-side-head"><span class="prep-logo" aria-hidden="true">${goalIcon()}</span><div><h2><button type="button" class="gp-title" data-panel-fold="o:${id}" aria-expanded="${outOpen}" title="${esc(goal.title)}">${esc(goal.title)}</button></h2></div><button type="button" class="prep-close" data-goal-close aria-label="Close"><span aria-hidden="true">&times;</span></button></header>
+      <div class="gp-fold${outOpen ? ' is-open' : ''}" data-fold="o:${id}"><div><p class="gp-outcome">${esc(goal.outcome)}</p></div></div>
       <div class="prep-side-scroll">
-        <blockquote class="prep-quote">${esc(goal.outcome)}</blockquote>
-        <section class="prep-block">
-          ${kv('Status', statusControl)}
-          ${goal.blocker ? kv('Blocker', `<b class="goal-blocker">${esc(goal.blocker)}</b>`) : ''}
-          ${kv('Metric', `<b>${esc(m.name || '–')}</b>`)}
-          ${kv('Now', `<b>${esc(m.current == null ? '–' : `${num(m.current)}${m.unit ? ` ${m.unit}` : ''}`)}</b>`)}
-          ${kv('Target', target)}
-          ${kv('Due', dueEdit)}
-          ${kv('Cadence', cadence)}
-          ${kv('Check', `<b>${esc(goal.check || '–')}</b>`)}
-          ${kv('Next check', `<b>${esc(goal.next_check_at ? formatTime(goal.next_check_at) : '–')}</b>`)}
-        </section>
-        ${spark(goal.events || [], m) ? `<section class="prep-block"><h3>History</h3>${spark(goal.events || [], m)}</section>` : ''}
-        <section class="prep-block"><h3>Checklist</h3><div class="goal-checklist">${checklist || '<span class="prep-plain">–</span>'}</div></section>
-        ${links ? `<section class="prep-block"><h3>Asks and runs</h3><div class="prep-tools">${links}</div></section>` : ''}
-        <section class="prep-block"><h3>Log</h3><div class="goal-events">${events || '<span class="prep-plain">–</span>'}</div></section>
-        ${(goal.notes || []).length ? `<details class="prep-notes"><summary>Notes</summary>${goal.notes.map(n => `<p class="prep-plain">${esc(n.text)}</p>`).join('')}</details>` : ''}
+        <section class="prep-block gp-block"><div class="gp-status">${statusControl}${meter(goal)}</div></section>
+        ${steps ? `<section class="prep-block gp-block"><h3>Steps</h3><div class="gp-rows">${steps}</div></section>` : ''}
+        ${runs ? `<section class="prep-block gp-block"><h3>Runs</h3><div class="gp-rows">${runs}</div></section>` : ''}
+        <section class="prep-block gp-block"><h3>Timing</h3><div class="gp-rows">
+          ${m.target != null || m.name ? `<div class="gp-row is-kv"><span class="gp-key">Target</span>${target}</div>` : ''}
+          <div class="gp-row is-kv"><span class="gp-key">Due</span>${dueEdit}</div>
+          <div class="gp-row is-kv"><span class="gp-key">Every</span>${cadence}</div>
+        </div></section>
+        ${spark(goal.events || [], m) ? `<section class="prep-block gp-block"><h3>History</h3>${spark(goal.events || [], m)}</section>` : ''}
+        ${events ? `<section class="prep-block gp-block"><h3><button type="button" class="gp-fold-head" data-panel-fold="l:${id}" aria-expanded="${logOpen}">Log<span class="gp-chev" aria-hidden="true">${icon('chev')}</span></button></h3><div class="gp-fold${logOpen ? ' is-open' : ''}" data-fold="l:${id}"><div><div class="goal-events">${events}</div></div></div></section>` : ''}
       </div>`;
   }
   function renderPanel() {
@@ -521,7 +552,7 @@ export function initGoals(ctx) {
     const on = !g.results.has(key);
     if (on) g.results.add(key); else g.results.delete(key);
     button.setAttribute('aria-expanded', String(on));
-    const fold = document.querySelector(`#goal-list-card [data-result-fold="${key}"]`);
+    const fold = document.querySelector(`#goals [data-result-fold="${key}"]`);
     if (fold) fold.classList.toggle('is-open', on);
   }
 
@@ -582,6 +613,14 @@ export function initGoals(ctx) {
     let el;
     if ((el = hit('[data-card-fire]'))) { if (!el.disabled) { el.disabled = true; fire(el.dataset.cardFire); } return; }
     if ((el = hit('[data-card-result]'))) { toggleResult(el.dataset.cardResult, el); return; }
+    if ((el = hit('[data-panel-fold]'))) {
+      const key = el.dataset.panelFold, on = !g.results.has(key);
+      if (on) g.results.add(key); else g.results.delete(key);
+      el.setAttribute('aria-expanded', String(on));
+      const fold = document.querySelector(`#goal-side-body [data-fold="${key}"]`);
+      if (fold) fold.classList.toggle('is-open', on);
+      return;
+    }
     if ((el = hit('[data-card-talk]'))) { toggleTalk(Number(el.dataset.cardTalk), el); return; }
     if ((el = hit('[data-card-pick]'))) {
       const [gid, n] = pair(el.dataset.cardPick);

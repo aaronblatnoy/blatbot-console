@@ -247,7 +247,7 @@ export function initDuet(deps) {
   // text stays in its title. Runs after each draw and on resize.
   let fitWatch = null;
   function watchPage() { fitWatch.observe(document.body, { childList: true, subtree: true }); }
-  const FIT_SEL = '.acard.kind-proof .acard-head, .side .nav-text, .msg-first, .ws-sess-name, .chan-bar h1:not([contenteditable="true"]), .msg-quote, .run-title, .prep-row .prep-name, .goal-row .goal-step, .prep-not-row .prep-why, .todo-from > span:last-child, .ledger-title, .goal-line-text, .goal-title, .row-title, .prep-cell, .prep-main b, .prep-main span, .prep-held, .prep-side-head h2, .prep-dry-head b, .dr-cell, .dr-side-head h2, .dr-kv span, .mg-hit b, .mg-side-head h2, .mg-other, .row-who, .person-name, .group-member-name, .stat-note, .conn-name, .bot-contact-value, .dialog-titles h2, .lane-head .who-line strong, .group-row-head .group-row-title';
+  const FIT_SEL = '.acard.kind-proof .acard-head, .side .nav-text, .msg-first, .ws-sess-name, .chan-bar h1:not([contenteditable="true"]), .msg-quote, .run-title, .prep-row .prep-name, .goal-row .goal-step, .prep-not-row .prep-why, .todo-from > span:last-child, .ledger-title, .goal-line-text, .goal-title, .gp-name, .gp-title, .row-title, .prep-cell, .prep-main b, .prep-main span, .prep-held, .prep-side-head h2, .prep-dry-head b, .dr-cell, .dr-side-head h2, .dr-kv span, .mg-hit b, .mg-side-head h2, .mg-other, .row-who, .person-name, .group-member-name, .stat-note, .conn-name, .bot-contact-value, .dialog-titles h2, .lane-head .who-line strong, .group-row-head .group-row-title';
   function fitWords(root = document) {
     if (fitWatch) fitWatch.disconnect();
     try { fitAll(root); } finally { if (fitWatch) { fitWatch.takeRecords(); watchPage(); } }
