@@ -1993,6 +1993,7 @@ def main():
             {'id': 'g6', 'title': 'Finish the annual report', 'status': 'met', 'progress': 1, 'set_by': 'owner', 'checklist': [{'text': 'Write it', 'done': True}]},
             {'id': 'g7', 'title': 'Learn the old tool', 'status': 'dropped', 'progress': 0.1, 'set_by': 'proposed', 'checklist': [{'text': 'Read the manual', 'done': False}]},
         ], 'settings': {}, 'heartbeat': {}}
+        for _g in GOALS['goals']: _g.setdefault('events', []); _g.setdefault('links', []); _g.setdefault('outcome', _g['title']); _g.setdefault('cadence_s', 3600)
         def goals_cards():
             page.route('**/console/api/goals*', lambda route: route.fulfill(json=GOALS))
             try:
