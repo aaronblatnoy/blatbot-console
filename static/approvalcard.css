@@ -107,3 +107,29 @@
   .acard-fold, .acard.is-leaving { transition: none; }
   .acard-fold[data-open="true"] .acard-fold-inner, .acard .decision-note:not([hidden]) { animation: none; }
 }
+
+/* A proof waiting on him (approvalcard.js proofHtml): its pictures as a row of thumbnails under the headline; one
+   opens larger in place under them (the row of thumbnails stays), and closes again from the same thumbnail. */
+.acard.kind-proof .acard-head { white-space: nowrap; overflow: hidden; }
+.acard-mark.kind-proof { color: var(--flow); }
+.proof-shots { display: flex; gap: 8px; padding: 12px 16px; overflow-x: auto; scrollbar-width: thin; }
+.proof-thumb {
+  flex: none; width: 128px; height: 80px; padding: 0; border-radius: 8px; overflow: hidden; cursor: zoom-in;
+  background: var(--f-card, var(--surface)); border: 1px solid var(--f-line, var(--line)); transition: border-color .18s var(--ease), opacity .18s var(--ease);
+}
+.proof-thumb img, .proof-thumb video { display: block; width: 100%; height: 100%; object-fit: cover; pointer-events: none; }
+.proof-thumb:hover { border-color: var(--f-lit, var(--line)); }
+.proof-thumb[aria-expanded="true"] { border-color: var(--f-fg-2, var(--text-2)); cursor: zoom-out; }
+.proof-big { display: grid; grid-template-rows: 0fr; transition: grid-template-rows .28s var(--ease); }
+.proof-big[data-open="true"] { grid-template-rows: 1fr; }
+.proof-big-inner { min-height: 0; overflow: hidden; }
+.proof-big[data-open="true"] .proof-big-inner { padding: 0 16px 12px; }
+.proof-big img, .proof-big video { display: block; max-width: 100%; max-height: 70vh; border-radius: 8px; cursor: zoom-out; border: 1px solid var(--f-line, var(--line)); }
+.proof-caption { margin-top: 8px; color: var(--f-fg-2, var(--text-2)); line-height: 1.5; max-width: 72ch; }
+.acard.kind-proof .acard-fold-inner > :first-child { margin-top: 0; }
+@media (max-width: 640px) {
+  .proof-shots { padding: 10px 12px; }
+  .proof-thumb { width: 104px; height: 66px; }
+  .proof-big[data-open="true"] .proof-big-inner { padding: 0 12px 10px; }
+}
+@media (prefers-reduced-motion: reduce) { .proof-big { transition: none; } }
