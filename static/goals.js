@@ -4,6 +4,8 @@
 // over with the outcome, the metric's history, the checklist, the log and the linked asks and
 // runs. Status, target, due and cadence change by clicking the value. Loaded by console.js.
 
+import { logoFor } from './logos.js?v=tools2';
+
 const STATUS = {
   proposed: { word: 'Proposed', tone: 'muted', mark: 'M12 7.5v5M12 15.8v.4' },
   active: { word: 'Active', tone: 'running', mark: 'M12 7.5V12l3 2' },
@@ -18,9 +20,6 @@ const SETTING_ORDER = ['GATE_GOALS', 'GOAL_HEARTBEAT_MIN', 'GOAL_RUNS_PER_HOUR',
 const SETTING_NAMES = { GATE_GOALS: 'Goals', GOAL_HEARTBEAT_MIN: 'Heartbeat', GOAL_RUNS_PER_HOUR: 'Runs per hour', GOAL_PROPOSALS: 'Proposals' };
 const SETTING_UNITS = { GOAL_HEARTBEAT_MIN: 'min' };
 const ORIGIN_ICON = { stated: 'user', implied: 'runs', proposed: 'auto', owner: 'user', console: 'settings' };
-const EVENT_ICON = { created: 'plus', progress: 'chart', step: 'runs', blocked: 'stuck', ask: 'approvals', met: 'check',
-  check: 'refresh', signal: 'inbox', note: 'notes', status: 'settings', off_track: 'stuck', on_track: 'check',
-  linked: 'plug', unblocked: 'check', proposed: 'auto', declined: 'trash' };
 
 // A tool's own name (connection_add) reads as words.
 const plainWords = text => String(text || '').replace(/\b[a-z][a-z0-9]*(?:_[a-z0-9]+)+\b/g, m => m.replace(/_/g, ' '));
@@ -102,6 +101,80 @@ export function layoutNet(model, w) {
   return { pos, width, height, w };
 }
 
+// ---- The step Blatbot takes next (the owner, 2026-12-21: the plan he accepted, "the next step is marked") ----------
+// The gateway marks each step of a goal's plan `ready` when every step it waits on is done. Of those, the ones
+// Blatbot itself takes next are the ones that are not a reply someone else owes (kind "reply") and not the step a
+// question to him is about; with steps on parallel paths, every such one is next. A goal with no plan yet (a plain
+// checklist) takes its first open item next. The step a question to him is about: the ready reply step when there is
+// one, else the only ready step, else the first open one. Pure, so tests/ hold it.
+const stepIdOf = (c, k) => (c && c.id) || `s${k + 1}`;
+export function askStepId(goal) {
+  const ask = ((goal || {}).drive || {}).ask;
+  if (!ask || ask.kind !== 'answer') return '';
+  const acts = (((goal.project || {}).plan || {}).activities || []).filter(a => !a.done);
+  const ready = acts.filter(a => a.ready);
+  const reply = ready.find(a => a.kind === 'reply');
+  if (reply) return reply.id;
+  if (ready.length === 1) return ready[0].id;
+  const list = goal.checklist || [];
+  const k = list.findIndex(c => !c.done);
+  return k < 0 ? '' : stepIdOf(list[k], k);
+}
+export function nextStepIds(goal) {
+  const acts = ((((goal || {}).project || {}).plan || {}).activities || []);
+  const asked = askStepId(goal);
+  if (acts.length) {
+    return new Set(acts.filter(a => !a.done && a.ready && a.kind !== 'reply' && a.id !== asked
+      && !['running', 'yes', 'failed', 'declined'].includes(a.state)).map(a => a.id));
+  }
+  const list = (goal || {}).checklist || [];
+  const k = list.findIndex(c => !c.done);
+  const sid = k < 0 ? '' : stepIdOf(list[k], k);
+  return new Set(sid && sid !== asked ? [sid] : []);
+}
+
+// ---- How often Blatbot works on a goal, in his words (2026-12-21) ----------------------------------------------
+// The goal's cadence (hours between its looks) is one value in its opened panel; a click opens these four choices in
+// place, and a choice is saved as `cadence_hours` (POST /goals/update). A cadence set some other way reads the same way.
+export const RHYTHMS = [[1, 'Every hour'], [6, 'Every 6 hours'], [24, 'Daily'], [168, 'Weekly']];
+export function rhythmWords(seconds) {
+  const h = Number(seconds) / 3600;
+  if (!(h > 0)) return '–';
+  const named = RHYTHMS.find(([n]) => Math.abs(n - h) < 1e-6);
+  if (named) return named[1];
+  const round = v => +v.toFixed(1);
+  if (h < 1) return `Every ${round(h * 60)} minutes`;
+  if (h % 168 === 0) return `Every ${h / 168} weeks`;
+  if (h % 24 === 0) return `Every ${h / 24} days`;
+  return `Every ${round(h)} hours`;
+}
+
+// ---- A goal's run history, as rows (2026-12-21: "replace the label/value blob with the run history as rows and the
+// things the goal has produced") ------------------------------------------------------------------------------------
+// One row per run (the gateway's drive.runs, newest first): which step it was as the subject (a run on no one step is
+// the goal's own check), what it came to as the one status word, a muted preview of its line, when. Never an id.
+const RUN_WORD = { running: ['Running', 'run'], yes: ['Waiting on you', 'wait'], done: ['Done', 'ok'], failed: ['Failed', 'bad'],
+  declined: ['Declined', 'bad'] };
+export function runRow(run) {
+  const r = run || {};
+  const [word, tone] = RUN_WORD[r.state] || ['Done', 'ok'];
+  const clean = s => String(s || '').replace(/\s*#\d+\b/g, '').replace(/\s*\(\s*\)/g, '').replace(/\s+/g, ' ').trim();
+  const step = clean(r.step).replace(/\b[a-z][a-z0-9]*(?:_[a-z0-9]+)+\b/g, m => m.replace(/_/g, ' '));
+  return { subject: step || 'Check', word, tone, preview: clean(r.state === 'running' ? r.doing : r.line), at: r.at || 0,
+    made: (r.made || []).filter(m => m && (m.title || m.name)) };
+}
+// The real mark of a thing a run made: the product its link is on (a pull request on GitHub, a draft in Gmail, a
+// document in Google Drive), as logos.js names it; '' when the link is on none of them.
+const HOST_MARK = [[/(^|\.)github\.com$/, 'github'], [/^mail\.google\.com$/, 'gmail'], [/^(docs|drive|sheets)\.google\.com$/, 'drive'],
+  [/^calendar\.google\.com$/, 'calendar'], [/(^|\.)notion\.(so|site)$/, 'notion'], [/(^|\.)slack\.com$/, 'slack'],
+  [/^outlook\.(office|live)\.com$|(^|\.)outlook\.com$/, 'outlook'], [/(^|\.)linear\.app$/, 'linear'], [/(^|\.)vercel\.app$/, 'vercel']];
+export function madeMark(link) {
+  let host = '';
+  try { host = new URL(String(link || '')).hostname.toLowerCase(); } catch { return ''; }
+  const hit = HOST_MARK.find(([re]) => re.test(host));
+  return hit ? hit[1] : '';
+}
+
 export function initGoals(ctx) {
   const { api, post, icon, relTime, formatTime, showNotice } = ctx;
   const originIcon = by => originIconFor(by, ctx.ownerName && ctx.ownerName());
@@ -123,7 +196,6 @@ export function initGoals(ctx) {
     const width = p == null ? 0 : Math.max(0, Math.min(1, p)) * 100;
     return `<span class="goal-meter${goal.status === 'met' ? ' is-met' : ''}${goal.off_track ? ' is-off' : ''}" role="meter" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${Math.round(width)}" aria-label="${esc(goal.title)}"><i><b style="width:${width}%"></b></i><span>${esc(value)}</span></span>`;
   };
-  const ago = ts => (ts ? relTime(ts) : '–');
   // The table shows a next step's first sentence (or its first whole clause when that sentence is long); the
   // whole step is in the goal's side panel. Never a cut word or a trailing "...".
   const stepLead = text => {
@@ -326,23 +398,27 @@ export function initGoals(ctx) {
   }
 
   // ---- One step ---------------------------------------------------------------------------------------------------
-  function stepModel(goal, c, k, acts, next, ask, plan) {
+  function stepModel(goal, c, k, acts, marks, plan) {
     const id = goal.id;
     const sid = stepId(c, k), act = acts.get(sid) || {}, run = act.run || null, key = pressKey(id, sid);
     const busy = !c.done && ((run && run.state === 'running') || act.state === 'running');
     const local = g.notStarted.get(key);
     const shown = busy ? null : local ? { state: 'none', line: local.line, at: local.at } : run;
     const failed = !c.done && !busy && (act.state === 'failed' || act.state === 'declined' || (run && run.state === 'failed'));
-    const onHim = !c.done && !busy && (act.state === 'yes' || (run && run.state === 'yes') || (ask && ask.kind === 'answer' && k === next));
+    const onHim = !c.done && !busy && (act.state === 'yes' || (run && run.state === 'yes') || (!!marks.asked && sid === marks.asked));
     const ready = !c.done && !busy && !failed && !onHim && !!act.ready;
     const state = c.done ? (act.skipped ? 'skipped' : 'done') : busy ? 'running' : failed ? 'failed' : onHim ? 'him' : ready ? 'ready' : 'later';
+    // the step Blatbot takes next (nextStepIds): its name a little brighter, its mark the ready dot
+    const isNext = !c.done && !busy && !failed && !onHim && marks.next.has(sid);
+    // a ready step Blatbot does not take itself (a reply someone else owes) is drawn as one still to come
+    const shownSt = isNext ? 'ready' : state === 'ready' ? 'later' : state;
     const words = plainWords(c.text);
     const box = busy || starting(goal, sid)
       ? `<span class="goal-box is-running">${spinner(busy ? 'Running' : 'Starting')}</span>`
-      : `<button type="button" class="goal-box st-${state}" role="checkbox" aria-checked="${!!c.done}" aria-label="${esc(words)}: ${esc(STEP_WORD[state])}" title="${esc(STEP_WORD[state])}" data-card-toggle="${id}:${k}">${c.done ? icon('check') : STEP_GLYPH[state] || ''}</button>`;
+      : `<button type="button" class="goal-box st-${shownSt}" role="checkbox" aria-checked="${!!c.done}" aria-label="${esc(words)}: ${esc(isNext ? 'Next' : STEP_WORD[shownSt])}" title="${esc(isNext ? 'Next' : STEP_WORD[shownSt])}" data-card-toggle="${id}:${k}">${c.done ? icon('check') : STEP_GLYPH[shownSt] || ''}</button>`;
     const control = c.done ? '' : stepControl(goal, sid, words, { busy, failed, ready, reply: act.kind === 'reply' });
     const timed = !!plan.timed;
-    return { c, k, sid, act, run, key, busy, shown, state, box, control, words, timed, open: g.stepOpen === `${id}:${sid}`,
+    return { c, k, sid, act, run, key, busy, shown, state, box, control, words, timed, isNext, open: g.stepOpen === `${id}:${sid}`,
       critical: !c.done && timed && !!act.critical, after: act.after || [] };
   }
   const durValue = m => (m.act.hours_set ? `${hrs(m.act.hours)} h` : '');
@@ -389,7 +465,7 @@ export function initGoals(ctx) {
   function stepRow(goal, m, timed, model) {
     const key = `${goal.id}:${m.sid}`;
     const cols = timed ? `<span class="gr-val" title="Duration">${esc(durValue(m))}</span><span class="gr-val is-slack" title="Slack">${esc(slackValue(m))}</span>` : '';
-    return `<div class="goal-line gr-row${m.c.done ? ' is-done' : ''}${m.critical ? ' is-critical' : ''}${m.busy ? ' is-running' : ''}${m.open ? ' is-open' : ''}${timed ? ' is-timed' : ''}" data-row="${esc(m.sid)}" data-step-open="${key}" style="--lane:${m.lane || 0}">
+    return `<div class="goal-line gr-row${m.c.done ? ' is-done' : ''}${m.isNext ? ' is-next' : ''}${m.critical ? ' is-critical' : ''}${m.busy ? ' is-running' : ''}${m.open ? ' is-open' : ''}${timed ? ' is-timed' : ''}" data-row="${esc(m.sid)}" data-step-open="${key}" style="--lane:${m.lane || 0}">
         ${m.box}<button type="button" class="goal-line-text" aria-expanded="${m.open}">${esc(m.words)}</button>${cols}<span class="gr-ctl">${m.control}</span>
       </div>${stepOpen(goal, m, model, false)}`;
   }
@@ -508,7 +584,7 @@ export function initGoals(ctx) {
     const nodes = model.map(m => {
       const p = pos.get(m.sid);
       const ctl = m.state === 'ready' || starting(goal, m.sid) ? m.control : '';
-      return `<div class="gn-node st-${m.state}${m.critical ? ' is-critical' : ''}${m.busy ? ' is-running' : ''}${m.open ? ' is-open' : ''}" style="left:${p.x}px;top:${p.y}px;width:${w}px;height:${NODE.h}px" data-node="${esc(m.sid)}" data-step-open="${goal.id}:${esc(m.sid)}">
+      return `<div class="gn-node st-${m.state}${m.isNext ? ' is-next' : ''}${m.critical ? ' is-critical' : ''}${m.busy ? ' is-running' : ''}${m.open ? ' is-open' : ''}" style="left:${p.x}px;top:${p.y}px;width:${w}px;height:${NODE.h}px" data-node="${esc(m.sid)}" data-step-open="${goal.id}:${esc(m.sid)}">
           <div class="gn-top">${m.box}<button type="button" class="goal-line-text" aria-expanded="${m.open}">${esc(m.words)}</button></div>
           <div class="gn-bot"><span class="gn-dur" title="Duration">${esc(durValue(m))}</span><span class="gn-ctl">${ctl}</span></div>
         </div>`;
@@ -589,7 +665,6 @@ export function initGoals(ctx) {
   function goalCard(goal, open) {
     const id = goal.id;
     const steps = goal.checklist || [];
-    const next = steps.findIndex(c => !c.done);
     const ask = (goal.drive || {}).ask;
     const blocked = ask && ask.kind === 'answer' ? askRows(goal, ask)
       : ask && ask.kind === 'yes' && !(goal.drive && goal.drive.held && g.pending.some(r => Number(r.id) === Number(goal.drive.held.request_id) && r.card)) ? `<div class="goal-line is-blocked is-yes"><span class="goal-box is-stuck" aria-hidden="true">${icon('approvals')}</span><span class="goal-line-text">Your yes</span><a class="goal-act" href="/console/approvals" data-route="approvals">Review</a></div>`
@@ -598,7 +673,8 @@ export function initGoals(ctx) {
     // The steps are a network, not a line (the owner, 2026-12-21: "it's not just a casual straight line"): rows with
     // lanes, or the drawing when it has parallel paths and fits.
     const plan = (goal.project || {}).plan || {};
-    const model = steps.map((c, k) => stepModel(goal, c, k, acts, next, ask, plan));
+    const marks = { next: nextStepIds(goal), asked: askStepId(goal) };
+    const model = steps.map((c, k) => stepModel(goal, c, k, acts, marks, plan));
     const nodeW = stepsView(model, g.cardW || 0) === 'net' ? netNodeWidth(model, g.cardW || 0) : 0;
     const body = nodeW ? networkHTML(goal, model, plan, nodeW) : rowsHTML(goal, model, plan);
     const title = editing(goal, 'title') ? field(`title:${id}`, goal.title, 'Goal') : `<button type="button" class="goal-title" title="${esc(goal.title)}" data-card-title="${id}">${esc(goal.title)}</button>`;
@@ -719,7 +795,7 @@ export function initGoals(ctx) {
   // ---- The side panel: pushes the page over, never floats -----------------------------------------------
   const parts = () => ({ layout: document.getElementById('goal-layout'), side: document.getElementById('goal-side'), body: document.getElementById('goal-side-body') });
   function openPanel(id) {
-    g.panel = id; g.editing = ''; g.choosing = false;
+    g.panel = id; g.editing = ''; g.choosing = false; g.rhythm = null;
     const { layout, side } = parts();
     renderPanel();
     loadTalk(id);
@@ -733,7 +809,7 @@ export function initGoals(ctx) {
   function refitAfterPush() { clearTimeout(g.refit); g.refit = setTimeout(() => renderList(), 380); }
   function closePanel() {
     const { layout, side } = parts();
-    g.panel = null; g.editing = ''; g.choosing = false;
+    g.panel = null; g.editing = ''; g.choosing = false; g.rhythm = null;
     clearTimeout(g.talkTimer);
     layout.classList.remove('is-open'); side.setAttribute('aria-hidden', 'true');
     renderList();
@@ -754,6 +830,89 @@ export function initGoals(ctx) {
     const target = metric.target != null ? `<line class="goal-target" x1="4" x2="356" y1="${Y(Number(metric.target)).toFixed(1)}" y2="${Y(Number(metric.target)).toFixed(1)}"/>` : '';
     return `<svg class="goal-spark" viewBox="0 0 360 60" role="img" aria-label="${esc(metric.name || 'History')}">${target}<path d="${line}"/></svg>`;
   }
+  // How often Blatbot works on it: the value in his words; a click opens the four choices under it, in place (animated),
+  // and a choice is saved at once (POST /goals/update, cadence_hours) and shown before the page looks again.
+  function rhythmControl(goal) {
+    const open = g.rhythm === goal.id;
+    const hours = Number(goal.cadence_s || 0) / 3600;
+    const choices = RHYTHMS.map(([h, word]) => {
+      const on = Math.abs(h - hours) < 1e-6;
+      return `<button type="button" class="gr-choice${on ? ' is-on' : ''}" data-rhythm="${h}" aria-pressed="${on}"${open ? '' : ' tabindex="-1"'}><span>${esc(word)}</span>${on ? icon('check') : '<i></i>'}</button>`;
+    }).join('');
+    return `<div class="gr-rhythm"><button type="button" class="prep-value gr-value" data-rhythm-open="${goal.id}" aria-expanded="${open}">${esc(rhythmWords(goal.cadence_s))}</button>
+      <div class="gr-fold${open ? ' is-open' : ''}" data-rhythm-fold="${goal.id}"><div><div class="gr-list" role="group" aria-label="How often">${choices}</div></div></div></div>`;
+  }
+  function toggleRhythm(id) {
+    g.rhythm = g.rhythm === id ? null : id;
+    const fold = document.querySelector(`#goal-side-body [data-rhythm-fold="${id}"]`);
+    if (!fold) { renderPanel(); return; }
+    const on = g.rhythm === id;
+    fold.classList.toggle('is-open', on);
+    fold.querySelectorAll('button').forEach(b => { if (on) b.removeAttribute('tabindex'); else b.setAttribute('tabindex', '-1'); });
+    const btn = document.querySelector(`#goal-side-body [data-rhythm-open="${id}"]`);
+    if (btn) btn.setAttribute('aria-expanded', String(on));
+  }
+  async function setRhythm(id, hours) {
+    const goal = g.data.goals.find(x => x.id === id);
+    if (!goal) return;
+    const before = goal.cadence_s;
+    const value = document.querySelector(`#goal-side-body [data-rhythm-open="${id}"]`);
+    // shown at once: the value takes the choice's words while the list folds away
+    goal.cadence_s = hours * 3600;
+    if (value) value.textContent = rhythmWords(goal.cadence_s);
+    document.querySelectorAll(`#goal-side-body [data-rhythm-fold="${id}"] .gr-choice`).forEach(b => {
+      const on = Number(b.dataset.rhythm) === hours;
+      b.classList.toggle('is-on', on); b.setAttribute('aria-pressed', String(on));
+      b.innerHTML = `<span>${esc(b.textContent)}</span>${on ? icon('check') : '<i></i>'}`;
+    });
+    toggleRhythm(id);
+    if (Math.abs(before / 3600 - hours) < 1e-6) return;
+    try {
+      const fresh = await post('/goals/update', { id, changes: { cadence_hours: hours } });
+      g.data.goals = g.data.goals.map(x => (x.id === id ? { ...x, ...(fresh && typeof fresh === 'object' && fresh.id ? fresh : {}), cadence_s: (fresh && fresh.cadence_s) || hours * 3600 } : x));
+      await refresh();
+    } catch (error) {
+      goal.cadence_s = before; renderPanel();
+      showNotice(`Not changed: ${error.message}`, 'error', 8000);
+    }
+  }
+  // The goal's runs as rows: when at the right, the step as the subject, what it came to as the one status word, a
+  // muted preview of its line. A row opens in place to its whole line and the real things it made, each a link with
+  // its product's own mark (a pull request on GitHub, a draft in Gmail, a document in Drive).
+  function madeRow(m) {
+    const logo = logoFor(madeMark(m.link));
+    const mark = logo ? `<img class="gh-logo" src="${esc(logo)}" alt="" aria-hidden="true">` : icon(MADE_ICON[m.kind] || 'external');
+    const inner = `${mark}<span class="goal-line-text">${esc(m.title || m.name)}</span>`;
+    return /^https?:\/\//.test(m.link || '')
+      ? `<a class="gh-made" href="${esc(m.link)}" target="_blank" rel="noopener" title="${esc(m.title || m.name)}">${inner}</a>`
+      : `<span class="gh-made" title="${esc(m.title || m.name)}">${inner}</span>`;
+  }
+  // What resolves a run that waits on him or failed: Review (the write it holds, on Approvals), or Retry on the newest
+  // run when it failed (the same press as Run on the card, for its step or the whole goal).
+  function runAction(goal, run, r, n) {
+    if (run.state === 'yes') return '<a class="goal-act gh-act" href="/console/approvals" data-route="approvals">Review</a>';
+    if (run.state !== 'failed' || n !== 0 || (goal.drive || {}).running) return '';
+    const list = goal.checklist || [];
+    const k = run.step ? list.findIndex(c => !c.done && plainWords(c.text).replace(/\s+/g, ' ').trim() === r.subject) : -1;
+    if (run.step && k < 0) return '';
+    const key = pressKey(goal.id, k >= 0 ? stepId(list[k], k) : '');
+    return `<button type="button" class="gs-btn gh-act" data-card-fire="${key}" data-action="run" aria-label="Retry ${esc(r.subject)}">${icon('refresh')}<span>Retry</span></button>`;
+  }
+  function historyRows(goal) {
+    return ((goal.drive || {}).runs || []).map((run, n) => {
+      const r = runRow(run);
+      const key = `h:${goal.id}:${Math.round(r.at)}:${n}`;
+      const open = g.results.has(key);
+      const act = runAction(goal, run, r, n);
+      const more = r.preview || r.made.length || run.step || act;
+      const head = `<span class="gh-what"><b class="goal-line-text">${esc(r.subject)}</b>${r.preview ? `<span class="goal-line-text">${esc(r.preview)}</span>` : ''}</span><span class="gh-st"><span class="st" data-tone="${r.tone}">${esc(r.word)}</span></span><span class="gh-when">${esc(r.at ? relTime(r.at) : '')}</span>`;
+      const row = more
+        ? `<button type="button" class="gh-row" data-history="${key}" aria-expanded="${open}">${head}</button>`
+        : `<div class="gh-row">${head}</div>`;
+      const fold = more ? `<div class="gh-fold${open ? ' is-open' : ''}" data-history-fold="${key}"><div><div class="gh-in">${run.step ? `<b class="gh-step">${esc(r.subject)}</b>` : ''}${r.preview ? `<p>${esc(r.preview)}</p>` : ''}${r.made.length ? `<div class="gh-made-list">${r.made.map(madeRow).join('')}</div>` : ''}${act ? `<div class="gh-acts">${act}</div>` : ''}</div></div></div>` : '';
+      return row + fold;
+    }).join('');
+  }
   function panelHTML(goal) {
     const m = goal.metric || {};
     const statusControl = g.choosing
@@ -762,8 +921,7 @@ export function initGoals(ctx) {
     const target = editable('target', m.target == null ? '–' : `${num(m.target)}${m.unit ? ` ${m.unit}` : ''}`,
       `<input type="number" name="v" value="${esc(m.target ?? '')}" step="any" aria-label="Target">`);
     const dueEdit = editable('due', due(goal.due_at), `<input type="date" name="v" value="${goal.due_at ? new Date(goal.due_at * 1000).toISOString().slice(0, 10) : ''}" aria-label="Due">`);
-    const cadence = editable('cadence', `${num(goal.cadence_s / 3600)} h`, `<input type="number" name="v" value="${esc(+(goal.cadence_s / 3600).toFixed(2))}" min="0.25" max="168" step="0.25" aria-label="Cadence"><span class="prep-unit">h</span>`);
-    const events = (goal.events || []).map(e => `<div class="goal-event"><span class="prep-logo" aria-hidden="true">${icon(EVENT_ICON[e.kind] || 'list')}</span><span class="goal-event-text">${esc(String(e.text || e.kind).replace(/\s*#\d+\b/g, ''))}</span><span class="prep-cell end">${esc(ago(e.created_at))}</span></div>`).join('');
+    const runs = historyRows(goal);
     return `<header class="prep-side-head"><span class="prep-logo" aria-hidden="true">${goalIcon()}</span><div><h2>${esc(goal.title)}</h2><span class="prep-sub">${esc(goal.kind)}</span></div><button type="button" class="prep-close" data-goal-close aria-label="Close"><span aria-hidden="true">&times;</span></button></header>
       <div class="prep-side-scroll">
         ${talkBlock(goal)}
@@ -775,12 +933,12 @@ export function initGoals(ctx) {
           ${m.current != null ? kv('Now', `<b>${esc(`${num(m.current)}${m.unit ? ` ${m.unit}` : ''}`)}</b>`) : ''}
           ${m.target != null ? kv('Target', target) : ''}
           ${goal.due_at ? kv('Due', dueEdit) : ''}
-          ${goal.cadence_s ? kv('Cadence', cadence) : ''}
+          ${goal.cadence_s ? kv('How often', rhythmControl(goal)) : ''}
           ${goal.check ? kv('Check', `<b>${esc(goal.check)}</b>`) : ''}
           ${goal.next_check_at ? kv('Next check', `<b>${esc(formatTime(goal.next_check_at))}</b>`) : ''}
         </section>
-        ${spark(goal.events || [], m) ? `<section class="prep-block"><h3>History</h3>${spark(goal.events || [], m)}</section>` : ''}
-        ${events ? `<section class="prep-block"><h3>Log</h3><div class="goal-events">${events}</div></section>` : ''}
+        ${spark(goal.events || [], m) ? `<section class="prep-block"><h3>Progress</h3>${spark(goal.events || [], m)}</section>` : ''}
+        ${runs ? `<section class="prep-block gh-block"><h3>History</h3><div class="gh-rows">${runs}</div></section>` : ''}
         ${(goal.notes || []).length ? `<details class="prep-notes"><summary>Notes</summary>${goal.notes.map(n => `<p class="prep-plain">${esc(n.text)}</p>`).join('')}</details>` : ''}
       </div>`;
   }
@@ -802,6 +960,15 @@ export function initGoals(ctx) {
     const list = body.querySelector('.goal-msgs');
     if (list) list.scrollTop = list.scrollHeight;
     focusEditor(body);
+    dropCutPreviews(body);
+  }
+  // A history row's preview that has no room for even its first whole word (or only a small joining word) is left
+  // out rather than shown cut; the page's fit (fitWords) has ended every other one on a whole word by then.
+  function dropCutPreviews(body) {
+    requestAnimationFrame(() => requestAnimationFrame(() => body.querySelectorAll('.gh-what > span').forEach(el => {
+      const text = el.textContent.trim();
+      if (el.scrollWidth > el.clientWidth + 1 || /^(?:the|a|an|to|of|for|in|on|and|or|but|with|is|it)$/i.test(text)) el.hidden = true;
+    })));
   }
   // ---- A card's controls ---------------------------------------------------------------------------------
   function setCard(card) {
@@ -944,6 +1111,19 @@ export function initGoals(ctx) {
     const edit = t.closest('[data-goal-edit]');
     if (edit) { g.editing = edit.dataset.goalEdit; renderSettings(); renderPanel(); return; }
     if (t.closest('[data-goal-choose]')) { g.choosing = true; renderPanel(); return; }
+    const rh = t.closest('[data-rhythm-open]');
+    if (rh) { toggleRhythm(Number(rh.dataset.rhythmOpen)); return; }
+    const pick = t.closest('[data-rhythm]');
+    if (pick) { if (g.panel != null && g.rhythm === g.panel) setRhythm(g.panel, Number(pick.dataset.rhythm)); return; }
+    const hist = t.closest('[data-history]');
+    if (hist) {
+      const key = hist.dataset.history, on = !g.results.has(key);
+      if (on) g.results.add(key); else g.results.delete(key);
+      hist.setAttribute('aria-expanded', String(on));
+      const fold = document.querySelector(`#goal-side-body [data-history-fold="${key}"]`);
+      if (fold) fold.classList.toggle('is-open', on);
+      return;
+    }
     const st = t.closest('[data-goal-status]');
     if (st) { g.choosing = false; change(g.panel, { status: st.dataset.goalStatus }); return; }
     const hit = sel => { const el = t.closest(sel); return el ? el : null; };
@@ -1019,6 +1199,7 @@ export function initGoals(ctx) {
     if (hours && event.key === 'Escape') { event.preventDefault(); hours.value = hours.defaultValue; hours.blur(); return; }
     if (event.key === 'Escape' && ctx.state.activeView === 'goals' && g.card) { event.preventDefault(); if (g.card.kind === 'add') closeAdd(g.card.id); else setCard(null); return; }
     if (event.key === 'Escape' && ctx.state.activeView === 'goals' && g.stepOpen && !g.editing && !g.choosing) { event.preventDefault(); openStep(g.stepOpen); return; }
+    if (event.key === 'Escape' && ctx.state.activeView === 'goals' && g.rhythm != null) { event.preventDefault(); toggleRhythm(g.rhythm); return; }
     if (event.key === 'Escape' && ctx.state.activeView === 'goals') {
       if (g.editing || g.choosing) { g.editing = ''; g.choosing = false; renderSettings(); renderPanel(); }
       else if (g.panel != null) closePanel();
@@ -1040,7 +1221,6 @@ export function initGoals(ctx) {
     if (key.startsWith('set:')) { saveSetting(key.slice(4), Number(v)); return; }
     if (key === 'target') change(g.panel, { target: v === '' ? null : Number(v) });
     if (key === 'due') change(g.panel, { due: v || null });
-    if (key === 'cadence') change(g.panel, { cadence_hours: Number(v) });
   });
   document.addEventListener('focusout', event => {
     // an opened step's name or duration is kept when he leaves it, if it changed
