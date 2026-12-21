@@ -24,7 +24,7 @@ export function eventStatus(event) {
 }
 
 // The tabs the page had before (Source and Status); the Source tabs show only kinds that are in the list.
-export const INBOX_KINDS = [['all', 'All'], ['message', 'Messages'], ['timer', 'Timers'], ['schedule', 'Schedules'], ['webhook', 'Webhooks'], ['approval', 'Your answers']];
+export const INBOX_KINDS = [['all', 'All'], ['message', 'Messages'], ['timer', 'Follow-ups'], ['schedule', 'Schedules'], ['webhook', 'Webhooks'], ['approval', 'Your answers']];
 export const INBOX_STATUSES = [['all', 'All'], ['open', 'Open'], ['done', 'Done'], ['failed', 'Failed']];
 
 export function statusGroup(event) {
@@ -119,7 +119,7 @@ export function firstWords(text) {
 }
 
 // A failure leads to the page that holds what failed.
-const FIX_PAGE = { goal: ['goals', 'Goals'], timer: ['timers', 'Timers'], schedule: ['timers', 'Timers'], proof: ['approvals', 'Approvals'] };
+const FIX_PAGE = { goal: ['goals', 'Goals'], timer: ['timers', 'Upcoming'], schedule: ['timers', 'Upcoming'], proof: ['approvals', 'Approvals'] };
 export function fixPage(event) {
   if (String(event?.status || '') !== 'failed') return null;
   const [route, label] = FIX_PAGE[event.kind] || ['runs', 'Runs'];

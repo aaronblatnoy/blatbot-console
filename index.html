@@ -23,7 +23,7 @@
   <link rel="stylesheet" href="/static/duet.css?v=gearpages1">
   <link rel="stylesheet" href="/static/calm.css?v=nowrap1">
   <link rel="stylesheet" href="/static/approvalcard.css?v=fold2">
-  <link rel="stylesheet" href="/static/frame.css?v=strip96">
+  <link rel="stylesheet" href="/static/frame.css?v=upcoming3">
   <link rel="stylesheet" href="/static/tools.css?v=tools3">
   <link rel="stylesheet" href="/static/inbox.css?v=inbox1">
   <script src="/static/config.js"></script>
@@ -160,7 +160,7 @@
         <button type="button" class="nav-group-label" id="nav-g-prim" aria-expanded="true" aria-controls="nav-g-prim-items">Primitives<span class="nav-group-dot" aria-hidden="true" hidden></span><svg class="ic nav-group-chev" aria-hidden="true"><use href="#i-chev"/></svg></button>
         <div class="nav-group-items" id="nav-g-prim-items"><div class="nav-group-inner">
             <a href="/console/inbox" data-route="inbox"><svg class="ic"><use href="#i-inbox"/></svg><span class="nav-text">Inbox</span><span id="nav-inbox-count" class="nav-count nav-count-live" hidden></span></a>
-            <a href="/console/timers" data-route="timers"><svg class="ic"><use href="#i-timers"/></svg><span class="nav-text">Timers</span></a>
+            <a href="/console/upcoming" data-route="timers"><svg class="ic"><use href="#i-timers"/></svg><span class="nav-text">Upcoming</span></a>
             <a href="/console/memory" data-route="memory"><svg class="ic"><use href="#i-memory"/></svg><span class="nav-text">Memory</span></a>
             <a href="/console/permissions" data-route="permissions"><svg class="ic"><use href="#i-permissions"/></svg><span class="nav-text">Permissions</span></a>
             <a href="/console/outbox" data-route="outbox"><svg class="ic"><use href="#i-outbox"/></svg><span class="nav-text">Outbox</span><span id="nav-messages-count" class="nav-count nav-count-alert" hidden></span></a>
@@ -292,8 +292,8 @@
     <section id="timers" class="section f-skin f-wide" data-view="timers" aria-labelledby="timers-title" hidden>
       <header class="page-bar">
         <span class="pb-icon"><svg class="ic"><use href="#i-timers"/></svg></span>
-        <h1 id="timers-title">Timers</h1>
-        <div class="pb-actions"><button id="add-schedule" class="button button-primary" type="button"><svg class="ic"><use href="#i-plus"/></svg>New schedule</button></div>
+        <h1 id="timers-title">Upcoming</h1>
+        <div class="pb-actions"><button id="add-schedule" class="button button-quiet" type="button"><svg class="ic"><use href="#i-plus"/></svg>New schedule</button></div>
       </header>
       <div class="stack">
         <div class="card">
@@ -304,13 +304,6 @@
           <div id="followups-content" aria-live="polite"></div>
           <div id="followup-schedules" class="schedule-list followup-schedules" aria-live="polite"></div>
         </div>
-        <div class="card">
-          <header class="title-bar">
-            <span class="tb-icon"><svg class="ic"><use href="#i-followup"/></svg></span>
-            <h2>Suggestions</h2>
-          </header>
-          <div id="suggestions-content" aria-live="polite"></div>
-        </div>
         <div class="card card-flat">
           <header class="title-bar">
             <span class="tb-icon"><svg class="ic"><use href="#i-schedule"/></svg></span>
@@ -318,7 +311,6 @@
           </header>
           <div id="schedules-list" class="schedule-list" aria-live="polite" aria-busy="true"></div>
         </div>
-        <div id="timers-parts"></div>
       </div>
     </section>
 
@@ -490,6 +482,13 @@
         <div id="proactive-content" aria-live="polite" aria-busy="true"></div>
         <aside id="prep-side" class="prep-side" aria-hidden="true" aria-label="Details"><div id="prep-side-body" class="prep-side-inner"></div></aside>
       </div>
+      <div class="card prep-suggestions">
+        <header class="title-bar">
+          <span class="tb-icon"><svg class="ic"><use href="#i-followup"/></svg></span>
+          <h2>Suggestions</h2>
+        </header>
+        <div id="suggestions-content" aria-live="polite"></div>
+      </div>
     </section>
 
     <section id="goals" class="section f-skin" data-view="goals" aria-labelledby="goals-title" hidden>
@@ -621,6 +620,6 @@
     </fieldset>
   </template>
 
-  <script type="module" src="/static/console.js?v=fold2-goalpanel1"></script>
+  <script type="module" src="/static/console.js?v=upcoming4"></script>
 </body>
 </html>

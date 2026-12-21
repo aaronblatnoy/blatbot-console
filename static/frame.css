@@ -958,3 +958,13 @@ body[data-side="main"] #approvals .page-bar, body[data-side="main"] :is(#goals, 
   body[data-side="main"]:has(main > :is(#approvals, #todo, #goals):not([hidden])) .side > :is(.side-top, .bot-switch, .side-scroll) { visibility: hidden; transition: visibility 0s .3s; }
   body[data-side="main"]:has(main > :is(#approvals, #todo, #goals):not([hidden])) :is(#approvals, #todo, #goals) .chan-side-toggle { display: none; }
 }
+
+/* one status style for the whole console (2026-12-21): a plain word, coloured by tone, in its own column */
+.st { display: inline-block; font: 500 12.5px/1.3 var(--f-sans, inherit); letter-spacing: 0; text-transform: none; white-space: nowrap; color: var(--f-muted); background: none; border: 0; padding: 0; }
+.st[data-tone="wait"] { color: var(--waiting, #e3b341); }
+.st[data-tone="bad"] { color: var(--failed, #f0736a); }
+.st[data-tone="run"] { color: var(--f-fg); }
+.st[data-tone="off"] { color: color-mix(in srgb, var(--f-muted) 62%, transparent); }
+/* its own column: a row's first status word has one width in every row of a list, so the words line up */
+:is(.row, .msg-row) > .st:first-child { width: 104px; padding-top: 2px; }
+@media (max-width: 760px) { .msg-row > .st { grid-column: 1; grid-row: 1; } }

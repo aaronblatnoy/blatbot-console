@@ -33,7 +33,7 @@ export const ARCHITECTURE = {
   // A click goes to the node's screen: the page `route` names, or with `screen` its own card screen
   // (/console/overview/<id>), whose header leads on to `route`.
   nodes: [
-    { id: 'timers', title: 'Timers', icon: 'timers', route: 'timers', col: 'A', row: 0 },
+    { id: 'timers', title: 'Upcoming', icon: 'timers', route: 'timers', col: 'A', row: 0 },
     { id: 'surfaces', title: 'Surfaces', icon: 'people', route: 'bots', screen: true, col: 'A', row: 1, showMarks: true },
     { id: 'sources', title: 'Watched sources', icon: 'external', route: 'proactive', col: 'A', row: 2, showMarks: true },
     { id: 'dream', title: 'Dream', icon: 'dream', route: 'memory', screen: true, col: 'B', row: 0 },
