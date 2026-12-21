@@ -30,6 +30,8 @@ and the counts (2026-12-12 20:03), at 1400:
 and (2026-12-20, "text should never ever ever wrap"):
   K11 the text of a row, a heading, a tab, a stamp or a chip is on one line (tests/no-wrap.test.mjs holds
       the styles; this holds what is drawn).
+and (2026-12-21, "make sure the words fit within the sidebar"):
+  K12 every name in the strip at the far left sits inside it, its text at least 8 pixels from each edge.
 """
 import os
 import sys
@@ -151,6 +153,8 @@ def main():
           lambda: each(lambda m, w: m['ellipsis'] and m['ellipsis'][:4]))
     check(11, 'Text in a row, a heading, a tab, a stamp or a chip never wraps',
           lambda: each(lambda m, w: m['wrapped'] and m['wrapped'][:4]))
+    check(12, 'Every name in the strip sits inside it, at least 8 pixels from each edge',
+          lambda: each(lambda m, w: m['stripTight'] and m['stripTight'][:4]))
     check(7, 'At 390 no page scrolls sideways',
           lambda: each(lambda m, w: w == 390 and m['side_scroll'] and 'scrolls sideways'))
 

@@ -309,8 +309,31 @@
   const cards = shown.filter(el => el.matches('.card:not(.card-flat), .stat-card, .panel') && view.contains(el));
   const raisedCards = cards.filter(el => realShadow(getComputedStyle(el).boxShadow));
 
+  // K12: a name in the strip (the icons with their names at the far left) sits inside it with room on each side:
+  // the box of its text is never within 8 pixels of the strip's edge (the owner, 2026-12-21: "make sure the words
+  // fit within the sidebar"). The strip is the side's first column, var(--f-strip) wide.
+  const stripRoom = [];
+  const stripTight = [];
+  const side = document.querySelector('#side, .side');
+  const stripW = side ? parseFloat(getComputedStyle(side).getPropertyValue('--f-strip')) : NaN;
+  if (side && stripW > 0) {
+    const sl = side.getBoundingClientRect().left;
+    for (const t of side.querySelectorAll('.side-nav .nav-text')) {
+      if (!t.getClientRects().length || !t.textContent.trim()) continue;
+      const range = document.createRange();
+      range.selectNodeContents(t);
+      const q = range.getBoundingClientRect();
+      if (q.width < 1) continue;
+      const left = Math.round((q.left - sl) * 10) / 10, right = Math.round((sl + stripW - q.right) * 10) / 10;
+      stripRoom.push({ name: t.textContent.trim(), left, right });
+      if (left < 8 || right < 8) stripTight.push(`${t.textContent.trim()}: ${left}px left, ${right}px right of ${stripW}`);
+    }
+  }
+
   return {
     width: W,
+    stripRoom,
+    stripTight,
     textElements: textEls.length,
     // The page's frame: the rail and the title bars, which a page keeps however little it shows.
     frameText: textEls.filter(el => el.closest('.topbar, #side, .page-bar, .chan-bar, .title-bar, .sub-bar, .rest-more')).length,
