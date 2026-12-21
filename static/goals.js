@@ -44,6 +44,8 @@ export function initGoals(ctx) {
     return `<span class="prep-stamp is-${s.tone} st-${esc(String(status))}"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10"/><circle class="in" cx="12" cy="12" r="8"/><path d="${s.mark}"/></svg><b>${esc(s.word)}</b></span>`;
   };
   const num = v => (v == null || v === '' ? '–' : Number(v).toLocaleString(undefined, { maximumFractionDigits: 2 }));
+  // hours in a fixed column: whole hours from ten up, one decimal below
+  const hrs = v => num(Math.abs(Number(v)) >= 10 ? Math.round(Number(v)) : Math.round(Number(v) * 10) / 10);
   const meter = goal => {
     const p = goal.progress;
     const m = goal.metric || {};
@@ -326,7 +328,7 @@ export function initGoals(ctx) {
   // the plan has real times, who does it, its run's mark, its controls). What it waits on is the lanes.
   function stepRow(goal, m, timed) {
     const id = goal.id;
-    const dur = timed ? `<span class="goal-slot gn-cell">${m.act.hours_set ? `<span class="gn-dur" title="Duration">${esc(num(m.act.hours))} h</span>` : ''}</span><span class="goal-slot gn-cell">${!m.c.done && !m.critical && m.act.slack_hours != null ? `<span class="gn-slack" role="img" aria-label="Slack ${esc(num(m.act.slack_hours))} hours" title="Slack">+${esc(num(m.act.slack_hours))} h</span>` : ''}</span>` : '';
+    const dur = timed ? `<span class="goal-slot gn-cell">${m.act.hours_set ? `<span class="gn-dur" title="Duration">${esc(hrs(m.act.hours))} h</span>` : ''}</span><span class="goal-slot gn-cell">${!m.c.done && !m.critical && m.act.slack_hours != null ? `<span class="gn-slack" role="img" aria-label="Slack ${esc(num(m.act.slack_hours))} hours" title="Slack">+${esc(hrs(m.act.slack_hours))} h</span>` : ''}</span>` : '';
     const end = m.editingIt ? `<button type="button" class="goal-del" data-card-del="${id}:${m.k}" aria-label="Remove step">${icon('trash')}</button>`
       : `<span class="goal-step-end is-cols${timed ? ' is-timed' : ''}">${dur}<span class="goal-slot">${m.who}</span><span class="goal-slot">${m.shown ? runMark(m.key, m.shown.state, m.open) : (m.timed && m.act.earliest_start != null ? runMark(m.key, 'times', m.open) : '')}</span>${m.controls || '<span class="goal-slot"></span><span class="goal-slot"></span>'}</span>`;
     return `<div class="goal-line gr-row${m.c.done ? ' is-done' : ''}${m.critical ? ' is-critical' : ''}${m.editingIt ? ' is-editing' : ''}${m.busy ? ' is-running' : ''}" data-row="${esc(m.sid)}" style="--lane:${m.lane || 0}">
@@ -375,20 +377,30 @@ export function initGoals(ctx) {
     const svg = view.querySelector('.gr-lanes');
     if (!svg) return;
     const lanes = JSON.parse(view.dataset.lanes || '{"edges":[]}');
-    const top = view.getBoundingClientRect().top;
-    const yOf = sid => { const r = view.querySelector(`[data-row="${CSS.escape(sid)}"] > .goal-box`); if (!r) return null; const b = r.getBoundingClientRect(); return b.top - top + b.height / 2; };
-    const xOf = k => 24 + k * LANE + 10;
+    const vr = view.getBoundingClientRect();
     const laneOf = new Map(Object.entries(lanes.laneOf || {}));
+    const at = new Map();
+    view.querySelectorAll('.gr-row[data-row]').forEach(r => {
+      const b = r.querySelector(':scope > .goal-box');
+      if (!b) return;
+      const q = b.getBoundingClientRect();
+      at.set(r.dataset.row, { x: q.left - vr.left + q.width / 2, top: q.top - vr.top, bottom: q.bottom - vr.top });
+    });
+    // lane k sits at x0 + k * LANE, x0 read off any row (its mark is drawn on its own lane)
+    const any = [...at.entries()][0];
+    if (!any) { svg.innerHTML = ''; return; }
+    const x0 = any[1].x - Number(laneOf.get(any[0]) || 0) * LANE;
+    const xOf = k => x0 + Number(k) * LANE;
     const paths = [];
     for (const e of lanes.edges) {
-      const y1 = yOf(e.from), y2 = yOf(e.to);
-      if (y1 == null || y2 == null) continue;
+      const p = at.get(e.from), q = at.get(e.to);
+      if (!p || !q) continue;
       const a = xOf(laneOf.get(e.from)), b = xOf(e.lane), c = xOf(laneOf.get(e.to));
-      const bend = 14;
-      let d = `M${a} ${y1 + 9}`;
-      d += a === b ? ` L${b} ${y1 + 9 + bend}` : ` C${a} ${y1 + 9 + bend / 2} ${b} ${y1 + 9 + bend / 2} ${b} ${y1 + 9 + bend}`;
-      d += ` L${b} ${y2 - 9 - bend}`;
-      d += b === c ? ` L${c} ${y2 - 9}` : ` C${b} ${y2 - 9 - bend / 2} ${c} ${y2 - 9 - bend / 2} ${c} ${y2 - 9}`;
+      const y1 = p.bottom + 2, y2 = q.top - 2, bend = Math.min(12, (y2 - y1) / 2);
+      let d = `M${a} ${y1}`;
+      d += a === b ? ` L${b} ${y1 + bend}` : ` C${a} ${y1 + bend / 2} ${b} ${y1 + bend / 2} ${b} ${y1 + bend}`;
+      d += ` L${b} ${y2 - bend}`;
+      d += b === c ? ` L${c} ${y2}` : ` C${b} ${y2 - bend / 2} ${c} ${y2 - bend / 2} ${c} ${y2}`;
       paths.push(`<path class="gr-lane${e.critical ? ' is-critical' : ''}${e.done ? ' is-done' : ''}" d="${d}"/>`);
     }
     svg.setAttribute('height', String(view.scrollHeight));
@@ -405,7 +417,7 @@ export function initGoals(ctx) {
   // The network: one node per step on columns by how many steps come before it, parallel paths on rows of their own,
   // an arrow from each step it waits on; the critical path (computed by the gateway's critical path method) drawn
   // apart. Every word sits in a node. A chain draws as one row. The card's own area pans sideways when it is wider.
-  const NODE = { w: 248, h: 78, gx: 44, gy: 14, pad: 6 };
+  const NODE = { w: 248, h: 78, gx: 36, gy: 14, pad: 6 };
   // A node is wider when its plan has real times: its second line then also holds the duration and the slack.
   const nodeW = timed => (timed ? 308 : 264);
   function layoutNet(model, w = nodeW(false)) {
@@ -510,10 +522,10 @@ export function initGoals(ctx) {
     }
     const nodes = model.map(m => {
       const p = pos.get(m.sid);
-      const dur = m.act.hours_set ? `<button type="button" class="gn-dur" data-shape-open="${goal.id}:${esc(m.sid)}" aria-label="Duration ${esc(num(m.act.hours))} hours" title="Duration">${esc(num(m.act.hours))} h</button>` : '';
+      const dur = m.act.hours_set ? `<button type="button" class="gn-dur" data-shape-open="${goal.id}:${esc(m.sid)}" aria-label="Duration ${esc(num(m.act.hours))} hours" title="Duration">${esc(hrs(m.act.hours))} h</button>` : '';
       const shape = `<button type="button" class="gn-shape" data-shape-open="${goal.id}:${esc(m.sid)}" aria-label="Change ${esc(plainWords(m.c.text))}: what it waits on, its duration" aria-expanded="${g.shaping === `${goal.id}:${m.sid}`}" title="Change">${icon('edit')}</button>`;
       const link = `<span class="gn-link" data-link-from="${goal.id}:${esc(m.sid)}" role="button" tabindex="-1" aria-label="Drag to the step this one waits on" title="Drag to a step it waits on"></span>`;
-      const slack = m.timed && !m.c.done && !m.critical && m.act.slack_hours != null ? `<span class="gn-slack" role="img" aria-label="Slack ${esc(num(m.act.slack_hours))} hours" title="Slack">+${esc(num(m.act.slack_hours))} h</span>` : '';
+      const slack = m.timed && !m.c.done && !m.critical && m.act.slack_hours != null ? `<span class="gn-slack" role="img" aria-label="Slack ${esc(num(m.act.slack_hours))} hours" title="Slack">+${esc(hrs(m.act.slack_hours))} h</span>` : '';
       // the name opens the node: its whole name (to rename it), what it waits on and its duration
       const netName = m.editingIt ? m.name : `<button type="button" class="goal-line-text" title="${esc(plainWords(m.c.text))}" data-shape-open="${goal.id}:${esc(m.sid)}" aria-expanded="${g.shaping === `${goal.id}:${m.sid}`}">${esc(plainWords(m.c.text))}</button>`;
       const mark = m.shown ? runMark(m.key, m.shown.state, m.open) : (m.timed && m.act.earliest_start != null ? runMark(m.key, 'times', m.open) : '<span class="goal-slot"></span>');
@@ -523,13 +535,13 @@ export function initGoals(ctx) {
         </div>`;
     }).join('');
     const svg = `<svg class="gn-edges" width="${width}" height="${height}" aria-hidden="true"><defs>
-        <marker id="gn-arrow" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L8 4L0 8z"/></marker>
-        <marker id="gn-arrow-crit" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L8 4L0 8z"/></marker>
+        <marker id="gn-arrow" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="8" markerHeight="8" markerUnits="userSpaceOnUse" orient="auto"><path d="M0 0L8 4L0 8z"/></marker>
+        <marker id="gn-arrow-crit" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="8" markerHeight="8" markerUnits="userSpaceOnUse" orient="auto"><path d="M0 0L8 4L0 8z"/></marker>
       </defs>${edges.join('')}</svg>`;
     const folds = model.map(m => stepFold(m, 'net')).join('') + model.map(m => shapeFold(goal, m, model)).join('');
     const first = model.find(m => ['running', 'ready', 'him', 'failed'].includes(m.state)) || model.find(m => !m.c.done);
     const at = first ? pos.get(first.sid).x : 0;
-    return `<div class="gn-pan" data-pan-goal="${goal.id}" data-first="${at}"><button type="button" class="gn-pan-btn is-left" data-pan="${goal.id}:-1" aria-label="Earlier steps" title="Earlier steps">${icon('chev')}</button><div class="goal-net-scroll" tabindex="0" aria-label="Steps"><div class="goal-net" style="width:${width}px;height:${height}px">${svg}${nodes}</div></div><button type="button" class="gn-pan-btn is-right" data-pan="${goal.id}:1" aria-label="Later steps" title="Later steps">${icon('chev')}</button></div><div class="goal-net-folds">${folds}</div>`;
+    return `<div class="gn-pan" data-pan-goal="${goal.id}" data-first="${at}" data-col="${w + NODE.gx}" data-net="${width}"><button type="button" class="gn-pan-btn is-left" data-pan="${goal.id}:-1" aria-label="Earlier steps" title="Earlier steps">${icon('chev')}</button><div class="goal-net-scroll" tabindex="0" aria-label="Steps"><div class="goal-net" style="width:${width}px;height:${height}px">${svg}${nodes}</div></div><button type="button" class="gn-pan-btn is-right" data-pan="${goal.id}:1" aria-label="Later steps" title="Later steps">${icon('chev')}</button></div><div class="goal-net-folds">${folds}</div>`;
   }
 
   // The goal's computed finish (the critical path method's length of what is left), only when its plan has real times.
@@ -544,8 +556,8 @@ export function initGoals(ctx) {
     const own = savedViews()[goal.id];
     if (own === 'net' || own === 'rows') return own;
     if (!model.length) return 'rows';
-    // the drawing only when the whole network fits the card without panning (the card's padding is 24 + 20)
-    return layoutNet(model, nodeW(!!((goal.project || {}).plan || {}).timed)).width + 44 <= (g.cardW || 0) ? 'net' : 'rows';
+    // the drawing only when the whole network fits the card without panning (its padding is 18 + 8)
+    return layoutNet(model, nodeW(!!((goal.project || {}).plan || {}).timed)).width + 26 <= (g.cardW || 0) ? 'net' : 'rows';
   }
   function setView(id) {
     const goal = (g.data.goals || []).find(x => x.id === id);
@@ -559,17 +571,37 @@ export function initGoals(ctx) {
   }
   // After the cards are drawn: each drawing panned to its earliest open step (or where he left it), its edges faded
   // and its pan buttons shown only where there is more; each list's lanes drawn beside its rows.
+  // After the cards are drawn: a drawing wider than its card shows whole columns only (its view is cut to a whole
+  // number of columns and snaps to them, so a node is never half shown), opened on the earliest open step (or where
+  // he left it), with a fade and a named button at each edge that has more beyond it; each list's lanes drawn.
   function afterDraw(host) {
     host.querySelectorAll('.gn-pan').forEach(pan => {
       const sc = pan.querySelector('.goal-net-scroll');
       const id = Number(pan.dataset.panGoal);
+      const col = Number(pan.dataset.col), net = Number(pan.dataset.net);
+      const inner = pan.clientWidth - 16;
+      const whole = net <= pan.clientWidth - 26;
+      pan.classList.toggle('is-whole', whole);
+      let cols = 1;
+      if (!whole) {
+        const room = inner - 2 * 32;
+        cols = Math.max(1, Math.floor((room - 2 * NODE.pad + NODE.gx) / col));
+        sc.style.width = `${cols * col - NODE.gx + 2 * NODE.pad}px`;
+      } else sc.style.width = '';
+      pan.dataset.cols = String(cols);
       const kept = g.pan.get(id);
-      sc.scrollLeft = kept != null ? kept : Math.max(0, Number(pan.dataset.first || 0) - 12);
+      const max = Math.max(0, net - sc.clientWidth);
+      const first = Math.round((Number(pan.dataset.first || NODE.pad) - NODE.pad) / col) * col;
+      sc.scrollLeft = Math.min(max, kept != null ? kept : first);
       const edges = () => {
-        pan.classList.toggle('has-left', sc.scrollLeft > 2);
-        pan.classList.toggle('has-right', sc.scrollLeft + sc.clientWidth < sc.scrollWidth - 2);
+        const left = sc.scrollLeft > 2, right = sc.scrollLeft + sc.clientWidth < sc.scrollWidth - 2;
+        pan.classList.toggle('has-left', left);
+        pan.classList.toggle('has-right', right);
       };
-      sc.addEventListener('scroll', () => { g.pan.set(id, sc.scrollLeft); edges(); }, { passive: true });
+      if (!pan.dataset.watched) {
+        pan.dataset.watched = '1';
+        sc.addEventListener('scroll', () => { g.pan.set(id, sc.scrollLeft); edges(); }, { passive: true });
+      }
       edges();
     });
     host.querySelectorAll('.goal-rows-view').forEach(view => {
@@ -578,8 +610,9 @@ export function initGoals(ctx) {
     });
   }
   function panBy(id, dir) {
-    const sc = document.querySelector(`#goal-list-card [data-pan-goal="${id}"] .goal-net-scroll`);
-    if (sc) sc.scrollBy({ left: dir * Math.max(300, sc.clientWidth - 300), behavior: 'smooth' });
+    const pan = document.querySelector(`#goal-list-card [data-pan-goal="${id}"]`);
+    const sc = pan && pan.querySelector('.goal-net-scroll');
+    if (sc) sc.scrollBy({ left: dir * Number(pan.dataset.cols || 1) * Number(pan.dataset.col), behavior: 'smooth' });
   }
   function goalCard(goal, open) {
     const id = goal.id;
