@@ -161,3 +161,51 @@
   body #goals .goal-card > .title-bar .goal-more { order: 2; }
 }
 .goal-statuses:not(.is-open) .goal-status-row { visibility: hidden; transition: visibility 0s .22s; }
+
+/* ---- Work started from a card (2026-12-21): Run, the running mark, a run's outcome and its line --------------- */
+.goal-work { display: flex; align-items: center; gap: 8px; margin-left: 14px; flex: none; }
+.goal-card button.goal-run, .goal-run.is-on {
+  display: inline-flex; align-items: center; gap: 6px; height: 28px; padding: 0 11px 0 9px; border-radius: 7px; white-space: nowrap;
+  background: var(--f-fill-2, rgba(255, 255, 255, .08)); color: var(--f-fg, var(--text)); font-size: 12.5px; font-weight: 500;
+  transition: background .15s var(--ease), opacity .15s var(--ease);
+}
+.goal-card button.goal-run:hover { background: var(--f-line-2, rgba(255, 255, 255, .16)); }
+.goal-card button.goal-run:active { transform: scale(.97); }
+.goal-run .ic { width: 13px; height: 13px; stroke-width: 2; }
+.goal-run.is-on, .goal-card button.goal-run.is-on { background: var(--f-fill, rgba(255, 255, 255, .04)); color: var(--f-fg-2, var(--text-2)); cursor: default; }
+/* a step's Run sits at its row's end, shown when the row is pointed at or reached by keyboard (always on touch) */
+.goal-step-end { display: flex; align-items: center; gap: 6px; margin-left: 10px; min-width: 0; }
+.goal-card button.goal-run.is-step { height: 26px; font-size: 12px; opacity: 0; }
+.goal-line:hover button.goal-run.is-step, .goal-line:focus-within button.goal-run.is-step, .goal-card button.goal-run.is-step:focus-visible { opacity: 1; }
+@media (hover: none) { .goal-card button.goal-run.is-step { opacity: 1; } }
+/* the outcome mark: a ring with its sign, in the run's tone; it opens the run's line */
+.goal-card button.goal-mark { width: 24px; height: 24px; display: grid; place-items: center; border-radius: 7px; color: var(--f-muted, var(--muted)); flex: none; }
+.goal-card button.goal-mark:hover, .goal-card button.goal-mark[aria-expanded="true"] { background: var(--f-hover, rgba(255, 255, 255, .06)); }
+.goal-mark svg { width: 17px; height: 17px; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
+.goal-mark svg circle { opacity: .55; }
+.goal-card button.goal-mark.is-done { color: #6fcf97; }
+.goal-card button.goal-mark.is-failed { color: #eb7a7a; }
+.goal-card button.goal-mark.is-waiting { color: #e5b567; }
+/* running: a turning ring in place of the step's box, and on the card's Run */
+.goal-spin { display: inline-grid; place-items: center; width: 16px; height: 16px; }
+.goal-spin svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; animation: goal-turn .9s linear infinite; }
+.goal-spin svg circle { opacity: .22; }
+@keyframes goal-turn { to { transform: rotate(360deg); } }
+.goal-line .goal-box.is-running { box-shadow: none; color: var(--f-fg, var(--text)); }
+.goal-line.is-running { color: var(--f-fg, var(--text)); }
+/* a run's line, opened in place under its row: on the steps' text column */
+.goal-result { display: grid; grid-template-rows: 0fr; transition: grid-template-rows .22s cubic-bezier(.2, .7, .2, 1); }
+.goal-result > div { overflow: hidden; min-height: 0; }
+.goal-result-in { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 14px; align-items: baseline; padding: 2px 20px 10px 58px; }
+.goal-result-in p { margin: 0; color: var(--f-fg-2, var(--text-2)); font-size: 13px; line-height: 1.5; }
+.goal-result-in span { color: var(--f-muted, var(--muted)); font-size: 12px; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.goal-result.is-open { grid-template-rows: 1fr; }
+.goal-card > .goal-result .goal-result-in { padding-top: 10px; }
+@media (prefers-reduced-motion: reduce) { .goal-result { transition: none; } .goal-spin svg { animation: none; } }
+@media (max-width: 760px) {
+  .goal-result-in { padding-left: 50px; padding-right: 14px; }
+}
+@media (max-width: 900px) {
+  body #goals .goal-card > .title-bar .goal-work { order: 2; margin-left: 8px; }
+  body #goals .goal-card > .title-bar .goal-more { order: 3; }
+}

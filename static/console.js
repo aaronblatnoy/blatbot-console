@@ -3,7 +3,7 @@ import { initPrepared } from './prepared.js';
 import { initMemGraph } from './memgraph.js?v=gearpages1';
 import { initBrain } from './brain.js?v=textepisode1';
 import { initBrainAccess } from './brainaccess.js?v=viewas1';
-import { initGoals } from './goals.js?v=goaledit1';
+import { initGoals } from './goals.js?v=goalfire1';
 import { initTodo } from './todo.js?v=todo3';
 import { initTerminal } from './terminal.js?v=links2';
 import { initDreams } from './dreams.js';
@@ -2719,6 +2719,8 @@ function connectEvents() {
   source.addEventListener('request.state_changed', () => goalsView.invalidate());
   source.addEventListener('proof.changed', () => proofChanged());
   source.addEventListener('todo.changed', event => { try { todoView.onEvent(JSON.parse(event.data || '{}')); } catch { todoView.onEvent({}); } });
+  // A goal that changed (a step started or ended, a press carried out) reaches the to-do log's event too.
+  source.addEventListener('todo.changed', () => goalsView.invalidate());
   source.addEventListener('settings.changed', () => prepared.invalidate());
   source.addEventListener('schedules.changed', () => { invalidateHome(); invalidateView('timers', refreshSchedules); invalidateView('approvals', refreshApprovals); });
   source.onerror = async () => {

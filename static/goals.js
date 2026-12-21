@@ -36,7 +36,8 @@ export function initGoals(ctx) {
   const { api, post, icon, relTime, formatTime, showNotice } = ctx;
   const originIcon = by => originIconFor(by, ctx.ownerName && ctx.ownerName());
   const esc = ctx.escapeHTML;
-  const g = { data: null, panel: null, editing: '', choosing: false, busy: new Set(), help: new Set(), folds: new Set(), card: null, loop: null, loopAt: 0, loopBusy: false };
+  const g = { data: null, panel: null, editing: '', choosing: false, busy: new Set(), help: new Set(), folds: new Set(), card: null, loop: null, loopAt: 0, loopBusy: false,
+    pressing: new Map(), notStarted: new Map(), results: new Set(), pollTimer: 0 };
 
   const stamp = status => {
     const s = STATUS[status] || STATUS.proposed;
@@ -84,26 +85,89 @@ export function initGoals(ctx) {
   // mark opens the statuses to choose from; a blocked goal's first row has Unblock. The chevron at the card's end
   // opens the goal's side panel with the rest.
   const editing = (goal, kind, k) => g.card && g.card.id === goal.id && g.card.kind === kind && (k == null || g.card.k === k);
+
+  // ---- Work, started from the card (the owner, 2026-12-21: "like actually being able to interface witih them",
+  // "and perhaps being able to fire some off") -------------------------------------------------------------------
+  // Run on a card starts work on the goal now; Run at the end of a step starts that step's own run. A press is one
+  // event into the gateway's inbox (POST /goals/fire); the button turns into its running mark at once and cannot be
+  // pressed again while the press is on its way or the run is open. When a run ends its outcome is a mark (done,
+  // failed, on you, stopped); the mark opens the run's own line in place.
+  const RUN_MARK = {
+    done: { word: 'Done', tone: 'done', path: 'M8.5 12.5l2.6 2.6 4.6-5' },
+    failed: { word: 'Failed', tone: 'failed', path: 'M9.2 9.2l5.6 5.6M14.8 9.2l-5.6 5.6' },
+    yes: { word: 'Waiting on you', tone: 'waiting', path: 'M7 12h8M12 8l4 4-4 4' },
+    declined: { word: 'Stopped', tone: 'muted', path: 'M8.5 12h7' },
+    none: { word: 'Not started', tone: 'muted', path: 'M12 7.5v5M12 15.8v.4' },
+  };
+  const stepId = (c, k) => c.id || `s${k + 1}`;
+  const pressKey = (id, sid) => (sid ? `${id}:${sid}` : `${id}`);
+  const queuedFor = (goal, sid) => ((goal.drive || {}).queued || []).some(q => (q.step || '') === (sid || ''));
+  const starting = (goal, sid) => g.pressing.has(pressKey(goal.id, sid)) || queuedFor(goal, sid);
+  const spinner = label => `<span class="goal-spin" role="img" aria-label="${esc(label)}"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8"/><path d="M12 4a8 8 0 0 1 8 8"/></svg></span>`;
+  function runMark(key, state, open) {
+    const m = RUN_MARK[state];
+    if (!m) return '';
+    return `<button type="button" class="goal-mark is-${m.tone}" data-card-result="${key}" aria-expanded="${open}" aria-label="${esc(m.word)}" title="${esc(m.word)}"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="${m.path}"/></svg></button>`;
+  }
+  // What a run came to, opened in place under its row (prose after a click may run over lines).
+  function resultFold(key, run, open) {
+    if (!run) return '';
+    const line = run.line || (run.state === 'yes' ? 'Waiting on your yes.' : '');
+    if (!line) return '';
+    return `<div class="goal-result${open ? ' is-open' : ''}" data-result-fold="${key}"><div><div class="goal-result-in"><p>${esc(line.replace(/\s*#\d+\b/g, ''))}</p>${run.at ? `<span>${esc(relTime(run.at))}</span>` : ''}</div></div></div>`;
+  }
+  function runButton(goal, sid, label) {
+    const key = pressKey(goal.id, sid);
+    if (starting(goal, sid)) return `<button type="button" class="goal-run is-on" disabled aria-label="${esc(label)}: starting">${spinner('Starting')}<span>Starting</span></button>`;
+    return `<button type="button" class="goal-run${sid ? ' is-step' : ''}" data-card-fire="${key}" aria-label="${esc(label)}">${icon('runs')}<span>Run</span></button>`;
+  }
   const field = (key, value, name) => `<form class="goal-edit" data-card-save="${key}"><input type="text" name="v" value="${esc(value)}" maxlength="${key.startsWith('title') ? 80 : 200}" aria-label="${esc(name)}" autocomplete="off" spellcheck="false"></form>`;
   function goalCard(goal, open) {
     const id = goal.id;
     const steps = goal.checklist || [];
     const next = steps.findIndex(c => !c.done);
     const blocked = goal.status === 'blocked' && goal.blocker ? `<div class="goal-line is-blocked"><span class="goal-box is-stuck" aria-hidden="true">${icon('stuck')}</span><span class="goal-line-text" title="${esc(plainWords(goal.blocker))}">${esc(plainWords(stepLead(goal.blocker)))}</span><button type="button" class="goal-act" data-card-set="${id}:active">Unblock</button></div>` : '';
-    const lines = steps.map((c, k) => `<div class="goal-line${c.done ? ' is-done' : ''}${k === next ? ' is-next' : ''}${editing(goal, 'step', k) ? ' is-editing' : ''}">
-        <button type="button" class="goal-box" role="checkbox" aria-checked="${!!c.done}" aria-label="${esc(plainWords(c.text))}" data-card-toggle="${id}:${k}">${c.done ? icon('check') : ''}</button>
+    const acts = new Map((((goal.project || {}).plan || {}).activities || []).map(a => [a.id, a]));
+    const lines = steps.map((c, k) => {
+      const sid = stepId(c, k), act = acts.get(sid) || {}, run = act.run || null, key = pressKey(id, sid);
+      const busy = !c.done && ((run && run.state === 'running') || act.state === 'running');
+      const local = g.notStarted.get(key);
+      const shown = busy ? null : local ? { state: 'none', line: local.line, at: local.at } : run;
+      const open = g.results.has(key);
+      const box = busy || starting(goal, sid)
+        ? `<span class="goal-box is-running">${spinner(busy ? 'Running' : 'Starting')}</span>`
+        : `<button type="button" class="goal-box" role="checkbox" aria-checked="${!!c.done}" aria-label="${esc(plainWords(c.text))}" data-card-toggle="${id}:${k}">${c.done ? icon('check') : ''}</button>`;
+      const canRun = !c.done && !busy && act.kind !== 'reply' && !editing(goal, 'step', k);
+      const end = editing(goal, 'step', k) ? `<button type="button" class="goal-del" data-card-del="${id}:${k}" aria-label="Remove step">${icon('trash')}</button>`
+        : `<span class="goal-step-end">${shown ? runMark(key, shown.state, open) : ''}${canRun ? runButton(goal, sid, `Run ${plainWords(c.text)}`) : ''}</span>`;
+      return `<div class="goal-line${c.done ? ' is-done' : ''}${k === next ? ' is-next' : ''}${editing(goal, 'step', k) ? ' is-editing' : ''}${busy ? ' is-running' : ''}">
+        ${box}
         ${editing(goal, 'step', k)
-          ? `${field(`step:${id}:${k}`, c.text, 'Step')}<button type="button" class="goal-del" data-card-del="${id}:${k}" aria-label="Remove step">${icon('trash')}</button>`
+          ? field(`step:${id}:${k}`, c.text, 'Step')
           : `<button type="button" class="goal-line-text" title="${esc(plainWords(c.text))}" data-card-step="${id}:${k}">${esc(plainWords(c.text))}</button>`}
-      </div>`).join('');
+        ${end}
+      </div>${shown ? resultFold(key, shown, open) : ''}`;
+    }).join('');
     const add = `<div class="goal-line is-add${editing(goal, 'add') ? ' is-editing' : ''}"><button type="button" class="goal-box is-plus" data-card-add="${id}" aria-label="Add a step" aria-expanded="${editing(goal, 'add')}">${icon('plus')}</button>${editing(goal, 'add') ? field(`add:${id}`, '', 'New step') : ''}</div>`;
     const choosing = editing(goal, 'status');
     const choices = `<div class="goal-statuses${choosing ? ' is-open' : ''}"><div><div class="goal-status-row">${CHOOSABLE.map(st => `<button type="button" class="goal-choice${goal.status === st ? ' is-on' : ''}" data-card-set="${id}:${st}" aria-pressed="${goal.status === st}"${choosing ? '' : ' tabindex="-1"'}>${stamp(st)}</button>`).join('')}</div></div></div>`;
     const s = STATUS[goal.status] || STATUS.proposed;
     const statusBtn = `<button type="button" class="goal-status-btn${goal.status === 'active' ? ' is-quiet' : ''}" data-card-status="${id}" aria-expanded="${choosing}" aria-label="Status: ${esc(s.word)}">${stamp(goal.status)}</button>`;
     const title = editing(goal, 'title') ? field(`title:${id}`, goal.title, 'Goal') : `<button type="button" class="goal-title" title="${esc(goal.title)}" data-card-title="${id}">${esc(goal.title)}</button>`;
+    // The goal's own work: Run while nothing of it is open; its running mark while something is; the newest
+    // finished run's outcome as a mark that opens its line under the header.
+    const drive = goal.drive || {};
+    const headKey = pressKey(id, '');
+    const local = g.notStarted.get(headKey);
+    const last = drive.running ? null : local ? { state: 'none', line: local.line, at: local.at } : drive.last;
+    const headOpen = g.results.has(headKey);
+    const work = drive.running && !starting(goal, '')
+      ? `<span class="goal-run is-on" role="status" aria-label="Running">${spinner('Running')}<span>Running</span></span>`
+      : runButton(goal, '', `Run ${goal.title}`);
+    const headMark = last ? runMark(headKey, last.state, headOpen) : '';
     return `<section class="card goal-card${open === id ? ' is-open' : ''}" aria-label="${esc(goal.title)}">
-        <header class="title-bar"><span class="tb-icon tone-running">${goalIcon()}</span><h2>${title}</h2><span class="goal-card-meta">${statusBtn}${meter(goal)}</span><button type="button" class="goal-more" data-goal-open="${id}" aria-expanded="${open === id}" aria-label="Details">${icon('chev')}</button></header>
+        <header class="title-bar"><span class="tb-icon tone-running">${goalIcon()}</span><h2>${title}</h2><span class="goal-card-meta">${statusBtn}${meter(goal)}</span><span class="goal-work">${headMark}${work}</span><button type="button" class="goal-more" data-goal-open="${id}" aria-expanded="${open === id}" aria-label="Details">${icon('chev')}</button></header>
+        ${last ? resultFold(headKey, last, headOpen) : ''}
         ${choices}
         <div class="goal-lines">${blocked}${lines}${add}</div>
       </section>`;
@@ -123,6 +187,8 @@ export function initGoals(ctx) {
   function renderList() {
     const host = document.getElementById('goal-list-card');
     if (!host || !g.data) return;
+    // A name or a step being typed is never drawn over by a refresh (the page looks again while work runs).
+    if (g.card && g.card.kind !== 'status' && host.querySelector('.goal-edit input') === document.activeElement) return;
     const open = g.panel;
     const all = g.data.goals || [];
     // In the order they were set, so a card never changes place because something on it was changed.
@@ -275,6 +341,56 @@ export function initGoals(ctx) {
     renderList();
   }
 
+  // A press: shown as starting at once, then one POST; the gateway carries it out from its inbox.
+  function pressId() {
+    const b = new Uint8Array(12);
+    (window.crypto || {}).getRandomValues ? window.crypto.getRandomValues(b) : b.forEach((_, i) => { b[i] = Math.floor(Math.random() * 256); });
+    return Array.from(b, x => x.toString(16).padStart(2, '0')).join('');
+  }
+  async function fire(key) {
+    const [idText, sid = ''] = String(key).split(':');
+    const id = Number(idText);
+    const goal = g.data.goals.find(x => x.id === id);
+    if (!goal || starting(goal, sid)) return;
+    const k = (goal.checklist || []).findIndex((c, n) => stepId(c, n) === sid);
+    const text = sid && k >= 0 ? goal.checklist[k].text : '';
+    const press = pressId();
+    g.pressing.set(key, { press, before: ((goal.drive || {}).press || {}).at || 0, since: Date.now() });
+    g.notStarted.delete(key); g.results.delete(key);
+    renderList();
+    try { await post('/goals/fire', { goal_id: id, step: sid, text, press }); }
+    catch (error) { g.pressing.delete(key); renderList(); showNotice(`Not started: ${error.message}`, 'error', 8000); return; }
+    await refresh();
+  }
+  // What became of each press: still in the inbox (starting), or its line in the goal's log (started, or why not).
+  function settlePresses() {
+    for (const [key, p] of g.pressing) {
+      const goal = (g.data.goals || []).find(x => x.id === Number(key.split(':')[0]));
+      if (!goal) { g.pressing.delete(key); continue; }
+      const drive = goal.drive || {};
+      if ((drive.queued || []).some(q => q.press === p.press)) continue;
+      const done = drive.press && drive.press.at !== p.before ? drive.press : null;
+      if (done) {
+        g.pressing.delete(key);
+        if (!done.started) g.notStarted.set(key, { line: done.line, at: done.at });
+      } else if (Date.now() - p.since > 10 * 60 * 1000) g.pressing.delete(key);
+    }
+  }
+  // While a press is on its way or a run is open, the page looks again every few seconds.
+  function watchWork() {
+    clearTimeout(g.pollTimer);
+    const live = (g.data.goals || []).some(x => (x.drive || {}).running || ((x.drive || {}).queued || []).length);
+    if (!(g.pressing.size || live) || ctx.state.activeView !== 'goals') return;
+    g.pollTimer = setTimeout(() => { if (ctx.state.activeView === 'goals') refresh(); }, g.pressing.size ? 2500 : 6000);
+  }
+  function toggleResult(key, button) {
+    const on = !g.results.has(key);
+    if (on) g.results.add(key); else g.results.delete(key);
+    button.setAttribute('aria-expanded', String(on));
+    const fold = document.querySelector(`#goal-list-card [data-result-fold="${key}"]`);
+    if (fold) fold.classList.toggle('is-open', on);
+  }
+
   async function change(id, changes) {
     try {
       const fresh = await post('/goals/update', { id, changes });
@@ -295,7 +411,9 @@ export function initGoals(ctx) {
     try {
       g.data = await api('/goals');
       g.loop = g.data; g.loopAt = Date.now();
+      settlePresses();
       render();
+      watchWork();
     } catch (error) {
       if (throwOnError) throw error;
       showNotice(`Goals not refreshed: ${error.message}`, 'error');
@@ -323,6 +441,8 @@ export function initGoals(ctx) {
     const pair = text => { const [a, b] = String(text).split(':'); return [Number(a), b]; };
     const steps = id => ((g.data.goals.find(x => x.id === id) || {}).checklist || []).map(c => ({ ...c }));
     let el;
+    if ((el = hit('[data-card-fire]'))) { if (!el.disabled) { el.disabled = true; fire(el.dataset.cardFire); } return; }
+    if ((el = hit('[data-card-result]'))) { toggleResult(el.dataset.cardResult, el); return; }
     if ((el = hit('[data-card-toggle]'))) {
       const [id, k] = pair(el.dataset.cardToggle);
       const list = steps(id); list[Number(k)].done = !list[Number(k)].done;
