@@ -196,8 +196,16 @@
       addHue(el, parseColors(el instanceof SVGElement ? cs.fill : cs.color)[0], 'text');
       if (/…$|\.\.\.$/.test(own)) ellipsis.push(describe(el) + ': ' + own.slice(-40));
       if (el instanceof HTMLElement && !el.children.length && el.closest(ONE_LINE) && !el.closest(PROSE)) {
-        const line = parseFloat(cs.lineHeight) || parseFloat(cs.fontSize) * 1.4;
-        if (el.getBoundingClientRect().height > line * 1.8) wrapped.push(describe(el) + ': ' + own.slice(0, 40));
+        // Lines of TEXT, not the box (a padded button or pill is taller than a line and is still one): a Range
+        // over the element's text, its line boxes grouped by their top within a few pixels.
+        const range = document.createRange();
+        range.selectNodeContents(el);
+        const tops = [];
+        for (const q of range.getClientRects()) {
+          if (q.width < 1 || q.height < 1) continue;
+          if (!tops.some(t => Math.abs(t - q.top) < 4)) tops.push(q.top);
+        }
+        if (tops.length > 1) wrapped.push(describe(el) + ': ' + own.slice(0, 40) + ` (${tops.length} lines)`);
       }
     }
     if (el instanceof HTMLElement && cs.textOverflow === 'ellipsis' && el.scrollWidth > el.clientWidth + 1) ellipsis.push(describe(el) + ' (cut by text-overflow)');

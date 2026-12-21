@@ -463,10 +463,18 @@ def main():
                 assert lines and len(lines) > 1, lines
                 assert " ".join(lines) == LONG_NAME, lines
                 assert not any("…" in l or l.endswith("...") for l in lines), lines
-                head = page.locator("#mg-side-body .mg-side-head h2").text_content()
-                assert head == LONG_NAME, head
-                assert page.evaluate("(() => { const h = document.querySelector('#mg-side-body .mg-side-head h2'); return h.scrollWidth <= h.clientWidth + 1 && getComputedStyle(h).textOverflow !== 'ellipsis'; })()")
-            check(13, f"A long graph name wraps whole on the canvas when picked, and whole in its panel, at {width}", b13)
+                # In the panel the name is a heading: one line (2026-12-20, text never wraps) that ends on a whole word,
+                # never on dots, with the whole of it in its title.
+                head_el = page.locator("#mg-side-body .mg-side-head h2")
+                head = head_el.text_content().strip()
+                assert head and LONG_NAME.startswith(head) and (head == LONG_NAME or LONG_NAME[len(head)] == " "), head
+                assert not head.endswith(("…", "...", "..")), head
+                assert LONG_NAME in (head_el.get_attribute("title") or head_el.get_attribute("data-full") or head), "the whole name stays with the heading"
+                assert page.evaluate("""(() => { const h = document.querySelector('#mg-side-body .mg-side-head h2');
+                    const r = document.createRange(); r.selectNodeContents(h);
+                    const lines = new Set([...r.getClientRects()].filter(q => q.width > 1).map(q => Math.round(q.top / 4))).size;
+                    return lines === 1 && h.scrollWidth <= h.clientWidth + 1 && getComputedStyle(h).textOverflow !== 'ellipsis' && getComputedStyle(h).whiteSpace === 'nowrap'; })()"""), "the name is not on one line"
+            check(13, f"A long graph name is drawn whole on the canvas when picked (a drawn label), and one line ending on a whole word, with the whole in its title, in its panel, at {width}", b13)
             ctx.close()
         VARIANT["ragged"] = False
         browser.close()

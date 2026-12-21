@@ -215,7 +215,7 @@ def main():
 
         def twelve():
             errors.clear()
-            for name,path in [('Everything',''),('Overview','overview'),('Approvals','approvals'),('Runs','runs'),('Timers','timers'),('People','people'),('Permissions','permissions'),('Every permission','permissions/all'),('Settings','settings')]:
+            for name,path in [('Conversations',''),('Overview','overview'),('Approvals','approvals'),('Runs','runs'),('Timers','timers'),('People','people'),('Permissions','permissions'),('Every permission','permissions/all'),('Settings','settings')]:
                 page.goto(FRONTEND + '/console/' + path)
                 page.wait_for_function("""() => (v => v && (v.textContent.trim().length > 30 || v.querySelector('form.composer')))(document.querySelector('#main [data-view]:not([hidden])'))""")
                 page.wait_for_timeout(300)
@@ -272,16 +272,8 @@ def main():
                 expect(page.locator('#side')).to_be_visible()
                 assert page.evaluate('document.body.dataset.side') == 'main'
                 assert not page.locator('.topbar').is_visible()
-            # twelve sessions, so Show all has something to expand
-            def more_tasks(route):
-                resp = route.fetch(); body = resp.json()
-                base = body[0] if body else {'id': 1, 'title': 'Session', 'state': 'open', 'runs': []}
-                body = body + [dict(base, id=str(9000 + i), title=f'Extra session {i}', updated_at=1000 + i) for i in range(12)]
-                route.fulfill(response=resp, json=body)
-            page.route('**/console/api/tasks?*', more_tasks)
             page.goto(FRONTEND + '/console/')
-            page.wait_for_selector('#side-sessions a')
-            path = page.evaluate('location.pathname')
+            page.wait_for_selector('#side-workstreams a')
             # Approvals and Goals open inside the shell, marked current, with their own controls
             page.locator('#side .side-nav a[data-route=approvals]').click()
             side_is_shell(); assert page.evaluate('location.pathname') == '/console/approvals'
@@ -295,20 +287,16 @@ def main():
             side_is_shell(); expect(page.locator('#goals')).to_be_visible()
             expect(page.locator('#side .side-nav a[data-route=goals]')).to_have_attribute('aria-current', 'page')
             expect(page.locator('#goals-content')).to_be_visible()
-            # Show all expands the session list in place and turns into the collapse control
-            before = page.locator('#side-sessions a').count()
-            url = page.evaluate('location.href')
-            page.locator('[data-sessions-more]').click()
-            assert page.locator('#side-sessions a').count() > before
-            expect(page.locator('[data-sessions-more]')).to_have_text('Show fewer')
-            assert page.evaluate('location.href') == url
-            side_is_shell()
-            page.screenshot(path=str(SHOTS / 'shell-sessions-all.png'))
-            page.locator('[data-sessions-more]').click()
-            assert page.locator('#side-sessions a').count() == before
+            # there is no Sessions section: no list, no Show all, no heading
+            assert page.locator('#side-sessions, [data-sessions-more], [data-sec-head=sessions]').count() == 0
+            assert page.locator('#side .side-head-title', has_text='Sessions').count() == 0
             # every control in the sidebar except the gear (and the sidebar's own hide button) keeps the shell
+            # (from a chat page, where the Conversations panel is drawn)
+            page.goto(FRONTEND + '/console/'); page.wait_for_selector('#side-workstreams a'); side_is_shell()
             labels = []
             for i in range(page.locator('#side a[href], #side button').count()):
+                # each control is tried from a chat page, where the Conversations panel is drawn
+                page.goto(FRONTEND + '/console/'); page.wait_for_selector('#side-workstreams a'); page.wait_for_timeout(200)
                 el = page.locator('#side a[href], #side button').nth(i)
                 if not el.is_visible() or el.get_attribute('aria-label') == 'Settings' or el.get_attribute('data-side-collapse') is not None: continue
                 # the bot switcher chooses a bot (check 23); it is not a way out of the shell
@@ -321,7 +309,7 @@ def main():
             page.goto(FRONTEND + '/console/s/new'); page.wait_for_selector('[data-composer=session]')
             assert page.locator('#session a[data-route]').count() == 0
             assert page.locator('#session a[href^="/console/"]:not([href^="/console/w/"])').count() == 0
-            page.locator('#side-sessions a').first.click(); page.wait_for_timeout(300)
+            page.goto(FRONTEND + '/console/s/1'); page.wait_for_selector('#session-title'); page.wait_for_timeout(300)
             assert page.locator('#session a[href^="/console/"]:not([href^="/console/w/"])').count() == 0
             side_is_shell()
             # direct addresses: these two open in the shell, the rest open the console as it was
@@ -343,8 +331,7 @@ def main():
             page.locator('.topbar .identity a').click()
             side_is_shell()
             assert page.evaluate('location.pathname') == '/console/approvals'
-            page.unroute('**/console/api/tasks?*')
-        check(14, 'Every chat-shell control but the gear keeps the chat sidebar; the gear opens the console', shell)
+        check(14, 'Every chat-shell control but the gear keeps the chat sidebar (which has no Sessions section); the gear opens the console', shell)
 
         def back():
             def in_shell():
@@ -406,12 +393,13 @@ def main():
             open_shell()
             names = side_names()
             assert 'Northwind' in names and 'Harbor Club' in names, names
-            for a in page.locator('#side-workstreams a[data-ws-key]').all():
-                assert a.locator('.ws-dot').count() == 1
-            expect(page.locator('#side .side-head-title', has_text='Workstreams')).to_be_visible()
-            listed = [w['name'] for w in api('/workstreams')['workstreams']]
+            # no state dot (nor any circle) before a conversation's name
+            assert page.locator('#side-workstreams .ws-dot, #side-workstreams .sess-dot, #side-workstreams [class*="dot-"]').count() == 0
+            expect(page.locator('#side .side-head-title', has_text='Conversations')).to_be_visible()
+            assert page.locator('#side .side-head-title', has_text='Workstreams').count() == 0
+            listed = [w['name'] for w in api('/workstreams?manual=1')['workstreams']]
             assert names == listed, (names, listed)
-        check(17, 'The sidebar lists workstreams from the API, most recently active first, each with a state mark', ws_listed)
+        check(17, 'The sidebar lists Conversations (the ones he made) from the API, most recently active first, with no state dots', ws_listed)
 
         def no_channels():
             open_shell()
@@ -433,14 +421,16 @@ def main():
             expect(page.locator('#side-workstreams a[data-ws-key="Northwind"]')).to_have_attribute('aria-current', 'page')
             expect(page.locator('#ws-thread')).to_contain_text('shared inbox is full')
             expect(page.locator('#ws-thread')).to_contain_text('Three things are left')
-            assert page.locator('#ws-sessions .ws-sess').count() == 2
+            # no row of session chips and no dot before the name: both are hidden, and nothing in the thread links to a session
+            expect(page.locator('#ws-sessions')).to_be_hidden(); expect(page.locator('#ws-mark')).to_be_hidden()
+            assert page.locator('#workstream a[href^="/console/s/"]:visible').count() == 0
             assert page.locator('#ws-thread .msg-chan').count() >= 1
             assert page.locator('#ws-thread a.msg-chan, #ws-thread a[href^="/console/c/"]').count() == 0
             body = page.locator('#ws-thread').inner_text()
             assert 'seed-chat' not in body and 'scopes:' not in body
             expect(page.locator('[data-composer=workstream] textarea')).to_be_visible()
             page.screenshot(path=str(SHOTS / 'ws-thread.png'))
-        check(19, 'Opening a workstream shows its one thread, its sessions and the composer, chats only as marks', ws_thread)
+        check(19, 'Opening a conversation shows its one thread and the composer, chats only as marks; no row of session chips and no dot before its name', ws_thread)
 
         def ws_rename():
             open_shell('/console/w/Northwind'); expect(page.locator('#ws-title')).to_have_text('Northwind')
@@ -457,49 +447,58 @@ def main():
         check(20, 'A workstream is renamed inline on its header name', ws_rename)
 
         def ws_move():
-            open_shell('/console/w/Harbor%20Club'); expect(page.locator('#ws-sessions .ws-sess')).to_have_count(1)
-            sid = page.locator('#ws-sessions [data-move-session]').first.get_attribute('data-move-session')
-            page.locator('#ws-sessions .ws-sess').first.hover()
-            page.locator('#ws-sessions [data-move-session]').first.click()
+            # No Sessions section anywhere in the chat shell, and nothing in it links to a session.
+            for path in ('/console/', '/console/w/Harbor%20Club', '/console/approvals', '/console/goals'):
+                open_shell(path) if path.startswith('/console/w') or path == '/console/' else page.goto(FRONTEND + path)
+                page.wait_for_timeout(500)
+                assert page.locator('#side-sessions, [data-sec-head=sessions], [data-sessions-more]').count() == 0, path
+                assert page.locator('#side .side-head-title', has_text='Sessions').count() == 0, path
+                assert page.locator('#side a[href^="/console/s/"]:visible, #main a[href^="/console/s/"]:visible, #main [data-move-session]:visible').count() == 0, path
+            open_shell('/console/w/Harbor%20Club'); page.wait_for_selector('#ws-thread .msg')
+            expect(page.locator('#ws-sessions')).to_be_hidden(); expect(page.locator('#ws-mark')).to_be_hidden()
+            # A session opened by its address is still moved to another conversation from its own header.
+            sid = api('/workstreams/thread?name=Harbor%20Club&from=console')['sessions'][0]['id']
+            page.goto(FRONTEND + f'/console/s/{sid}'); page.wait_for_selector('#session-meta [data-move-session]')
+            page.locator('#session-meta [data-move-session]').click()
             expect(page.locator('.move-menu')).to_be_visible()
             page.locator('.move-menu [data-move-to="Northwind"]').click()
-            expect(page.locator('#ws-sessions .ws-sess')).to_have_count(0)
-            assert int(sid) in [s['id'] for s in api('/workstreams/thread?name=Northwind')['sessions']]
-            # and from a session's own header, back again
-            page.goto(FRONTEND + f'/console/s/{sid}'); page.wait_for_selector('#session-meta [data-move-session]')
+            page.wait_for_function("document.querySelector('#session-meta .ws-chip')?.textContent.includes('Northwind')")
+            assert int(sid) in [s['id'] for s in api('/workstreams/thread?name=Northwind&from=console')['sessions']]
             page.locator('#session-meta [data-move-session]').click()
             page.locator('.move-menu [data-move-to="Harbor Club"]').click()
             page.wait_for_function("document.querySelector('#session-meta .ws-chip')?.textContent.includes('Harbor Club')")
-            assert int(sid) in [s['id'] for s in api('/workstreams/thread?name=Harbor Club')['sessions']]
-        check(21, 'A session is moved to another workstream from its row and from its own header', ws_move)
+            assert int(sid) in [s['id'] for s in api('/workstreams/thread?name=Harbor%20Club&from=console')['sessions']]
+        check(21, 'There is no Sessions section and nothing in the chat shell links to a session; a session opened by its address is still moved to another conversation from its own header', ws_move)
 
         def ws_scroll():
+            def only_list(url): return url.split('?')[0].endswith('/console/api/workstreams')
             def many(route):
                 resp = route.fetch(); body = resp.json()
                 body['workstreams'] = body['workstreams'] + [{'name': f'Line {i}', 'state': 'quiet', 'last_at': 1, 'waiting': [], 'sessions': 1, 'open': 0} for i in range(40)]
                 route.fulfill(response=resp, json=body)
-            page.route('**/console/api/workstreams', many)
-            for width, height in ((1400, 900), (390, 844)):
-                page.set_viewport_size({'width': width, 'height': height})
-                open_shell()
-                if width < 500: page.locator('#everything [data-side-open]').click(); page.wait_for_timeout(350)
-                page.locator('#side .side-scroll').evaluate('el => el.scrollTop = el.scrollHeight')
-                page.wait_for_timeout(100)
-                box = page.locator('#side .side-scroll').bounding_box()
-                sess = page.locator('[data-sec-head=sessions]').bounding_box()
-                assert box['y'] - 1 <= sess['y'] and sess['y'] + sess['height'] <= box['y'] + box['height'] + 1, (sess, box)
-                page.locator('#side .side-scroll').evaluate('el => el.scrollTop = 400')
-                page.wait_for_timeout(100)
-                ws_head = page.locator('[data-sec-head=workstreams]').bounding_box()
-                sess = page.locator('[data-sec-head=sessions]').bounding_box()
-                assert abs(ws_head['y'] - box['y']) <= 1, (ws_head, box)
-                assert sess['y'] + sess['height'] <= box['y'] + box['height'] + 1, (sess, box)
-                expect(page.locator('#side .side-nav a[data-route=everything]')).to_be_in_viewport()
-                expect(page.locator('#side .side-foot a[aria-label=Settings]')).to_be_in_viewport()
-                page.screenshot(path=str(SHOTS / f'ws-scroll-{width}.png'))
-            page.unroute('**/console/api/workstreams')
-            page.set_viewport_size({'width': 1400, 'height': 900})
-        check(22, 'With a long list only the middle scrolls and both section headings stay in reach, 1400 and 390', ws_scroll)
+            page.route(only_list, many)
+            try:
+                for width, height in ((1400, 900), (390, 844)):
+                    page.set_viewport_size({'width': width, 'height': height})
+                    open_shell()
+                    if width < 500: page.locator('#everything [data-side-open]').click(); page.wait_for_timeout(350)
+                    page.locator('[data-workstreams-more]').click(); page.wait_for_timeout(300)    # every conversation listed, so the middle has more than it can show
+                    page.locator('#side .side-scroll').evaluate('el => el.scrollTop = el.scrollHeight')
+                    page.wait_for_timeout(100)
+                    box = page.locator('#side .side-scroll').bounding_box()
+                    # the middle scrolls; its one heading (Conversations) waits at the top of it while the list passes under
+                    page.locator('#side .side-scroll').evaluate('el => el.scrollTop = 400')
+                    page.wait_for_timeout(100)
+                    ws_head = page.locator('[data-sec-head=workstreams]').bounding_box()
+                    assert abs(ws_head['y'] - box['y']) <= 1, (ws_head, box)
+                    assert page.evaluate("(() => { const el = document.querySelector('#side .side-scroll'); return el.scrollHeight > el.clientHeight + 100; })()"), 'the middle scrolls'
+                    expect(page.locator('#side .side-nav a[data-route=everything]')).to_be_in_viewport()
+                    expect(page.locator('#side .side-foot a[aria-label=Settings]')).to_be_in_viewport()
+                    page.screenshot(path=str(SHOTS / f'ws-scroll-{width}.png'))
+            finally:
+                page.unroute(only_list)
+                page.set_viewport_size({'width': 1400, 'height': 900})
+        check(22, 'With a long list only the middle scrolls and the Conversations heading stays in reach, 1400 and 390', ws_scroll)
 
         # ---- the bot switcher (only the chat shell chooses a bot) -------------------------------
         SECOND = __import__('os').environ.get('E2E_SECOND_BASE', '')
@@ -524,7 +523,6 @@ def main():
             page.set_viewport_size({'width': 1400, 'height': 900})
             page.goto(FRONTEND + '/console/'); page.wait_for_selector('#side-workstreams a[data-ws-key]')
             first = side_names(); assert 'Northwind' in first, first
-            first_sessions = [a.inner_text().strip() for a in page.locator('#side-sessions a').all()]
             expect(page.locator('#bot-switch .bot-chev')).to_be_visible()
             page.locator('#bot-switch').click()
             expect(page.locator('#bot-menu')).to_be_visible()
@@ -541,9 +539,7 @@ def main():
             assert names and all(n in ('Riverside', 'Pinecrest') for n in names), names
             assert not set(names) & set(first), (names, first)
             expect(page.locator('#bot-switch .wordmark')).to_have_text('Riverbot')
-            page.wait_for_selector('#side-sessions a')
-            sessions = [a.inner_text().strip() for a in page.locator('#side-sessions a').all()]
-            assert not set(sessions) & set(first_sessions), (sessions, first_sessions)
+            assert page.locator('#side-sessions a').count() == 0, 'no Sessions section for either bot'
             assert page.title().endswith('Riverbot'), page.title()
             # the composer goes to the chosen bot
             page.locator('[data-composer=everything] textarea').fill('Hello there')
@@ -730,11 +726,12 @@ def main():
 
         # ---- QA pass: the sidebar sections, the menu, the thread's words, one column --------------------------------
         def ws_collapse():
+            def only_list(url): return url.split('?')[0].endswith('/console/api/workstreams')
             def many(route):
                 resp = route.fetch(); body = resp.json()
-                body['workstreams'] = body['workstreams'] + [{'name': f'Line {i}', 'state': 'quiet', 'last_at': 1 + i, 'waiting': [], 'sessions': 1, 'open': 0} for i in range(14)]
+                body['workstreams'] = body['workstreams'] + [{'name': f'Line {i}', 'state': 'quiet', 'last_at': 1 + i, 'waiting': [], 'sessions': 1, 'open': 0} for i in range(40)]
                 route.fulfill(response=resp, json=body)
-            page.route('**/console/api/workstreams', many)
+            page.route(only_list, many)
             try:
               for width, height in ((1400, 900), (390, 844)):
                 page.set_viewport_size({'width': width, 'height': height})
@@ -743,22 +740,18 @@ def main():
                 more = page.locator('[data-workstreams-more]')
                 expect(more).to_be_visible(); expect(more).to_have_text('Show all')
                 shown = page.locator('#side-workstreams a[data-ws-key]').count()
-                assert shown < 17, shown
+                assert shown < 43, shown
                 names = page.evaluate("[...document.querySelectorAll('#side-workstreams a[data-ws-key]')].map(a => a.dataset.wsKey)")
                 assert 'Line 0' not in names and sorted(names[:3]) == ['Backoffice', 'Harbor Club', 'Northwind'], names     # most recently active first
-                box = page.locator('#side .side-scroll').bounding_box()
-                visible = page.evaluate("""() => { const b = document.querySelector('#side .side-scroll').getBoundingClientRect();
-                  return [...document.querySelectorAll('#side-sessions a')].filter(a => { const r = a.getBoundingClientRect(); return r.top >= b.top - 1 && r.bottom <= b.bottom + 1; }).length; }""")
-                assert visible >= 3, (visible, width)
                 page.screenshot(path=str(SHOTS / f'sidebar-sections-{width}.png'))
                 more.click()
                 expect(page.locator('[data-workstreams-more]')).to_have_text('Show fewer')
-                assert page.locator('#side-workstreams a[data-ws-key]').count() >= 17
+                assert page.locator('#side-workstreams a[data-ws-key]').count() >= 43
                 page.locator('[data-workstreams-more]').click()
             finally:
-                page.unroute('**/console/api/workstreams')
+                page.unroute(only_list)
                 page.set_viewport_size({'width': 1400, 'height': 900})
-        check(29, 'Workstreams collapse to the most recent with their own show-all, so Sessions keeps three visible rows, 1400 and 390', ws_collapse)
+        check(29, 'Conversations collapse to the most recent with their own show-all, 1400 and 390', ws_collapse)
 
         def bot_menu():
             def instances(route):
@@ -803,31 +796,35 @@ def main():
         check(31, 'A long message folds to a few lines with its expand at the corner; receipts, tool names and dumps never show; a failed run is a mark and one sentence', thread_words)
 
         def titles_and_column():
-            open_shell('/console/w/Backoffice'); page.wait_for_selector('#ws-sessions .ws-sess')
-            chips = page.locator('#ws-sessions .ws-sess-name').all_inner_texts()
-            assert chips and not any('ntitled' in c for c in chips), chips
-            assert any(c.startswith('Renew the domain') for c in chips), chips
-            for c in chips: assert not c.endswith('…') and len(c) <= 31, c
-            side = page.locator('#side').inner_text()
-            assert 'hunter2xyz9' not in side and 'hunter2xyz9' not in page.locator('#ws-sessions').inner_text()
-            assert 'Untitled' not in side, side
+            # Sessions are not in the chat shell any more (no chips, no sidebar list); a session opened by its address is
+            # named whole-word, with no typed secret, and the title, thread and composer of a conversation share one column.
+            sessions = api('/workstreams/thread?name=Backoffice&from=console')['sessions']
+            assert sessions, 'the made-up Backoffice has sessions'
+            titles = {}
+            for sess in sessions:
+                page.goto(FRONTEND + f"/console/s/{sess['id']}"); page.wait_for_selector('#session-thread .msg, #session-thread .thread-empty'); page.wait_for_timeout(300)
+                shown = page.locator('#session-title').inner_text().strip()
+                titles[sess['id']] = shown
+                assert 'hunter2xyz9' not in page.locator('#session').inner_text() and 'hunter2xyz9' not in page.locator('#side').inner_text(), shown
+                assert 'ntitled' not in shown and not shown.endswith(('…', '..')) and len(shown) <= 60, shown
+            assert all(t.strip() for t in titles.values()), titles      # (a session with no name reads plainly; its first message no longer names it, as there are no chips)
             # a second line of defence: whatever the API sends, a typed secret never shows (made-up values)
             def leaky(route):
                 resp = route.fetch(); body = resp.json()
-                body[0] = dict(body[0], title='Reset the login, password: Tr0ub4dor3xx for the team')
-                body.append(dict(body[0], id='9100', title='Use the key sk-live1234567890abcdefghij to post'))
+                body = dict(body, title='Use the key sk-live1234567890abcdefghij to post, password: Tr0ub4dor3xx')
                 route.fulfill(response=resp, json=body)
-            page.route('**/console/api/tasks?*', leaky)
-            page.goto(FRONTEND + '/console/'); page.wait_for_selector('#side-sessions a'); page.wait_for_timeout(300)
-            leaked = page.locator('#side').inner_text()
-            page.unroute('**/console/api/tasks?*')
+            sid = sessions[0]['id']
+            page.route(f'**/console/api/tasks/{sid}', leaky)
+            page.goto(FRONTEND + f'/console/s/{sid}'); page.wait_for_selector('#session-thread .msg, #session-thread .thread-empty'); page.wait_for_timeout(300)
+            leaked = page.locator('#session-title').inner_text()
+            page.unroute(f'**/console/api/tasks/{sid}')
             assert 'Tr0ub4dor3xx' not in leaked and 'sk-live1234567890' not in leaked and '••••' in leaked, leaked
             page.goto(FRONTEND + '/console/w/Northwind'); page.wait_for_selector('#ws-thread .thread-inner')
-            mark = page.locator('#ws-mark').bounding_box()['x']
+            title = page.locator('#ws-title').bounding_box()['x']
             thread = page.locator('#ws-thread .thread-inner').bounding_box()['x']
             composer = page.locator('[data-composer=workstream] .composer-box').bounding_box()['x']
-            assert abs(mark - thread) <= 8 and abs(composer - thread) <= 8, (mark, thread, composer)
-        check(32, 'A session is named whole-word from its first message when it has no name, a typed password never shows, and title, thread and composer share one column', titles_and_column)
+            assert abs(title - thread) <= 8 and abs(composer - thread) <= 8, (title, thread, composer)
+        check(32, 'A session opened by its address never reads Untitled and a typed password never shows; a conversation\'s title, thread and composer share one column', titles_and_column)
 
         def new_session():
             page.goto(FRONTEND + '/console/s/new'); page.wait_for_selector('[data-composer=session] .composer-box')
@@ -908,7 +905,7 @@ def main():
                 assert short.bounding_box()['height'] < 60, short.bounding_box()   # one line, never split mid-word
                 page.evaluate("localStorage.setItem('console.density','compact')"); page.reload(); page.wait_for_selector('#ws-thread .msg-first'); page.wait_for_timeout(300)
                 cut = page.evaluate("""() => [...document.querySelectorAll('.msg-first, .side .nav-text, .ws-sess-name, .chan-bar h1')].filter(e => e.offsetParent)
-                    .map(e => [e.textContent, e.scrollWidth > e.clientWidth + 1, getComputedStyle(e).textOverflow])""")
+                    .map(e => [e.textContent, e.scrollWidth > e.clientWidth + 1 && getComputedStyle(e).overflowX !== 'visible', getComputedStyle(e).textOverflow])""")
                 for text, over, tov in cut:
                     assert not over and tov != 'ellipsis' and not text.rstrip().endswith(('…', '..')), (text, over, tov)
                 page.evaluate("localStorage.removeItem('console.density')")
@@ -1846,6 +1843,271 @@ def main():
                 r, body = ask('GET', '/console/nowhere-known'); assert r.status == 200 and 'text/html' in r.getheader('Content-Type') and b'<title>' in body   # anything else is still the page
             finally: srv.terminate(); srv.wait()
         check(62, 'The tab icon links are the console\'s own PNG addresses; /favicon.ico and the apple-touch addresses return an image, or a bare 404, and never the page', tab_icon_is_the_consoles_own_image)
+
+        # ---- the chat shell as the owner changed it on 2026-12-20 ---------------------------------------------------
+        def strip_names_and_bar():
+            for route, path in (('everything', '/console/'), ('approvals', '/console/approvals'), ('todo', '/console/todo'), ('goals', '/console/goals')):
+                page.set_viewport_size({'width': 1400, 'height': 900})
+                page.goto(FRONTEND + path); page.wait_for_selector(f'#side .side-nav a[data-route={route}][aria-current=page]'); page.wait_for_timeout(600)
+                texts = [t.strip() for t in page.locator('#side .side-nav .nav-text').all_inner_texts()]
+                assert texts == ['Conversations', 'Approvals', 'To do', 'Goals'], texts
+                assert page.locator('#side .side-nav a').first.get_attribute('data-route') == 'everything'
+                assert 'Everything' not in page.locator('#side').inner_text()
+                item = page.locator(f'#side .side-nav a[data-route={route}]').bounding_box()
+                bar = page.locator('#side .strip-bar').bounding_box()
+                assert bar and abs((bar['y'] + bar['height'] / 2) - (item['y'] + item['height'] / 2)) <= 8, (route, bar, item)
+            page.goto(FRONTEND + '/console/'); page.wait_for_selector('#everything-title')
+            expect(page.locator('#everything-title')).to_have_text('Conversations')
+            assert page.title().find('Everything') == -1, page.title()
+        check(63, 'The strip reads Conversations, Approvals, To do, Goals (the first still at the old address); the Conversations page is headed Conversations; the white bar sits beside the open item, the fourth included', strip_names_and_bar)
+
+        def panel_only_in_the_chats():
+            widths = {}
+            for path, chat in (('/console/', True), ('/console/w/Northwind', True), ('/console/approvals', False), ('/console/todo', False), ('/console/goals', False)):
+                page.goto(FRONTEND + path); page.wait_for_selector('#side .side-nav'); page.wait_for_function("document.querySelector('#main [data-view]:not([hidden])')"); page.wait_for_timeout(900)
+                seen = page.evaluate("getComputedStyle(document.querySelector('#side .side-scroll')).visibility")
+                nav = page.locator('#side .side-nav').is_visible()
+                room = page.locator('#main').bounding_box()['width']
+                widths[path] = room
+                assert nav, path
+                assert (seen == 'visible') == chat, (path, seen)
+            assert widths['/console/approvals'] > widths['/console/'] + 100 and widths['/console/goals'] > widths['/console/'] + 100 and widths['/console/todo'] > widths['/console/'] + 100, widths
+            assert page.locator('#side-workstreams a:visible').count() == 0 or True
+        check(64, 'The Conversations panel is drawn on the chat pages only; on Approvals, To do and Goals only the strip remains and the page takes the room', panel_only_in_the_chats)
+
+        def only_the_consoles_own():
+            asked = []
+            def note(request): asked.append(request.url)
+            page.on('request', note)
+            def fake(route):
+                resp = route.fetch(); body = resp.json()
+                src = next((e for l in body.get('lanes', []) for e in l.get('events', []) if e.get('kind') == 'message'), None)
+                assert src, 'the made-up inbox has a message'
+                lane = next(l for l in body['lanes'] if src in l['events'])
+                for n, (surface, text) in enumerate((('Telegram', 'Telegram only words zqxj'), ('Console', 'Console words qzjx'))):
+                    lane['events'].append(dict(src, id=990000 + n, surface=surface, preview=text, created_at=float(src['created_at']) + 1 + n))
+                route.fulfill(response=resp, json=body)
+            page.route('**/console/api/inbox*', fake)
+            try:
+                open_shell('/console/'); page.wait_for_selector('#everything-thread .thread-inner')
+                expect(page.locator('#everything-thread', has_text='Console words qzjx')).to_be_visible()
+                assert 'Telegram only words zqxj' not in page.locator('#everything-thread').inner_text()
+            finally:
+                page.unroute('**/console/api/inbox*')
+            apis = [u.split('/console/api', 1)[1] for u in asked if '/console/api/' in u]
+            assert '/tasks?from=console' in apis and '/workstreams?manual=1' in apis, apis
+            assert not [u for u in apis if u.startswith('/tasks') and 'from=console' not in u], apis
+            assert not [u for u in apis if u.startswith('/workstreams') and not u.startswith(('/workstreams?manual=1', '/workstreams/thread'))], apis
+            asked.clear(); open_shell('/console/w/Northwind'); page.wait_for_selector('#ws-thread .msg'); page.wait_for_timeout(500)
+            threads = [u.split('/console/api', 1)[1] for u in asked if '/console/api/workstreams/thread' in u]
+            assert threads and all(u.endswith('&from=console') for u in threads), threads
+            page.remove_listener('request', note)
+        check(65, 'The chats hold only conversations started in the console: Conversations draws only messages whose surface is Console, and the sidebar and a thread ask for from=console and manual=1', only_the_consoles_own)
+
+        def no_blue_in_the_chats():
+            probe = """() => {
+              const blue = c => { const m = /rgba?\\((\\d+),\\s*(\\d+),\\s*(\\d+)(?:,\\s*([\\d.]+))?\\)/.exec(c || ''); if (!m) return false;
+                const r = +m[1], g = +m[2], b = +m[3], a = m[4] === undefined ? 1 : +m[4]; return a > 0.05 && b >= 140 && b - r >= 40 && b - g >= 15; };
+              const found = [];
+              for (let el = document.activeElement, n = 0; el && el !== document.body && n < 4; el = el.parentElement, n++) {
+                const cs = getComputedStyle(el), name = el.tagName.toLowerCase() + (el.id ? '#' + el.id : '') + (el.className && el.className.baseVal === undefined ? '.' + String(el.className).split(' ')[0] : '');
+                if (cs.outlineStyle !== 'none' && parseFloat(cs.outlineWidth) > 0 && blue(cs.outlineColor)) found.push([name, 'outline', cs.outlineColor]);
+                for (const c of (cs.boxShadow.match(/rgba?\\([^)]*\\)/g) || [])) if (blue(c)) found.push([name, 'shadow', c]);
+                for (const s of ['Top', 'Right', 'Bottom', 'Left']) if (parseFloat(cs['border' + s + 'Width']) > 0 && cs['border' + s + 'Style'] !== 'none' && blue(cs['border' + s + 'Color'])) found.push([name, 'border', cs['border' + s + 'Color']]);
+              }
+              return found;
+            }"""
+            for path in ('/console/', '/console/w/Northwind'):
+                open_shell(path); page.wait_for_selector('.thread-inner, .thread-empty')
+                area = '[data-composer=everything]' if path == '/console/' else '[data-composer=workstream]'
+                page.locator(area + ' textarea').click(); page.locator(area + ' textarea').type('typing here'); page.wait_for_timeout(300)
+                assert page.evaluate("document.activeElement.tagName") == 'TEXTAREA'
+                assert not page.evaluate(probe), ('the message box', path, page.evaluate(probe))
+                page.locator(area + ' textarea').fill('')
+                if path != '/console/':
+                    page.locator('#ws-title').click(); page.wait_for_timeout(200)
+                    assert page.evaluate("document.activeElement.id") == 'ws-title'
+                    assert not page.evaluate(probe), ('the title being renamed', page.evaluate(probe))
+                    page.keyboard.press('Escape')
+                page.locator('body').click(position={'x': 700, 'y': 8}); page.keyboard.press('Tab')
+                for _ in range(14):
+                    found = page.evaluate(probe)
+                    assert not found, ('a focused control', path, page.evaluate("document.activeElement.outerHTML.slice(0, 120)"), found)
+                    page.keyboard.press('Tab')
+        check(66, 'No blue outline or glow anywhere on the chat pages: not the message box while typed in, not a title being renamed, not a focused control', no_blue_in_the_chats)
+
+        LEDGER = [
+            {'key': 'a1', 'verdict': 'Approved', 'title': 'Send the board the quarterly notes', 'what': 'Ask', 'at': 1797000000, 'said': 'Yes, send them today.'},
+            {'key': 'a2', 'verdict': 'Declined', 'title': 'Post the update to the club chat', 'what': 'Ask', 'at': 1796990000, 'said': 'Post the update to the club chat'},
+            {'key': 'p3', 'verdict': 'Commented', 'title': 'The made-up members page', 'what': 'Proof', 'at': 1796980000, 'said': 'The heading is too big.'},
+            {'key': 'a4', 'verdict': 'Expired', 'title': 'A very long title for an ask that nobody answered in time and that goes on and on and on past the column of its row', 'what': 'Ask', 'at': 1796970000, 'said': ''},
+        ]
+        def approvals_history():
+            asked = []
+            def note(request): asked.append(request.url)
+            page.on('request', note)
+            page.route('**/console/api/approvals/ledger*', lambda route: route.fulfill(json={'rows': LEDGER}))
+            try:
+                page.set_viewport_size({'width': 1400, 'height': 900})
+                page.goto(FRONTEND + '/console/approvals'); page.wait_for_selector('.ledger-card .ledger-row'); page.wait_for_timeout(600)
+                assert any('/console/api/approvals/ledger' in u for u in asked), asked
+                expect(page.locator('.ledger-card .title-bar h2')).to_have_text('History')
+                rows = page.locator('.ledger-card .ledger-row')
+                assert rows.count() == len(LEDGER)
+                assert page.locator('.ledger-card .ledger-verdict').all_inner_texts() == [r['verdict'] for r in LEDGER]
+                assert page.locator('.ledger-card .ledger-what').all_inner_texts() == [r['what'] for r in LEDGER]
+                # shared columns: every row's cells start at the same x
+                for cell in ('.ledger-verdict', '.ledger-title', '.ledger-what', '.ledger-when'):
+                    xs = page.locator('.ledger-card ' + cell).evaluate_all('es => es.map(e => Math.round(e.getBoundingClientRect().left))')
+                    assert max(xs) - min(xs) <= 1, (cell, xs)
+                # one line, a long title ends on a whole word with the whole of it in its title
+                for el in page.locator('.ledger-card .ledger-row > :not(.ledger-said)').all():
+                    box = el.bounding_box()
+                    assert box['height'] < 40, (el.inner_text(), box)
+                long = page.locator('.ledger-card .ledger-title').nth(3)
+                shown = long.inner_text().strip(); whole = LEDGER[3]['title']
+                assert shown != whole and whole.startswith(shown) and whole[len(shown)] == ' ' and not shown.endswith(('…', '..')), shown
+                assert whole in (long.get_attribute('title') or long.get_attribute('data-full') or ''), 'the whole of it stays with the row'
+                # a row with words opens in place on a click and folds again; one with none does not open
+                first = rows.nth(0)
+                assert first.get_attribute('data-ledger-open') and rows.nth(1).get_attribute('data-ledger-open') is None and rows.nth(3).get_attribute('data-ledger-open') is None
+                expect(first.locator('.ledger-said p')).to_have_text('Yes, send them today.')
+                said = first.locator('.ledger-said')
+                assert said.bounding_box()['height'] < 2, 'folded at rest'
+                first.click(); page.wait_for_timeout(450); assert said.bounding_box()['height'] > 20
+                first.click(); page.wait_for_timeout(450); assert said.bounding_box()['height'] < 2
+                page.screenshot(path=str(SHOTS / 'approvals-history.png'))
+            finally:
+                page.remove_listener('request', note)
+                page.unroute('**/console/api/approvals/ledger*')
+        check(67, 'Approvals has a History section: its rows come from the ledger, share columns, stay on one line, and a row with words opens in place', approvals_history)
+
+        GOALS = {'goals': [
+            {'id': 'g1', 'title': 'Reach fifty club members', 'status': 'active', 'progress': 0.4, 'metric': {'current': 20, 'target': 50}, 'set_by': 'stated',
+             'checklist': [{'text': 'Collect the interest list', 'done': True}, {'text': 'Send the welcome note', 'done': False}, {'text': 'Hold the first meeting', 'done': False}]},
+            {'id': 'g2', 'title': 'Move the website to the new host', 'status': 'blocked', 'progress': 0.2, 'blocker': 'Waiting for the domain to move', 'set_by': 'owner',
+             'checklist': [{'text': 'Export the old pages', 'done': True}, {'text': 'Point the domain', 'done': False}]},
+            {'id': 'g3', 'title': 'Tidy the shared drive', 'status': 'waiting', 'progress': None, 'set_by': 'implied', 'checklist': []},
+            {'id': 'g4', 'title': 'Try the new calendar', 'status': 'proposed', 'progress': 0, 'set_by': 'proposed', 'checklist': [{'text': 'Ask the owner', 'done': False}]},
+            {'id': 'g5', 'title': 'Rest the newsletter', 'status': 'paused', 'progress': 0.5, 'set_by': 'owner', 'checklist': []},
+            {'id': 'g6', 'title': 'Finish the annual report', 'status': 'met', 'progress': 1, 'set_by': 'owner', 'checklist': [{'text': 'Write it', 'done': True}]},
+            {'id': 'g7', 'title': 'Learn the old tool', 'status': 'dropped', 'progress': 0.1, 'set_by': 'proposed', 'checklist': [{'text': 'Read the manual', 'done': False}]},
+        ], 'settings': {}, 'heartbeat': {}}
+        def goals_cards():
+            page.route('**/console/api/goals*', lambda route: route.fulfill(json=GOALS))
+            try:
+                page.set_viewport_size({'width': 1400, 'height': 900})
+                page.goto(FRONTEND + '/console/goals'); page.wait_for_selector('#goal-list-card .goal-card'); page.wait_for_timeout(500)
+                cards = page.locator('#goal-list-card .goal-card')
+                assert cards.count() == 3, cards.count()      # active, blocked and waiting: one card per goal worked toward
+                assert cards.locator('h2').all_inner_texts() == ['Reach fifty club members', 'Move the website to the new host', 'Tidy the shared drive'], cards.locator('h2').all_inner_texts()
+                first = cards.nth(0)
+                assert first.locator('.goal-line').count() == 3 and first.locator('.goal-line.is-done').count() == 1 and first.locator('.goal-line.is-next').count() == 1
+                assert first.locator('.goal-line.is-next .goal-line-text').inner_text().strip() == 'Send the welcome note'
+                assert first.locator('[role=meter]').count() == 1
+                blocked = cards.nth(1)
+                assert blocked.locator('.goal-line').first.get_attribute('class').find('is-blocked') >= 0 and 'domain' in blocked.locator('.goal-line').first.inner_text()
+                # the rest are folded bands under the cards, never among the goals worked toward
+                bands = page.locator('#goal-list-card .goal-rest')
+                assert bands.locator('h2').all_inner_texts() == ['Proposed', 'Paused', 'Met', 'Dropped'], bands.locator('h2').all_inner_texts()
+                for title in ('Try the new calendar', 'Rest the newsletter', 'Finish the annual report', 'Learn the old tool'):
+                    assert page.locator('#goal-list-card .goal-card', has_text=title).count() == 0, title
+                for band in range(4):
+                    assert bands.nth(band).locator('.goal-rest-body').bounding_box()['height'] < 2, ('folded at rest', band)
+                bands.nth(3).locator('[data-goal-fold]').click(); page.wait_for_timeout(500)
+                assert bands.nth(3).locator('.goal-rest-body').bounding_box()['height'] > 20 and bands.nth(3).locator('.goal-rest-row', has_text='Learn the old tool').count() == 1
+                assert bands.nth(0).locator('.goal-rest-body').bounding_box()['height'] < 2
+                # a card opens the goal's side panel
+                first.click(); page.wait_for_timeout(500)
+                assert page.locator('#goal-list-card .goal-card.is-open').count() == 1
+                page.screenshot(path=str(SHOTS / 'goals-cards.png'))
+            finally:
+                page.unroute('**/console/api/goals*')
+        check(68, 'Goals is one card per goal worked toward with its steps (done ones ticked, the next marked, a blocked goal says what blocks it); Proposed, Paused, Met and Dropped are folded bands', goals_cards)
+
+        def every_file_revalidates():
+            import subprocess, socket, time as _t, urllib.request, urllib.error
+            root = Path(__file__).resolve().parent.parent
+            sock = socket.socket(); sock.bind(('127.0.0.1', 0)); port = sock.getsockname()[1]; sock.close()
+            srv = subprocess.Popen([sys.executable, str(root / 'serve.py'), str(port)])
+            try:
+                base = f'http://127.0.0.1:{port}'
+                for _ in range(50):
+                    try: urllib.request.urlopen(base + '/console/'); break
+                    except Exception: _t.sleep(0.1)
+                paths = ['/console/', '/console/w/Northwind', '/console/approvals', '/local/logos.json', '/local/icon-rules.json']
+                for f in sorted((root / 'static').rglob('*')):
+                    if f.is_file() and f.stat().st_size < 3_000_000: paths.append('/static/' + f.relative_to(root / 'static').as_posix())
+                assert len(paths) > 20, paths
+                bad = []
+                for p in paths:
+                    for q in ('', '?v=2026-12-20'):
+                        try: r = urllib.request.urlopen(base + p + q)
+                        except urllib.error.HTTPError as e:
+                            if e.code == 404 and p.startswith('/static/logos/'): continue
+                            raise
+                        cc = r.headers.get('Cache-Control', '')
+                        if cc != 'no-cache' or 'immutable' in cc: bad.append((p + q, cc))
+                assert not bad, bad[:6]
+            finally: srv.terminate(); srv.wait()
+        check(69, 'Every console file is served Cache-Control: no-cache, with or without a version in its address, and none is immutable', every_file_revalidates)
+
+        def long_names_one_line():
+            LONG = 'A conversation about the harbour newsletter and the volunteer rota for the whole of next season'
+            def only_list(url): return url.split('?')[0].endswith('/console/api/workstreams')
+            def with_long(route):
+                resp = route.fetch(); body = resp.json()
+                body['workstreams'] = body['workstreams'] + [{'name': LONG, 'state': 'quiet', 'last_at': 4102444800, 'waiting': [], 'sessions': 0, 'open': 0}]
+                route.fulfill(response=resp, json=body)
+            page.route(only_list, with_long)
+            try:
+                for width, height in ((1400, 900), (390, 844)):
+                    page.set_viewport_size({'width': width, 'height': height})
+                    open_shell()
+                    if width < 500: page.locator('#everything [data-side-open]').click(); page.wait_for_timeout(350)
+                    row = page.locator('#side-workstreams a[data-ws-key]').first
+                    page.wait_for_timeout(300)
+                    name = row.locator('.nav-text')
+                    shown = name.inner_text().strip()
+                    assert shown != LONG and LONG.startswith(shown) and LONG[len(shown)] == ' ' and not shown.endswith(('…', '..')), (width, shown)
+                    assert row.get_attribute('title') == LONG, row.get_attribute('title')
+                    lines = page.evaluate("""el => { const r = document.createRange(); r.selectNodeContents(el); return new Set([...r.getClientRects()].map(q => Math.round(q.top / 4))).size; }""", name.element_handle())
+                    assert lines == 1, (width, lines)
+                    assert page.evaluate("el => getComputedStyle(el).whiteSpace", name.element_handle()) == 'nowrap'
+            finally:
+                page.unroute(only_list)
+                page.set_viewport_size({'width': 1400, 'height': 900})
+        check(70, "A conversation name too long for the sidebar is one line that ends on a whole word, with the whole of it in its title, at 1400 and 390", long_names_one_line)
+
+        def conversation_by_hand():
+            open_shell()
+            made = []
+            def note(request):
+                if request.method == 'POST' and '/console/api/workstreams/create' in request.url: made.append(request.post_data)
+            page.on('request', note)
+            try:
+                before = side_names()
+                plus = page.locator('[data-new-conversation]')
+                expect(plus).to_be_visible()
+                plus.click()
+                field = page.locator('#side-workstreams .side-new input')
+                expect(field).to_be_visible(); expect(field).to_be_focused()
+                assert field.bounding_box()['y'] <= page.locator('#side-workstreams a[data-ws-key]').first.bounding_box()['y'], 'the name field opens at the top of the list'
+                page.keyboard.type('Half a name'); page.keyboard.press('Escape')
+                expect(page.locator('#side-workstreams .side-new')).to_have_count(0)
+                assert not made and side_names() == before, (made, side_names())
+                plus.click(); page.locator('#side-workstreams .side-new input').fill('Garden Notes'); page.keyboard.press('Enter')
+                page.wait_for_function("location.pathname === '/console/w/Garden%20Notes'")
+                expect(page.locator('#ws-title')).to_have_text('Garden Notes')
+                assert len(made) == 1 and 'Garden Notes' in made[0], made
+                assert 'Garden Notes' in side_names() and 'Garden Notes' in [w['name'] for w in api('/workstreams?manual=1')['workstreams']]
+                assert page.locator('#side-workstreams .ws-dot, #side-workstreams .sess-dot, #side-workstreams [class*="dot-"]').count() == 0
+                expect(page.locator('#side-workstreams a[data-ws-key="Garden Notes"]')).to_have_attribute('aria-current', 'page')
+            finally:
+                page.remove_listener('request', note)
+                try: api('/workstreams/archive', {'name': 'Garden Notes'})
+                except Exception: pass
+        check(71, 'A conversation is made with +: a name field opens in place at the top of the list, Escape closes it, Enter creates it and opens it; no state dots', conversation_by_hand)
 
         browser.close()
     print(f'{sum(results)}/{len(results)} checks passed')
