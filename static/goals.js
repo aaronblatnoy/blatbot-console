@@ -37,7 +37,7 @@ export function initGoals(ctx) {
   const originIcon = by => originIconFor(by, ctx.ownerName && ctx.ownerName());
   const esc = ctx.escapeHTML;
   const g = { data: null, panel: null, editing: '', choosing: false, busy: new Set(), help: new Set(), folds: new Set(), card: null, loop: null, loopAt: 0, loopBusy: false,
-    pressing: new Map(), notStarted: new Map(), results: new Set(), pollTimer: 0, answering: new Map(), talk: new Map(), talkOpen: new Set(), talkTimer: 0 };
+    pressing: new Map(), notStarted: new Map(), results: new Set(), pollTimer: 0, answering: new Map(), talk: new Map(), talkOpen: new Set(), talkTimer: 0, pending: [] };
 
   const stamp = status => {
     const s = STATUS[status] || STATUS.proposed;
@@ -290,7 +290,7 @@ export function initGoals(ctx) {
     const next = steps.findIndex(c => !c.done);
     const ask = (goal.drive || {}).ask;
     const blocked = ask && ask.kind === 'answer' ? askRows(goal, ask)
-      : ask && ask.kind === 'yes' ? `<div class="goal-line is-blocked is-yes"><span class="goal-box is-stuck" aria-hidden="true">${icon('approvals')}</span><span class="goal-line-text">Your yes</span><a class="goal-act" href="/console/approvals" data-route="approvals">Review</a></div>`
+      : ask && ask.kind === 'yes' && !(goal.drive && goal.drive.held && g.pending.some(r => Number(r.id) === Number(goal.drive.held.request_id) && r.card)) ? `<div class="goal-line is-blocked is-yes"><span class="goal-box is-stuck" aria-hidden="true">${icon('approvals')}</span><span class="goal-line-text">Your yes</span><a class="goal-act" href="/console/approvals" data-route="approvals">Review</a></div>`
       : goal.status === 'blocked' && goal.blocker ? `<div class="goal-line is-blocked"><span class="goal-box is-stuck" aria-hidden="true">${icon('stuck')}</span><span class="goal-line-text" title="${esc(plainWords(goal.blocker))}">${esc(plainWords(stepLead(goal.blocker)))}</span><button type="button" class="goal-act" data-card-set="${id}:active">Unblock</button></div>` : '';
     const acts = new Map((((goal.project || {}).plan || {}).activities || []).map(a => [a.id, a]));
     // A step is a live thing (the owner, 2026-12-21): at rest its state, who does it, its newest run's outcome and its
@@ -336,13 +336,25 @@ export function initGoals(ctx) {
     const local = g.notStarted.get(headKey);
     const last = drive.running ? null : local ? { state: 'none', line: local.line, at: local.at } : drive.last;
     const headOpen = g.results.has(headKey);
+    // While its work runs: Stop in place of Run, and under the header one line of what it is doing now (the step it
+    // works on, then its latest step), redrawn as the page looks again.
+    const stopping = g.pressing.get(headKey);
     const work = drive.running && !starting(goal, '')
-      ? `<span class="goal-run is-on" role="status" aria-label="Running">${spinner('Running')}<span>Running</span></span>`
+      ? `<button type="button" class="goal-run is-stop" data-card-fire="${headKey}" data-action="stop" aria-label="Stop work on ${esc(goal.title)}">${icon('close')}<span>Stop</span></button>`
+      : stopping && stopping.action === 'stop' ? `<button type="button" class="goal-run is-on" disabled aria-label="Stopping">${spinner('Stopping')}<span>Stopping</span></button>`
       : runButton(goal, '', `Run ${goal.title}`);
+    const doing = drive.running && drive.doing ? [drive.doing.step && plainWords(drive.doing.step), drive.doing.now].filter(Boolean).join(' · ') : '';
+    const live = drive.running ? `<div class="goal-live" role="status">${spinner('Running')}<span class="goal-live-text" title="${esc(doing)}">${esc(doing || 'Working')}</span>${drive.doing && drive.doing.since ? `<span class="goal-live-when">${esc(relTime(drive.doing.since))}</span>` : ''}</div>` : '';
+    // A write its run holds for his yes: the same card as on Approvals, on the goal's card (Approve / Reject go to the
+    // one decide, once, exactly as there).
+    const heldReq = drive.held ? g.pending.find(r => Number(r.id) === Number(drive.held.request_id)) : null;
+    const cards = ctx.approvalCards && ctx.approvalCards();
+    const heldCard = heldReq && heldReq.card && cards ? `<div class="goal-held acard-list">${cards.html(heldReq, 0)}</div>` : '';
     const headMark = last ? runMark(headKey, last.state, headOpen) : '';
     const talkBtn = `<button type="button" class="goal-talk-btn" data-card-talk="${id}" aria-expanded="${g.talkOpen.has(id)}" aria-label="Messages">${icon('bubble')}</button>`;
     return `<section class="card goal-card${open === id ? ' is-open' : ''}" aria-label="${esc(goal.title)}">
         <header class="title-bar"><span class="tb-icon tone-running">${goalIcon()}</span><h2>${title}</h2><span class="goal-card-meta">${statusBtn}${meter(goal)}</span><span class="goal-work">${headMark}${talkBtn}${work}</span><button type="button" class="goal-more" data-goal-open="${id}" aria-expanded="${open === id}" aria-label="Details">${icon('chev')}</button></header>
+        ${live}${heldCard}
         ${last ? resultFold(headKey, last, headOpen) : ''}
         ${talkFold(goal)}
         ${choices}
@@ -565,7 +577,7 @@ export function initGoals(ctx) {
     clearTimeout(g.pollTimer);
     const live = (g.data.goals || []).some(x => (x.drive || {}).running || ((x.drive || {}).queued || []).length);
     if (!(g.pressing.size || live) || ctx.state.activeView !== 'goals') return;
-    g.pollTimer = setTimeout(() => { if (ctx.state.activeView === 'goals') refresh(); }, g.pressing.size ? 2500 : 6000);
+    g.pollTimer = setTimeout(() => { if (ctx.state.activeView === 'goals') refresh(); }, g.pressing.size ? 2500 : 3500);
   }
   function toggleResult(key, button) {
     // A question that is drawn whole on its row has nothing more to open.
@@ -597,6 +609,11 @@ export function initGoals(ctx) {
     try {
       g.data = await api('/goals');
       g.loop = g.data; g.loopAt = Date.now();
+      // The cards of writes the goals' runs hold for his yes, from the same list Approvals draws.
+      if ((g.data.goals || []).some(x => x.drive && x.drive.held)) {
+        try { const list = await api('/requests?state=pending'); g.pending = Array.isArray(list) ? list : (list.requests || []); }
+        catch { g.pending = []; }
+      } else g.pending = [];
       settlePresses();
       for (const [gid, a] of g.answering) {
         const goal = (g.data.goals || []).find(x => x.id === gid);

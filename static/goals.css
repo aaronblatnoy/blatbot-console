@@ -315,6 +315,15 @@ a.goal-made:hover { background: var(--f-line-2, rgba(255, 255, 255, .16)); }
   .goal-talk-in { padding-left: 16px; padding-right: 14px; }
 }
 
+/* ---- While it runs (2026-12-21): one live line under the header, Stop in place of Run, a held write's card ---- */
+.goal-live { display: grid; grid-template-columns: 20px minmax(0, 1fr) auto; column-gap: 14px; align-items: center; min-height: 36px;
+  padding: 0 20px 0 24px; border-bottom: var(--f-hair, 1px) solid var(--f-line, rgba(255, 255, 255, .06)); color: var(--f-fg, var(--text)); font-size: 13px; }
+.goal-live .goal-spin { justify-self: center; color: var(--running, #6cb1f2); }
+.goal-live-text { min-width: 0; overflow: hidden; white-space: nowrap; }
+.goal-live-when { color: var(--f-muted, var(--muted)); font-size: 12px; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.goal-held { padding: 12px 20px 4px 24px; }
+.goal-held .acard { margin: 0; }
+@container goalcard (max-width: 480px) { .goal-live { padding: 0 14px 0 16px; } .goal-held { padding: 10px 14px 4px 16px; } }
 /* a step's end on shared columns: who, outcome, its main control, Skip; an empty slot keeps the column */
 .goal-step-end.is-cols { display: grid; grid-template-columns: 22px 24px 78px 40px; column-gap: 6px; align-items: center; justify-items: start; }
 .goal-step-end.is-cols > .goal-run, .goal-step-end.is-cols > .goal-skip { justify-self: stretch; justify-content: center; }
