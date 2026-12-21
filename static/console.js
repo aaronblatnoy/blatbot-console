@@ -1,5 +1,5 @@
 import { kindIcon, loadExtraRules } from './iconrules.js';
-import { initPrepared } from './prepared.js?v=pa1';
+import { initPrepared } from './prepared.js?v=pa2';
 import { initMemGraph } from './memgraph.js?v=gearpages1';
 import { initBrain } from './brain.js?v=textepisode1';
 import { initBrainAccess } from './brainaccess.js?v=viewas1';
