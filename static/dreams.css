@@ -28,7 +28,6 @@
 .dr-night:hover { background: rgba(255, 255, 255, .03); }
 /* A night is one button laid over its whole row (so the row keeps its columns); each chip is its own button above it. */
 .dr-hit { position: absolute; inset: 0; z-index: 1; margin: 0; padding: 0; border: 0; border-radius: 0; background: transparent; cursor: pointer; }
-.dr-hit:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
 .dr-night.is-open { background: var(--f-pick); }
 .dr-head { padding-top: 9px; padding-bottom: 9px; color: var(--muted); font: 600 11.5px var(--sans); cursor: default; }
 .dr-head:hover { background: none; }
@@ -45,7 +44,6 @@
 .dr-chip span { color: var(--text); font: 600 12px var(--sans); font-variant-numeric: tabular-nums; }
 .dr-chip i { font-style: normal; color: var(--muted); font-size: 11.5px; text-decoration: line-through; font-variant-numeric: tabular-nums; }
 .dr-chip:hover { background: rgba(255, 255, 255, .08); border-color: var(--line); }
-.dr-chip:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
 .dr-chip.is-proposed { border-style: dashed; border-color: color-mix(in srgb, var(--waiting) 45%, transparent); }
 .dr-none { color: var(--muted); }
 .dr-empty { display: grid; place-items: center; padding: 22px; color: var(--muted); }
