@@ -4,11 +4,11 @@ import { initMemGraph } from './memgraph.js?v=gearpages1';
 import { initBrain } from './brain.js?v=textepisode1';
 import { initBrainAccess } from './brainaccess.js?v=viewas1';
 import { initGoals } from './goals.js?v=goalview2';
-import { initTodo } from './todo.js?v=todo3';
+import { initTodo } from './todo.js?v=sugg1';
 import { initTerminal } from './terminal.js?v=links2';
 import { initDreams } from './dreams.js';
 import { initArchitecture } from './architecture.js?v=gearpages1';
-import { initDuet } from './duet.js?v=goallive1';
+import { initDuet } from './duet.js?v=sugg1';
 import { initApprovalCards } from './approvalcard.js?v=proof1';
 import { initTools } from './tools.js?v=tools3';
 import { showText, foldAt, wholeSentences, dropClippedTail } from './clean.js';
@@ -118,13 +118,13 @@ const VIEW_PATHS = {
   settings: '/console/settings',
   proactive: '/console/proactive',
   goals: '/console/goals',
-  todo: '/console/todo',
+  todo: '/console/suggested',
   newbot: '/console/bots/new',
 };
 // Pages that live under another menu item: the menu marks the parent as current.
 const NAV_PARENT = { scopes: 'permissions', card: 'overview' };
 const VIEW_TITLES = { everything: 'Conversations', channel: 'Channel', workstream: 'Workstream', session: 'Session', overview: 'Overview', card: 'Overview', approvals: 'Approvals', runs: 'Runs', inbox: 'Event inbox', timers: 'Timers', memory: 'Memory',
-  permissions: 'Permissions', scopes: 'Every permission', outbox: 'Outbox', people: 'People', groups: 'Group chats', connections: 'Connections', bots: 'Bot', newbot: 'New bot', pages: 'Pages', settings: 'Settings', proactive: 'Proactive', goals: 'Goals', todo: 'To do' };
+  permissions: 'Permissions', scopes: 'Every permission', outbox: 'Outbox', people: 'People', groups: 'Group chats', connections: 'Connections', bots: 'Bot', newbot: 'New bot', pages: 'Pages', settings: 'Settings', proactive: 'Proactive', goals: 'Goals', todo: 'Suggested' };
 // The chat views sit in the new sidebar; every other view is the console as it was, with its own sidebar.
 const CHAT_VIEWS = new Set(['everything', 'channel', 'workstream', 'session', 'newbot']);
 // Approvals and Goals also open inside the chat shell (its sidebar stays); the same pages open
@@ -138,6 +138,7 @@ const OLD_PATHS = {
   health: VIEW_PATHS.settings, scopes: VIEW_PATHS.scopes, overview: VIEW_PATHS.overview, approvals: VIEW_PATHS.approvals,
   runs: VIEW_PATHS.runs, inbox: VIEW_PATHS.inbox, timers: VIEW_PATHS.timers, memory: VIEW_PATHS.memory, permissions: VIEW_PATHS.permissions,
   outbox: VIEW_PATHS.outbox, people: VIEW_PATHS.people, groups: VIEW_PATHS.groups, connections: VIEW_PATHS.connections, bots: VIEW_PATHS.bots, pages: VIEW_PATHS.pages, settings: VIEW_PATHS.settings,
+  todo: VIEW_PATHS.todo,
 };
 const OLD_DEEP_PATHS = { '/console/people/roles': VIEW_PATHS.permissions, '/console/people/groups': VIEW_PATHS.groups, '/console/scopes': VIEW_PATHS.scopes };
 // Plain words for values the backend stores as code names. The stored value is unchanged.
@@ -206,7 +207,7 @@ const brain = initBrain({ api, escapeHTML, icon, avatar: (...a) => avatar(...a),
   apiBase: () => API, ownerName: () => duet.owner(), focusNode: id => memgraph.focus(id), accessLine: (e, kind) => access.line(e, kind), reader: () => access.reader() });
 // The Goals view and the Overview diagram's Goals node live in goals.js.
 const goalsView = initGoals({ ownerName: () => duet.owner(), api, post, escapeHTML, icon, relTime, formatTime, showNotice, state, approvalCards: () => approvalCards });
-// The To do view: the to-do log one workstream at a time (todo.js).
+// The Suggested view: the tasks Blatbot suggests, as their cards' rows (todo.js).
 const todoView = initTodo({ ownerName: () => duet.owner(), api, post, escapeHTML, icon, relTime, formatTime, showNotice, state });
 // The Overview's architecture diagram lives in architecture.js.
 const architecture = initArchitecture({
@@ -2718,7 +2719,8 @@ function connectEvents() {
   source.addEventListener('learned.changed', () => prepared.invalidate());
   source.addEventListener('request.state_changed', () => goalsView.invalidate());
   source.addEventListener('proof.changed', () => proofChanged());
-  source.addEventListener('todo.changed', event => { try { todoView.onEvent(JSON.parse(event.data || '{}')); } catch { todoView.onEvent({}); } });
+  // A suggestion answered anywhere, or one an arriving item brought, is read again on the Suggested page.
+  for (const kind of ['request.state_changed', 'requests.changed', 'request.created', 'todo.changed']) source.addEventListener(kind, () => todoView.onEvent());
   // A goal that changed (a step started or ended, a press carried out) reaches the to-do log's event too.
   source.addEventListener('todo.changed', () => goalsView.invalidate());
   source.addEventListener('settings.changed', () => prepared.invalidate());

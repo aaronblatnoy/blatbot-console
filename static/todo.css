@@ -1,54 +1,71 @@
-/* To do view: reuses the Goals view's rows, stamps and side panel (prepared.css, goals.css, frame.css); only what is
-   new is here: the strip of workstreams, the row's columns, the whose mark and the depends list. */
+/* Suggested view (todo.js): the tasks Blatbot suggests, one flat list of thin rows on one surface under plain day
+   headings. A row: its mark, the task on one line, when it was suggested; a click opens it in place (the fold's rows
+   go 0fr to 1fr), with what it is, why now and its card's buttons. Rows and headings share one left and right edge.
+   The page uses the width the window has, like Goals. */
 
-#todo-content { display: grid; gap: var(--s4, 20px); align-content: start; min-width: 0; }
-.todo-row { grid-template-columns: 132px minmax(0, 1.6fr) 56px minmax(0, .9fr) 40px 124px; min-width: 640px;
-  cursor: pointer; transition: background .15s var(--ease); }
-.todo-row:hover { background: rgba(255, 255, 255, .03); }
-.todo-row:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
-.todo-row.is-open { background: var(--f-pick); }
-.prep-head.todo-row { cursor: default; background: none; }
+#todo.f-skin { --f-column: 1280px; --f-col: 1280px; }
+#todo-content { display: grid; align-content: start; min-width: 0; max-width: var(--f-col); margin: 0 auto; }
+#todo .sg-card { padding: 4px 0 6px; }
 
-.todo-tabs { display: flex; gap: 4px; overflow-x: auto; scrollbar-width: none; margin: 0 auto 10px; max-width: var(--f-col, 960px); }
-.todo-tab { flex: none; height: 30px; display: inline-flex; align-items: center; padding: 0 12px; border-radius: 7px;
-  color: var(--muted); font-size: 13px; font-weight: 500; text-decoration: none; transition: background .15s var(--ease), color .15s var(--ease); }
-.todo-tab:hover { background: rgba(255, 255, 255, .05); color: var(--text); }
-.todo-tab[aria-current="page"] { background: rgba(255, 255, 255, .08); color: var(--text); }
-.todo-tab.is-unsorted { margin-left: auto; }
+/* a day: a plain heading on the rows' own left edge */
+#todo .sg-day { padding: 16px 20px 6px; color: var(--f-muted, var(--muted)); font-size: 12px; font-weight: 600; letter-spacing: 0;
+  white-space: nowrap; overflow: hidden; }
+#todo .sg-day:first-child { padding-top: 10px; }
 
-.todo-whose { width: 22px; height: 22px; display: inline-grid; place-items: center; border-radius: 50%; overflow: hidden; color: var(--muted); }
-.todo-whose img { width: 22px; height: 22px; border-radius: 50%; object-fit: cover; }
-.todo-whose.is-owner { box-shadow: inset 0 0 0 1px var(--line); }
-.todo-whose .ic { width: 14px; height: 14px; }
-.todo-from { display: inline-flex; align-items: center; gap: 8px; }
-.todo-row .todo-from, .todo-row .prep-name { white-space: nowrap; overflow: hidden; text-overflow: clip; line-height: 1.4; min-width: 0; }
-/* With the side panel open the list keeps where each to-do stands, the to-do, whose it is and when it is due;
-   where it came from and what it waits on are in the panel. */
-.prep-layout.is-open .todo-row { grid-template-columns: 132px minmax(0, 1fr) 56px 124px; min-width: 0; }
-.prep-layout.is-open .todo-row > :nth-child(4), .prep-layout.is-open .todo-row > :nth-child(5) { display: none; }
-.todo-deps { color: var(--muted); }
-.todo-deps .ic { width: 15px; height: 15px; }
-.todo-deps-list { display: grid; gap: 6px; }
-.todo-dep { display: grid; grid-template-columns: 132px minmax(0, 1fr); align-items: center; gap: 10px; font-size: 12.5px; }
-.todo-add-btn { margin-left: auto; }
-.todo-add { display: flex; gap: 8px; padding: 10px 18px; border-bottom: 1px solid var(--line-soft); }
-.todo-add input { flex: 1; min-width: 0; height: 34px; padding: 0 12px; border-radius: 8px; border: 1px solid var(--line);
-  background: transparent; color: var(--text); font: inherit; font-size: 14px; }
-.todo-add input:focus { outline: none; border-color: var(--accent); }
-.todo-add .button { display: inline-flex; align-items: center; gap: 6px; }
-.todo-add .button .ic { width: 15px; height: 15px; }
-.todo-actions { display: flex; gap: 8px; padding-top: 6px; }
-.todo-actions .button { display: inline-flex; align-items: center; gap: 6px; }
-.todo-actions .button .ic { width: 15px; height: 15px; }
+/* a row: the mark, the task (all the room left), when (a fixed column at the right) */
+#todo .sg-row { grid-template-columns: 28px minmax(0, 1fr) 112px 76px; column-gap: 14px; min-height: 44px; padding: 8px 20px;
+  cursor: pointer; transition: background-color .15s var(--f-ease, ease); }
+#todo .sg-item + .sg-item > .sg-row { box-shadow: inset 0 var(--f-hair, 1px) 0 var(--f-line, rgba(255, 255, 255, .08)); }
+#todo .sg-row:hover, #todo .sg-item.is-open > .sg-row { background: var(--f-hover, rgba(255, 255, 255, .04)); }
+#todo .sg-name { min-width: 0; overflow: hidden; text-overflow: clip; font-size: 14px; font-weight: 500; color: var(--f-fg, var(--text)); }
+#todo .sg-when { justify-self: end; line-height: 1.3; color: var(--f-muted, var(--muted)); font-size: 12.5px; font-variant-numeric: tabular-nums; white-space: nowrap; }
+#todo .sg-item.is-done .sg-name { color: var(--f-muted, var(--muted)); font-weight: 400; }
+#todo .sg-item.is-done .sg-mark { opacity: .5; }
 
-/* Phone: the to-do gets its own line; where it stands and whose sit beside it; the rest is in the side panel. */
+/* the mark: a logo on a quiet tile, or a small circled mark of the kind of task */
+#todo .sg-mark { width: 28px; height: 28px; display: inline-grid; place-items: center; border-radius: 7px; transition: opacity .2s var(--f-ease, ease); }
+#todo .sg-mark.is-logo { background: var(--f-page, var(--surface)); box-shadow: inset 0 0 0 var(--f-hair, 1px) var(--f-line, rgba(255, 255, 255, .08)); }
+#todo .sg-mark img { width: 17px; height: 17px; object-fit: contain; display: block; }
+#todo .sg-kind { display: inline-grid; place-items: center; width: 28px; height: 28px; color: var(--f-muted, var(--muted)); }
+#todo .sg-kind svg { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width: 1.4; stroke-linecap: round; stroke-linejoin: round; }
+#todo .sg-kind circle { stroke-width: 1; opacity: .6; }
+#todo .sg-st { min-width: 0; overflow: hidden; display: flex; align-items: center; }
+
+/* what opens under a row: in place, its words on the task's own left edge */
+#todo .sg-fold, #todo .sg-task-fold { display: grid; grid-template-rows: 0fr; transition: grid-template-rows .26s var(--f-ease, ease); }
+#todo .sg-item.is-open > .sg-fold, #todo .sg-task-fold.is-open { grid-template-rows: 1fr; }
+#todo .sg-fold-in { min-height: 0; overflow: hidden; visibility: hidden; transition: visibility 0s linear .26s; }
+#todo .sg-item.is-open > .sg-fold > .sg-fold-in, #todo .sg-task-fold.is-open > .sg-fold-in { visibility: visible; transition-delay: 0s; }
+#todo .sg-item.is-open > .sg-fold { background: var(--f-hover, rgba(255, 255, 255, .04)); }
+#todo .sg-body { display: grid; gap: 8px; padding: 2px 20px 14px 62px; }
+#todo .sg-what { margin: 0; color: var(--f-fg, var(--text)); font-size: 14px; line-height: 1.5; }
+#todo .sg-why { margin: 0; display: flex; gap: 8px; color: var(--f-muted, var(--muted)); font-size: 13px; line-height: 1.5; }
+#todo .sg-trig { flex: none; }
+#todo .sg-task { margin: 2px 0 0; padding: 2px 0 2px 12px; border-left: 2px solid var(--f-line, rgba(255, 255, 255, .1)); color: var(--f-fg-2, var(--text-2));
+  font-size: 13px; line-height: 1.55; }
+#todo .sg-actions { display: flex; align-items: center; gap: 8px; padding-top: 4px; }
+#todo .sg-actions .button { white-space: nowrap; }
+#todo .sg-actions .button.is-busy { opacity: .6; }
+#todo .sg-actions .button:disabled { cursor: default; }
+
+/* suggestions turned off: the value that leads to the setting */
+body[data-side="main"] #todo .pb-actions .button.sg-off { width: auto; padding: 0 12px; font-size: 13px; color: var(--f-fg-2, var(--text-2)); background: var(--f-fill-2, var(--surface-2)); text-decoration: none; }
+
+#todo .sg-empty .ic { width: 18px; height: 18px; }
+
+/* phone: the same three columns, closer to the edge */
 @media (max-width: 760px) {
-  .todo-row, .prep-layout.is-open .todo-row { min-width: 0; grid-template-columns: minmax(0, 1fr) auto; row-gap: 6px; }
-  .todo-row > :nth-child(1) { grid-column: 1; grid-row: 2; }
-  .todo-row > :nth-child(2) { grid-column: 1 / -1; grid-row: 1; white-space: nowrap; }
-  .todo-row > :nth-child(3) { grid-column: 2; grid-row: 2; }
-  .todo-row > :nth-child(n+4), .prep-layout.is-open .todo-row > :nth-child(n+4) { display: none; }
-  .prep-head.todo-row { display: none; }
-  .todo-dep { grid-template-columns: minmax(0, 1fr); }
+  #todo .sg-row { grid-template-columns: 28px minmax(0, 1fr) 104px 64px; column-gap: 12px; padding: 8px 14px; }
+  #todo .sg-day { padding-left: 14px; padding-right: 14px; }
+  #todo .sg-body { padding: 2px 14px 14px 54px; }
 }
-@media (prefers-reduced-motion: reduce) { .todo-row, .todo-tab { transition: none; } }
+@media (prefers-reduced-motion: reduce) {
+  #todo .sg-fold, #todo .sg-task-fold, #todo .sg-fold-in, #todo .sg-row, #todo .sg-mark { transition: none; }
+}
+
+/* one status style for the whole console (2026-12-21): a plain word, coloured by tone, in its own column */
+.st { display: inline-block; font: 500 12.5px/1.3 var(--f-sans, inherit); letter-spacing: 0; text-transform: none; white-space: nowrap; color: var(--f-muted); background: none; border: 0; padding: 0; }
+.st[data-tone="wait"] { color: var(--f-amber, #e3b341); }
+.st[data-tone="bad"] { color: var(--f-red, #f0736a); }
+.st[data-tone="run"] { color: var(--f-fg); }
+.st[data-tone="off"] { color: color-mix(in srgb, var(--f-muted) 62%, transparent); }
