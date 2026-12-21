@@ -43,7 +43,7 @@ SHOTS = Path.home() / 'scratch/calm-shots'
 SHOTS.mkdir(parents=True, exist_ok=True)
 
 PAGES = [
-    ('Everything', '/console/'), ('Overview', '/console/overview'), ('Approvals', '/console/approvals?mode=console'),
+    ('Conversations', '/console/'), ('Overview', '/console/overview'), ('Approvals', '/console/approvals?mode=console'),
     ('Runs', '/console/runs'), ('Proactive', '/console/proactive'), ('Goals', '/console/goals?mode=console'),
     ('Inbox', '/console/inbox'), ('Timers', '/console/timers'), ('Memory', '/console/memory'),
     ('Permissions', '/console/permissions'), ('Outbox', '/console/outbox'), ('People', '/console/people'),
