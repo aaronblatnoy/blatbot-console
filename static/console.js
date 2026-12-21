@@ -789,18 +789,33 @@ function homeWaitingBlock() {
     </div>`;
   };
   const cards = waiting.some(request => request.card);
-  return homeSection('waiting', 'Waiting on you', waiting.length,
-    waiting.length ? (cards
+  // Something that wants his yes is waiting on him, never stuck (the owner, 2026-12-21): a schedule proposed to him
+  // sits here with its Approve and Reject, as on Approvals.
+  const proposals = waitingProposals();
+  const proposalRows = proposals.length ? `<ul class="row-list">${proposals.map(p => `<li class="row stuck-row">
+          <div class="row-main">
+            <p class="row-title">${escapeHTML(clean(p.title || p.sentence))}</p>
+            ${p.since_text ? `<span class="row-meta">${escapeHTML(p.since_text)}</span>` : ''}
+          </div>
+          <div class="row-actions">${homeActionButtons(p.actions)}</div>
+        </li>`).join('')}</ul>` : '';
+  return homeSection('waiting', 'Waiting on you', waiting.length + proposals.length,
+    waiting.length || proposals.length ? ((waiting.length ? (cards
       ? `<div class="acard-list">${waiting.map((request, index) => request.card ? approvalCards.html(request, index) : `<div class="row-list">${row(request)}</div>`).join('')}</div>`
-      : `<div class="row-list">${waiting.map(row).join('')}</div>`)
+      : `<div class="row-list">${waiting.map(row).join('')}</div>`) : '') + proposalRows)
       : `<div class="approval-empty"><span class="tb-icon">${icon('done')}</span><span>Nothing is waiting on you.</span></div>`,
     { tone: 'waiting', icon: 'approvals', link: 'approvals', linkLabel: 'Open approvals' });
 }
 
-function homeStuckBlock() {
-  // Approvals already sit in Waiting on you with their full card; Stuck lists the rest.
+// What the overview lists as wanting his yes that is not already a pending request's card: proposed schedules.
+function waitingProposals() {
   const pendingIds = new Set(pendingRequests().map(request => String(request.id)));
-  const rows = (state.overview?.stuck || []).filter(row => !(row.kind === 'approval' && pendingIds.has(String(row.id))));
+  return (state.overview?.stuck || []).filter(row => row.kind === 'approval' && !pendingIds.has(String(row.id)));
+}
+
+function homeStuckBlock() {
+  // Anything that wants his yes sits in Waiting on you; Stuck lists only what failed or cannot go on.
+  const rows = (state.overview?.stuck || []).filter(row => row.kind !== 'approval');
   return homeSection('stuck', 'Stuck', rows.length, `<div>${rows.length
     ? `<ul class="row-list">${rows.map(row => `<li class="row stuck-row">
           <div class="row-main">
@@ -3623,12 +3638,9 @@ function renderApprovals() {
   host.innerHTML = `${tiles ? `<div class="stat-cards">${tiles}</div>` : ''}
     <section class="card">
       <header class="title-bar"><span class="tb-icon tone-waiting">${icon('approvals')}</span><h2>Waiting on you</h2></header>
-      <div id="waiting-list" class="waiting-list${cards ? ' acard-list' : ''}">${proofs.map(proof => approvalCards.proofHtml(proof)).join('')}${waiting.length || proofs.length ? waiting.map((request, index) => requestCard(request, index)).join('') : `<div class="approval-empty"><span class="tb-icon">${icon('done')}</span><span>Nothing is waiting on you.</span></div>`}</div>
+      <div id="waiting-list" class="waiting-list${cards ? ' acard-list' : ''}">${proofs.map(proof => approvalCards.proofHtml(proof)).join('')}${waiting.length || proofs.length || held.length ? waiting.map((request, index) => requestCard(request, index)).join('') : `<div class="approval-empty"><span class="tb-icon">${icon('done')}</span><span>Nothing is waiting on you.</span></div>`}${held.length ? `<div class="row-list waiting-schedules">${held.map(sch => `<div class="row" data-schedule-id="${escapeHTML(sch.id)}"><div class="row-main"><span class="row-title">${escapeHTML(sch.title)}</span><span class="row-meta"><span class="pill">${escapeHTML(sentenceCase(sch.cadence_text))}</span></span></div><div class="row-actions">${scheduleActionButtons(sch)}</div></div>`).join('')}</div>` : ''}</div>
     </section>
-    ${held.length ? `<section class="card">
-      <header class="title-bar"><span class="tb-icon tone-waiting">${icon('schedule')}</span><h2>Schedules waiting for your yes</h2></header>
-      <div class="row-list">${held.map(sch => `<div class="row" data-schedule-id="${escapeHTML(sch.id)}"><div class="row-main"><span class="row-title">${escapeHTML(sch.title)}</span><span class="row-meta"><span class="pill">${escapeHTML(sentenceCase(sch.cadence_text))}</span><span class="pill tone-waiting">${escapeHTML(sch.state_label)}</span></span></div><div class="row-actions">${scheduleActionButtons(sch)}</div></div>`).join('')}</div>
-    </section>` : ''}${approvalsHistory()}`;
+    ${approvalsHistory()}`;
   drafts.forEach(draft => {
     const card = $(`[data-waiting-index][data-request-id="${CSS.escape(draft.id)}"]`, host);
     if (!card) return;
