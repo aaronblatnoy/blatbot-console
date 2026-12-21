@@ -24,6 +24,7 @@ else Chromium. It changes nothing: every request but GET, HEAD and OPTIONS is re
       the words read out of it is its value, whole; a file with neither is exactly the row it was
 """
 import json
+import os
 import re
 import sys
 import time
@@ -149,6 +150,9 @@ def check(number, title, fn):
     except Exception as e:  # noqa: BLE001
         results.append(False)
         print(f"FAIL B{number}. {title}: {e}", flush=True)
+        if os.environ.get("E2E_VERBOSE"):
+            import traceback
+            traceback.print_exc()
 
 
 def main():
@@ -455,7 +459,8 @@ def main():
                 page.fill("#mg-search", "member")
                 page.wait_for_selector("#mg-found .mg-hit")
                 hit = page.locator("#mg-found .mg-hit b").text_content()
-                assert hit == LONG_NAME, hit
+                # A search hit is a row: one line that ends on a whole word (the whole of it when it fits).
+                assert hit and LONG_NAME.startswith(hit.strip()) and (hit.strip() == LONG_NAME or LONG_NAME[len(hit.strip())] == " ") and not hit.rstrip().endswith(("…", "..")), hit
                 page.click("#mg-found .mg-hit")
                 page.wait_for_selector("#mg-side-body .mg-side-head")
                 page.wait_for_timeout(600)
