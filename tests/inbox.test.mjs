@@ -86,6 +86,7 @@ test('the opened row: the whole message, its facts, and a failure leads to the p
 test('the first words drop the bot\'s own mention and bracketed asides', () => {
   assert.equal(firstWords('@sample_bot  plan the\nparty'), 'plan the party');
   assert.equal(firstWords('Comment: Tab one (2 pictures: a; b). more words'), 'Comment: Tab one. more words');
+  assert.equal(firstWords('look https://www.example.com/a/very/long/path?x=1 now'), 'look example.com now');
 });
 
 const css = readFileSync(new URL('../static/inbox.css', import.meta.url), 'utf8');
@@ -103,4 +104,9 @@ test('the page draws the list, not a card per person, and its tabs carry no coun
   assert.doesNotMatch(body, /lane-card|statCard|seg-count|Lanes by person/);
   assert.match(body, /inboxTabsHTML\('Source', presentKinds\(data\), state\.inboxKind\)/);
   assert.doesNotMatch(src, /inbox: \['inbox', 'Totals'/);
+});
+
+test('a fitted name never ends on a joining word, however many there are', () => {
+  const duet = readFileSync(new URL('../static/duet.js', import.meta.url), 'utf8');
+  assert.match(duet, /for \(let prev = ''; prev !== cut;\)/);
 });
