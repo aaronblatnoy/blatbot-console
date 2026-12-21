@@ -181,7 +181,7 @@
   const sizes = new Set(), weights = new Set(), sizeWhere = {};
   const ellipsis = [];
   // K11: text that is one line by rule (a row, a heading, a tab, a stamp, a chip) and is drawn on more than one.
-  const ONE_LINE = '.prep-row, .ledger-row, .row, .title-bar, .page-bar, .chan-bar, .todo-tabs, .side-list a, .side-head, .pill, .tag, .stamp, .prep-stamp';
+  const ONE_LINE = '.prep-row, .ledger-row, .row, .title-bar, .page-bar, .chan-bar, .sg-tabs, .side-list a, .side-head, .pill, .tag, .stamp, .prep-stamp';
   const PROSE = '.ledger-said, .prep-side, .prep-not, .msg, .card-msg, .decision-note, p, textarea';
   const wrapped = [];
   for (const el of shown) {
