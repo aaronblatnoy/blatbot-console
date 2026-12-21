@@ -62,8 +62,7 @@
 
 /* ---- Goals as cards (2026-12-20): a goal being worked toward is a card with its steps; the rest fold away ---- */
 .goal-cards { display: grid; gap: var(--s4, 20px); min-width: 0; }
-.goal-card { cursor: pointer; transition: border-color .15s var(--ease), background .15s var(--ease); }
-.goal-card:hover > .title-bar, .goal-card.is-open > .title-bar { background: var(--f-hover, rgba(255, 255, 255, .03)); }
+.goal-card.is-open > .title-bar { background: var(--f-hover, rgba(255, 255, 255, .03)); }
 .goal-card > .title-bar h2, .goal-rest > .title-bar h2 { min-width: 0; overflow: hidden; white-space: nowrap; }
 .goal-card-meta { margin-left: auto; display: grid; grid-auto-flow: column; align-items: center; gap: 16px; flex: none; }
 .goal-card-meta .goal-meter { width: 176px; }
@@ -117,3 +116,48 @@
   body #goals .goal-card-meta .prep-stamp { flex: none; }
   body #goals .goal-card-meta .goal-meter { flex: 0 0 100%; width: 100%; order: 5; }
 }
+
+/* ---- A card's controls (2026-12-20): every item is clicked to change it, in place ---------------------------- */
+.goal-card button { font: inherit; color: inherit; background: none; border: 0; padding: 0; margin: 0; text-align: left; cursor: pointer; }
+.goal-card > .title-bar h2 { flex: 1 1 0; display: flex; min-width: 0; }
+.goal-title { min-width: 0; max-width: 100%; overflow: hidden; white-space: nowrap; padding: 4px 8px; margin: -4px -8px; border-radius: 7px; cursor: text; }
+.goal-title:hover, .goal-line-text:hover { background: var(--f-hover, rgba(255, 255, 255, .05)); }
+.goal-line { grid-template-columns: 20px minmax(0, 1fr) auto; }
+.goal-card button.goal-line-text { justify-self: start; max-width: 100%; padding: 5px 8px; margin: 0 -8px; border-radius: 7px; cursor: text; }
+.goal-card button.goal-box { cursor: pointer; transition: box-shadow .12s var(--ease), background .12s var(--ease); }
+.goal-card button.goal-box:hover { box-shadow: inset 0 0 0 1.5px var(--f-fg, var(--text)); }
+.goal-line.is-done button.goal-box:hover { box-shadow: inset 0 0 0 1.5px #6fcf97; }
+.goal-box.is-plus { box-shadow: none; color: var(--f-muted, var(--muted)); }
+.goal-box.is-plus .ic { width: 14px; height: 14px; stroke-width: 2; }
+.goal-card button.goal-box.is-plus:hover { box-shadow: none; background: var(--f-hover, rgba(255, 255, 255, .06)); color: var(--f-fg, var(--text)); }
+/* the field a name or a step is changed in: the row's own height and type, a quiet line, never blue */
+.goal-edit { display: flex; min-width: 0; margin: 0; }
+.goal-edit input {
+  flex: 1; min-width: 0; height: 30px; padding: 0 8px; margin: 0 -8px; border-radius: 7px; outline: none;
+  border: 1px solid var(--f-line-2, rgba(255, 255, 255, .22)); background: var(--f-fill, rgba(255, 255, 255, .04));
+  color: var(--f-fg, var(--text)); font: inherit; font-weight: 400;
+}
+.goal-card > .title-bar .goal-edit { flex: 1; }
+.goal-card > .title-bar .goal-edit input { font-weight: 600; }
+.goal-card button.goal-del { width: 28px; height: 28px; margin-left: 10px; border-radius: 7px; display: grid; place-items: center; color: var(--f-muted, var(--muted)); }
+.goal-card button.goal-del:hover { background: rgba(235, 122, 122, .12); color: #eb7a7a; }
+.goal-del .ic { width: 15px; height: 15px; }
+.goal-card button.goal-act { margin-left: 12px; padding: 4px 10px; border-radius: 7px; background: rgba(229, 181, 103, .14); color: #e5b567; font-size: 12.5px; font-weight: 500; white-space: nowrap; }
+.goal-card button.goal-act:hover { background: rgba(229, 181, 103, .24); }
+/* status: its mark is a button; the statuses to choose from fold open under the card's header */
+.goal-card button.goal-status-btn { border-radius: 8px; display: grid; }
+.goal-status-btn.is-quiet .prep-stamp { visibility: visible; background: none; box-shadow: none; padding: 2px; opacity: .6; }
+.goal-status-btn.is-quiet .prep-stamp b { display: none; }
+.goal-status-btn:hover .prep-stamp { opacity: 1; filter: brightness(1.15); }
+.goal-statuses { display: grid; grid-template-rows: 0fr; transition: grid-template-rows .22s cubic-bezier(.2, .7, .2, 1); }
+.goal-statuses > div { overflow: hidden; min-height: 0; }
+.goal-statuses.is-open { grid-template-rows: 1fr; }
+.goal-status-row { display: flex; gap: 8px; padding: 12px 20px 4px 24px; }
+.goal-card .goal-status-row .prep-stamp { visibility: visible; }
+.goal-card button.goal-more { flex: none; width: 28px; height: 28px; margin-left: 12px; border-radius: 7px; display: grid; place-items: center; color: var(--f-muted, var(--muted)); }
+.goal-card button.goal-more:hover { background: var(--f-hover, rgba(255, 255, 255, .06)); color: var(--f-fg, var(--text)); }
+.goal-more .ic { width: 16px; height: 16px; transform: rotate(-90deg); }
+@media (max-width: 900px) {
+  body #goals .goal-card > .title-bar .goal-more { order: 2; }
+}
+.goal-statuses:not(.is-open) .goal-status-row { visibility: hidden; transition: visibility 0s .22s; }

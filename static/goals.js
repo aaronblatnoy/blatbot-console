@@ -36,7 +36,7 @@ export function initGoals(ctx) {
   const { api, post, icon, relTime, formatTime, showNotice } = ctx;
   const originIcon = by => originIconFor(by, ctx.ownerName && ctx.ownerName());
   const esc = ctx.escapeHTML;
-  const g = { data: null, panel: null, editing: '', choosing: false, busy: new Set(), help: new Set(), folds: new Set(), loop: null, loopAt: 0, loopBusy: false };
+  const g = { data: null, panel: null, editing: '', choosing: false, busy: new Set(), help: new Set(), folds: new Set(), card: null, loop: null, loopAt: 0, loopBusy: false };
 
   const stamp = status => {
     const s = STATUS[status] || STATUS.proposed;
@@ -78,14 +78,34 @@ export function initGoals(ctx) {
   // as rows. A card or a row opens the goal's side panel.
   const LIVE = new Set(['active', 'waiting', 'blocked']);
   const REST = [['proposed', 'Proposed', 'auto'], ['paused', 'Paused', 'timers'], ['met', 'Met', 'done'], ['dropped', 'Dropped', 'trash']];
+  // Everything on a card is a control (the owner, 2026-12-20: "i want to be able to manipulate goals when i click on
+  // the various items"). A step's box ticks it; a step's words, and the goal's name, change in place (Enter keeps,
+  // Escape leaves, a step left empty is removed, its trash removes it); the plus under the steps adds one; the status
+  // mark opens the statuses to choose from; a blocked goal's first row has Unblock. The chevron at the card's end
+  // opens the goal's side panel with the rest.
+  const editing = (goal, kind, k) => g.card && g.card.id === goal.id && g.card.kind === kind && (k == null || g.card.k === k);
+  const field = (key, value, name) => `<form class="goal-edit" data-card-save="${key}"><input type="text" name="v" value="${esc(value)}" maxlength="${key.startsWith('title') ? 80 : 200}" aria-label="${esc(name)}" autocomplete="off" spellcheck="false"></form>`;
   function goalCard(goal, open) {
+    const id = goal.id;
     const steps = goal.checklist || [];
     const next = steps.findIndex(c => !c.done);
-    const blocked = goal.status === 'blocked' && goal.blocker ? `<div class="goal-line is-blocked" title="${esc(plainWords(goal.blocker))}"><span class="goal-box is-stuck" aria-hidden="true">${icon('stuck')}</span><span class="goal-line-text">${esc(plainWords(stepLead(goal.blocker)))}</span></div>` : '';
-    const lines = steps.map((c, k) => `<div class="goal-line${c.done ? ' is-done' : ''}${k === next ? ' is-next' : ''}" title="${esc(plainWords(c.text))}"><span class="goal-box" aria-hidden="true">${c.done ? icon('check') : ''}</span><span class="goal-line-text">${esc(plainWords(c.text))}</span></div>`).join('');
-    return `<section class="card goal-card${open === goal.id ? ' is-open' : ''}" role="button" tabindex="0" data-goal-open="${goal.id}" aria-label="${esc(goal.title)}">
-        <header class="title-bar"><span class="tb-icon tone-running">${goalIcon()}</span><h2>${esc(goal.title)}</h2><span class="goal-card-meta">${goal.status === 'active' ? '' : stamp(goal.status)}${meter(goal)}</span></header>
-        ${blocked || lines ? `<div class="goal-lines">${blocked}${lines}</div>` : ''}
+    const blocked = goal.status === 'blocked' && goal.blocker ? `<div class="goal-line is-blocked"><span class="goal-box is-stuck" aria-hidden="true">${icon('stuck')}</span><span class="goal-line-text" title="${esc(plainWords(goal.blocker))}">${esc(plainWords(stepLead(goal.blocker)))}</span><button type="button" class="goal-act" data-card-set="${id}:active">Unblock</button></div>` : '';
+    const lines = steps.map((c, k) => `<div class="goal-line${c.done ? ' is-done' : ''}${k === next ? ' is-next' : ''}${editing(goal, 'step', k) ? ' is-editing' : ''}">
+        <button type="button" class="goal-box" role="checkbox" aria-checked="${!!c.done}" aria-label="${esc(plainWords(c.text))}" data-card-toggle="${id}:${k}">${c.done ? icon('check') : ''}</button>
+        ${editing(goal, 'step', k)
+          ? `${field(`step:${id}:${k}`, c.text, 'Step')}<button type="button" class="goal-del" data-card-del="${id}:${k}" aria-label="Remove step">${icon('trash')}</button>`
+          : `<button type="button" class="goal-line-text" title="${esc(plainWords(c.text))}" data-card-step="${id}:${k}">${esc(plainWords(c.text))}</button>`}
+      </div>`).join('');
+    const add = `<div class="goal-line is-add${editing(goal, 'add') ? ' is-editing' : ''}"><button type="button" class="goal-box is-plus" data-card-add="${id}" aria-label="Add a step" aria-expanded="${editing(goal, 'add')}">${icon('plus')}</button>${editing(goal, 'add') ? field(`add:${id}`, '', 'New step') : ''}</div>`;
+    const choosing = editing(goal, 'status');
+    const choices = `<div class="goal-statuses${choosing ? ' is-open' : ''}"><div><div class="goal-status-row">${CHOOSABLE.map(st => `<button type="button" class="goal-choice${goal.status === st ? ' is-on' : ''}" data-card-set="${id}:${st}" aria-pressed="${goal.status === st}"${choosing ? '' : ' tabindex="-1"'}>${stamp(st)}</button>`).join('')}</div></div></div>`;
+    const s = STATUS[goal.status] || STATUS.proposed;
+    const statusBtn = `<button type="button" class="goal-status-btn${goal.status === 'active' ? ' is-quiet' : ''}" data-card-status="${id}" aria-expanded="${choosing}" aria-label="Status: ${esc(s.word)}">${stamp(goal.status)}</button>`;
+    const title = editing(goal, 'title') ? field(`title:${id}`, goal.title, 'Goal') : `<button type="button" class="goal-title" title="${esc(goal.title)}" data-card-title="${id}">${esc(goal.title)}</button>`;
+    return `<section class="card goal-card${open === id ? ' is-open' : ''}" aria-label="${esc(goal.title)}">
+        <header class="title-bar"><span class="tb-icon tone-running">${goalIcon()}</span><h2>${title}</h2><span class="goal-card-meta">${statusBtn}${meter(goal)}</span><button type="button" class="goal-more" data-goal-open="${id}" aria-expanded="${open === id}" aria-label="Details">${icon('chev')}</button></header>
+        ${choices}
+        <div class="goal-lines">${blocked}${lines}${add}</div>
       </section>`;
   }
   function restBand(status, word, mark, goals, open) {
@@ -105,7 +125,8 @@ export function initGoals(ctx) {
     if (!host || !g.data) return;
     const open = g.panel;
     const all = g.data.goals || [];
-    const live = all.filter(goal => LIVE.has(goal.status));
+    // In the order they were set, so a card never changes place because something on it was changed.
+    const live = all.filter(goal => LIVE.has(goal.status)).sort((a, b) => (Number(a.created_at) || 0) - (Number(b.created_at) || 0) || a.id - b.id);
     const known = new Set([...LIVE, ...REST.map(r => r[0])]);
     host.innerHTML = live.map(goal => goalCard(goal, open)).join('')
       + REST.map(([status, word, mark]) => restBand(status, word, mark, all.filter(goal => goal.status === status || (status === 'dropped' && !known.has(goal.status))), open)).join('');
@@ -221,6 +242,39 @@ export function initGoals(ctx) {
     body.innerHTML = goal ? panelHTML(goal) : '';
     focusEditor(body);
   }
+  // ---- A card's controls ---------------------------------------------------------------------------------
+  function setCard(card) {
+    g.card = card; renderList();
+    const input = document.querySelector('#goal-list-card .goal-edit input');
+    if (input) {
+      input.focus();
+      // A name is replaced whole; a step is usually touched up, so its field opens with the caret at its end.
+      if (card && card.kind === 'title') input.select();
+      else input.setSelectionRange(input.value.length, input.value.length);
+    }
+  }
+  function saveSteps(id, list) {
+    g.data.goals = g.data.goals.map(x => (x.id === id ? { ...x, checklist: list } : x));   // shown at once
+    renderList();
+    return change(id, { checklist: list });
+  }
+  function saveCardField(key, raw) {
+    const [kind, idText, kText] = String(key).split(':');
+    const id = Number(idText), k = Number(kText);
+    const value = String(raw || '').replace(/\s+/g, ' ').trim();
+    const goal = g.data.goals.find(x => x.id === id);
+    g.card = null;
+    if (!goal) { renderList(); return; }
+    const list = (goal.checklist || []).map(c => ({ ...c }));
+    if (kind === 'title') { if (value && value !== goal.title) change(id, { title: value }); else renderList(); return; }
+    if (kind === 'add') { if (value) saveSteps(id, [...list, { text: value, done: false }]); else renderList(); return; }
+    if (kind === 'step') {
+      if (!value) { saveSteps(id, list.filter((_, n) => n !== k)); return; }
+      if (value !== list[k].text) { list[k].text = value; saveSteps(id, list); return; }
+    }
+    renderList();
+  }
+
   async function change(id, changes) {
     try {
       const fresh = await post('/goals/update', { id, changes });
@@ -265,6 +319,22 @@ export function initGoals(ctx) {
       const list = (goal.checklist || []).map((c, k) => (k === Number(item.dataset.goalItem) ? { ...c, done: !c.done } : c));
       change(g.panel, { checklist: list }); return;
     }
+    const hit = sel => { const el = t.closest(sel); return el ? el : null; };
+    const pair = text => { const [a, b] = String(text).split(':'); return [Number(a), b]; };
+    const steps = id => ((g.data.goals.find(x => x.id === id) || {}).checklist || []).map(c => ({ ...c }));
+    let el;
+    if ((el = hit('[data-card-toggle]'))) {
+      const [id, k] = pair(el.dataset.cardToggle);
+      const list = steps(id); list[Number(k)].done = !list[Number(k)].done;
+      setCard(null); saveSteps(id, list); return;
+    }
+    if ((el = hit('[data-card-del]'))) { const [id, k] = pair(el.dataset.cardDel); setCard(null); saveSteps(id, steps(id).filter((_, n) => n !== Number(k))); return; }
+    if ((el = hit('[data-card-step]'))) { const [id, k] = pair(el.dataset.cardStep); setCard({ id, kind: 'step', k: Number(k) }); return; }
+    if ((el = hit('[data-card-add]'))) { const id = Number(el.dataset.cardAdd); setCard(g.card && g.card.kind === 'add' && g.card.id === id ? null : { id, kind: 'add' }); return; }
+    if ((el = hit('[data-card-title]'))) { setCard({ id: Number(el.dataset.cardTitle), kind: 'title' }); return; }
+    if ((el = hit('[data-card-status]'))) { const id = Number(el.dataset.cardStatus); setCard(g.card && g.card.kind === 'status' && g.card.id === id ? null : { id, kind: 'status' }); return; }
+    if ((el = hit('[data-card-set]'))) { const [id, status] = pair(el.dataset.cardSet); setCard(null); change(id, { status }); return; }
+    if (t.closest('.goal-edit')) return;
     const fold = t.closest('[data-goal-fold]');
     if (fold) {
       const key = fold.dataset.goalFold, card = fold.closest('.goal-rest');
@@ -280,12 +350,15 @@ export function initGoals(ctx) {
   document.addEventListener('keydown', event => {
     const row = event.target.closest && (event.target.matches('[data-goal-fold]') ? event.target : event.target.closest('[data-goal-open]'));
     if (row && (event.key === 'Enter' || event.key === ' ')) { event.preventDefault(); row.click(); return; }
+    if (event.key === 'Escape' && ctx.state.activeView === 'goals' && g.card) { event.preventDefault(); setCard(null); return; }
     if (event.key === 'Escape' && ctx.state.activeView === 'goals') {
       if (g.editing || g.choosing) { g.editing = ''; g.choosing = false; renderSettings(); renderPanel(); }
       else if (g.panel != null) closePanel();
     }
   });
   document.addEventListener('submit', event => {
+    const cardForm = event.target.closest && event.target.closest('[data-card-save]');
+    if (cardForm) { event.preventDefault(); saveCardField(cardForm.dataset.cardSave, cardForm.querySelector('input').value); return; }
     const form = event.target.closest('[data-goal-save]');
     if (!form) return;
     event.preventDefault();
@@ -298,6 +371,15 @@ export function initGoals(ctx) {
     if (key === 'cadence') change(g.panel, { cadence_hours: Number(v) });
   });
   document.addEventListener('focusout', event => {
+    const cardForm = event.target.closest && event.target.closest('[data-card-save]');
+    if (cardForm) {
+      // Leaving the field keeps what was typed, unless the next thing touched is this row's own trash.
+      const to = event.relatedTarget;
+      if (to && to.closest && to.closest('[data-card-del]')) return;
+      const key = cardForm.dataset.cardSave, value = cardForm.querySelector('input').value;
+      setTimeout(() => { if (g.card && document.body.contains(cardForm)) saveCardField(key, value); }, 0);
+      return;
+    }
     const form = event.target.closest && event.target.closest('[data-goal-save]');
     if (form && g.editing && !form.contains(event.relatedTarget)) setTimeout(() => { if (g.editing) { g.editing = ''; renderSettings(); renderPanel(); } }, 150);
   });
