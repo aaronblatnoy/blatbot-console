@@ -73,7 +73,7 @@ def main():
             route.fulfill(status=200, content_type='application/json',
                           body=json.dumps({'ok': True, 'state': 'approved', 'line': line, 'error': ''}))
 
-        def open_page(width, path='/console/approvals?mode=console'):
+        def open_page(width, path='/console/approvals'):
             context = browser.new_context(viewport={'width': width, 'height': 900 if width > 500 else 844})
             page = context.new_page()
             page.set_default_timeout(12000)

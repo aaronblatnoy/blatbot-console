@@ -4,7 +4,7 @@
 // over with the outcome, the metric's history, the checklist, the log and the linked asks and
 // runs. Status, target, due and cadence change by clicking the value. Loaded by console.js.
 
-import { logoFor } from './logos.js?v=tools2';
+import { logoFor } from './logos.js?v=pass1';
 
 const STATUS = {
   proposed: { word: 'Proposed', tone: 'muted', mark: 'M12 7.5v5M12 15.8v.4' },

@@ -71,6 +71,7 @@ def main() -> None:
         "};\n"
     ).encode("utf-8")
     ThreadingHTTPServer.allow_reuse_address = True
+    ThreadingHTTPServer.request_queue_size = 128    # a page asks for its forty files at once; a short queue resets some
     server = ThreadingHTTPServer((host, port), make_handler(config_js))
     print(f"READY frontend http://{host}:{port} -> api {api_base}", flush=True)
     server.serve_forever()

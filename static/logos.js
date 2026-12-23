@@ -8,7 +8,7 @@
 // machine and a map from a connection's name to one of them, handed out by serve.py at /local/logos.json and
 // /local/logos/<file> (README, "Private logos"). A name in that map wins over everything here; a prefix in it
 // (a key ending in *) is tried only after the products here, so a product the connection is keeps its own logo.
-export const LOGO_VERSION = 'tools2';
+export const LOGO_VERSION = 'pass1';
 
 // [pattern on the connection's name, logo file]; the first that matches wins, so a narrower product comes first.
 export const LOGO_RULES = [
@@ -89,4 +89,20 @@ const PROPER = {
 export function properWords(text) {
   return String(text || '').replace(/[_-]+/g, ' ').trim().split(/\s+/).filter(Boolean)
     .map(w => PROPER[w.toLowerCase()] || (w[0].toUpperCase() + w.slice(1))).join(' ');
+}
+
+// The mark of a watched source (its connection's name, its group, its logo's domain, from the gateway): the product's own
+// file here, else the gateway's copy of the logo of that domain, else nothing.
+const GROUP_PRODUCT = { mail: 'gmail', calendar: 'google calendar', school: 'd2l' };
+export function sourceLogo(src, apiBase = '') {
+  const conn = String(src?.connection || '');
+  const domain = String(src?.logo || '').toLowerCase();
+  const known = domain && !/^google\.com$/.test(domain) ? logoFor(domain) : '';
+  if (known) return known;
+  const group = String(src?.group || '').toLowerCase();
+  const byGroup = /outlook|office|exchange/i.test(conn) ? 'outlook' : GROUP_PRODUCT[group];
+  const local = (byGroup && (!domain || /google|gmail|microsoft|outlook|d2l/.test(domain) || group !== 'mail') && logoFor(byGroup)) || '';
+  if (local) return local;
+  if (/^[a-z0-9][a-z0-9.-]{1,78}\.[a-z]{2,}$/.test(domain) && apiBase) return `${apiBase}/connections/logo/${domain}`;
+  return (byGroup && logoFor(byGroup)) || (conn && logoFor(conn)) || '';
 }

@@ -194,7 +194,7 @@ def main():
             def s6():
                 for width in (1400, 390):
                     context, page = open_page(width)
-                    gear = page.evaluate("() => ({ menu: getComputedStyle(document.querySelector('.topbar')).backgroundColor, page: getComputedStyle(document.querySelector('main')).backgroundColor })")
+                    gear = page.evaluate("() => ({ menu: getComputedStyle(document.querySelector('.side-panel')).backgroundColor, page: getComputedStyle(document.querySelector('main')).backgroundColor })")
                     page.goto(frontend + '/console/')
                     page.wait_for_selector('body[data-side="main"] .side')
                     chat = page.evaluate("""() => ({ list: getComputedStyle(document.querySelector('.side'), '::before').backgroundColor,

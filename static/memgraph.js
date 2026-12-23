@@ -6,12 +6,12 @@
 // Loaded by console.js, which hands over its helpers; nothing here touches another view.
 
 const TYPES = [
-  ['person', 'Person', '--accent', '#3d96ea'],
-  ['org', 'Organization', '--flow', '#45d6c4'],
-  ['agent', 'Agent', '--waiting', '#ffb547'],
-  ['chat', 'Chat', '--running', '#7aa8ff'],
-  ['contact', 'Contact', '--done', '#3ddc97'],
-  ['topic', 'Topic', '--muted', '#8790b5'],
+  ['person', 'Person', '--f-ring', '#3d96ea'],
+  ['org', 'Organization', '--f-flow', '#45d6c4'],
+  ['agent', 'Agent', '--f-wait', '#ffb547'],
+  ['chat', 'Chat', '--f-run', '#7aa8ff'],
+  ['contact', 'Contact', '--f-done', '#3ddc97'],
+  ['topic', 'Topic', '--f-muted', '#949bb1'],
 ];
 const DEFAULT_NODES = 250;
 const EXPAND_NODES = 40;
@@ -38,10 +38,10 @@ export function initMemGraph(ctx) {
     // The kinds' colours are read where the graph is drawn, so the graph keeps its own key.
     const css = getComputedStyle(host);
     for (const [key, , v, fallback] of TYPES) mg.colors[key] = (css.getPropertyValue(v) || '').trim() || fallback;
-    mg.colors.bg = (css.getPropertyValue('--field') || '').trim() || '#0a0d17';
-    mg.colors.text = (css.getPropertyValue('--text') || '').trim() || '#eceff7';
-    mg.colors.line = (css.getPropertyValue('--line') || '').trim() || '#22252f';
-    mg.colors.accentHi = (css.getPropertyValue('--accent-hi') || '').trim() || '#6cb1f2';
+    mg.colors.bg = (css.getPropertyValue('--f-page') || '').trim() || '#0a0d17';
+    mg.colors.text = (css.getPropertyValue('--f-fg') || '').trim() || '#eceff7';
+    mg.colors.line = (css.getPropertyValue('--f-line-solid') || '').trim() || '#22252f';
+    mg.colors.accentHi = (css.getPropertyValue('--f-ring-hi') || '').trim() || '#6cb1f2';
     host.innerHTML = `<div class="mg-layout" id="mg-layout">
       <section class="card mg-card">
         <header class="title-bar">

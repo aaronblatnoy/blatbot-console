@@ -1,20 +1,21 @@
-import { kindIcon, loadExtraRules } from './iconrules.js';
-import { initPrepared } from './prepared.js?v=pa2';
-import { initMemGraph } from './memgraph.js?v=gearpages1';
-import { initBrain } from './brain.js?v=textepisode1';
-import { initBrainAccess } from './brainaccess.js?v=viewas1';
-import { initGoals } from './goals.js?v=nexthist1';
-import { initTodo } from './todo.js?v=sugg2';
-import { initTerminal } from './terminal.js?v=links2';
-import { initDreams } from './dreams.js';
-import { initArchitecture } from './architecture.js?v=upcoming1';
-import { initDuet } from './duet.js?v=caps4';
-import { initApprovalCards } from './approvalcard.js?v=fold2';
-import { initTools } from './tools.js?v=tools3';
-import { capabilityGroups, capabilitiesHTML, inListOrder } from './capgroups.js?v=names1';
-import { logoFor } from './logos.js?v=tools2';
-import { inboxEvents, barHTML, inboxListHTML, openedHTML, INBOX_PAGE } from './inbox.js?v=ref2';
-import { showText, foldAt, wholeSentences, dropClippedTail } from './clean.js';
+import { kindIcon, loadExtraRules } from './iconrules.js?v=pass1';
+import { initPrepared } from './prepared.js?v=pass1';
+import { initMemGraph } from './memgraph.js?v=pass1';
+import { initBrain } from './brain.js?v=pass1';
+import { initBrainAccess } from './brainaccess.js?v=pass1';
+import { initGoals } from './goals.js?v=pass1';
+import { initTodo, markOf as suggestionMark, nameOf, wordsOf, noIds } from './todo.js?v=pass1';
+import { initTerminal } from './terminal.js?v=pass1';
+import { initDreams } from './dreams.js?v=pass1';
+import { initArchitecture } from './architecture.js?v=pass1';
+import { initDuet } from './duet.js?v=pass1';
+import { initApprovalCards } from './approvalcard.js?v=pass1';
+import { initTools } from './tools.js?v=pass1';
+import { capabilityGroups, capabilitiesHTML, inListOrder } from './capgroups.js?v=pass1';
+import { logoFor } from './logos.js?v=pass1';
+import { inboxEvents, barHTML, inboxListHTML, openedHTML, INBOX_PAGE } from './inbox.js?v=pass1';
+import { rowHTML, markHTML, noneHTML, endHTML, tabsHTML, factsHTML, dayHTML, setRowOpen } from './rows.js?v=pass1';
+import { showText, foldAt, wholeSentences, dropClippedTail } from './clean.js?v=pass1';
 
 // Config comes from config.js, served beside this page. Every request this client
 // makes, including the live event stream, goes through these two values.
@@ -130,8 +131,7 @@ const VIEW_TITLES = { everything: 'Conversations', channel: 'Channel', workstrea
   permissions: 'Permissions', scopes: 'Every permission', outbox: 'Outbox', people: 'People', groups: 'Group chats', connections: 'Connections', bots: 'Bot', newbot: 'New bot', pages: 'Pages', settings: 'Settings', proactive: 'Proactive', goals: 'Goals', todo: 'Suggested' };
 // The chat views sit in the new sidebar; every other view is the console as it was, with its own sidebar.
 const CHAT_VIEWS = new Set(['everything', 'channel', 'workstream', 'session', 'newbot']);
-// Approvals and Goals also open inside the chat shell (its sidebar stays); the same pages open
-// in the console as it was when they are reached from its own sidebar (the address then carries ?mode=console).
+// Approvals, Suggested and Goals are on the strip, which is always there; they have no list of their own beside it.
 const SHELL_PAGES = new Set(['approvals', 'goals', 'todo']);
 const SHELL_ROUTES = new Set([...CHAT_VIEWS, ...SHELL_PAGES]);
 // Every older address keeps working: each one moves to its new home.
@@ -218,7 +218,7 @@ const architecture = initArchitecture({
   api, icon, kindIcon, state, escapeHTML,
   path: route => VIEW_PATHS[route] || VIEW_PATHS.overview, pageTitle: route => VIEW_TITLES[route] || 'Open',
   sourcesNode: () => prepared.loopNode(), sourceIcon: f => prepared.sourceIcon(f), goalsNode: () => goalsView.loopNode(),
-  timerCounts: () => timerCounts(), pendingRequests: () => pendingRequests(), recentFailures: kind => recentFailures(kind),
+  openProofs: () => state.proofs || [], timerCounts: () => timerCounts(), pendingRequests: () => pendingRequests(), recentFailures: kind => recentFailures(kind),
   navigate: path => navigate(path),
 });
 // An approval drawn as the card he gets on Telegram (the gateway serves it as data) lives in approvalcard.js.
@@ -407,7 +407,7 @@ function oldHashTarget() {
 
 function updateWaitingCount() {
   const count = pendingRequests().length + (state.proofs || []).length;
-  for (const navBadge of $$('#nav-waiting-count, #duet-waiting-count')) {
+  for (const navBadge of $$('#duet-waiting-count')) {
     navBadge.hidden = !count;
     navBadge.textContent = count;
   }
@@ -465,7 +465,7 @@ async function loadView(view = state.activeView, { force = false } = {}) {
     if (view === 'card') await refreshCardScreen(t);
     if (view === 'approvals') await refreshApprovals(t);
     if (view === 'runs') await refreshActivity(t);
-    if (view === 'inbox' || view === 'outbox') await refreshMessages(t);
+    if (view === 'inbox' || view === 'outbox') { await refreshMessages(t); if (view === 'inbox') readFeeds(); }
     // Upcoming reads only its own two routes. The timers first: they come back in a tenth of a second, while the
     // schedules route holds the gateway for seconds (2026-12-21) and anything asked beside it waits behind it.
     if (view === 'timers') { renderUpcoming(); await refreshFollowups(t); await refreshSchedules(t); }
@@ -533,7 +533,7 @@ async function loadSnapshot({ quiet = false } = {}) {
 function renderUnavailable() {
   for (const selector of ['#home-content', '#approvals-content', '#activity-list', '#inbox-content', '#outbox-content', '#memory-content', '#pages-content', '#people-list', '#groups-list', '#health-content', '#settings-list']) {
     const target = $(selector);
-    if (target && !target.children.length) target.innerHTML = '<div class="empty-state">Data is not available yet.</div>';
+    if (target && !target.children.length) target.innerHTML = '<div class="empty-state">Not loaded</div>';
   }
 }
 
@@ -590,20 +590,16 @@ async function refreshHome({ throwOnError = false } = {}) {
 
 // The loop diagram's counts come from several read-only endpoints; any that fail leave their node at its last value.
 async function refreshLoopData() {
-  const get = path => api(path).catch(() => null);
-  const [health, followups, schedules, memory, summary, groups, directory, settings, inboxData, outboxData] = await Promise.all([
-    get('/health'), get('/followups'), get('/schedules'), get('/memory'), state.rolesSummary ? state.rolesSummary : get('/roles/summary'),
-    get('/groups'), get('/people/directory'), state.settings.length ? state.settings : get('/settings'), get('/inbox'), get('/outbox')]);
-  if (inboxData) state.inbox = inboxData;
-  if (outboxData) state.outbox = outboxData;
-  if (health) state.health = health;
-  if (followups) state.followups = followups;
-  if (schedules) state.schedules = schedules.schedules || state.schedules;
-  if (memory) state.memory = memory;
-  if (summary) state.rolesSummary = summary;
-  if (groups) state.groups = groups.groups || state.groups;
-  if (directory) { state.people = directory.people || state.people; state.contactKinds = directory.contact_kinds || state.contactKinds; }
-  if (Array.isArray(settings)) state.settings = settings;
+  // Each read is drawn as it lands: a slow one never holds the others at nothing.
+  const get = (path, keep) => api(path).then(data => { if (data) { keep(data); drawLoop(); } }).catch(() => null);
+  await Promise.all([
+    get('/followups', d => { state.followups = d; }), get('/proofs/open', d => { state.proofs = recentProofs(d.proofs); updateWaitingCount(); }),
+    get('/health', d => { state.health = d; updateMessagesBadge(); }), get('/schedules', d => { state.schedules = d.schedules || state.schedules; state.schedulesFetched = true; }),
+    get('/memory', d => { state.memory = d; }), state.rolesSummary ? null : get('/roles/summary', d => { state.rolesSummary = d; }),
+    get('/groups', d => { state.groups = d.groups || state.groups; }),
+    get('/people/directory', d => { state.people = d.people || state.people; state.contactKinds = d.contact_kinds || state.contactKinds; }),
+    state.settings.length ? null : get('/settings', d => { if (Array.isArray(d)) state.settings = d; }),
+    get('/inbox', d => { state.inbox = d; updateNavCounts(); }), get('/outbox', d => { state.outbox = d; updateMessagesBadge(); })]);
   drawLoop();
   updateMessagesBadge();
   updateNavCounts();
@@ -648,12 +644,11 @@ document.addEventListener('click', event => {
 
 // ---- At rest, fewer things at once (2026-12-12: fewer things on screen at once) ------------
 // Shared rules every list page follows, applied to whatever a view has drawn (so a live redraw keeps
-// them): a page's secondary cards are their title bar at rest and open in place; a long list shows
-// its first rows and the rest one click away. Nothing is removed: every row and value is still
-// drawn, only folded. What each page folds is named here.
+// them): a page's secondary cards are their title bar at rest and open in place. Nothing is removed: every
+// row and value is still drawn, only folded. A list is never folded: it fills the page and goes on as it is
+// scrolled (growLists). What each page folds is named here.
 const REST_FOLD = {
   memory: ['User instructions', 'Past messages', 'User notes', 'Who can read it', 'Graph memory', 'Task progress', 'Workstreams'],
-  proactive: ['Settings', 'Sources', 'Learned', 'Downgraded'],
   goals: ['Heartbeat'],
   permissions: ['Always allowed', 'Notes and memory'],
   settings: ['Speaking', 'Safety', 'Memory', 'Engine', 'Pages', 'Other'],
@@ -662,17 +657,6 @@ const REST_FOLD = {
 const REST_SECTIONS = {
   bots: [['.bot-choice > .bot-choice-title', 'Contact'], ['.bot-choice > .bot-choice-title', 'Connections'], ['.bot-choice > .bot-choice-title', 'Keys'], ['.bot-choice > .bot-choice-title', 'Owner'], ['.bot-choice > .bot-choice-title', 'Model']],
 };
-// [container selector, the rows in it, how many show at rest]
-const REST_LISTS = [
-  ['#activity-list', ':scope > .activity-row', 5],
-  ['#suggestions-content > .msg-list', ':scope > .msg-row', 6],
-  ['#outbox-content .msg-list', ':scope > .msg-row', 3],
-  ['#goal-list-card .prep-table', ':scope > .goal-row:not(.prep-head)', 8],
-  ['#people-list', ':scope > .person-row', 8],
-  ['#connections-list .conn-group', ':scope > .conn-row', 8],
-  ['#groups-list', ':scope > .group-card', 10],
-  ['#pages-content .page-cards', ':scope > .page-card', 9],
-];
 function restKey(view, text) { return `${view}:${String(text).trim()}`; }
 function foldCardAtRest(card, key, bar = card.querySelector(':scope > .title-bar')) {
   if (!bar || card.querySelector(':scope > .fold-body')) return;
@@ -694,19 +678,10 @@ function foldCardAtRest(card, key, bar = card.querySelector(':scope > .title-bar
   for (const child of [...bar.children]) if (child !== actions && child.matches('.pill, .badge, .button, .prep-chips, .segmented, .search-field, a, button')) { child.classList.add('fold-show'); actions.appendChild(child); }
   actions.insertAdjacentHTML('beforeend', `<button type="button" class="icon-button fold-chev" data-fold-toggle aria-expanded="${open}" aria-controls="${body.id}" aria-label="${escapeHTML(bar.querySelector('h2, h3')?.textContent.trim() || 'Open')}">${icon('chev')}</button>`);
 }
-function limitListAtRest(list, rows, n, key) {
-  const items = [...list.querySelectorAll(rows)];
-  list.querySelector(':scope > .rest-more')?.remove();
-  items.forEach((item, k) => item.classList.toggle('rest-hidden', k >= n && !item.matches('.is-selected, .is-open')));
-  if (items.length <= n) { list.classList.remove('rest-limited'); return; }
-  list.classList.add('rest-limited');
-  list.classList.toggle('rest-all', Boolean(state.restAll?.[key]));
-  const tag = /^(UL|OL)$/.test(list.tagName) ? 'li' : 'div';
-  if (!state.restAll?.[key]) list.insertAdjacentHTML('beforeend', `<${tag} class="rest-more row-list-more"><button type="button" class="button button-secondary button-small" data-rest-all="${escapeHTML(key)}">Show all ${items.length}</button></${tag}>`);
-}
 let restQueued = false;
 function applyRest() {
   restQueued = false;
+  watchEnds();
   const view = state.activeView;
   const section = document.querySelector(`#main [data-view="${view}"]:not([hidden])`);
   if (!section) return;
@@ -723,25 +698,28 @@ function applyRest() {
       foldCardAtRest(head.parentElement, restKey(view, title), head);
     }
   }
-  for (const [where, rows, n] of REST_LISTS) {
-    for (const list of section.querySelectorAll(where)) {
-      const key = restKey(view, where);
-      const count = list.querySelectorAll(rows).length;
-      if (list.dataset.restCount === String(count) && (count <= n || list.querySelector(':scope > .rest-more') || list.classList.contains('rest-all'))) continue;
-      list.dataset.restCount = String(count);
-      limitListAtRest(list, rows, n, key);
-    }
-  }
 }
-function queueRest() { if (!restQueued) { restQueued = true; requestAnimationFrame(applyRest); } }
+// A list goes on as it is scrolled: when its end comes near the view, the page draws the next rows (no "Show all").
+const GROW = {
+  inbox: () => growInbox(),
+  runs: () => { state.activityLimit += 40; renderActivity(); },
+  outbox: () => { state.outboxShown += 40; renderOutbox(); },
+  actions: () => prepared.grow(),
+};
+const growing = new IntersectionObserver(entries => { for (const e of entries) if (e.isIntersecting) GROW[e.target.dataset.grow]?.(); }, { rootMargin: '400px 0px', scrollMargin: '400px 0px' });
+function watchEnds() { growing.disconnect(); $$('#main [data-view]:not([hidden]) [data-grow]').forEach(end => growing.observe(end)); }
+// Rows of the shared kind that open in place: which are open, kept over a live redraw.
+state.rowsOpen = new Set();
 document.addEventListener('click', event => {
-  const more = event.target.closest('[data-rest-all]');
-  if (!more) return;
-  const list = more.closest('.rest-limited');
-  state.restAll = { ...(state.restAll || {}), [more.dataset.restAll]: true };
-  list?.classList.add('rest-all');
-  more.closest('.rest-more')?.remove();
+  const handle = event.target.closest('[data-ln]');
+  if (!handle) return;
+  const key = handle.dataset.ln;
+  const open = !state.rowsOpen.has(key);
+  if (open) state.rowsOpen.add(key); else state.rowsOpen.delete(key);
+  setRowOpen(handle.closest('.ln'), open);
+  if (open && key.startsWith('out:')) wholeOutbox(Number(key.slice(4)));
 });
+function queueRest() { if (!restQueued) { restQueued = true; requestAnimationFrame(applyRest); } }
 new MutationObserver(queueRest).observe(document.getElementById('main'), { childList: true, subtree: true });
 
 // A count or a state on a page opens the section it counts: the section opens in place (its own fold
@@ -756,7 +734,7 @@ function revealFold(key, view = state.activeView, tries = 0) {
   const behavior = reduce ? 'auto' : 'smooth';
   box.scrollIntoView({ behavior, block: 'start' });
   // The section grows as it opens, so the first scroll can stop short of it: settle once it has opened.
-  setTimeout(() => { if (state.activeView === view && Math.abs(box.getBoundingClientRect().top) > 24) box.scrollIntoView({ behavior, block: 'start' }); }, reduce ? 0 : 420);
+  setTimeout(() => { if (state.activeView === view && Math.abs(box.getBoundingClientRect().top - 80) > 24) box.scrollIntoView({ behavior, block: 'start' }); }, reduce ? 0 : 420);
   box.querySelector(':scope > .title-bar [data-fold-toggle]')?.focus({ preventScroll: true });
   const url = new URL(location.href);
   url.searchParams.set('open', key.slice(view.length + 1));
@@ -836,7 +814,7 @@ function homeWaitingBlock() {
     waiting.length || proposals.length ? ((waiting.length ? (cards
       ? `<div class="acard-list">${waiting.map((request, index) => request.card ? approvalCards.html(request, index) : `<div class="row-list">${row(request)}</div>`).join('')}</div>`
       : `<div class="row-list">${waiting.map(row).join('')}</div>`) : '') + proposalRows)
-      : `<div class="approval-empty"><span class="tb-icon">${icon('done')}</span><span>Nothing is waiting on you.</span></div>`,
+      : '<p class="empty-line">None</p>',
     { tone: 'waiting', icon: 'approvals', link: 'approvals', linkLabel: 'Open approvals' });
 }
 
@@ -857,7 +835,7 @@ function homeStuckBlock() {
           </div>
           <div class="row-actions">${homeActionButtons(row.actions)}</div>
         </li>`).join('')}</ul>`
-    : '<p class="empty-line">Nothing is stuck.</p>'}</div>`, { tone: 'failed', icon: 'stuck' });
+    : '<p class="empty-line">None</p>'}</div>`, { tone: 'failed', icon: 'stuck' });
 }
 
 function homeRunningBlock() {
@@ -868,7 +846,7 @@ function homeRunningBlock() {
           <div class="row-main"><p class="row-title">${foldedText(clean(row.sentence), 150)}</p>${row.latest_step ? `<span class="row-meta">${escapeHTML(row.latest_step)}</span>` : ''}</div>
           <span class="row-time">${escapeHTML(row.started_text || '')}</span>
         </li>`).join('')}</ul>`
-    : '<p class="empty-line">Nothing is running.</p>'}</div>`, { link: 'runs', linkLabel: 'Runs', tone: 'running', icon: 'running' });
+    : '<p class="empty-line">None</p>'}</div>`, { link: 'runs', linkLabel: 'Runs', tone: 'running', icon: 'running' });
 }
 
 function homeDoneTodayBlock() {
@@ -879,7 +857,7 @@ function homeDoneTodayBlock() {
           <div class="row-main"><p class="row-title">${foldedText(clean(row.sentence), 150)}</p></div>
           <span class="row-time">${escapeHTML(shortTimeText(row.time_text))}</span>
         </li>`).join('')}</ul>`
-    : '<p class="empty-line">Nothing finished today yet.</p>'}</div>`, { link: 'runs', linkLabel: 'Runs', tone: 'done', icon: 'done' });
+    : '<p class="empty-line">None</p>'}</div>`, { link: 'runs', linkLabel: 'Runs', tone: 'done', icon: 'done' });
 }
 
 function homeComingUpBlock() {
@@ -889,7 +867,7 @@ function homeComingUpBlock() {
           <div class="row-main"><p class="row-title">${escapeHTML(s.title)}</p><span class="row-meta">${escapeHTML(sentenceCase(s.cadence_text))}</span></div>
           <span class="row-time">${escapeHTML(shortTimeText(s.next_run_text))}</span>
         </li>`).join('')}</ul>`
-    : '<p class="empty-line">Nothing scheduled.</p>'}</div>`, { link: 'timers', linkLabel: 'Upcoming', icon: 'coming' });
+    : '<p class="empty-line">None</p>'}</div>`, { link: 'timers', linkLabel: 'Upcoming', icon: 'coming' });
 }
 
 // "Mon Nov 16, 9:57 PM EST" reads as just the time when it is today.
@@ -939,7 +917,7 @@ async function homeAction(action) {
 function renderHome() {
   const host = $('#home-content');
   host.setAttribute('aria-busy', 'false');
-  if (!state.overview) { host.innerHTML = '<div class="empty-state">Data is not available yet.</div>'; return; }
+  if (!state.overview) { host.innerHTML = '<div class="empty-state">Not loaded</div>'; return; }
   host.innerHTML = `<section class="card loop-card" aria-labelledby="loop-title">
       <header class="title-bar"><span class="tb-icon tone-flow">${icon('overview')}</span><h2 id="loop-title">Architecture</h2></header>
       <div id="loop-slot" class="loop-wrap">${loopHTML()}</div>
@@ -1063,7 +1041,7 @@ function addableRoleOptions(p) {
 function personRoleChips(p) {
   const chips = (p.role_badges || []).map(rb => `<span class="tag person-role-chip${rb.locked ? ' person-role-chip-locked' : ''}">${escapeHTML(roleLabel(rb.name))}${chatMark(rb.chats)}${rb.locked || rb.hand === false ? '' : `<button type="button" class="person-role-chip-remove" data-remove-person-role="${escapeHTML(rb.name)}" aria-label="Remove ${escapeHTML(roleLabel(rb.name))} from ${escapeHTML(personName(p))}">&times;</button>`}</span>`).join('');
   const addControl = p.commander ? '' : `<span class="person-role-add"><select data-add-person-role aria-label="Add a role"><option value="">Add a role</option>${addableRoleOptions(p)}</select></span>`;
-  return `<div class="person-role-chips">${chips || '<span class="muted">No roles.</span>'}${addControl}</div>`;
+  return `<div class="person-role-chips">${chips || '<span class="muted">None</span>'}${addControl}</div>`;
 }
 const personName = p => p?.display || '(unnamed)';
 // A role held through a bound group chat (the chat's name on hover); no text.
@@ -1286,7 +1264,7 @@ function renderScopesBreakdown() {
     });
   }
   const groups = state.scopesBreakdown || [];
-  if (!groups.length) { host.innerHTML = '<div class="empty-state">No scopes in the registry.</div>'; return; }
+  if (!groups.length) { host.innerHTML = '<div class="empty-state">None</div>'; return; }
   const systems = groups.map(group => {
     const byName = Object.fromEntries((group.scopes || []).map(scope => [scope.name, scope]));
     const always = (group.always || []).filter(name => byName[name]);
@@ -1475,7 +1453,7 @@ function renderWhoCanResults() {
   const matches = state.whoCanMatches || [];
   host.innerHTML = matches.length
     ? matches.map(m => `<div class="who-can-match"><div class="who-can-phrase">${escapeHTML(sentenceCase(m.phrase))}</div>${(m.roles || []).map(r => `<div class="who-can-role-line"><strong>${escapeHTML(roleLabel(r.name))}</strong>: ${(r.members || []).length ? r.members.map(mm => escapeHTML(mm.name)).join(', ') : 'no members'}</div>`).join('')}</div>`).join('')
-    : '<p class="who-can-empty">No matches.</p>';
+    : '<p class="who-can-empty">None</p>';
 }
 
 let whoCanDebounceTimer;
@@ -1502,11 +1480,11 @@ function renderRolesPage() {
   const summary = state.rolesSummary;
   const host = $('#roles-list');
   host.setAttribute('aria-busy', 'false');
-  if (!summary) { host.innerHTML = '<div class="empty-state">Roles not loaded.</div>'; return; }
+  if (!summary) { host.innerHTML = '<div class="empty-state">Not loaded</div>'; return; }
   // The locked (built-in) role, if present, is shown first -- it is a fixed
   // fact about the system, not something this list can rearrange or edit.
   const ordered = [...(summary.roles || [])].sort((a, b) => (b.locked ? 1 : 0) - (a.locked ? 1 : 0));
-  host.innerHTML = ordered.length ? ordered.map(renderRoleRow).join('') : '<p class="empty-line">No roles yet.</p>';
+  host.innerHTML = ordered.length ? ordered.map(renderRoleRow).join('') : '<p class="empty-line">None</p>';
   const rolesBadge = $('#roles-badge'); if (rolesBadge) rolesBadge.textContent = ordered.length;
   renderKnowledgeAccess();
   renderAlwaysRules();
@@ -1573,7 +1551,7 @@ function renderKnowledgeAccess() {
   if (!host) return;
   host.setAttribute('aria-busy', 'false');
   const k = state.knowledge;
-  if (!k) { host.innerHTML = '<p class="empty-line">Not loaded.</p>'; return; }
+  if (!k) { host.innerHTML = '<p class="empty-line">Not loaded</p>'; return; }
   const badge = $('#knowledge-badge'); if (badge) badge.textContent = k.counts?.beyond_own ?? 0;
   const people = k.people || [];
   const reach = people.filter(p => p.you || p.notes.level !== 'none' || p.memory.level !== 'own');
@@ -1750,18 +1728,6 @@ function relTime(value) {
   return diff > 0 ? `in ${text}` : `${text} ago`;
 }
 
-function pulseHTML() {
-  const inbox = state.inbox?.counts || state.health?.inbox || {};
-  const outbox = state.outbox?.counts || state.health?.outbox || {};
-  const timers = state.followups ? state.followups.pending : null;
-  const cell = (label, value, cls = '') => `<div class="pulse-cell${cls && value ? ` ${cls}` : ''}"><span class="pulse-count">${escapeHTML(value ?? 0)}</span><span class="pulse-label">${escapeHTML(label)}</span></div>`;
-  return `<div class="pulse" role="group" aria-label="Messages moving through Blatbot">
-    <div class="pulse-stage"><span class="pulse-stage-name">In</span>${cell('waiting', inbox.pending, 'is-warn')}${cell('being handled', inbox.running, 'is-live')}${cell('failed', inbox.failed, 'is-bad')}</div>
-    <div class="pulse-arrow" aria-hidden="true"></div>
-    <div class="pulse-stage"><span class="pulse-stage-name">Out</span>${cell('sending', (outbox.queued || 0) + (outbox.sending || 0), 'is-live')}${cell('held', outbox.held, 'is-warn')}${cell('failed', outbox.failed, 'is-bad')}${cell('sent', outbox.sent)}</div>
-    ${timers === null ? '' : `<div class="pulse-arrow" aria-hidden="true"></div><div class="pulse-stage"><span class="pulse-stage-name">Later</span>${cell('follow-ups set', timers, 'is-live')}</div>`}
-  </div>`;
-}
 
 state.inboxTab = 'all';
 state.inboxSource = 'all';
@@ -1771,40 +1737,64 @@ state.inboxOpen = new Set();
 state.inboxShown = INBOX_PAGE;
 state.inboxWhole = new Map();
 
-// An item on the Claude Code session surface: when it was sent, delivered and acted on, as marks (values only).
+// An item on the Claude Code session surface: when it was sent, delivered and acted on, as values.
 function sessionTimes(row) {
   const s = row.session;
-  if (!s) return '';
-  return [['Sent', s.sent_at], ['Delivered', s.delivered_at], ['Acted', s.acted_at]]
-    .filter(([, at]) => at)
-    .map(([word, at]) => `<span class="pill" title="${escapeHTML(formatTime(at))}">${word} ${escapeHTML(relTime(at))}</span>`).join('');
+  return !s ? [] : [['Sent', s.sent_at], ['Delivered', s.delivered_at], ['Acted', s.acted_at]].filter(([, at]) => at).map(([word, at]) => `${word} ${relTime(at)}`);
 }
-
+// Where something acts or came from, by its real logo; the channel's own glyph when it has none.
+function surfaceMark(surface) {
+  const key = String(surface || '').toLowerCase();
+  const logo = !key || key === 'console' ? '' : logoFor(/claude/.test(key) || key === 'session' ? 'claude' : key);
+  if (logo) return { logo };
+  if (!key || ['console', 'quiet', 'timer', 'schedule', 'goal', 'answer'].includes(key)) return { bot: `${API}/avatar` };
+  return { html: channelMark(key) };
+}
+// What was sent, as plain lines: the card's own marks are not words.
+const sentWords = text => clean(String(text || '').replace(/[\uE000-\uF8FF]/g, '').replace(/<\/?[a-z][^<>\n]*>/gi, '').replace(/\*\*/g, ''));
+state.outboxShown = 40;
+state.outboxWhole = new Map();
 function outboxRowHTML(row) {
-  return `<li class="msg-row${row.status === 'failed' ? ' is-failed' : row.status === 'held' ? ' is-held' : ''}"${rowOpenAttrs}>
-    ${statusHTML('message', row.status)}
-    <span class="msg-main"><span class="msg-meta">${channelMark(row.surface)}<strong>${escapeHTML(row.to)}</strong><span class="at-open">${row.kind_label ? `<span class="pill">${escapeHTML(row.kind_label)}</span>` : ''}${row.attempts > 1 ? `<span class="pill tone-waiting">${escapeHTML(row.attempts)} tries</span>` : ''}${sessionTimes(row)}</span></span><span class="msg-text at-open">${foldedText(clean(row.preview) || 'No text', 180)}</span>${row.error ? `<span class="msg-error at-open">${escapeHTML(row.error)}</span>` : ''}</span>
-    <time title="${escapeHTML(formatTime(row.sent_at || row.created_at))}">${escapeHTML(relTime(row.sent_at || row.created_at))}</time>
-  </li>`;
+  const whole = state.outboxWhole.get(row.id);
+  const lines = sentWords(row.preview).split('\n').map(l => l.trim()).filter(Boolean);
+  const session = /^(\S+) on (.+)$/.exec(String(row.surface).toLowerCase() === 'claude code session' ? row.to || '' : '');
+  const key = `out:${row.id}`;
+  const open = state.rowsOpen.has(key);
+  const body = `${factsHTML([row.kind_label, row.surface && row.surface !== 'quiet' ? surfaceWord(row.surface) : '', formatTime(row.sent_at || row.created_at), row.attempts > 1 ? `${row.attempts} tries` : '', ...sessionTimes(row)])}
+    <div class="op-block">${escapeHTML(sentWords(whole || row.preview) || 'No text')}</div>${row.error ? `<div class="op-block is-bad">${escapeHTML(row.error)}</div>` : ''}`;
+  return rowHTML({ item: `data-out="${Number(row.id)}"`, attrs: `data-ln="${key}"`, mark: surfaceMark(row.surface), who: session ? 'Claude Code' : row.to, where: session ? session[2] : '',
+    title: lines[0] || row.kind_label || '', preview: lines.slice(1).join(' '), status: statusHTML('message', row.status),
+    when: relTime(row.sent_at || row.created_at), whenTitle: formatTime(row.sent_at || row.created_at), at: row.sent_at || row.created_at,
+    needs: row.status === 'held', done: ['sent', 'delivered', 'quiet'].includes(row.status), open, body });
+}
+// The whole of a long message is read once, when its row is first opened.
+async function wholeOutbox(id) {
+  const row = (state.outbox?.rows || []).find(r => Number(r.id) === id);
+  if (!row || state.outboxWhole.has(row.id) || Number(row.chars) <= String(row.preview || '').length) return;
+  try {
+    const res = await api(`/messages/text?in=&out=${id}`);
+    const text = res?.out?.[id] ?? res?.out?.[String(id)];
+    if (!text || text === '[withheld]') return;
+    state.outboxWhole.set(row.id, text);
+    const block = $(`#outbox-content [data-out="${id}"] .op-block`);
+    if (block) block.textContent = sentWords(text);
+  } catch { /* the preview stays */ }
 }
 
 // A schedule is a follow-up (the article's sense: a run checks back until something
 // happens) when it was stored with a stop condition. Decided from the stored cadence,
 // never from the title.
 function isFollowupSchedule(schedule) { return Boolean(schedule?.cadence?.stop_when); }
+// What the bot will do at a time, counted as the Upcoming page lists it; null until its records are read.
 function timerCounts() {
-  const active = (state.schedules || []).filter(sch => sch.state === 'active');
-  const followSchedules = active.filter(isFollowupSchedule).length;
-  return { followups: (state.followups?.pending || 0) + followSchedules, schedules: active.length - followSchedules };
-}
-
-function segmentedHTML(name, options, current, counts = {}) {
-  return `<div class="segmented" role="group" aria-label="${escapeHTML(name)}">${options.map(([value, label]) => `<button type="button" data-seg="${escapeHTML(name)}" data-value="${escapeHTML(value)}" aria-pressed="${value === current}">${escapeHTML(label)}${counts[value] != null && Number(counts[value]) !== 0 ? ` <span class="seg-count">${escapeHTML(counts[value])}</span>` : ''}</button>`).join('')}</div>`;
+  const live = upcomingItems().filter(item => item.live);
+  return { followups: state.followups ? live.filter(item => item.type === 'followup').length : null,
+    schedules: state.schedulesFetched || state.schedules.length ? live.filter(item => item.type === 'schedule').length : null };
 }
 
 function inboxHelpers() {
   return { esc: escapeHTML, clean, icon, formatTime, surfaceWord, paths: VIEW_PATHS, open: state.inboxOpen, now: Date.now(),
-    status: (st, kind = 'event') => statusHTML(kind, st), botAvatar: `${API}/avatar`, botTitle: BOT_TITLE,
+    status: (st, kind = 'event') => statusHTML(kind, st), botAvatar: `${API}/avatar`, botTitle: BOT_TITLE, feeds: state.feeds || [], apiBase: API,
     body: (event, lane) => inboxOpenedHTML(event, lane) };
 }
 function inboxOpenedHTML(event, lane) {
@@ -1821,24 +1811,19 @@ function renderInbox() {
   if (!host) return;
   host.setAttribute('aria-busy', 'false');
   const data = state.inbox;
-  const items = inboxEvents(data, { tab: state.inboxTab, source: state.inboxSource });
+  const h = inboxHelpers();
+  const items = inboxEvents(data, { tab: state.inboxTab, source: state.inboxSource, feeds: h.feeds, apiBase: h.apiBase });
   const shown = items.slice(0, state.inboxShown);
   const total = Object.values(data?.counts || {}).reduce((n, v) => n + (Number(v) || 0), 0);
   const loaded = (data?.lanes || []).reduce((n, lane) => n + (lane.events || []).length, 0);
   const more = items.length > shown.length || (state.inboxTab === 'all' && state.inboxSource === 'all' && total > loaded && loaded < 1000);
-  const h = inboxHelpers();
-  // Nothing in a tab is a quiet mark, never a sentence.
-  const empty = data ? `<div class="prep-empty ib-empty" aria-hidden="true">${icon('check')}</div>` : '';
-  const next = `<div class="ib-bar">${barHTML(data, { tab: state.inboxTab, source: state.inboxSource, botAvatar: h.botAvatar, botTitle: BOT_TITLE }, escapeHTML)}</div>
-    <section class="card ib-card">
-      ${shown.length ? `<div class="ib-list">${inboxListHTML(shown, h)}</div>` : empty}
-      ${more ? '<div class="ib-more"><button type="button" class="button button-quiet button-small" data-ib-more>More</button></div>' : ''}
-    </section>`;
+  const next = `<div class="under">${barHTML(data, { tab: state.inboxTab, source: state.inboxSource, botAvatar: h.botAvatar, botTitle: BOT_TITLE, feeds: h.feeds, apiBase: h.apiBase }, escapeHTML)}</div>
+    <div class="list">${shown.length ? inboxListHTML(shown, h) : data ? noneHTML() : ''}${endHTML('inbox', more)}</div>`;
   // A redraw that changes nothing is skipped; one that does keeps focus on the same row.
   if (host._drawn === next) return;
-  const had = host.contains(document.activeElement) ? document.activeElement.closest('[data-ib-toggle], [data-ib-tab], [data-ib-source], [data-ib-source-menu], [data-ib-more]') : null;
+  const had = host.contains(document.activeElement) ? document.activeElement.closest('[data-ib-toggle], [data-ib-tab], [data-ib-source], [data-ib-source-menu]') : null;
   const pick = !had ? '' : had.dataset.ibToggle ? `[data-ib-toggle="${had.dataset.ibToggle}"]` : had.dataset.ibTab ? `[data-ib-tab="${had.dataset.ibTab}"]`
-    : had.dataset.ibSource ? `[data-ib-source="${had.dataset.ibSource}"]` : had.matches('[data-ib-source-menu]') ? '[data-ib-source-menu]' : '[data-ib-more]';
+    : had.dataset.ibSource ? `[data-ib-source="${had.dataset.ibSource}"]` : '[data-ib-source-menu]';
   host.innerHTML = next;
   host._drawn = next;
   if (pick) host.querySelector(pick)?.focus({ preventScroll: true });
@@ -1851,11 +1836,8 @@ async function toggleInboxRow(id) {
   if (!row || !found) return;
   const open = !state.inboxOpen.has(id);
   if (open) state.inboxOpen.add(id); else state.inboxOpen.delete(id);
-  const inner = row.querySelector('.ib-open-inner');
-  if (open) inner.innerHTML = inboxOpenedHTML(found.event, found.lane);
-  row.querySelector('.ib-open').toggleAttribute('inert', !open);
-  row.querySelector('[data-ib-toggle]').setAttribute('aria-expanded', String(open));
-  requestAnimationFrame(() => row.classList.toggle('is-open', open));
+  if (open) row.querySelector('.ln-open-in').innerHTML = inboxOpenedHTML(found.event, found.lane);
+  setRowOpen(row, open);
   $('#inbox-content')._drawn = null;
   const preview = String(found.event.preview || '');
   if (open && Number(found.event.chars) > preview.length && !state.inboxWhole.has(id)) {
@@ -1863,7 +1845,7 @@ async function toggleInboxRow(id) {
       const res = await api(`/messages/text?in=${id}&out=`);
       state.inboxWhole.set(id, String(res?.in?.[id] ?? res?.in?.[String(id)] ?? '[withheld]'));
     } catch { return; }
-    if (state.inboxOpen.has(id)) { const now = $(`#inbox-content [data-ev="${id}"] .ib-open-inner`); if (now) now.innerHTML = inboxOpenedHTML(found.event, found.lane); }
+    if (state.inboxOpen.has(id)) { const now = $(`#inbox-content [data-ev="${id}"] .ln-open-in`); if (now) now.innerHTML = inboxOpenedHTML(found.event, found.lane); }
   }
 }
 document.addEventListener('change', event => {
@@ -1883,12 +1865,24 @@ document.addEventListener('click', event => {
     renderInbox();
     return;
   }
-  if (!event.target.closest('#inbox-content [data-ib-more]')) return;
+});
+
+// The next rows: the ones already read, then more of the record.
+let inboxReading = false;
+async function growInbox() {
   const loaded = (state.inbox?.lanes || []).reduce((n, lane) => n + (lane.events || []).length, 0);
   state.inboxShown += INBOX_PAGE;
-  if (state.inboxShown > loaded && loaded < 1000) refreshInbox({ limit: Math.min(1000, loaded + 200) });
-  else renderInbox();
-});
+  if (state.inboxShown <= loaded || loaded >= 1000) { renderInbox(); return; }
+  if (inboxReading) return;
+  inboxReading = true;
+  await refreshInbox({ limit: Math.min(1000, loaded + 200) });
+  inboxReading = false;
+}
+// The watched sources by name and logo, so an outside item reads as where it came from; read once a visit.
+async function readFeeds() {
+  if (state.feeds) return;
+  try { state.feeds = (await api('/prepared?limit=1')).feeds || []; if (state.activeView === 'inbox') renderInbox(); } catch { /* the source's own key stands in */ }
+}
 
 // The list follows the record by itself: every hint on the event stream that work moved re-reads it, an event that
 // arrives or moves included ("inbox.changed", the gateway's console/timerstate.py). Only until the page has heard
@@ -1922,35 +1916,25 @@ function renderOutbox() {
   const rank = { failed: 0, held: 1, sending: 2, queued: 3, sent: 4, delivered: 4 };
   const rows = [...(state.outbox?.rows || [])].sort((a, b) => (rank[a.status] ?? 5) - (rank[b.status] ?? 5) || b.id - a.id);
   const shown = rows.filter(row => state.outboxStatus === 'all' || row.status === state.outboxStatus);
-  const trouble = (counts.failed || 0) + (counts.held || 0);
-  const moving = (counts.queued || 0) + (counts.sending || 0);
-  const dispatcher = trouble ? ['Needs you', 'failed'] : moving ? ['Sending', 'running'] : ['Idle', 'done'];
-  const cell = (label, value, tone) => !Number(value) ? '' : `<div class="dispatch-cell"><span class="stat-card-label">${escapeHTML(label)}</span><span class="stat-card-value"${value && tone ? ` style="color:var(--${tone})"` : ''}>${escapeHTML(value || 0)}</span></div>`;
   const days = dayBuckets(rows.filter(r => r.status === 'sent').map(r => r.sent_at || r.created_at), 14);
-  host.innerHTML = `<section class="card">
-      <header class="title-bar"><span class="tb-icon tone-flow">${icon('dispatcher')}</span><h2>Dispatcher</h2>${dispatcher[0] === 'Idle' ? '' : `<span class="pill tone-${dispatcher[1]}">${dispatcher[0]}</span>`}</header>
-      <div class="dispatch-strip">${cell('Queued', counts.queued, 'running')}${cell('Sending', counts.sending, 'running')}${cell('Held', counts.held, 'waiting')}${cell('Failed', counts.failed, 'failed')}</div>
-    </section>
-    <div class="stat-cards">
-      ${statCard({ label: 'Sends per day', icon: 'chart', value: days.reduce((a, b) => a + b, 0), unit: 'in 14 days', chart: sparkBars(days), axis: ['14 days ago', 'Today'] })}
-      ${statCard({ label: 'Replies', icon: 'outbox', value: rows.filter(r => r.kind === 'reply').length })}
-      ${statCard({ label: 'Notices to you', icon: 'reported', value: rows.filter(r => r.kind === 'notice').length })}
-      ${statCard({ label: 'Approval asks', icon: 'approvals', value: rows.filter(r => r.kind === 'approval').length, tone: 'waiting' })}
+  const kind = name => rows.filter(r => r.kind === name).length;
+  const limit = state.outboxShown;
+  host.innerHTML = `<div class="figs">
+      ${figure({ label: 'Failed', value: counts.failed || 0, tone: 'failed' })}${figure({ label: 'Held', value: counts.held || 0, tone: 'waiting' })}${figure({ label: 'Queued', value: counts.queued || 0 })}${figure({ label: 'Sending', value: counts.sending || 0 })}
+      ${figure({ label: 'Sends per day', value: days.reduce((a, b) => a + b, 0), unit: 'in 14 days', chart: sparkBars(days) })}
+      ${figure({ label: 'Replies', value: kind('reply') })}${figure({ label: 'Notices to you', value: kind('notice') })}${figure({ label: 'Approval asks', value: kind('approval') })}
+      ${figure({ label: 'Sent', value: counts.sent || 0 })}${figure({ label: 'Quiet', value: counts.quiet || 0 })}
     </div>
-    <section class="card">
-      <header class="title-bar"><span class="tb-icon">${icon('outbox')}</span><h2>Outcomes delivered</h2>
-        <div class="tb-actions">${segmentedHTML('Outbox status', [['all', 'All'], ['queued', 'Queued'], ['sending', 'Sending'], ['held', 'Held'], ['failed', 'Failed'], ['sent', 'Sent'], ['delivered', 'Delivered']], state.outboxStatus, { all: rows.length, ...countBy(rows, 'status') })}</div></header>
-      ${shown.length ? `<ul class="msg-list">${shown.slice(0, 40).map(outboxRowHTML).join('')}</ul>` : '<p class="empty-line">Nothing here.</p>'}
-    </section>`;
+    <div class="under">${tabsHTML([['all', 'All'], ['queued', 'Queued'], ['sending', 'Sending'], ['held', 'Held'], ['failed', 'Failed'], ['sent', 'Sent'], ['delivered', 'Delivered']], state.outboxStatus, 'data-outbox-status', { label: 'Outbox' })}</div>
+    <div class="list">${shown.length ? shown.slice(0, limit).map(outboxRowHTML).join('') : noneHTML()}${endHTML('outbox', shown.length > limit)}</div>`;
 }
 
 function suggestionRowHTML(row) {
-  const refs = (row.refs || []).join(', ');
-  return `<li class="msg-row"${rowOpenAttrs}>
-    ${statusHTML('suggestion', row.status)}
-    <span class="msg-main"><span class="msg-meta at-open">${row.why ? `<span>${escapeHTML(row.why)}</span>` : ''}</span><span class="msg-text">${escapeHTML(row.text)}</span>${refs ? `<span class="msg-meta at-open">${escapeHTML(refs)}</span>` : ''}</span>
-    <time title="${escapeHTML(formatTime(row.created_at))}">${escapeHTML(relTime(row.decided_at || row.created_at))}</time>
-  </li>`;
+  const key = `sugg:${row.id}`;
+  return rowHTML({ attrs: `data-ln="${key}"`, mark: suggestionMark(row, API).logo ? suggestionMark(row, API) : { bot: `${API}/avatar` }, who: row.who || row.source?.title || BOT_TITLE,
+    title: row.title || nameOf(row.text), preview: row.title ? row.why || '' : '', status: statusHTML('suggestion', row.status),
+    when: relTime(row.decided_at || row.created_at), whenTitle: formatTime(row.created_at), at: row.created_at, done: row.status !== 'pending', open: state.rowsOpen.has(key),
+    body: `<div class="op-block">${escapeHTML(wordsOf(row.text))}</div>${row.why ? `<div class="op-block is-quiet">${escapeHTML(noIds(row.why))}</div>` : ''}` });
 }
 
 // A family of work the owner left without acting (gate/notwanted.py): its name, the kind of action and who,
@@ -1960,13 +1944,10 @@ const NOT_WANTED_ACTION = { 'reply:acknowledge': 'Thank-you reply', 'reply:confi
   submit: 'Submission', post: 'Post', fix: 'Fix', agent: 'Build', other: 'Work', '*': 'Anything' };
 function notWantedRowHTML(m) {
   const action = NOT_WANTED_ACTION[m.action] || String(m.action || '');
-  const who = (m.group || []).slice(0, 3).map(g => `<span class="pill">${icon('user')}${escapeHTML(g)}</span>`).join('');
-  return `<li class="row not-wanted" data-not-wanted-id="${Number(m.id)}">
-      <span class="tb-icon">${icon(m.source && /mail/.test(m.source) ? 'mail' : 'chat')}</span>
-      <div class="row-main"><span class="row-title">${escapeHTML(m.label || '')}</span>
-        <span class="tag-line"><span class="pill">${escapeHTML(action)}</span>${who}${Number(m.held) ? `<span class="pill tone-waiting">${icon('close')}${Number(m.held)}</span>` : ''}</span></div>
-      <button type="button" class="button button-quiet button-small" data-not-wanted-undo="${Number(m.id)}" aria-label="Undo for ${escapeHTML(m.label || '')}">${icon('undo')}Undo</button>
-    </li>`;
+  const mail = m.source && /mail/.test(m.source);
+  return rowHTML({ tag: 'div', opens: false, item: `data-not-wanted-id="${Number(m.id)}"`, mark: mail ? { logo: logoFor('gmail') } : { html: icon('chat') }, who: action, title: m.label || '',
+    status: `<button type="button" class="button button-quiet button-small" data-not-wanted-undo="${Number(m.id)}" aria-label="Undo for ${escapeHTML(m.label || '')}">${icon('undo')}Undo</button>`,
+    when: relTime(m.created_at), at: m.created_at });
 }
 
 function renderSuggestions() {
@@ -1976,13 +1957,11 @@ function renderSuggestions() {
   const rows = data?.rows || [];
   // On follows what comes up (no fixed times); an older server still lists its times. Off leads to the
   // setting that turns it on.
-  const head = data ? `<div class="card-body tag-line">${data.enabled
-    ? (data.mode === 'events' ? `<span class="pill tone-running">${icon('auto')}On</span>`
-      : (data.times || []).map(t => `<span class="pill">${icon('timers')}${escapeHTML(t)}</span>`).join(''))
-    : `<a class="pill tone-failed" href="${VIEW_PATHS.settings}" data-route="settings">Off</a>`}</div>` : '';
+  const head = data ? `<div class="figs">${data.enabled
+    ? (data.mode === 'events' ? figure({ label: 'Suggestions', value: 'On' }) : (data.times || []).map(t => figure({ label: 'Suggestions', value: t })).join(''))
+    : figure({ label: 'Suggestions', value: 'Off', tone: 'failed', href: VIEW_PATHS.settings, route: 'settings' })}</div>` : '';
   const marks = data?.not_wanted || [];
-  const left = marks.length ? subBar('Not wanted', 'archive') + `<ul class="row-list not-wanted-list">${marks.map(notWantedRowHTML).join('')}</ul>` : '';
-  host.innerHTML = head + (rows.length ? `<ul class="msg-list">${rows.slice(0, 30).map(suggestionRowHTML).join('')}</ul>` : '') + left;
+  host.innerHTML = `${head}<div class="list">${rows.map(suggestionRowHTML).join('') || (data ? noneHTML() : '')}${marks.length ? dayHTML('Not wanted') + marks.map(notWantedRowHTML).join('') : ''}</div>`;
   const badge = $('#suggestions-badge');
   if (badge) { const n = data?.pending || 0; badge.textContent = n; badge.className = `badge${n ? ' tone-running' : ''}`; }
 }
@@ -2048,16 +2027,10 @@ async function refreshSuggestions() {
   try { state.suggestions = await api('/suggestions'); renderSuggestions(); } catch { /* an older API without suggestions */ }
 }
 
-async function refreshPulse() {
-  try {
-    state.health = await api('/health');
-    updateMessagesBadge();
-  } catch { /* An older API without these counts keeps the menu as it was. */ }
-}
 
 // ---- Activity: every task, and every run that is not part of a listed task -----------
 const ACTIVITY_STATUS_WORD = { waiting: 'Waiting on you', running: 'Running', done: 'Done', failed: 'Failed', open: 'Open' };
-const ACTIVITY_STATUS_CLASS = { waiting: 'pending', running: 'running', done: 'done', failed: 'failed', open: 'neutral' };
+const ACTIVITY_TONE = { waiting: 'wait', running: 'run', done: 'ok', failed: 'bad' };
 const REQUEST_STATUS = { pending: 'waiting', running: 'running', done: 'done', failed: 'failed' };
 function taskStatus(task) {
   const runs = task.runs || [];
@@ -2070,8 +2043,8 @@ function taskStatus(task) {
 function activityRows() {
   const inTasks = new Set(state.tasks.flatMap(task => (task.runs || []).map(run => String(run.id))));
   const tasks = state.tasks.map(task => ({
-    kind: 'task', id: task.id, status: taskStatus(task), title: clean(task.title) || 'Untitled task', surface: (task.runs || [])[0]?.surface || '',
-    where: cleanText(task.title).group, who: uniqueNames(task.participants || []).join(', '),
+    kind: 'task', id: task.id, status: taskStatus(task), title: clean(task.title) || 'Untitled task', surface: (task.runs || []).map(run => run.surface || state.requests.find(r => String(r.id) === String(run.id))?.surface).find(Boolean) || '',
+    where: cleanText(task.title).group, who: uniqueNames([...(task.participants || []), ...(task.runs || []).map(run => state.requests.find(r => String(r.id) === String(run.id))?.sender_name).filter(Boolean)]).join(', '),
     outcome: task.outcome, at: Number(task.updated_at) || 0, runs: (task.runs || []).length,
   }));
   const runs = state.requests.filter(request => !inTasks.has(String(request.id))).map(request => ({
@@ -2082,36 +2055,42 @@ function activityRows() {
   }));
   return [...tasks, ...runs].sort((a, b) => b.at - a.at);
 }
-function activityRowHTML(row) {
-  const attrs = row.kind === 'task' ? `data-task-id="${escapeHTML(row.id)}"` : `data-request-detail="${escapeHTML(row.id)}"`;
-  return `<button class="row activity-row" type="button" ${attrs}>
-    <span class="state state-${ACTIVITY_STATUS_CLASS[row.status]}">${ACTIVITY_STATUS_WORD[row.status]}</span>
-    <span class="row-main"><span class="row-title">${escapeHTML(lead(row.title, 140))}</span><span class="row-meta at-open">${row.surface ? channelMark(row.surface) : ''}${row.kind === 'task' && row.runs ? `<span class="pill">${row.runs} ${row.runs === 1 ? 'run' : 'runs'}</span>` : ''}${row.where ? `<span class="pill">${escapeHTML(row.where)}</span>` : ''}${row.tmux ? `<span class="pill pill-tmux" title="tmux attach -t ${escapeHTML(row.tmux)}">${icon('terminal')}${escapeHTML(row.tmux)}</span>` : ''}${row.outcome && row.outcome.kind !== 'none' && row.outcome.text ? outcomePill(row.outcome) : ''}</span></span>
-    <span class="row-who at-open">${row.who ? `${avatar(row.who.split(',')[0])}<span>${escapeHTML(row.who)}</span>` : ''}</span>
-    <time class="row-time" datetime="${escapeHTML(row.at ? new Date(row.at * 1000).toISOString() : '')}">${escapeHTML(formatTime(row.at))}</time>
-  </button>`;
+// A run of its own (no session) opens in place; a session opens its ledger in the sheet.
+function runBody(id) {
+  const r = state.requests.find(x => String(x.id) === String(id));
+  if (!r) return '';
+  const said = clean(r.original_message);
+  const result = clean(r.result);
+  return `<h4 class="op-name">${escapeHTML(clean(r.summary) || 'Run')}</h4>${factsHTML([surfaceWord(r.surface), cleanText(r.original_message).group, formatTime(r.created_at), r.tmux])}
+    ${said ? `<span class="op-label">Asked</span><div class="op-block">${escapeHTML(said)}</div>` : ''}${result || r.outcome?.text ? `<span class="op-label">Result</span><div class="op-block">${escapeHTML(result || clean(r.outcome.text))}</div>` : ''}`;
 }
+function activityRowHTML(row) {
+  const task = row.kind === 'task';
+  const key = `run:${row.id}`;
+  const [who, ...others] = String(row.who || '').split(', ');
+  const outcome = row.outcome && row.outcome.kind !== 'none' && row.outcome.text ? clean(row.outcome.text) : '';
+  return rowHTML({ attrs: task ? `data-task-id="${escapeHTML(row.id)}" aria-haspopup="dialog"` : `data-ln="${key}"`, opens: !task, mark: who || row.where ? surfaceMark(row.surface) : surfaceMark(''),
+    who: who || row.where || BOT_TITLE, where: row.where && row.where !== who ? row.where : others.length ? `and ${others.length} more` : '',
+    title: lead(row.title, 140), preview: row.tmux ? `${row.tmux}${outcome ? ` · ${outcome}` : ''}` : outcome, status: row.status === 'open' ? '' : `<span class="st" data-tone="${ACTIVITY_TONE[row.status]}">${ACTIVITY_STATUS_WORD[row.status]}</span>`,
+    when: relTime(row.at), whenTitle: formatTime(row.at), at: row.at, needs: row.status === 'waiting', done: ['done', 'open'].includes(row.status), open: !task && state.rowsOpen.has(key), body: task ? null : runBody(row.id) });
+}
+const RUN_TABS = [['all', 'All'], ['waiting', 'Waiting'], ['running', 'Running'], ['done', 'Done'], ['failed', 'Failed']];
 function renderActivity() {
   const host = $('#activity-list');
   host.setAttribute('aria-busy', 'false');
   const rows = activityRows();
-  const counts = { all: rows.length };
-  rows.forEach(row => { counts[row.status] = (counts[row.status] || 0) + 1; });
-  $$('[data-activity-count]').forEach(node => { node.textContent = counts[node.dataset.activityCount] || ''; });
-  $$('[data-activity-filter]').forEach(button => button.setAttribute('aria-pressed', String(button.dataset.activityFilter === state.activityFilter)));
+  $('#runs-tabs').innerHTML = tabsHTML(RUN_TABS, state.activityFilter, 'data-activity-filter', { label: 'Runs' });
   const shown = rows.filter(row => state.activityFilter === 'all' || row.status === state.activityFilter);
   const limit = state.activityLimit || 40;
-  host.innerHTML = shown.length
-    ? shown.slice(0, limit).map(activityRowHTML).join('') + (shown.length > limit ? `<div class="row-list-more"><button type="button" class="button button-secondary" data-activity-more>Show ${Math.min(40, shown.length - limit)} more</button></div>` : '')
-    : `<p class="empty-line">${state.activityFilter === 'all' ? 'No runs yet.' : `Nothing ${ACTIVITY_STATUS_WORD[state.activityFilter].toLowerCase()}.`}</p>`;
+  host.innerHTML = (shown.length ? shown.slice(0, limit).map(activityRowHTML).join('') : noneHTML()) + endHTML('runs', shown.length > limit);
   const outcomes = countBy(state.requests.map(r => ({ kind: r.outcome?.kind || 'none' })), 'kind');
   const stats = $('#runs-stats');
   if (stats) stats.innerHTML = `
-    ${statCard({ label: 'Runs per hour', icon: 'chart', value: state.requests.filter(r => Number(r.created_at) > Date.now() / 1000 - 86400).length, unit: 'today', chart: sparkBars(hourBuckets(state.requests.map(r => r.created_at), 24)), axis: ['24h ago', 'Now'] })}
-    ${statCard({ label: 'Sent', icon: 'outbox', value: outcomes.sent || 0, tone: 'done' })}
-    ${statCard({ label: 'Stayed quiet', icon: 'runs', value: outcomes.quiet || 0 })}
-    ${statCard({ label: 'Deferred to you', icon: 'approvals', value: (outcomes.asked || 0) + (outcomes.deferred || 0), tone: 'waiting', href: VIEW_PATHS.approvals, route: 'approvals' })}
-    ${statCard({ label: 'Did not finish', icon: 'stuck', value: outcomes.failed || 0, tone: outcomes.failed ? 'failed' : '' })}`;
+    ${figure({ label: 'Runs per hour', value: state.requests.filter(r => Number(r.created_at) > Date.now() / 1000 - 86400).length, unit: 'today', chart: sparkBars(hourBuckets(state.requests.map(r => r.created_at), 24)) })}
+    ${figure({ label: 'Sent', value: outcomes.sent || 0 })}
+    ${figure({ label: 'Stayed quiet', value: outcomes.quiet || 0 })}
+    ${figure({ label: 'Deferred to you', value: (outcomes.asked || 0) + (outcomes.deferred || 0), tone: 'waiting', href: VIEW_PATHS.approvals, route: 'approvals' })}
+    ${figure({ label: 'Did not finish', value: outcomes.failed || 0, tone: 'failed' })}`;
   updateNavCounts();
 }
 async function refreshActivity({ throwOnError = false } = {}) {
@@ -2228,14 +2207,6 @@ state.reportOptions = [];
 state.capabilityOptions = [];
 state.weekdayOptions = [];
 
-// Colour comes from `state` + `needs_approval`, never from parsing `state_label` text
-// (the label wording -- "Running", "Waiting", "Paused", "Needs your yes", "Stopped",
-// "Ended" -- is the API's to change without this breaking).
-function stateClassForSchedule(schedule) {
-  if (schedule.needs_approval) return 'pending';
-  if (schedule.state === 'active') return 'running';
-  return 'neutral'; // paused, proposed (without approval pending), ended: no alarm color
-}
 
 const OUTCOME_CLASS = { complete: 'neutral', incomplete: 'pending', failed: 'failed', interrupted: 'failed', skipped: 'neutral' };
 
@@ -2249,34 +2220,7 @@ function relativeFromSeconds(seconds) {
   return `${past ? 'overdue by ' : 'in '}${parts.join(' ')}`;
 }
 
-function scheduleLastRunBlock(schedule) {
-  const run = schedule.last_run;
-  if (!run) return '<p class="schedule-last-run muted">No runs yet.</p>';
-  const refused = (run.denied || []).map(d => escapeHTML(d.label)).join(', ');
-  const outcomeClass = OUTCOME_CLASS[run.outcome] || 'neutral';
-  const failureLabels = { usage_limit: 'Usage limit', missing_permission: 'Missing permission',
-    tool_network_error: 'Tool or network error', could_not_finish: 'Could not finish' };
-  return `<div class="schedule-last-run">
-    <dt>Last run</dt>
-    <dd>
-      <span class="schedule-outcome schedule-outcome-${outcomeClass}">${escapeHTML(run.outcome_label)}</span>
-      ${run.result_line || run.final_status ? `<span>${escapeHTML(run.result_line || run.final_status)}</span>` : ''}
-      ${run.failure_class ? `<span>${escapeHTML(failureLabels[run.failure_class] || run.failure_class)}</span>` : ''}
-      ${schedule.retry_text ? `<span class="muted">Auto-retrying ${escapeHTML(schedule.retry_text)}</span>` : ''}
-      <span class="muted schedule-last-run-time">${escapeHTML(run.started_text)}</span>
-      ${run.outcome !== 'complete' && refused ? `<div class="schedule-refused">Refused: ${refused}</div>` : ''}
-    </dd>
-  </div>`;
-}
 
-function scheduleMissingBlock(schedule) {
-  const missing = schedule.missing_capabilities || [];
-  if (!missing.length) return '';
-  const labels = missing.map(m => escapeHTML(m.label)).join(', ');
-  return `<p class="schedule-missing">It is not allowed to ${labels}.
-    <button class="button button-secondary button-small" type="button" data-schedule-let-it>Let it ${labels}</button>
-  </p>`;
-}
 
 function scheduleActionButtons(schedule) {
   return (schedule.actions || []).map(action => {
@@ -2286,20 +2230,11 @@ function scheduleActionButtons(schedule) {
   }).join('');
 }
 
-function scheduleCapabilitiesBlock(schedule) {
-  const labels = (schedule.capabilities || []).map(c => c.label);
-  // Not scopeChips(): that helper's default empty text says "no scopes" and its chip
-  // is set in the mono face. Schedules never says the word "scopes" to the owner, and
-  // the console's rule is no monospace anywhere, so this renders its own chip markup.
-  return labels.length
-    ? labels.map(label => `<span class="tag">${escapeHTML(sentenceCase(label))}</span>`).join('')
-    : '';
-}
 
 function scheduleHistoryBlock(schedule) {
   const loaded = state.scheduleHistory.get(schedule.id);
   if (!loaded) return '<div class="schedule-history-body" aria-busy="true">Loading…</div>';
-  if (!loaded.length) return '<div class="schedule-history-body"><p class="empty-state">No runs yet.</p></div>';
+  if (!loaded.length) return '<div class="schedule-history-body"><p class="empty-state">None</p></div>';
   return `<div class="schedule-history-body">
     <table class="schedule-history-table">
       <thead><tr><th>Time</th><th>Duration</th><th>Outcome</th><th>Result</th><th>Refused</th><th>Cost</th></tr></thead>
@@ -2348,14 +2283,6 @@ function upWhen(ts) {
     .formatToParts(new Date(n * 1000)).map(x => [x.type, x.value]));
   return `${p.weekday} ${p.month} ${p.day}, ${p.hour}:${p.minute} ${p.dayPeriod}`;
 }
-// The real logo of where it acts (the chat service), else the channel's own mark, else the bot itself.
-function upMark(surface) {
-  const key = String(surface || '').toLowerCase();
-  const file = key && key !== 'console' ? logoFor(key) : '';
-  if (file) return `<img class="up-logo" src="${escapeHTML(file)}" alt="" aria-hidden="true">`;
-  if (key && key !== 'console') return channelMark(key);
-  return `<img class="up-logo up-logo-bot" src="${HOME_API}/avatar" alt="" aria-hidden="true">`;
-}
 function scheduleStatusKey(sch) {
   if (sch.state === 'active' && sch.state_label === 'Running') return 'running';
   if (sch.state === 'active' && sch.state_label === 'Failing') return 'failing';
@@ -2395,8 +2322,7 @@ function upcomingSplit(items) {
   const past = items.filter(i => !i.live).sort((a, b) => b.at - a.at);
   return { soon, past };
 }
-const upChip = text => text ? `<span class="up-chip">${escapeHTML(text)}</span>` : '';
-const upSection = (label, body) => body ? `<div class="up-section"><span class="up-label">${escapeHTML(label)}</span><div class="up-block">${body}</div></div>` : '';
+const upSection = (label, body) => body ? `<span class="op-label">${escapeHTML(label)}</span><div class="op-block">${body}</div>` : '';
 // Its controls: one named primary action when it needs him, every other control quiet.
 function upScheduleControls(sch) {
   const actions = sch.actions || [];
@@ -2410,11 +2336,11 @@ function upcomingRowHTML(item) {
   const row = item.row;
   const key = `${item.type}:${item.id}`;
   const open = Boolean(state.upOpen?.has(key));
-  let chips = '';
+  let facts = [];
   let body = '';
   let controls = '';
   if (item.type === 'followup') {
-    chips = [upChip(item.live ? upWhen(item.at) : ''), upChip(item.rhythm), upChip(row.asked_by ? `Asked by ${row.asked_by}` : ''), upChip(item.where)].join('');
+    facts = [item.live ? upWhen(item.at) : '', item.rhythm, row.asked_by ? `Asked by ${row.asked_by}` : '', item.where];
     body = upSection('Message', row.message ? escapeHTML(row.message) : '')
       + upSection('Instruction', escapeHTML(clean(row.note).replace(/\s*\(id [\w-]+\)/gi, '').replace(/#\d+\b/g, 'a request')))
       + upSection(item.key === 'failed' ? 'What failed' : item.key === 'cancelled' ? 'Why' : 'Result', escapeHTML(clean(row.reason || (item.live ? '' : row.result))));
@@ -2422,7 +2348,7 @@ function upcomingRowHTML(item) {
     else if (item.key === 'failed' && row.task_id) controls = `<button class="button button-quiet button-small" type="button" data-task-id="${escapeHTML(row.task_id)}">Open the run</button>`;
   } else {
     const last = row.last_run ? `Last ran ${row.last_run.started_text || upWhen(row.last_run.started_at)}${row.last_run.outcome_label ? `, ${String(row.last_run.outcome_label).toLowerCase()}` : ''}` : '';
-    chips = [upChip(item.live ? upWhen(row.next_run) : ''), upChip(item.rhythm), upChip(row.cadence?.stop_when ? `Stops when ${row.cadence.stop_when}` : ''), upChip(last), upChip(item.where)].join('');
+    facts = [item.live ? upWhen(row.next_run) : '', item.rhythm, row.cadence?.stop_when ? `Stops when ${row.cadence.stop_when}` : '', last, item.where];
     body = upSection('Instruction', escapeHTML(clean(row.prompt)))
       + upSection('Needs', escapeHTML(row.attention || ''))
       + upSection('Not done', escapeHTML(state.scheduleErrors?.get(row.id) || ''));
@@ -2431,23 +2357,11 @@ function upcomingRowHTML(item) {
   }
   const ids = item.type === 'schedule' ? ` data-schedule-id="${escapeHTML(row.id)}"`
     : ` data-followup-id="${escapeHTML(row.id)}"${item.key === 'waiting' && row.answer_request_id ? ` data-request-id="${escapeHTML(row.answer_request_id)}"` : ''}`;
-  return `<li class="up-row${open ? ' is-open' : ''}${item.needsHim ? ' needs-him' : ''}${item.live ? '' : ' is-past'}" data-up-key="${escapeHTML(key)}"${ids}>
-    <div class="up-head" role="button" tabindex="0" aria-expanded="${open}">
-      <span class="up-dot" aria-hidden="true"></span>
-      <span class="up-mark">${upMark(item.surface)}</span>
-      <span class="up-where row-who">${escapeHTML(item.where)}</span>
-      <span class="up-what"><span class="up-subject row-title">${escapeHTML(item.name)}</span><span class="up-preview row-title">${escapeHTML(item.preview)}</span></span>
-      <span class="up-rhythm">${escapeHTML(item.rhythm)}</span>
-      ${statusHTML(item.kind, item.key)}
-      <time class="up-when" title="${escapeHTML(relTime(item.at))}">${escapeHTML(upWhen(item.at))}</time>
-    </div>
-    <div class="up-more"><div class="up-more-in">
-      <h3 class="up-title">${escapeHTML(item.name)}</h3>
-      ${chips.trim() ? `<div class="up-chips">${chips}</div>` : ''}
-      ${body}
-      ${controls ? `<div class="up-controls">${controls}</div>` : ''}
-    </div></div>
-  </li>`;
+  // A job that repeats says so before what it does; one that runs once needs no word for it.
+  const repeats = item.rhythm && item.rhythm !== 'Once' ? item.rhythm : '';
+  return rowHTML({ item: `data-up-key="${escapeHTML(key)}"${ids}`, attrs: `data-up="${escapeHTML(key)}"`, mark: surfaceMark(item.surface), who: item.where, title: item.name,
+    preview: repeats || item.preview, status: statusHTML(item.kind, item.key), when: upWhen(item.at), whenTitle: relTime(item.at), at: item.at, needs: item.needsHim, done: !item.live, open,
+    body: `<h3 class="op-name">${escapeHTML(item.name)}</h3>${factsHTML(facts)}${body}${controls ? `<div class="op-acts">${controls}</div>` : ''}` });
 }
 function renderUpcoming() {
   const host = $('#upcoming-list');
@@ -2457,34 +2371,27 @@ function renderUpcoming() {
   const pastOpen = Boolean(state.upPastOpen);
   // Until both routes have answered, an empty list is not yet "nothing".
   const known = Boolean(state.followups) && Boolean(state.schedulesFetched);
-  host.innerHTML = `${soon.length ? `<ul class="up-list">${soon.map(upcomingRowHTML).join('')}</ul>` : known ? '<p class="empty-line">Nothing scheduled.</p>' : ''}${past.length ? `<section class="up-past${pastOpen ? ' is-open' : ''}">
-      <button class="up-past-head" type="button" data-up-past aria-expanded="${pastOpen}"><span>Finished and cancelled</span>${icon('chev')}</button>
-      <div class="up-more"><div class="up-more-in"><ul class="up-list">${past.slice(0, 40).map(upcomingRowHTML).join('')}</ul></div></div>
+  host.innerHTML = `${soon.length ? soon.map(upcomingRowHTML).join('') : known ? noneHTML() : ''}${past.length ? `<section class="more-rows${pastOpen ? ' is-open' : ''}">
+      <button class="ln-day" type="button" data-up-past aria-expanded="${pastOpen}">Finished and cancelled${icon('chev')}</button>
+      <div class="ln-open"${pastOpen ? '' : ' inert'}><div class="ln-open-in">${past.slice(0, 40).map(upcomingRowHTML).join('')}</div></div>
     </section>` : ''}`;
 }
 document.addEventListener('click', event => {
   const past = event.target.closest('[data-up-past]');
   if (past) {
     state.upPastOpen = !state.upPastOpen;
-    past.closest('.up-past').classList.toggle('is-open', state.upPastOpen);
     past.setAttribute('aria-expanded', String(state.upPastOpen));
+    past.nextElementSibling.toggleAttribute('inert', !state.upPastOpen);
+    past.closest('.more-rows').classList.toggle('is-open', state.upPastOpen);
     return;
   }
-  const head = event.target.closest('.up-head');
-  if (!head || event.target.closest('a, button, input, select, textarea')) return;
-  const row = head.closest('.up-row');
+  const head = event.target.closest('[data-up]');
+  if (!head) return;
   if (!state.upOpen) state.upOpen = new Set();
-  const open = !row.classList.contains('is-open');
-  row.classList.toggle('is-open', open);
-  head.setAttribute('aria-expanded', String(open));
-  if (open) state.upOpen.add(row.dataset.upKey); else state.upOpen.delete(row.dataset.upKey);
+  const open = !state.upOpen.has(head.dataset.up);
+  if (open) state.upOpen.add(head.dataset.up); else state.upOpen.delete(head.dataset.up);
+  setRowOpen(head.closest('.ln'), open);
 });
-document.addEventListener('keydown', event => {
-  if (!event.target.matches?.('.up-head') || !['Enter', ' '].includes(event.key)) return;
-  event.preventDefault();
-  event.target.click();
-});
-
 // Updates only the relative "in 3 h 20 m" text on a timer, without re-rendering the
 // whole list (which would collapse any open run-history <details>).
 function tickScheduleClocks() {
@@ -2540,7 +2447,7 @@ function renderGroups() {
   host.setAttribute('aria-busy', 'false');
   const badge = $('#groups-badge'); if (badge) badge.textContent = state.groups.length;
   if (!state.groups.length) {
-    host.innerHTML = '<div class="card"><p class="empty-line">No group chats yet.</p></div>';
+    host.innerHTML = '<div class="card"><p class="empty-line">None</p></div>';
     return;
   }
   host.innerHTML = state.groups.map(g => {
@@ -2556,7 +2463,7 @@ function renderGroups() {
       </label>
       <span class="group-row-save-state pill" role="status" hidden></span>
     </div>
-    ${open ? `<ul class="group-members" id="members-${escapeHTML(g.chat_id)}">${(g.members || []).map(groupMemberHTML).join('') || '<li class="empty-line">No members seen yet.</li>'}</ul>` : ''}
+    ${open ? `<ul class="group-members" id="members-${escapeHTML(g.chat_id)}">${(g.members || []).map(groupMemberHTML).join('') || '<li class="empty-line">None</li>'}</ul>` : ''}
   </article>`;
   }).join('');
 }
@@ -2859,7 +2766,7 @@ function renderSettings() {
   const host = $('#settings-list');
   host.setAttribute('aria-busy', 'false');
   if (!state.settings.length) {
-    host.innerHTML = '<div class="empty-state">No settings are available.</div>';
+    host.innerHTML = '<div class="empty-state">None</div>';
     return;
   }
   const groups = state.settings.reduce((map, setting) => {
@@ -3055,8 +2962,6 @@ function setStreamState(streamState) {
   state.streamState = streamState;
   const dot = $('#stream-dot');
   dot.className = `stream-dot${streamState === 'live' ? ' is-live' : streamState === 'connecting' ? ' is-connecting' : ''}`;
-  const duetDot = $('#duet-stream-dot'); if (duetDot) duetDot.className = dot.className;
-  $('#stream-pill').className = `pill pill-${streamState === 'live' ? 'live' : streamState === 'connecting' ? 'connecting' : 'offline'}`;
   $('#stream-label').textContent = sentenceCase(streamState);
 }
 
@@ -3076,8 +2981,11 @@ function applyRoute({ replaceUnknown = false } = {}) {
   state.todoKey = route.todoKey || '';
   state.sessionId = route.sessionId || '';
   state.cardId = route.cardId || '';
-  const inShell = CHAT_VIEWS.has(route.view) || (SHELL_PAGES.has(route.view) && new URLSearchParams(location.search).get('mode') !== 'console');
+  // One frame: the strip stays; beside it the conversations, the pages behind the gear, or nothing.
+  const inShell = SHELL_ROUTES.has(route.view);
   document.body.dataset.side = inShell ? 'main' : 'settings';
+  document.body.dataset.panel = CHAT_VIEWS.has(route.view) ? 'chats' : inShell ? 'none' : 'pages';
+  document.body.classList.remove('side-open');
   if (inShell) state.lastMainPath = location.pathname;
   $$('[data-view]').forEach(section => { section.hidden = section.dataset.view !== route.view; });
   const menuView = NAV_PARENT[route.view] || route.view;
@@ -3085,29 +2993,22 @@ function applyRoute({ replaceUnknown = false } = {}) {
     if (link.dataset.route === menuView) link.setAttribute('aria-current', 'page');
     else link.removeAttribute('aria-current');
   });
-  applyNavFolds();
+  $('[data-gear]')?.toggleAttribute('data-lit', !inShell);
   duet.onRoute();
-  // On a phone the console's sections are one sideways strip: keep the current one in sight.
-  const currentLink = $('.main-nav a[aria-current="page"]');
-  const strip = currentLink?.closest('.main-nav');
-  if (currentLink && strip && strip.scrollWidth > strip.clientWidth + 1) {
-    const box = currentLink.getBoundingClientRect(), stripBox = strip.getBoundingClientRect();
-    strip.scrollTo({ left: strip.scrollLeft + box.left - stripBox.left - (stripBox.width - box.width) / 2, behavior: 'smooth' });
-  }
   $$('.tabs [data-route]').forEach(tab => tab.setAttribute('aria-selected', String(tab.dataset.route === route.view)));
   document.title = `${VIEW_TITLES[route.view] || 'Console'} · ${BOT_TITLE}`;
   const taskDialog = $('#task-dialog');
   if (!route.taskId && taskDialog.open) taskDialog.close();
-  window.scrollTo({ top: 0, behavior: 'auto' });
+  pageTop();
   if (route.view === 'channel' || route.view === 'workstream' || route.view === 'session' || route.view === 'todo' || route.view === 'card') state.invalidated[route.view] = true;
   loadView(route.view);
   openFromAddress(route.view);
 }
 
-function navigate(path, { replace = false, shell = false } = {}) {
-  const inConsole = !shell && document.body.dataset.side === 'settings';
-  const bare = path.replace(/\/+$/, '');
-  if (inConsole && (bare === VIEW_PATHS.approvals || bare === VIEW_PATHS.goals)) path = `${bare}?mode=console`;
+// The page is what scrolls inside the frame (on a phone, the window does).
+function pageTop() { $('#main').scrollTo({ top: 0, behavior: 'auto' }); window.scrollTo({ top: 0, behavior: 'auto' }); }
+
+function navigate(path, { replace = false } = {}) {
   history[replace ? 'replaceState' : 'pushState'](null, '', withBot(path));
   applyRoute();
   const heading = $(`[data-view="${state.activeView}"] h1`);
@@ -3153,9 +3054,10 @@ document.addEventListener('click', event => {
   const routeLink = event.target.closest('a[data-route]');
   if (routeLink && !event.metaKey && !event.ctrlKey && !event.shiftKey && !event.altKey) {
     event.preventDefault();
-    // In the chat shell only the gear leaves for the console as it was.
-    if (routeLink.closest('.topbar .identity')) { navigate(state.lastMainPath || VIEW_PATHS.everything, { shell: true }); return; }
-    if (document.body.dataset.side === 'main' && !SHELL_ROUTES.has(routeLink.dataset.route) && !routeLink.closest('.side-foot')) return;
+    // The picture at the top of the strip goes home: from behind the gear, back to the page last on.
+    if (routeLink.matches('[data-home]')) { navigate(document.body.dataset.side === 'main' ? VIEW_PATHS.everything : state.lastMainPath || VIEW_PATHS.everything); return; }
+    // On the strip's own pages only the gear leads behind it (and a value that names the setting it is).
+    if (document.body.dataset.side === 'main' && !SHELL_ROUTES.has(routeLink.dataset.route) && !routeLink.matches('[data-gear], .sg-off')) return;
     // a link may carry what to open on its page (?tool= opens one tool in Settings)
     const to = new URL(routeLink.getAttribute('href'), location.href);
     navigate(to.pathname + (to.searchParams.has('tool') ? `?tool=${encodeURIComponent(to.searchParams.get('tool'))}` : ''));
@@ -3192,7 +3094,7 @@ document.addEventListener('click', event => {
     if (!note.hidden) $('textarea', note).focus();
   }
   const personButton = event.target.closest('[data-person-key]');
-  if (personButton) { state.selectedPerson = personButton.dataset.personKey; state.personDirty = false; renderPeople(); renderPersonEditor(); if (matchMedia('(max-width: 760px)').matches) window.scrollTo({ top: 0 }); $('[data-person-back]')?.focus({ preventScroll: true }); }
+  if (personButton) { state.selectedPerson = personButton.dataset.personKey; state.personDirty = false; renderPeople(); renderPersonEditor(); if (matchMedia('(max-width: 760px)').matches) pageTop(); $('[data-person-back]')?.focus({ preventScroll: true }); }
   const toggleRole = event.target.closest('[data-toggle-role]');
   if (toggleRole) {
     const name = toggleRole.closest('[data-role-name]').dataset.roleName;
@@ -3464,15 +3366,18 @@ document.addEventListener('change', event => {
   if (!event.target.matches('#schedule-form [name=cadence_kind], #repair-form [name=cadence_kind]')) return;
   $$('.cadence-fields', event.target.form).forEach(el => { el.hidden = el.dataset.cadenceFields !== event.target.value; });
 });
-$$('[data-activity-filter]').forEach(button => button.addEventListener('click', () => {
-  state.activityFilter = button.dataset.activityFilter;
-  state.activityLimit = 40;
-  renderActivity();
-}));
 document.addEventListener('click', event => {
-  if (!event.target.closest('[data-activity-more]')) return;
-  state.activityLimit = (state.activityLimit || 40) + 40;
-  renderActivity();
+  const runs = event.target.closest('[data-activity-filter]');
+  if (runs) { state.activityFilter = runs.dataset.activityFilter; state.activityLimit = 40; renderActivity(); return; }
+  const out = event.target.closest('[data-outbox-status]');
+  if (out) { state.outboxStatus = out.dataset.outboxStatus; state.outboxShown = 40; renderOutbox(); return; }
+  const parts = event.target.closest('[data-show-parts]');
+  if (parts) {
+    const fold = $(`#${parts.getAttribute('aria-controls')}`);
+    const open = parts.getAttribute('aria-expanded') !== 'true';
+    parts.setAttribute('aria-expanded', String(open));
+    fold.classList.toggle('is-open', open); fold.toggleAttribute('inert', !open);
+  }
 });
 $('#retry-all').addEventListener('click', () => loadSnapshot());
 $('#refresh-activity').addEventListener('click', () => refreshActivity());
@@ -3488,14 +3393,6 @@ $('#refresh-memory').addEventListener('click', () => { brain.refresh(); access.r
 $('#refresh-pages').addEventListener('click', () => refreshPages());
 $('#refresh-proactive')?.addEventListener('click', () => prepared.refresh());
 $('#refresh-goals')?.addEventListener('click', () => goalsView.refresh());
-document.addEventListener('click', event => {
-  const seg = event.target.closest('[data-seg]');
-  if (!seg) return;
-  const key = { 'Outbox status': 'outboxStatus' }[seg.dataset.seg];
-  if (!key) return;
-  state[key] = seg.dataset.value;
-  renderOutbox();
-});
 $$('dialog').forEach(dialog => dialog.addEventListener('click', event => {
   if (event.target === dialog) dialog.close();
 }));
@@ -3527,8 +3424,7 @@ document.querySelectorAll('.nav-bot-avatar').forEach(img => {
   img.src = `${API}/avatar`;
 });
 document.querySelectorAll('.wordmark').forEach(el => { el.textContent = BOT_TITLE; });
-// The rail's third group is named for the bot; its fold mark and dot stay beside the name.
-{ const label = document.getElementById('nav-g-extra'); const text = label && [...label.childNodes].find(n => n.nodeType === 3); if (text) text.textContent = BOT_TITLE; }
+document.querySelectorAll('[data-home]').forEach(el => { el.title = BOT_TITLE; });
 // The tab icon is the same picture; the brand mark stays only if the picture fails to load.
 
 // Card navigation is deliberately read-only. Nested controls retain their own actions.
@@ -3659,80 +3555,16 @@ function sparkBars(values, variant = '') {
   const bars = values.map((v, i) => { const h = v ? Math.max(3, (v / max) * 32) : 1.5; return `<rect x="${(i * w + w * 0.15).toFixed(2)}" y="${(34 - h).toFixed(2)}" width="${(w * 0.7).toFixed(2)}" height="${h.toFixed(2)}" rx="1"${i === values.length - 1 ? ' class="is-now"' : ''}><title>${v}</title></rect>`; }).join('');
   return `<svg class="spark${variant ? ` ${variant}` : ''}" viewBox="0 0 100 34" preserveAspectRatio="none" role="img" aria-label="${escapeHTML(values.join(', '))}">${bars}</svg>`;
 }
-function statCard({ label, icon: iconName = 'chart', value = null, unit = '', tone = '', pill = '', pillTone = '', chart = '', axis = null, href = '', route = '', foot = '', open = '' }) {
-  // A tile that counts nothing is not drawn (2026-12-12): a zero is the absence of a thing, like a zero chip.
-  if ((value === 0 || value === '0') && !chart && !pill && !foot) return '';
-  const tag = href ? 'a' : 'div';
-  // A card that counts a section of its page opens that section: a button laid over the whole card, so the card keeps its size.
-  const hit = open ? `<button type="button" class="stat-hit" data-open-section="${escapeHTML(open)}" aria-label="${escapeHTML(label)}"></button>` : '';
-  return `<${tag} class="stat-card${open ? ' is-go' : ''}"${href ? ` href="${escapeHTML(href)}" data-route="${escapeHTML(route)}"` : ''}>
-    <div class="stat-card-head"><span class="tb-icon${tone ? ` tone-${tone}` : ''}">${icon(iconName)}</span><span class="stat-card-label">${escapeHTML(label)}</span></div>
-    ${value === null ? '' : `<div class="stat-card-value"${tone && (Number(value) || value === 'On') ? ` style="color:var(--${tone === 'accent' ? 'accent-hi' : tone})"` : ''}>${escapeHTML(typeof value === 'number' ? value.toLocaleString() : value)}${unit ? `<small>${escapeHTML(unit)}</small>` : ''}</div>`}
-    ${chart}${axis ? `<div class="spark-axis at-hover"><span>${escapeHTML(axis[0])}</span><span>${escapeHTML(axis[1])}</span></div>` : ''}
-    ${foot || pill ? `<div class="stat-card-foot">${pill ? `<span class="pill${pillTone ? ` tone-${pillTone}` : ''}">${escapeHTML(pill)}</span>` : ''}${foot}</div>` : ''}${hit}
-  </${tag}>`;
+// One of a page's figures: its name, its value, the small chart when it has one. They sit on one quiet line under the
+// page's header (list.css .figs); a figure that counts something with a place leads there. A zero is not drawn.
+const FIG_TONE = { waiting: 'wait', failed: 'bad' };
+function figure({ label, value = null, unit = '', tone = '', note = '', chart = '', href = '', route = '', open = '', chip = '' }) {
+  if ((value === 0 || value === '0') && !chart) return '';
+  const tag = href ? 'a' : open ? 'button' : 'span';
+  const where = href ? ` href="${escapeHTML(href)}"${route ? ` data-route="${escapeHTML(route)}"` : ''}${chip ? ` data-arch-chip="${escapeHTML(chip)}"` : ''}` : open ? ` type="button" data-open-section="${escapeHTML(open)}"` : '';
+  const shown = typeof value === 'number' ? value.toLocaleString() : value;
+  return `<${tag} class="fig"${where}><span>${escapeHTML(label)}</span>${chart}<b${FIG_TONE[tone] ? ` data-tone="${FIG_TONE[tone]}"` : ''}>${escapeHTML(shown ?? '–')}</b>${unit ? `<small>${escapeHTML(unit)}</small>` : ''}${note ? `<small>${escapeHTML(note)}</small>` : ''}</${tag}>`;
 }
-
-// ---- The rail's groups fold (2026-12-12: fewer things on screen at once) -------------------
-// On a wide screen only the group holding the current page is open by default; a group the viewer
-// opens or folds stays that way for them (this browser only; the rail works the same without it).
-// A folded group shows one dot on its heading when an item in it has one. On a phone the rail is a
-// sideways strip and nothing folds.
-// (Function declarations, not constants: the router runs them before this part of the module has run.)
-function navFoldKey() { return 'blatbot-console.nav-folds'; }
-function navWide() { return matchMedia('(min-width: 761px)'); }
-function navFoldsSaved() {
-  try { const v = JSON.parse(localStorage.getItem(navFoldKey()) || '{}'); return v && typeof v === 'object' ? v : {}; } catch { return {}; }
-}
-function setNavGroupOpen(group, open) {
-  group.classList.toggle('is-folded', !open);
-  updateNavGroupDots();
-  group.querySelector('.nav-group-label')?.setAttribute('aria-expanded', String(open));
-  const items = group.querySelector('.nav-group-items');
-  if (items) items.inert = !open && navWide().matches;
-}
-function applyNavFolds() {
-  const saved = navFoldsSaved();
-  for (const group of $$('.main-nav [data-nav-group]')) {
-    const key = group.dataset.navGroup;
-    const holdsCurrent = Boolean(group.querySelector('a[aria-current="page"]'));
-    setNavGroupOpen(group, key in saved ? Boolean(saved[key]) : holdsCurrent);
-  }
-  updateNavGroupDots();
-}
-function updateNavGroupDots() {
-  for (const group of $$('.main-nav [data-nav-group]')) {
-    const dot = group.querySelector('.nav-group-dot');
-    if (!dot) continue;
-    const on = [...group.querySelectorAll('.nav-count')].filter(c => !c.hidden);
-    const tone = on.some(c => c.classList.contains('nav-count-alert')) ? 'alert'
-      : on.some(c => !c.classList.contains('nav-count-live')) ? 'waiting' : on.length ? 'live' : '';
-    // Only a real change is written: the observer below watches these attributes.
-    const hide = !tone || !group.classList.contains('is-folded');
-    const cls = `nav-group-dot${tone ? ` is-${tone}` : ''}`;
-    if (dot.hidden !== hide) dot.hidden = hide;
-    if (dot.className !== cls) dot.className = cls;
-  }
-}
-function initNavFolds() {
-  const nav = $('.main-nav');
-  if (!nav) return;
-  nav.addEventListener('click', event => {
-    const label = event.target.closest('.nav-group-label');
-    if (!label || !navWide().matches) return;
-    const group = label.closest('[data-nav-group]');
-    const open = group.classList.contains('is-folded');
-    setNavGroupOpen(group, open);
-    const saved = navFoldsSaved();
-    saved[group.dataset.navGroup] = open;
-    try { localStorage.setItem(navFoldKey(), JSON.stringify(saved)); } catch { /* the fold still works for this page */ }
-    updateNavGroupDots();
-  });
-  // A dot that appears or goes on a folded group's item shows on its heading.
-  new MutationObserver(updateNavGroupDots).observe(nav, { subtree: true, attributes: true, attributeFilter: ['hidden'] });
-  navWide().addEventListener?.('change', applyNavFolds);
-}
-initNavFolds();
 
 function updateNavCounts() {
   const running = state.overview?.counts?.running || 0;
@@ -3815,11 +3647,7 @@ function drawCardScreen() {
   if (title) document.title = `${title} · ${BOT_TITLE}`;
 }
 // The parts a node's own page shows nowhere else (the panel under the map used to): one card each.
-const PAGE_PARTS = {
-  runs: ['runs', 'Engines'],
-  memory: ['memory', 'Layers'],
-  outbox: ['outbox', 'Totals', ['sent', 'quiet']],
-};
+const PAGE_PARTS = { runs: ['runs', 'Engines'], memory: ['memory', 'Layers'] };
 // What a click on each Layers tile opens: a section of this page, or the page that lists the thing.
 function memoryLayerGo() {
   const go = { task_ledger: { open: 'Task progress' }, brain_graph: { open: 'Graph memory' }, notes_vault: { open: 'User notes' },
@@ -3832,7 +3660,9 @@ function drawPageParts() {
   if (!spec) return;
   const host = $(`#${state.activeView}-parts`);
   if (!host) return;
-  const next = architecture.partsCard(...spec, null, state.activeView === 'memory' ? memoryLayerGo() : null);
+  // The Engines are a line of names and values, like the page's figures; Memory's Layers stay the tiles that open its parts.
+  const next = state.activeView === 'runs' ? `<div class="figs">${architecture.partsList('runs').map(p => figure({ label: p.name, value: p.word, tone: p.key === 'stuck' && Number(p.word) ? 'failed' : '', chip: p.to, href: p.to ? architecture.href(p.to) : '' }) || figure({ label: p.name, value: String(p.word) })).join('')}</div>`
+    : architecture.partsCard(...spec, null, memoryLayerGo());
   if (host._drawn !== next) { host.innerHTML = next; host._drawn = next; }
   // A value that leads to another page goes there through the console's own navigation.
   architecture.bindScreen(host);
@@ -3929,10 +3759,10 @@ function renderApprovals() {
   // With the cards served, the page is the cards: the counts over them are the list itself again.
   const cards = waiting.some(request => request.card) || proofs.length > 0;
   // A tile counts what waits; a kind with nothing waiting is not drawn (the lists below show it all).
-  const tiles = cards ? '' : [waiting.length - access ? statCard({ label: 'Deferred tool calls', icon: 'runs', value: waiting.length - access, tone: 'waiting' }) : '',
-    access ? statCard({ label: 'Access asks', icon: 'permissions', value: access, tone: 'waiting' }) : '',
-    held.length ? statCard({ label: 'Schedules waiting', icon: 'schedule', value: held.length, tone: 'waiting' }) : ''].join('');
-  host.innerHTML = `${tiles ? `<div class="stat-cards">${tiles}</div>` : ''}
+  const tiles = cards ? '' : [waiting.length - access ? figure({ label: 'Deferred tool calls', value: waiting.length - access, tone: 'waiting' }) : '',
+    access ? figure({ label: 'Access asks', value: access, tone: 'waiting' }) : '',
+    held.length ? figure({ label: 'Schedules waiting', value: held.length, tone: 'waiting' }) : ''].join('');
+  host.innerHTML = `${tiles ? `<div class="figs">${tiles}</div>` : ''}
     <section class="card">
       <header class="title-bar"><span class="tb-icon tone-waiting">${icon('approvals')}</span><h2>Waiting on you</h2></header>
       <div id="waiting-list" class="waiting-list${cards ? ' acard-list' : ''}">${proofs.map(proof => approvalCards.proofHtml(proof)).join('')}${waiting.length || proofs.length || held.length ? waiting.map((request, index) => requestCard(request, index)).join('') : `<div class="approval-empty"><span class="tb-icon">${icon('done')}</span><span>Nothing is waiting on you.</span></div>`}${held.length ? `<div class="row-list waiting-schedules">${held.map(sch => `<div class="row" data-schedule-id="${escapeHTML(sch.id)}"><div class="row-main"><span class="row-title">${escapeHTML(sch.title)}</span><span class="row-meta"><span class="pill">${escapeHTML(sentenceCase(sch.cadence_text))}</span></span></div><div class="row-actions">${scheduleActionButtons(sch)}</div></div>`).join('')}</div>` : ''}</div>
@@ -4010,7 +3840,7 @@ function proofChanged() {
   clearTimeout(proofRefreshTimer);
   proofRefreshTimer = setTimeout(() => {
     if (state.activeView === 'approvals') refreshApprovals();
-    else { state.invalidated.approvals = true; api('/proofs/open').then(out => { state.proofs = recentProofs(out.proofs); updateWaitingCount(); }).catch(() => {}); }
+    else { state.invalidated.approvals = true; api('/proofs/open').then(out => { state.proofs = recentProofs(out.proofs); updateWaitingCount(); drawLoop(); }).catch(() => {}); }
   }, 300);
 }
 document.addEventListener('click', event => {
@@ -4065,7 +3895,7 @@ function renderMemory() {
   if (!host) return;
   host.setAttribute('aria-busy', 'false');
   const m = state.memory;
-  if (!m) { host.innerHTML = '<div class="card"><p class="empty-line">Memory is not available yet.</p></div>'; return; }
+  if (!m) { host.innerHTML = '<div class="card"><p class="empty-line">Not loaded</p></div>'; return; }
   const kindWords = { inbound: 'Received', outbound: 'Sent', system: 'Notes to itself' };
   const msgs = Object.entries(m.messages?.by_kind || {}).map(([k, v]) => [kindWords[k] || sentenceCase(k), v]).sort((a, b) => b[1] - a[1]);
   const msgTotal = msgs.reduce((a, [, v]) => a + v, 0);
@@ -4075,25 +3905,25 @@ function renderMemory() {
   const reported = Object.entries(m.reported?.by_kind || {}).sort((a, b) => b[1] - a[1]);
   const paragraphs = m.instructions?.paragraphs || [];
   const workstreams = (state.memoryWorkstreams || []).slice().sort((a, b) => (b.last_at || 0) - (a.last_at || 0));
-  host.innerHTML = `<div class="stat-cards">
-      ${statCard({ open: 'User instructions', label: 'User instructions', icon: 'instructions', value: paragraphs.length, unit: paragraphs.length === 1 ? 'paragraph' : 'paragraphs', pill: m.instructions?.updated_at ? relTime(m.instructions.updated_at) : '' })}
-      ${statCard({ open: 'User notes', label: 'User notes', icon: 'notes', value: m.notes?.total || 0, unit: m.notes?.total === 1 ? 'note' : 'notes' })}
-      ${statCard({ open: 'Past messages', label: 'Past messages', icon: 'archive', value: msgTotal, unit: pl(m.messages?.chats || 0, 'chat'), chart: sparkBars(m.messages?.per_day || [], 'flow'), axis: ['14 days ago', 'Today'] })}
-      ${statCard({ open: 'Task progress', label: 'Task progress', icon: 'tasks', value: taskTotal, unit: taskTotal === 1 ? 'task' : 'tasks', pill: pl(m.tasks?.ledger_entries || 0, 'ledger line') })}
-      ${statCard({ open: 'Graph memory', label: 'Graph memory', icon: 'graph', value: m.graph?.enabled ? 'On' : 'Off', tone: m.graph?.enabled ? 'done' : 'failed', pill: m.graph?.pending_writes ? `${m.graph.pending_writes} queued` : '' })}
+  host.innerHTML = `<div class="figs">
+      ${figure({ open: 'User instructions', label: 'User instructions', value: paragraphs.length, unit: paragraphs.length === 1 ? 'paragraph' : 'paragraphs', note: m.instructions?.updated_at ? relTime(m.instructions.updated_at) : '' })}
+      ${figure({ open: 'User notes', label: 'User notes', value: m.notes?.total || 0, unit: m.notes?.total === 1 ? 'note' : 'notes' })}
+      ${figure({ open: 'Past messages', label: 'Past messages', value: msgTotal, unit: pl(m.messages?.chats || 0, 'chat'), chart: sparkBars(m.messages?.per_day || [], 'flow') })}
+      ${figure({ open: 'Task progress', label: 'Task progress', value: taskTotal, unit: taskTotal === 1 ? 'task' : 'tasks', note: pl(m.tasks?.ledger_entries || 0, 'ledger line') })}
+      ${figure({ open: 'Graph memory', label: 'Graph memory', value: m.graph?.enabled ? 'On' : 'Off', tone: m.graph?.enabled ? 'done' : 'failed', note: m.graph?.pending_writes ? `${m.graph.pending_writes} queued` : '' })}
     </div>
     <div class="memory-grid">
       <div class="memory-col">
       <section class="card">
         <header class="title-bar"><span class="tb-icon">${icon('instructions')}</span><h2>User instructions</h2></header>
         ${paragraphs.length ? `<details class="lane-more instructions-fold"><summary><span class="pill tone-accent">${escapeHTML(pl(paragraphs.length, 'paragraph'))}</span></summary><div class="instruction-list">${paragraphs.map(t => `<p class="instruction"><span>${escapeHTML(t)}</span></p>`).join('')}</div></details>`
-          : '<p class="empty-line">No standing instructions.</p>'}
+          : '<p class="empty-line">None</p>'}
       </section>
       <section class="card">
         <header class="title-bar"><span class="tb-icon">${icon('archive')}</span><h2>Past messages</h2></header>
         ${barList(msgs, 'flow')}
         ${subBar('Reported back', 'reported', m.reported?.total || 0)}
-        ${reported.length ? barList(reported) : '<p class="empty-line">Nothing reported yet.</p>'}
+        ${reported.length ? barList(reported) : '<p class="empty-line">None</p>'}
       </section>
       ${(m.access || []).length ? `<section class="card memory-access">
         <header class="title-bar"><span class="tb-icon">${icon('permissions')}</span><h2>Who can read it</h2><a class="pill tone-accent" href="${VIEW_PATHS.permissions}" data-route="permissions">${icon('roles')}Edit on Permissions</a></header>
@@ -4107,7 +3937,7 @@ function renderMemory() {
       <div class="stack">
         <section class="card">
           <header class="title-bar"><span class="tb-icon">${icon('notes')}</span><h2>User notes</h2></header>
-          ${m.notes?.available ? barList((m.notes.sections || []).map(s => [s.name, s.count])) : '<p class="empty-line">No vault on this server.</p>'}
+          ${m.notes?.available ? barList((m.notes.sections || []).map(s => [s.name, s.count])) : '<p class="empty-line">None</p>'}
           ${(m.notes?.recent || []).length ? `${subBar('Recently changed', 'notes', m.notes.recent.length)}<ul class="row-list">${m.notes.recent.map(n => `<li class="row"><div class="row-main"><span class="row-title">${escapeHTML(n.title)}</span></div><span class="row-meta"><span class="pill">${escapeHTML(n.section)}</span><span class="pill">${escapeHTML(relTime(n.updated_at))}</span></span></li>`).join('')}</ul>` : ''}
         </section>
         <section class="card">
@@ -4147,16 +3977,16 @@ function renderPages() {
   const data = state.pages || { pages: [] };
   const pages = data.pages || [];
   const audience = (CHOICE_WORDS.GATE_HTML_PAGES_AUDIENCE || {})[data.audience] || sentenceCase(data.audience || '');
-  host.innerHTML = `<div class="stat-cards">
-      ${statCard({ label: 'Live pages', icon: 'pages', value: pages.length })}
-      ${statCard({ label: 'Who gets them', icon: 'people', value: audience || 'Unknown' })}
-      ${statCard({ label: 'Kept for', icon: 'timers', value: Math.round(data.days || 0), unit: Math.round(data.days || 0) === 1 ? 'day' : 'days' })}
+  host.innerHTML = `<div class="figs">
+      ${figure({ label: 'Live pages', value: pages.length })}
+      ${figure({ label: 'Who gets them', value: audience || 'Unknown' })}
+      ${figure({ label: 'Kept for', value: Math.round(data.days || 0), unit: Math.round(data.days || 0) === 1 ? 'day' : 'days' })}
     </div>
     ${pages.length ? `<div class="page-cards">${pages.map(page => `<a class="card page-card" href="${escapeHTML(page.url)}" target="_blank" rel="noopener noreferrer">
         <div class="page-thumb" aria-hidden="true">${page.token ? `<iframe src="${escapeHTML(API)}/pages/preview/${escapeHTML(page.token)}" sandbox loading="lazy" tabindex="-1" title=""></iframe>` : '<i></i><i></i><i></i><i></i>'}</div>
         <div class="page-card-body">${escapeHTML(page.title)}</div>
         <div class="page-card-foot"><span class="pill">${escapeHTML(relTime(page.created_at))}</span><span class="at-hover"><span class="pill tone-accent">${icon('external')}Open</span><span class="pill">Expires ${escapeHTML(relTime(page.expires_at))}</span><span class="pill">${Math.max(1, Math.round((page.bytes || 0) / 1024))} KB</span></span></div>
-      </a>`).join('')}</div>` : '<div class="card"><p class="empty-line">No pages sent yet.</p></div>'}`;
+      </a>`).join('')}</div>` : '<div class="card"><p class="empty-line">None</p></div>'}`;
   fitPageThumbs();
 }
 // A page preview is the page itself drawn at a desktop width and shrunk to the card's width.
@@ -4173,11 +4003,11 @@ function renderAutoMode() {
     const st = settingValue(name);
     if (!st) return '';
     const on = st.kind === 'bool' ? !!st.value : st.value != null;
-    return statCard({ label: st.label, icon: iconName, value: st.kind === 'bool' ? (on ? 'On' : 'Off') : String(st.value), tone: on ? 'done' : '', href: VIEW_PATHS.settings, route: 'settings' });
+    return figure({ label: st.label, value: st.kind === 'bool' ? (on ? 'On' : 'Off') : String(st.value), tone: on ? 'done' : '', href: VIEW_PATHS.settings, route: 'settings' });
   };
   const waiting = pendingRequests().length;
   host.innerHTML = [card('GATE_AUTO_MODE', 'auto'), card('GATE_NATIVE_DEFER', 'runs'), card('GATE_ACCESS_ASKS', 'permissions'),
-    statCard({ label: 'Approvals waiting', icon: 'approvals', value: waiting, tone: waiting ? 'waiting' : '', href: VIEW_PATHS.approvals, route: 'approvals' })].join('');
+    figure({ label: 'Approvals waiting', value: waiting, tone: waiting ? 'waiting' : '', href: VIEW_PATHS.approvals, route: 'approvals' })].join('');
 }
 
 
@@ -4676,14 +4506,6 @@ async function refreshBots({ throwOnError = false, quiet = false } = {}) {
   }
 }
 
-function toggleBotDrawer(force) {
-  const drawer = $('#bots-add');
-  const open = force ?? !drawer.classList.contains('is-open');
-  drawer.classList.toggle('is-open', open);
-  drawer.setAttribute('aria-hidden', String(!open));
-  $('#add-bot').setAttribute('aria-expanded', String(open));
-  if (open) window.setTimeout(() => $('#bot-form input[name="name"]')?.focus(), 120);
-}
 
 let botWatch = null;
 function watchBots() {

@@ -7,7 +7,7 @@
 // allowed), the tools by connection, and the changes. The table is read once per visit (GET /tools) and filtered
 // here; connections are folded and a connection's rows are drawn only when it is opened. Every change posts at once,
 // shows on its row that it was saved, and a failed one says so on the row and puts the control back.
-import { logoFor, loadPrivateLogos, properWords } from './logos.js?v=tools2';
+import { logoFor, loadPrivateLogos, properWords } from './logos.js?v=pass1';
 
 const CLASSES = ['read', 'write', 'hard_write'];
 const CLASS_NAME = { read: 'Read', write: 'Write', hard_write: 'Hard write' };

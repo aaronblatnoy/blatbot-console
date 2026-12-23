@@ -12,7 +12,7 @@ const rule = sel => [...css.matchAll(/([^{}]+)\{([^{}]*)\}/g)].filter(m => m[1].
 test('the fold eases its height, with the words fading over the same time', () => {
   const fold = rule('.acard-fold');
   const inner = rule('.acard-fold-inner');
-  const dur = s => (s.match(/transition\s*:\s*(\w[\w-]*)\s+([\d.]+m?s)\s+([^;]+)/) || []).slice(1);
+  const dur = s => (s.match(/transition\s*:\s*(\w[\w-]*)\s+([\d.]+m?s|var\(--m-\w+\))\s+([^;]+)/) || []).slice(1);
   const [fp, fd, fe] = dur(fold); const [ip, id, ie] = dur(inner);
   assert.equal(fp, 'height'); assert.equal(ip, 'opacity');
   assert.equal(fd, id, 'the height and the fade take different times');

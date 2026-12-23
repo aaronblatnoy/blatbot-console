@@ -286,7 +286,7 @@
   // A bar is a header band with a surface of its own; a page header lives in one (2026-11-17: "no
   // plaintext headers ever").
   const BAR = '.page-bar, .chan-bar, .title-bar, .sub-bar, .dialog-head, .schedule-head, .lane-head, .prep-side-head, .dr-side-head, .mg-side-head, .editor-head, .arch-detail-head, .conn-group-title, .bot-choice-title';
-  const ROW = '.row, .msg-row, .person-row, .role-row, .request-card, .prep-row, .setting-row, .group-member, .instruction, .activity-row, .unassigned-row, .who-can-match, li, tr, .arch-part, .loop-step';
+  const ROW = '.ln, .ln-day, .row, .msg-row, .person-row, .role-row, .request-card, .prep-row, .setting-row, .group-member, .instruction, .activity-row, .unassigned-row, .who-can-match, li, tr, .arch-part, .loop-step';
   const view = document.querySelector('#main [data-view]:not([hidden])') || document.body;
   function surfaced(el) {
     const cs = getComputedStyle(el);
@@ -306,7 +306,7 @@
   const bareHeadings = shown.filter(el => /^H[1-3]$/.test(el.tagName) && view.contains(el) && !el.closest(BAR) && !el.closest(ROW) && el.textContent.trim())
     .map(el => describe(el) + ': ' + el.textContent.trim().slice(0, 40));
   const bareBars = shown.filter(el => el.matches('.title-bar, .page-bar') && !surfaced(el)).map(describe);
-  const cards = shown.filter(el => el.matches('.card:not(.card-flat), .stat-card, .panel') && view.contains(el));
+  const cards = shown.filter(el => el.matches('.card:not(.card-flat), .panel') && view.contains(el));
   const raisedCards = cards.filter(el => realShadow(getComputedStyle(el).boxShadow));
 
   // K12: a name in the strip (the icons with their names at the far left) sits inside it with room on each side:
@@ -334,16 +334,18 @@
     width: W,
     stripRoom,
     stripTight,
-    textElements: textEls.length,
+    // A row of the shared list is one line: it counts once, however many cells it has.
+    textElements: textEls.length - textEls.filter(el => el.closest('.ln-row')).length + new Set(textEls.map(el => el.closest('.ln-row')).filter(Boolean)).size,
+    sideText: textEls.filter(el => el.closest('#side')).length,
     // The page's frame: the rail and the title bars, which a page keeps however little it shows.
-    frameText: textEls.filter(el => el.closest('.topbar, #side, .page-bar, .chan-bar, .title-bar, .sub-bar, .rest-more')).length,
+    frameText: textEls.filter(el => el.closest('#side, .page-bar, .chan-bar, .title-bar, .sub-bar, .under')).length,
     // Approvals as drawn by the approval card (a separate change owns how an approval is drawn).
     approvalText: textEls.filter(el => el.closest('.home-waiting .fold-body, #approvals-content')).length,
     // A tile or dispatch cell that counts something not normal (waiting, running, held, failing) is a
     // status at rest, like a pill: it is not counted as content to halve.
-    alertText: textEls.filter(el => el.closest('.dispatch-cell, .stat-card:has(.tb-icon.tone-waiting, .tb-icon.tone-failed, .tb-icon.tone-running)')).length,
+    alertText: textEls.filter(el => el.closest('.dispatch-cell, .fig:has(b[data-tone])')).length,
     // A line that says a list is empty is the absence of content, not content.
-    emptyText: textEls.filter(el => el.closest('.empty-line, .empty-state, .approval-empty, .prep-empty')).length,
+    emptyText: textEls.filter(el => el.closest('.empty-line, .empty-state, .approval-empty, .ln-none')).length,
     chips: chipInfo.length,
     chipsZero: chipInfo.filter(c => c.zero).length,
     chipsNormal: chipInfo.filter(c => c.normal).length,

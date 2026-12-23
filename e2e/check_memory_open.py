@@ -6,7 +6,7 @@ Needs only the frontend. Every /console/api read is answered in the browser with
 else is a 404. Headless; WebKit when it is installed, else Chromium. It changes nothing: every request
 but GET, HEAD and OPTIONS is refused.
 
-  O1  each stat card is one button over the whole card; a click opens the section of the same name and
+  O1  each stat figure is one button over the whole card; a click opens the section of the same name and
       scrolls to it, and the address carries it (?open=)
   O2  each Layers tile opens its section (Task ledger, Brain graph, Notes vault, Owner context,
       Workstreams) or leads to the page that lists it (Learned notes: Proactive, its Learned card open);
@@ -142,7 +142,7 @@ def main():
 
             def load(path="/console/memory"):
                 page.goto(FRONTEND + path)
-                page.wait_for_selector("#memory-content .stat-card", timeout=8000)
+                page.wait_for_selector("#memory-content .fig", timeout=8000)
                 page.wait_for_selector("#dreams-host .dr-night[data-dr-row]", timeout=8000)
                 page.wait_for_selector("#memory-parts .arch-part", timeout=8000)
                 page.wait_for_timeout(500)
@@ -155,7 +155,7 @@ def main():
 
             def arrived(title):
                 # At the top of the window, or as near as a page this long can scroll.
-                return page.evaluate("t => { const r = document.querySelector(`[data-fold=\"memory:${t}\"]`).getBoundingClientRect().top; const end = scrollY + innerHeight >= document.documentElement.scrollHeight - 2; return (r >= -30 && r <= 120) || (end && r > -30); }", title)
+                return page.evaluate("t => { const r = document.querySelector(`[data-fold=\"memory:${t}\"]`).getBoundingClientRect().top; const m = document.querySelector('main'); const end = scrollY + innerHeight >= document.documentElement.scrollHeight - 2 && m.scrollTop + m.clientHeight >= m.scrollHeight - 2; return (r >= -30 && r <= 120) || (end && r > -30); }", title)
 
             def query():
                 return parse_qs(urlparse(page.url).query)
@@ -167,8 +167,8 @@ def main():
             for label in ["User instructions", "User notes", "Past messages", "Task progress", "Graph memory"]:
                 load()
                 check(folded(label), f"[{width}] O1 {label} folded at rest", failures)
-                hit = page.locator(f".stat-card > button.stat-hit[aria-label='{label}']")
-                check(hit.count() == 1 and page.evaluate("e => e.getBoundingClientRect().height > 60", hit.element_handle()), f"[{width}] O1 {label} card is one button", failures)
+                hit = page.locator(f"#memory-content button.fig[data-open-section='{label}']")
+                check(hit.count() == 1 and page.evaluate("e => e.getBoundingClientRect().height >= 28", hit.element_handle()), f"[{width}] O1 {label} figure is one button", failures)
                 hit.click()
                 page.wait_for_timeout(1300)
                 check(not folded(label), f"[{width}] O1 {label} opens", failures)
@@ -216,12 +216,12 @@ def main():
             if SHOTS:
                 page.screenshot(path=str(SHOTS / f"text-episode-{width}.png"), full_page=(width < 800))
             page.locator("#memory-parts a.arch-go:has(.arch-part-name:text-is('Learned notes'))").click()
-            page.wait_for_selector("[data-fold='proactive:Learned']", timeout=8000)
+            page.wait_for_selector("#prep-tabs [data-prep-tab=learned]", timeout=8000)
             page.wait_for_timeout(1300)
             check("/console/proactive" in page.url, f"[{width}] O2 Learned notes leads to Proactive", failures)
-            check(not page.evaluate("document.querySelector('[data-fold=\"proactive:Learned\"]').classList.contains('is-folded')"), f"[{width}] O2 its Learned card is open", failures)
+            check(page.locator("#prep-tabs [data-prep-tab=learned]").get_attribute('aria-pressed') == 'true', f"[{width}] O2 its Learned tab is the one shown", failures)
             page.go_back()
-            page.wait_for_selector("#memory-content .stat-card", timeout=8000)
+            page.wait_for_selector("#memory-content .fig", timeout=8000)
             check("/console/memory" in page.url, f"[{width}] O2 Back returns to Memory", failures)
             # O3
             load()
@@ -259,14 +259,14 @@ def main():
             page.wait_for_timeout(1000)
             check(page.evaluate("document.querySelector('#dr-layout').classList.contains('is-open')") and query().get("kind") == ["add"], f"[{width}] O5 Enter works a chip", failures)
             check(page.evaluate("document.activeElement.classList.contains('dr-chip')"), f"[{width}] O5 the chip keeps the keyboard", failures)
-            page.locator(".stat-card > .stat-hit[aria-label='User notes']").focus()
+            page.locator("#memory-content button.fig[data-open-section='User notes']").focus()
             page.keyboard.press("Space")
             page.wait_for_timeout(900)
             check(not folded("User notes"), f"[{width}] O5 Space works a card", failures)
             # O6
             load()
-            sizes = page.evaluate("[...document.querySelectorAll('#memory-content .stat-card')].map(e => Math.round(e.getBoundingClientRect().height))")
-            check(max(sizes) - min(sizes) <= 2 or width < 800, f"[{width}] O6 stat cards share one height {sizes}", failures)
+            sizes = page.evaluate("[...document.querySelectorAll('#memory-content .fig')].map(e => Math.round(e.getBoundingClientRect().height))")
+            check(max(sizes) - min(sizes) <= 2 or width < 800, f"[{width}] O6 the figures share one height {sizes}", failures)
             # O7
             over = page.evaluate("document.documentElement.scrollWidth - document.documentElement.clientWidth")
             check(over <= 0, f"[{width}] O7 no sideways scroll ({over})", failures)

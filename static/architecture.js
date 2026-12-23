@@ -288,7 +288,8 @@ export function initArchitecture(ctx) {
       // Off leads to Settings, where it is turned on.
       { key: 'meeting_links', name: 'Meeting links', icon: 'calendar', state: on('MEETING_LINKS') ? 'on' : 'off', ...(on('MEETING_LINKS') ? {} : { to: 'settings' }) },
     ];
-    return { num: n(followups + schedules), unit: 'set', parts, chips: [[pl(followups, 'follow-up'), followups ? 'running' : '', 'timers'], [pl(schedules, 'schedule'), '', 'timers']] };
+    // Not read yet is not none: the value waits for its records.
+    return { num: n(followups === null || schedules === null ? null : followups + schedules), unit: 'set', parts, chips: followups === null || schedules === null ? [] : [[pl(followups, 'follow-up'), followups ? 'running' : '', 'timers'], [pl(schedules, 'schedule'), '', 'timers']] };
   }
   function inbox() {
     const c = state.health?.inbox || state.inbox?.counts || {};
@@ -362,10 +363,11 @@ export function initArchitecture(ctx) {
     const waiting = ctx.pendingRequests();
     const access = waiting.filter(r => (r.outcome?.text || '').startsWith('Asked you for access')).length;
     const held = (state.schedules || []).filter(s => s.needs_approval).length;
-    const total = waiting.length + held;
+    const proofs = ctx.openProofs().length;
+    const total = waiting.length + held + proofs;
     const parts = [{ key: 'calls', name: 'Held calls', icon: 'runs', value: n(waiting.length - access) },
       { key: 'access', name: 'Access asks', icon: 'permissions', value: n(access) },
-      { key: 'schedules', name: 'Schedules', icon: 'schedule', value: n(held) }];
+      { key: 'schedules', name: 'Schedules', icon: 'schedule', value: n(held) }, { key: 'proofs', name: 'Proofs', icon: 'image', value: n(proofs) }];
     return { num: n(total), unit: 'waiting', parts, alert: total > 0, chips: [] };
   }
   function speaking() {
@@ -822,5 +824,12 @@ export function initArchitecture(ctx) {
     });
   }
 
-  return { html, ensure, bind, model, screen, openPart, bindScreen, partsCard, hasScreen: id => Boolean(ARCHITECTURE.nodes.find(x => x.id === id)?.screen) };
+  // The same parts as plain names and values, for a page that shows them on a line.
+  function partsList(id) {
+    const node = model()[id];
+    if (!node) return [];
+    return [...(node.parts || []), ...(node.extra || [])].map(p => ({ key: p.key, name: p.name, word: String((p.state === 'off' || p.state === 'unset' || !p.value) && p.state ? stateWord(node, p.state)[0] : p.value ?? ''),
+      to: p.to && !p.to.startsWith('#') && p.to.split('?')[0] !== node.route ? p.to : '' }));
+  }
+  return { html, ensure, bind, model, screen, openPart, bindScreen, partsCard, partsList, href: to => chipHref(to), hasScreen: id => Boolean(ARCHITECTURE.nodes.find(x => x.id === id)?.screen) };
 }

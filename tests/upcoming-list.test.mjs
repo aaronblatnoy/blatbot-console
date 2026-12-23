@@ -7,9 +7,9 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 
 const js = readFileSync(new URL('../static/console.js', import.meta.url), 'utf8');
-const css = readFileSync(new URL('../static/upcoming.css', import.meta.url), 'utf8');
+const css = readFileSync(new URL('../static/list.css', import.meta.url), 'utf8');
 const html = readFileSync(new URL('../index.html', import.meta.url), 'utf8');
-const src = js.slice(js.indexOf('const UPCOMING_FOLLOWUP_KINDS'), js.indexOf('const upChip'));
+const src = js.slice(js.indexOf('const UPCOMING_FOLLOWUP_KINDS'), js.indexOf('const upSection'));
 const load = state => Function('state', 'clean', 'sentenceCase', 'logoFor', 'escapeHTML', 'channelMark', 'HOME_API',
   `${src}; return { upcomingItems, upcomingSplit };`)(state, s => String(s || ''), s => s ? s[0].toUpperCase() + s.slice(1) : '', () => '', s => s, () => '', '');
 
@@ -62,7 +62,7 @@ test('an older gateway\'s stored pending timer is live and Scheduled', () => {
 
 test('the page is the one list, rows draw their status as a word and no pill', () => {
   const page = html.match(/<section id="timers"[\s\S]*?<\/section>/)[0];
-  assert.match(page, /<div id="upcoming-list" class="up-surface"/);
+  assert.match(page, /<div id="upcoming-list" class="list is-dated"/);
   assert.doesNotMatch(page, /Follow-ups|Schedules|card-flat|schedules-list/);
   const row = js.slice(js.indexOf('function upcomingRowHTML'), js.indexOf('function renderUpcoming'));
   assert.match(row, /statusHTML\(item\.kind, item\.key\)/);
@@ -70,8 +70,9 @@ test('the page is the one list, rows draw their status as a word and no pill', (
 });
 
 test('the opened row animates and has one primary action at most', () => {
-  assert.match(css, /\.up-more \{ display: grid; grid-template-rows: 0fr; transition: grid-template-rows/);
-  assert.match(css, /\.up-row\.is-open > \.up-more, \.up-past\.is-open > \.up-more \{ grid-template-rows: 1fr; \}/);
+  assert.match(css, /\.ln-open \{ display: grid; grid-template-rows: 0fr; transition: grid-template-rows/);
+  assert.match(css, /\.ln\.is-open > \.ln-open \{ grid-template-rows: 1fr; \}/);
+  assert.match(css, /\.more-rows\.is-open > \.ln-open[^{]*\{ grid-template-rows: 1fr; \}/);
   const controls = js.slice(js.indexOf('function upScheduleControls'), js.indexOf('function upcomingRowHTML'));
   assert.match(controls, /action === primary \? 'button-primary' : 'button-quiet'/);
   assert.doesNotMatch(css, /border-radius: 999px/);

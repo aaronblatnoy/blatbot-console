@@ -57,14 +57,9 @@ def main():
                 if __import__('os').environ.get('E2E_VERBOSE'): __import__('traceback').print_exc()
                 page.screenshot(path=str(SHOTS / f'failure-{number}.png'), full_page=True)
         def rail(route):
-            # The rail's groups fold (only the current page's group is open by default): a link in a
-            # folded group is reached by opening its group first, as a person would.
-            group = page.locator(f'.topbar .nav-group:has(a[data-route={route}])')
-            label = group.locator('.nav-group-label')
-            if 'is-folded' in (group.get_attribute('class') or '') and label.is_visible():
-                label.click()
-                page.wait_for_timeout(400)
-            return page.locator(f'.topbar .nav-group a[data-route={route}]')
+            # The pages behind the gear are one list, unfolded; the four things he comes back to are on the strip.
+            if page.locator('.side-pages').is_visible(): return page.locator(f'.side-pages .main-nav a[data-route={route}]')
+            return page.locator(f'#side .side-nav a[data-route={route}]')
         def save():
             page.locator('#person-form button[type=submit]').click()
             expect(page.locator('#person-form button[type=submit]')).to_be_disabled()
@@ -271,7 +266,7 @@ def main():
             def side_is_shell():
                 expect(page.locator('#side')).to_be_visible()
                 assert page.evaluate('document.body.dataset.side') == 'main'
-                assert not page.locator('.topbar').is_visible()
+                assert not page.locator('.side-pages').is_visible()
             page.goto(FRONTEND + '/console/')
             page.wait_for_selector('#side-workstreams a')
             # Approvals and Goals open inside the shell, marked current, with their own controls
@@ -318,17 +313,19 @@ def main():
             for route in ('runs', 'people', 'connections', 'groups', 'overview'):
                 page.goto(FRONTEND + '/console/' + route); page.wait_for_timeout(200)
                 assert page.evaluate('document.body.dataset.side') == 'settings', route
-                expect(page.locator('.topbar')).to_be_visible(); assert not page.locator('#side').is_visible()
-            # the gear alone opens the console as it was; Approvals from its sidebar stays in it
+                expect(page.locator('.side-pages')).to_be_visible(); expect(page.locator('#side .side-nav')).to_be_visible()
+            # the gear alone opens the pages behind it; the strip stays where it was, the gear lit
             page.goto(FRONTEND + '/console/approvals'); side_is_shell()
-            page.locator('#side .side-foot a[aria-label=Settings]').click()
+            page.locator('#side .side-foot a[aria-label=Settings]').click(); page.wait_for_timeout(350)
             assert page.evaluate('document.body.dataset.side') == 'settings'
-            expect(page.locator('.topbar')).to_be_visible(); assert not page.locator('#side').is_visible()
-            rail('approvals').click()
-            assert page.evaluate('document.body.dataset.side') == 'settings'
-            expect(page.locator('#approvals')).to_be_visible(); expect(page.locator('.topbar')).to_be_visible()
-            # the way back from the console returns to the last chat view
-            page.locator('.topbar .identity a').click()
+            expect(page.locator('.side-pages')).to_be_visible(); expect(page.locator('#side .side-nav')).to_be_visible()
+            assert page.locator('#side [data-gear]').get_attribute('data-lit') is not None
+            # every page has one name, each listed once, Approvals and Goals on the strip only
+            listed = page.evaluate("[...document.querySelectorAll('.side-pages .main-nav a')].map(a => a.dataset.route)")
+            assert len(listed) == len(set(listed)) and not {'approvals', 'goals', 'todo'} & set(listed), listed
+            assert all(page.locator(f'.side-pages .main-nav a[data-route={r}]').is_visible() for r in listed), listed
+            # the picture at the top returns to the last main page
+            page.locator('#side [data-home]').click(); page.wait_for_timeout(350)
             side_is_shell()
             assert page.evaluate('location.pathname') == '/console/approvals'
         check(14, 'Every chat-shell control but the gear keeps the chat sidebar (which has no Sessions section); the gear opens the console', shell)
@@ -344,43 +341,40 @@ def main():
                 page.locator('#side .side-foot a[aria-label=Settings]').click()
                 assert page.evaluate('document.body.dataset.side') == 'settings'
                 for route in ('runs', 'people'):
-                    rail(route).click(); page.wait_for_timeout(150)
+                    if width < 500 and not page.evaluate("document.body.classList.contains('side-open')"): page.locator('#main [data-view]:not([hidden]) [data-side-open]').first.click(); page.wait_for_timeout(350)
+                    rail(route).click(); page.wait_for_timeout(350)
                     assert page.evaluate('document.body.dataset.side') == 'settings'
-                    expect(page.locator('.topbar .back-link')).to_be_visible()
                 if width == 1400: page.screenshot(path=str(SHOTS / 'settings-back-1400.png'))
                 else: page.screenshot(path=str(SHOTS / 'settings-back-390.png'))
-                page.locator('.topbar .back-link').click(); page.wait_for_timeout(200)
+                if width < 500: page.locator('#main [data-view]:not([hidden]) [data-side-open]').first.click(); page.wait_for_timeout(350)
+                page.locator('#side [data-home]').click(); page.wait_for_timeout(350)
                 in_shell(); assert page.evaluate('location.pathname') == '/console/s/1'
                 # browser Back from the chat view returns through the console pages
                 page.go_back(); page.wait_for_timeout(200)
                 assert page.evaluate('document.body.dataset.side') == 'settings'
                 # a direct load of an old page: the back control lands on /console/
                 page.goto(FRONTEND + '/console/people'); page.wait_for_selector('#people-list .person-row')
-                page.locator('.topbar .back-link').click(); page.wait_for_timeout(200)
+                if width < 500: page.locator('#main [data-view]:not([hidden]) [data-side-open]').first.click(); page.wait_for_timeout(350)
+                page.locator('#side [data-home]').click(); page.wait_for_timeout(350)
                 in_shell(); assert page.evaluate('location.pathname') == '/console/'
             page.set_viewport_size({'width': 1400, 'height': 900})
-        check(15, 'The console sidebar opens with a back control that returns to the last chat view', back)
+        check(15, 'The picture at the top of the strip returns from a page behind the gear to the main page last on', back)
 
-        def mode_kept():
+        def old_addresses():
+            # An address kept from before ("?mode=console") opens the same page with the strip; reload and Back keep it.
             for route in ('approvals', 'goals'):
+                for path in (route, route + '?mode=console'):
+                    page.goto(FRONTEND + '/console/' + path); page.wait_for_timeout(300)
+                    expect(page.locator('#' + route)).to_be_visible()
+                    assert page.evaluate('document.body.dataset.side') == 'main'
+                    expect(page.locator(f'#side .side-nav a[data-route={route}]')).to_have_attribute('aria-current', 'page')
                 page.goto(FRONTEND + '/console/overview'); page.wait_for_timeout(300)
-                rail(route).click(); page.wait_for_timeout(200)
-                assert page.evaluate('location.search') == '?mode=console'
+                page.locator(f'#side .side-nav a[data-route={route}]').click(); page.wait_for_timeout(300)
+                page.go_back(); page.wait_for_timeout(300)
                 assert page.evaluate('document.body.dataset.side') == 'settings'
-                page.reload(); page.wait_for_timeout(500)
-                assert page.evaluate('document.body.dataset.side') == 'settings'
-                expect(page.locator('.topbar')).to_be_visible()
-                page.goto(FRONTEND + '/console/' + route + '?mode=console'); page.wait_for_timeout(300)
-                assert page.evaluate('document.body.dataset.side') == 'settings'
-                page.goto(FRONTEND + '/console/overview'); page.wait_for_timeout(300)
-                rail(route).click(); page.wait_for_timeout(200)
-                page.go_back(); page.wait_for_timeout(200)
                 page.go_forward(); page.wait_for_timeout(300)
-                assert page.evaluate('document.body.dataset.side') == 'settings'
-                page.goto(FRONTEND + '/console/' + route); page.wait_for_timeout(300)
-                assert page.evaluate('document.body.dataset.side') == 'main'
-                expect(page.locator('#side')).to_be_visible()
-        check(16, 'Approvals and Goals opened from the console rail stay in the console on reload, Back and a copied link', mode_kept)
+                expect(page.locator('#' + route)).to_be_visible()
+        check(16, 'Approvals and Goals are one page each, on the strip; an address kept from before still opens them', old_addresses)
 
         # ---- workstreams (the sidebar sorts work by line of work, never by chat) ----------------
         def side_names():
@@ -553,15 +547,15 @@ def main():
             # the console behind the gear shows the chosen bot only, and has no bot switcher
             page.locator('#side .side-foot a[aria-label=Settings]').click()
             assert page.evaluate('document.body.dataset.side') == 'settings'
-            assert page.locator('.topbar #nav-bots-list, .topbar .nav-bots, .topbar [data-bot-switch]').count() == 0
-            expect(page.locator('.topbar .identity .wordmark')).to_have_text('Riverbot')
+            assert not page.locator('#bot-switch').is_visible() and page.locator('.side-pages [data-bot-switch]').count() == 0
+            expect(page.locator('#side [data-home]')).to_have_attribute('title', 'Riverbot')
             rail('bots').click(); page.wait_for_selector('#bots-list .conn-row')
             expect(page.locator('#bots-list .conn-row')).to_have_count(1)
             expect(page.locator('#bots-list .conn-name')).to_have_text('Riverbot')
             assert page.locator('#add-bot, #bots-add').count() == 0
             assert new_bot_in_url() == 'riverbot'
             # back to the first bot on the main screen; settings follows
-            page.locator('.topbar .back-link').click(); page.wait_for_selector('#bot-switch')
+            page.locator('#side [data-home]').click(); page.wait_for_selector('#bot-switch')
             page.locator('#bot-switch').click(); page.locator('#bot-menu [data-bot-switch=blatbot]').click()
             page.wait_for_function("!new URL(location.href).searchParams.get('bot')")
             page.wait_for_selector('#side-workstreams a[data-ws-key]')
@@ -870,7 +864,7 @@ def main():
                 for _ in range(50):
                     try: urllib.request.urlopen(base + '/console/'); break
                     except Exception: _t.sleep(0.1)
-                css = urllib.request.urlopen(urllib.request.Request(base + '/static/duet.css?v=x', headers={'Accept-Encoding': 'gzip'}))
+                css = urllib.request.urlopen(urllib.request.Request(base + '/static/frame.css?v=x', headers={'Accept-Encoding': 'gzip'}))
                 assert css.headers['Cache-Control'] == 'no-cache' and css.headers['Content-Encoding'] == 'gzip', dict(css.headers)  # a deploy shows on the next load
                 html = urllib.request.urlopen(base + '/console/w/Northwind')
                 etag = html.headers['ETag']; assert etag and html.headers['Cache-Control'] == 'no-cache', dict(html.headers)

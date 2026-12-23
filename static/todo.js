@@ -9,7 +9,8 @@
 // ONE primary button in the card's own verb and a quiet Skip, both through the route a card's buttons take in the
 // console (POST /console/api/requests/decide), and More, which unfolds what it would run. Answered anywhere, it moves
 // at once: the page re-reads the list on the event stream's request events. Every value comes from /suggestions.
-import { logoFor } from './logos.js?v=tools2';
+import { logoFor, sourceLogo } from './logos.js?v=pass1';
+import { rowHTML, dayHTML, noneHTML, tabsHTML as tabsOf, setRowOpen } from './rows.js?v=pass1';
 
 // A suggestion that lapsed can still be taken for a day (the gateway's suggestions.EXPIRE_S and decide()).
 export const OPEN_FOR_S = 24 * 3600;
@@ -52,18 +53,11 @@ export function serviceOf(refs) {
   }
   return '';
 }
-const GROUP_PRODUCT = { mail: 'gmail', calendar: 'google calendar', school: 'd2l' };
 // { logo } with a picture's address, { bot: true } for Blatbot's own, or {} when the source is not known yet.
 export function markOf(row, apiBase = '') {
   const src = row && row.source && typeof row.source === 'object' ? row.source : null;
-  if (src) {
-    const conn = String(src.connection || '');
-    const byGroup = /outlook|office|exchange/i.test(conn) ? 'outlook' : GROUP_PRODUCT[String(src.group || '').toLowerCase()];
-    const local = (byGroup && logoFor(byGroup)) || (conn && logoFor(conn)) || '';
-    if (local) return { logo: local };
-    const domain = String(src.logo || '').toLowerCase();
-    if (/^[a-z0-9][a-z0-9.-]{1,78}\.[a-z]{2,}$/.test(domain) && apiBase) return { logo: `${apiBase}/connections/logo/${domain}` };
-  }
+  const from = src ? sourceLogo(src, apiBase) : '';
+  if (from) return { logo: from };
   const service = serviceOf(row && row.refs);
   const logo = service ? logoFor(service) : '';
   if (logo) return { logo };
@@ -161,12 +155,6 @@ export function whenText(ts, nowS = Date.now() / 1000, underDay = false) {
 
 const esc = value => String(value ?? '').replace(/[&<>'"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', "'": '&#39;', '"': '&quot;' })[c]);
 
-export function markHTML(row, ctx = {}) {
-  const m = markOf(row, ctx.apiBase || '');
-  if (m.logo) return `<span class="sg-mark is-logo"><img src="${esc(m.logo)}" alt="" width="20" height="20" loading="lazy"></span>`;
-  if (m.bot) return `<span class="sg-mark is-bot">${ctx.botAvatar ? `<img src="${esc(ctx.botAvatar)}" alt="" width="24" height="24" loading="lazy">` : ''}</span>`;
-  return '<span class="sg-mark is-none"></span>';
-}
 export function statusHTML(row, nowS = Date.now() / 1000) {
   const st = statusOf(row, nowS);
   return `<span class="st" data-tone="${st.tone}">${esc(st.word)}</span>`;
@@ -189,38 +177,32 @@ export function itemHTML(row, view = {}, nowS = Date.now() / 1000) {
   const subject = noIds(row.title || '');
   const src = row.source && typeof row.source === 'object' ? row.source : null;
   const mark = markOf(row, view.apiBase || '');
-  const who = noIds(row.who || '') || (mark.bot ? (view.botTitle || 'Blatbot') : '');
-  const where = src && src.title && src.title !== who ? noIds(src.title) : '';
-  const words = subject
-    ? `<span class="sg-who"><b>${esc(who)}</b>${where ? `<i>${esc(where)}</i>` : ''}</span><span class="sg-what-line"><b>${esc(subject)}</b>${why ? `<i>${esc(why)}</i>` : ''}</span>`
-    : `<span class="prep-name sg-name">${esc(nameOf(row.text))}</span>`;
+  const bot = view.botTitle || 'Blatbot';
+  const title = src && src.title ? noIds(src.title) : '';
+  const who = noIds(row.who || '') || (mark.bot || !title ? bot : title);
   const actions = live
     ? `<button type="button" class="button button-primary${busy === 'yes' ? ' is-busy' : ''}" data-sg-act="yes"${dis}>${esc(verb)}</button><button type="button" class="button button-quiet${busy === 'no' ? ' is-busy' : ''}" data-sg-act="no"${dis}>Skip</button>`
     : '';
   const moreBtn = task && task !== text ? `<button type="button" class="button button-quiet sg-more-btn" data-sg-more aria-expanded="${more}">${more ? 'Hide' : 'More'}</button>` : '';
-  return `<div class="sg-item${open ? ' is-open' : ''}${live ? ' is-needs' : ' is-done'}${subject ? ' has-subject' : ''}" data-sg="${esc(id)}">
-    <div class="prep-row sg-row" role="button" tabindex="0" aria-expanded="${open}" data-sg-open="${esc(id)}" aria-label="${esc(subject || nameOf(row.text))}">${markHTML(row, view)}${words}<span class="sg-st">${statusHTML(row, nowS)}</span><time class="sg-when" datetime="${esc(toDate(row.created_at).toISOString())}">${esc(whenText(row.created_at, nowS, view.underDay))}</time></div>
-    <div class="sg-fold"><div class="sg-fold-in"><div class="sg-body">
-      <p class="sg-what">${esc(text)}</p>
-      ${why ? `<p class="sg-why"><span class="sg-trig" aria-hidden="true">↩</span>${esc(why)}</p>` : ''}
-      ${moreBtn ? `<div class="sg-task-fold${more ? ' is-open' : ''}"><div class="sg-fold-in"><p class="sg-task">${esc(task)}</p></div></div>` : ''}
-      ${actions || moreBtn ? `<div class="sg-actions">${actions}${moreBtn}</div>` : ''}
-    </div></div></div>
-  </div>`;
+  const body = `<h3 class="op-name">${esc(subject || nameOf(row.text))}</h3>
+      <div class="op-block">${esc(text)}</div>
+      ${why ? `<div class="op-block is-quiet">${esc(why)}</div>` : ''}
+      ${moreBtn ? `<div class="ln-open sg-task${more ? ' is-open' : ''}"><div class="ln-open-in"><div class="op-block">${esc(task)}</div></div></div>` : ''}
+      ${actions || moreBtn ? `<div class="op-acts">${actions}${moreBtn}</div>` : ''}`;
+  return rowHTML({ item: `data-sg="${esc(id)}"`, attrs: `data-sg-open="${esc(id)}"`, label: subject || nameOf(row.text), mark: mark.logo ? mark : { bot: mark.bot || !src ? view.botAvatar : '' }, who,
+    where: title && title !== who ? title : '', title: subject || nameOf(row.text), preview: subject ? why : '', status: statusHTML(row, nowS),
+    when: whenText(row.created_at, nowS, view.underDay), at: row.created_at, needs: live, done: !live, open, body });
 }
 
-export const EMPTY = '<div class="prep-empty sg-empty" aria-hidden="true"><svg class="ic"><use href="#i-check"/></svg></div>';
+export const EMPTY = noneHTML();
 export function listHTML(rows, view = {}, now = new Date()) {
   if (!rows.length) return EMPTY;
   const nowS = now.getTime() / 1000;
   if (rows.length <= DAYS_OVER) return rows.map(r => itemHTML(r, { ...view, underDay: false }, nowS)).join('');
-  return groupByDay(rows, now).map(g => `<div class="sg-day" role="heading" aria-level="2">${esc(g.label)}</div>${g.rows.map(r => itemHTML(r, { ...view, underDay: true }, nowS)).join('')}`).join('');
+  return groupByDay(rows, now).map(g => `${dayHTML(g.label)}${g.rows.map(r => itemHTML(r, { ...view, underDay: true }, nowS)).join('')}`).join('');
 }
 
-export function tabsHTML(current) {
-  return TABS.map(([key, word]) => `<button type="button" class="sg-tab" data-sg-tab="${key}" aria-pressed="${key === current}">${esc(word)}</button>`).join('');
-}
-
+export const tabsHTML = current => tabsOf(TABS, current, 'data-sg-tab', { label: 'Suggested' });
 
 export function initTodo(ctx) {
   const { api, post, showNotice, state } = ctx;
@@ -233,7 +215,7 @@ export function initTodo(ctx) {
     if (!host) return null;
     if (!host.dataset.ready) {
       host.dataset.ready = '1';
-      host.innerHTML = '<nav class="sg-tabs" id="sg-tabs" aria-label="Suggested"></nav><section class="card sg-card" id="sg-list"></section>';
+      host.innerHTML = '<div class="under" id="sg-tabs"></div><div class="list" id="sg-list"></div>';
     }
     return host;
   }
@@ -306,9 +288,8 @@ export function initTodo(ctx) {
     t.open = id; t.more = '';
     document.querySelectorAll('#sg-list [data-sg]').forEach(el => {
       const on = el.dataset.sg === id;
-      el.classList.toggle('is-open', on);
-      el.querySelector('[data-sg-open]')?.setAttribute('aria-expanded', String(on));
-      const fold = el.querySelector('.sg-task-fold');
+      setRowOpen(el, on);
+      const fold = el.querySelector('.sg-task');
       if (fold && !on) fold.classList.remove('is-open');
       const btn = el.querySelector('[data-sg-more]');
       if (btn && !on) { btn.textContent = 'More'; btn.setAttribute('aria-expanded', 'false'); }
@@ -319,7 +300,7 @@ export function initTodo(ctx) {
     const on = t.more !== id;
     t.more = on ? id : '';
     const el = document.querySelector(`#sg-list [data-sg="${CSS.escape(id)}"]`);
-    el?.querySelector('.sg-task-fold')?.classList.toggle('is-open', on);
+    el?.querySelector('.sg-task')?.classList.toggle('is-open', on);
     const btn = el?.querySelector('[data-sg-more]');
     if (btn) { btn.textContent = on ? 'Hide' : 'More'; btn.setAttribute('aria-expanded', String(on)); }
     t.drawn = '';
@@ -352,8 +333,6 @@ export function initTodo(ctx) {
     if (row) setOpen(t.open === row.dataset.sgOpen ? '' : row.dataset.sgOpen);
   });
   document.addEventListener('keydown', event => {
-    const row = event.target.closest && event.target.closest('[data-sg-open]');
-    if (row && (event.key === 'Enter' || event.key === ' ')) { event.preventDefault(); row.click(); return; }
     if (event.key === 'Escape' && state.activeView === 'todo' && t.open) setOpen('');
   });
 

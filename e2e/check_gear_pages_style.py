@@ -29,8 +29,8 @@ HERE = Path(__file__).resolve().parent
 ROOT = HERE.parent
 OLD = [[4, 6, 12], [7, 11, 24], [4, 7, 20], [5, 8, 20], [5, 9, 24], [7, 10, 22], [9, 12, 22], [9, 13, 29], [11, 15, 26], [11, 15, 36], [11, 16, 34], [11, 16, 36], [12, 17, 33], [12, 18, 40], [12, 18, 41], [16, 22, 46], [17, 23, 41], [17, 26, 58], [18, 25, 55], [18, 26, 58], [19, 26, 55], [19, 26, 57], [20, 27, 58], [21, 28, 59], [21, 28, 64], [21, 29, 66], [22, 30, 64], [23, 30, 52], [23, 31, 70], [23, 32, 66], [23, 32, 69], [24, 32, 73], [24, 32, 74], [25, 33, 75], [26, 33, 55], [26, 33, 80], [26, 35, 80], [27, 35, 80], [27, 36, 72], [27, 36, 80], [28, 36, 64], [28, 37, 80], [28, 38, 82], [29, 37, 82], [29, 39, 82], [29, 39, 86], [30, 40, 83], [33, 43, 92], [34, 42, 67], [34, 43, 90], [34, 44, 94], [35, 45, 94], [35, 46, 96], [36, 48, 100], [38, 48, 100], [39, 48, 106], [39, 49, 92], [40, 50, 98], [40, 50, 101], [42, 53, 112], [43, 54, 103], [52, 64, 106], [52, 64, 122], [54, 64, 95], [54, 66, 122], [58, 70, 128], [72, 84, 143], [75, 85, 127], [91, 71, 224], [91, 101, 146], [91, 141, 239], [94, 104, 148], [95, 74, 216], [102, 112, 140], [106, 115, 153], [108, 118, 160], [109, 88, 240], [110, 90, 240], [111, 121, 163], [116, 128, 173], [120, 132, 190], [124, 134, 176], [125, 104, 242], [125, 135, 176], [126, 105, 246], [126, 166, 244], [134, 115, 246], [135, 144, 181], [138, 119, 250], [139, 149, 176], [140, 149, 189], [142, 124, 246], [143, 124, 255], [149, 132, 251], [150, 160, 215], [152, 161, 199], [156, 139, 255], [160, 143, 255], [160, 146, 255], [163, 171, 207], [165, 150, 255], [171, 157, 255], [174, 159, 255], [183, 192, 234], [184, 192, 214], [188, 195, 224], [201, 208, 226], [201, 208, 238], [232, 236, 246], [237, 240, 251]]
 PAGES = [
-    ('Overview', '/console/overview'), ('Card view', '/console/overview/decide'), ('Approvals', '/console/approvals?mode=console'),
-    ('Runs', '/console/runs'), ('Proactive', '/console/proactive'), ('Goals', '/console/goals?mode=console'),
+    ('Overview', '/console/overview'), ('Card view', '/console/overview/decide'), ('Approvals', '/console/approvals'),
+    ('Runs', '/console/runs'), ('Proactive', '/console/proactive'), ('Goals', '/console/goals'),
     ('Inbox', '/console/inbox'), ('Timers', '/console/timers'), ('Memory', '/console/memory'),
     ('Permissions', '/console/permissions'), ('Every permission', '/console/permissions/all'), ('Outbox', '/console/outbox'),
     ('People', '/console/people'), ('Connections', '/console/connections'), ('Bot', '/console/bots'),
@@ -42,7 +42,7 @@ SCAN = """(old) => {
   const triples = v => [...String(v).matchAll(/rgba?\\((\\d+),\\s*(\\d+),\\s*(\\d+)(?:,\\s*([\\d.]+))?\\)/g)]
     .filter(m => m[4] === undefined || parseFloat(m[4]) > 0).map(m => [m[1], m[2], m[3]].join(','));
   const view = document.querySelector('#main [data-view]:not([hidden])');
-  for (const el of [document.querySelector('.topbar'), document.querySelector('main'), ...view.querySelectorAll('*'), ...document.querySelectorAll('.topbar *')]) {
+  for (const el of [document.querySelector('#side'), document.querySelector('main'), ...view.querySelectorAll('*'), ...document.querySelectorAll('#side *')]) {
     if (!el || !el.getClientRects().length) continue;
     const cs = getComputedStyle(el);
     if (cs.visibility === 'hidden' || cs.display === 'none') continue;
@@ -113,8 +113,8 @@ def main():
                         context, page = page_at(width, route)
                         try:
                             got = page.evaluate("""() => { const v = document.querySelector('#main [data-view]:not([hidden])');
-                                const card = [...v.querySelectorAll('.card:not(.card-flat), .stat-card, .panel')].find(c => c.getClientRects().length);
-                                return { menu: getComputedStyle(document.querySelector('.topbar')).backgroundColor,
+                                const card = [...v.querySelectorAll('.card:not(.card-flat), .panel')].find(c => c.getClientRects().length);
+                                return { menu: getComputedStyle(document.querySelector('.side-panel')).backgroundColor,
                                          page: getComputedStyle(document.querySelector('main')).backgroundColor,
                                          card: card ? getComputedStyle(card).backgroundColor : null,
                                          side: document.documentElement.scrollWidth - document.documentElement.clientWidth }; }""")
@@ -152,10 +152,10 @@ def main():
                 def scrolled(route=route):
                     context, page = page_at(1400, route)
                     try:
-                        page.evaluate('window.scrollTo(0, document.documentElement.scrollHeight)')
+                        page.evaluate("document.querySelector('main').scrollTo(0, 1e6)")
                         page.wait_for_timeout(300)
                         m = page.evaluate("""() => { const r = s => document.querySelector(s).getBoundingClientRect();
-                            return { y: scrollY, menu: [r('.topbar').top, r('.topbar').bottom], live: r('#stream-pill').bottom, key: r('.key-button').bottom, vh: innerHeight }; }""")
+                            return { y: document.querySelector('main').scrollTop, menu: [r('.side-pages').top, r('.side-pages').bottom], live: r('#stream-pill').bottom, key: r('.connection button').bottom, vh: innerHeight }; }""")
                         assert m['y'] > 0, ('page did not scroll', m)
                         assert m['menu'][0] <= 8.5 and m['menu'][1] >= m['vh'] - 8.5, ('menu not full height', m)
                         assert m['vh'] - 60 <= m['live'] <= m['vh'] and m['vh'] - 60 <= m['key'] <= m['vh'], ('foot controls not at the foot', m)
