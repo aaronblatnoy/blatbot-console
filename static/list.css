@@ -1,7 +1,8 @@
 /* The one row (rows.js), its day headings, its tabs and the line of figures: worn by every list of the console.
    One grid for a list and its headings: mark, who, what, where it stands, when. A row's words start on the page's own
    left edge; its shade under a pointer reaches 12px past them on both sides. */
-.list { container: list / inline-size; min-width: 0; --ln: 20px 168px minmax(0, 1fr) 112px 96px; }
+.list:not(.is-brief) { container: list / inline-size; }
+.list { min-width: 0; --ln: 20px 168px minmax(0, 1fr) 112px 96px; }
 .list.is-dated { --ln: 20px 168px minmax(0, 1fr) 112px 128px; --ln-mid: 20px 132px minmax(0, 1fr) 100px 128px; }
 .ln { position: relative; }
 .ln-row, .ln-none {
@@ -37,6 +38,15 @@
 .ln.is-picked > .ln-row { background: var(--f-press); }
 .ln:is(:hover, .is-open) .ln-mark { opacity: 1; }
 .ln.is-open .ln-what > b, .ln.is-open .ln-who > b { color: var(--f-fg); }
+
+/* the brief row of the decision view: the mark, the name, when; where it stood under its name once dealt with */
+.list.is-brief { --ln: 20px minmax(0, 1fr) 64px; }
+.is-brief :is(.ln-who, .ln-st:empty) { display: none; }
+.is-brief .ln-row:has(.ln-st:not(:empty)) { height: 56px; grid-template-areas: "mark what when" "mark st st"; row-gap: 2px; align-content: center; }
+.is-brief .ln-row:has(.ln-st:not(:empty)) > .ln-mark { grid-area: mark; align-self: start; }
+.is-brief .ln-row:has(.ln-st:not(:empty)) > .ln-what { grid-area: what; }
+.is-brief .ln-row:has(.ln-st:not(:empty)) > .ln-when { grid-area: when; }
+.is-brief .ln-st:not(:empty) { grid-area: st; }
 
 /* a day: a plain heading on the rows' own left edge */
 .ln-day { margin: 0; padding: 20px 0 6px; color: var(--f-muted); font: 500 var(--t12)/16px var(--f-sans); white-space: nowrap; }

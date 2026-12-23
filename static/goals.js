@@ -4,7 +4,7 @@
 // over with the outcome, the metric's history, the checklist, the log and the linked asks and
 // runs. Status, target, due and cadence change by clicking the value. Loaded by console.js.
 
-import { logoFor } from './logos.js?v=pass1';
+import { logoFor } from './logos.js?v=pass2';
 
 const STATUS = {
   proposed: { word: 'Proposed', tone: 'muted', mark: 'M12 7.5v5M12 15.8v.4' },
@@ -703,7 +703,7 @@ export function initGoals(ctx) {
     // one decide, once, exactly as there).
     const heldReq = drive.held ? g.pending.find(r => Number(r.id) === Number(drive.held.request_id)) : null;
     const cards = ctx.approvalCards && ctx.approvalCards();
-    const heldCard = heldReq && heldReq.card && cards ? `<div class="goal-held acard-list">${cards.html(heldReq, 0)}</div>` : '';
+    const heldCard = heldReq && heldReq.card && cards ? `<div class="goal-held acard-list">${cards.html(heldReq, { compact: true })}</div>` : '';
     return `<section class="card goal-card${open === id ? ' is-open' : ''}" aria-label="${esc(goal.title)}">
         <header class="title-bar"><span class="tb-icon tone-running">${goalIcon()}</span><h2>${title}</h2><span class="goal-card-meta">${mark}${meter(goal)}</span><span class="goal-work">${work}</span><button type="button" class="goal-more" data-goal-open="${id}" aria-expanded="${open === id}" aria-label="Open ${esc(goal.title)}">${icon('chev')}</button></header>
         ${live}${heldCard}

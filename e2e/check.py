@@ -1943,38 +1943,38 @@ def main():
             page.route('**/console/api/approvals/ledger*', lambda route: route.fulfill(json={'rows': LEDGER}))
             try:
                 page.set_viewport_size({'width': 1400, 'height': 900})
-                page.goto(FRONTEND + '/console/approvals'); page.wait_for_selector('.ledger-card .ledger-row'); page.wait_for_timeout(600)
+                page.goto(FRONTEND + '/console/approvals'); page.wait_for_selector('[data-decide-tab=history]')
                 assert any('/console/api/approvals/ledger' in u for u in asked), asked
-                expect(page.locator('.ledger-card .title-bar h2')).to_have_text('History')
-                rows = page.locator('.ledger-card .ledger-row')
+                expect(page.locator('[data-decide-tab=history]')).to_have_text('History')
+                page.locator('[data-decide-tab=history]').click(); page.wait_for_timeout(400)
+                rows = page.locator('#approvals .decide-side .ln')
                 assert rows.count() == len(LEDGER)
-                assert page.locator('.ledger-card .ledger-verdict').all_inner_texts() == [r['verdict'] for r in LEDGER]
-                assert page.locator('.ledger-card .ledger-what').all_inner_texts() == [r['what'] for r in LEDGER]
-                # shared columns: every row's cells start at the same x
-                for cell in ('.ledger-verdict', '.ledger-title', '.ledger-what', '.ledger-when'):
-                    xs = page.locator('.ledger-card ' + cell).evaluate_all('es => es.map(e => Math.round(e.getBoundingClientRect().left))')
+                assert page.locator('#approvals .decide-side .ln-st').all_inner_texts() == [r['verdict'] for r in LEDGER]
+                # shared columns: every row's cells start at the same x, and the times end at one
+                for cell, side in (('.ln-mark', 'left'), ('.ln-what', 'left'), ('.ln-st', 'left'), ('.ln-when', 'right')):
+                    xs = page.locator('#approvals .decide-side ' + cell).evaluate_all('(es, side) => es.map(e => Math.round(e.getBoundingClientRect()[side]))', side)
                     assert max(xs) - min(xs) <= 1, (cell, xs)
                 # one line, a long title ends on a whole word with the whole of it in its title
-                for el in page.locator('.ledger-card .ledger-row > :not(.ledger-said)').all():
-                    box = el.bounding_box()
-                    assert box['height'] < 40, (el.inner_text(), box)
-                long = page.locator('.ledger-card .ledger-title').nth(3)
+                for el in page.locator('#approvals .decide-side .ln-row > *').all():
+                    if el.is_visible(): assert el.bounding_box()['height'] < 30, el.inner_text()
+                long = page.locator('#approvals .decide-side .ln-what > b').nth(3)
                 shown = long.inner_text().strip(); whole = LEDGER[3]['title']
                 assert shown != whole and whole.startswith(shown) and whole[len(shown)] == ' ' and not shown.endswith(('…', '..')), shown
                 assert whole in (long.get_attribute('title') or long.get_attribute('data-full') or ''), 'the whole of it stays with the row'
-                # a row with words opens in place on a click and folds again; one with none does not open
-                first = rows.nth(0)
-                assert first.get_attribute('data-ledger-open') and rows.nth(1).get_attribute('data-ledger-open') is None and rows.nth(3).get_attribute('data-ledger-open') is None
-                expect(first.locator('.ledger-said p')).to_have_text('Yes, send them today.')
-                said = first.locator('.ledger-said')
-                assert said.bounding_box()['height'] < 2, 'folded at rest'
-                first.click(); page.wait_for_timeout(450); assert said.bounding_box()['height'] > 20
-                first.click(); page.wait_for_timeout(450); assert said.bounding_box()['height'] < 2
+                # each opens beside the list: its name whole, its verdict, his words; one with no words shows none
+                item = page.locator('#approvals .decide-item:not(.is-out)')
+                expect(item.locator('.decide-name')).to_have_text(LEDGER[0]['title'])
+                expect(item.locator('.acard-text')).to_have_text('Yes, send them today.')
+                expect(item.locator('.facts')).to_contain_text('Approved')
+                assert item.locator('button').count() == 0, 'nothing left to answer'
+                page.locator('#approvals [data-decide-open]').nth(3).click(); page.wait_for_timeout(400)
+                expect(item.locator('.decide-name')).to_have_text(whole)
+                assert item.locator('.acard-text').count() == 0
                 page.screenshot(path=str(SHOTS / 'approvals-history.png'))
             finally:
                 page.remove_listener('request', note)
                 page.unroute('**/console/api/approvals/ledger*')
-        check(67, 'Approvals has a History section: its rows come from the ledger, share columns, stay on one line, and a row with words opens in place', approvals_history)
+        check(67, 'Approvals has History under its own tab: its rows come from the ledger, share columns, stay on one line, and each opens beside them with his words', approvals_history)
 
         GOALS = {'goals': [
             {'id': 1, 'title': 'Reach fifty club members', 'status': 'active', 'progress': 0.4, 'metric': {'current': 20, 'target': 50}, 'set_by': 'stated',

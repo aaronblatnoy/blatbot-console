@@ -1,0 +1,145 @@
+/* The decision view (decide.js, approvalcard.js): what waits at the left, the open one at its real size beside it, its
+   answers on a bar at the foot. The page itself never scrolls; the list and the open item each do. */
+.section.is-decide:not([hidden]) { display: flex; flex-direction: column; height: 100%; padding-bottom: 0; }
+.is-decide > .page-bar { flex: none; }
+.is-decide > [id$="-content"] { flex: 1; display: grid; min-height: 0; margin: 0 calc(-1 * var(--f-pad)) !important; }
+.decide { display: grid; grid-template-columns: 360px minmax(0, 1fr); min-width: 0; min-height: 0; }
+.decide.is-empty { grid-template-columns: minmax(0, 1fr); }
+.decide.is-empty > .decide-pane { display: none; }
+.decide-side { display: flex; flex-direction: column; min-width: 0; min-height: 0; border-right: var(--f-hair) solid var(--f-line); }
+.decide.is-empty > .decide-side { border-right: 0; }
+.decide-side > .under { flex: none; margin: 0 var(--f-pad); }
+.decide-side > .list { flex: 1; min-height: 0; margin: 0; padding: 4px var(--f-pad) 24px; overflow: hidden auto; }
+
+.decide-pane { position: relative; min-width: 0; min-height: 0; overflow: hidden; container: decide / size; }
+.decide-item { position: absolute; inset: 0; display: flex; flex-direction: column; }
+.decide-scroll { flex: 1; min-height: 0; padding: 24px 32px 32px; overflow: hidden auto; }
+.decide-steps { position: absolute; z-index: 2; top: 20px; right: 24px; display: flex; gap: 2px; }
+.decide-steps .side-icon { background: var(--f-page); }
+.decide-steps .side-icon:hover { background: var(--f-fill-2); }
+.decide-steps :disabled { opacity: .35; }
+.decide-back { display: none; }
+.decide-name { margin: 0; padding-right: 96px; color: var(--f-fg); font: 600 var(--t22)/1.25 var(--f-name); letter-spacing: -.015em; overflow-wrap: anywhere; text-wrap: balance; }
+.decide-scroll > .facts .st { line-height: inherit; }
+.decide-bar { flex: none; padding: 12px 32px; border-top: var(--f-hair) solid var(--f-line); background: var(--f-page); }
+
+/* its answers: one filled, the rest quiet words; More at the end, taking the same room as Hide */
+.acard-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; }
+.acard-actions > .button-primary { margin-right: 8px; }
+.acard-actions .acard-more { margin-left: auto; }
+.decide-bar .button-secondary:not(.acard-answer) { background: none; color: var(--f-fg-2); }
+.decide-bar .button-secondary:not(.acard-answer):hover { background: var(--f-hover); color: var(--f-fg); }
+.acard-answer { height: auto; min-height: 32px; max-width: 100%; padding: 6px 12px; white-space: normal; text-align: left; }
+.acard-more { display: inline-grid; place-items: center; }
+.acard-more > span, .acard-more::before, .acard-more::after { grid-area: 1 / 1; }
+.acard-more::before, .acard-more::after { visibility: hidden; }
+.acard-more::before { content: "More"; }
+.acard-more::after { content: "Hide"; }
+/* while his words are being written the button that sends them is the filled one */
+.decide-bar:has(.decision-note:not([hidden])) > .acard-actions > .button-primary { background: var(--f-fill-2); color: var(--f-fg); }
+/* his own words: a box that opens in place above the answers */
+.acard .decision-note { display: flex; align-items: flex-end; gap: 8px; margin: 0 0 12px; }
+.acard .decision-note:not([hidden]) { animation: f-rise var(--m-move) var(--f-ease) both; }
+.acard .decision-note textarea { flex: 1; min-height: 72px; resize: vertical; }
+
+/* a proof: the picture or clip as large as the pane allows with its bar and strip in view, the others beneath it */
+.shots { --shot-h: max(220px, min(64vh, 100cqh - 184px)); margin-top: 20px; }
+.shots:has(.shot-strip) { --shot-h: max(220px, min(64vh, 100cqh - 268px)); }
+.shot > :is(a, video) {
+  display: block; width: min(100%, var(--most, 100%), calc(var(--shot-h) * var(--ar, 1.6))); aspect-ratio: var(--ar, 1.6); border-radius: var(--r-panel); overflow: hidden;
+  background: var(--f-card); box-shadow: 0 0 0 var(--f-hair) var(--f-lit); transition: opacity var(--m-state) var(--f-ease);
+}
+.shot > a { cursor: zoom-in; }
+.shot img { display: block; width: 100%; height: 100%; }
+.shot.is-coming img { opacity: 0; }
+.shot img { transition: opacity var(--m-move) var(--f-ease); }
+.shot.is-gone > :is(a, video), .shot-thumb.is-gone { display: none; }
+.shots:has(.shot.is-gone):not(:has(.shot-thumb:not(.is-gone))) { display: none; }
+.shot-caption { margin-top: 10px; color: var(--f-fg-2); line-height: 1.5; }
+.shot-strip { display: flex; gap: 8px; margin: 12px -4px 0; padding: 4px; overflow-x: auto; scrollbar-width: none; }
+.shot-thumb { flex: none; width: 104px; height: 64px; padding: 0; border: 0; border-radius: var(--r-ctl); overflow: hidden; background: var(--f-card); box-shadow: 0 0 0 var(--f-hair) var(--f-line); opacity: .6; transition: opacity var(--m-state) var(--f-ease), box-shadow var(--m-state) var(--f-ease); }
+.shot-thumb > * { display: block; width: 100%; height: 100%; object-fit: cover; object-position: top; pointer-events: none; }
+.shot-thumb:hover { opacity: 1; }
+.shot-thumb[aria-pressed="true"] { opacity: 1; box-shadow: 0 0 0 2px var(--f-fg-2); }
+
+/* an ask: the words of what it would do, whole */
+.acard-body { display: grid; gap: 16px; min-width: 0; margin-top: 20px; }
+.acard-text { white-space: pre-wrap; overflow-wrap: anywhere; }
+.decide-item :is(.acard-text, .letter-words) a { color: inherit; text-decoration: underline; text-decoration-color: var(--f-edge); text-underline-offset: 3px; }
+.decide-item :is(.acard-text, .letter-words) a:hover { text-decoration-color: currentColor; }
+.acard-part { max-width: 72ch; color: var(--f-fg); font-size: var(--t15); line-height: 1.6; }
+.acard-body > .op-block { margin-top: 0; }
+.acard-question { max-width: 68ch; color: var(--f-fg); font-size: var(--t15); line-height: 1.6; }
+/* a letter, or a call: its fields on two columns, then its words */
+.letter { max-width: 860px; border: var(--f-hair) solid var(--f-line); border-top-color: var(--f-lit); border-radius: var(--r-panel); background: var(--f-card); overflow: hidden; }
+.letter-name { padding: 10px 20px; border-bottom: var(--f-hair) solid var(--f-line); background: var(--f-fill); color: var(--f-fg); font-weight: 600; }
+.letter-to { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 6px 20px; margin: 0; padding: 14px 20px; line-height: 1.5; }
+.letter-to dt { min-width: 52px; color: var(--f-muted); }
+.letter-to dd { margin: 0; color: var(--f-fg-2); overflow-wrap: anywhere; }
+.letter-to .is-subject { color: var(--f-fg); font-weight: 600; }
+.letter-to .is-code { font: var(--t12)/1.6 var(--f-mono); }
+.letter-words { padding: 18px 20px 20px; color: var(--f-fg); font-size: var(--t15); line-height: 1.6; }
+.letter-to + .letter-words { border-top: var(--f-hair) solid var(--f-line); }
+.letter-words p { max-width: 72ch; white-space: pre-wrap; overflow-wrap: anywhere; }
+.letter-words p + p { margin-top: 12px; }
+/* the one line that says what led to it */
+.acard-trigger { display: flex; align-items: flex-start; gap: 8px; max-width: 72ch; color: var(--f-muted); line-height: 20px; }
+.acard-trig-mark { display: inline-grid; place-items: center; flex: none; width: 20px; height: 20px; color: var(--f-muted); }
+.acard-trig-mark .ic { width: 14px; height: 14px; }
+
+/* More: the conversation as a thread, the rest whole, the machinery last. It opens and shuts as one motion (the owner,
+   2026-12-21: "more/hide should be a nice animation"): toggleFold eases the fold's height from what it is to what it
+   will be, and the words fade with it over the same time; at rest open, its height is its own. */
+.acard-fold { height: 0; overflow: hidden; transition: height var(--m-move) var(--f-ease); }
+.acard-fold[data-open="true"] { height: auto; }
+.acard-fold-inner { display: flow-root; opacity: 0; transition: opacity var(--m-move) var(--f-ease); }
+.acard-fold[data-open="true"] > .acard-fold-inner { opacity: 1; }
+.acard-fold-inner > * { margin-top: 16px; }
+.acard-fold-inner > :first-child { margin-top: 20px; }
+.acard-thread { display: grid; gap: 16px; max-width: 760px; padding: 0; list-style: none; }
+.acard-msg { display: grid; grid-template-columns: 28px minmax(0, 1fr); gap: 12px; align-items: start; }
+.acard-msg .avatar, .acard-msg-mark { width: 28px; height: 28px; border-radius: var(--r-full); object-fit: cover; }
+.acard-msg-mark.is-mark { display: inline-grid; place-items: center; color: var(--f-muted); background: var(--f-fill); }
+.acard-msg-mark.is-mark .ic { width: 15px; height: 15px; }
+.acard-msg-head { display: flex; align-items: baseline; gap: 8px; }
+.acard-msg-head b { color: var(--f-fg); font-weight: 600; }
+.acard-msg-head time { color: var(--f-muted); font-size: var(--t12); }
+.acard-msg-words { display: flex; gap: 6px; align-items: flex-start; margin-top: 2px; color: var(--f-fg-2); line-height: 1.55; }
+.acard-machinery { display: flex; flex-wrap: wrap; gap: 6px; }
+
+/* the same ask inside something else: a card on a goal, bare in its opened row on the Overview */
+.acard.is-card { position: relative; display: grid; overflow: hidden; }
+.home-asks { padding: 0 16px; }
+.home-asks + .row-list { border-top: var(--f-hair) solid var(--f-line); }
+.acard.is-card > .title-bar { border-bottom: 0; }
+.acard.is-card .acard-head { flex: 1; min-width: 0; overflow: hidden; white-space: nowrap; font: 600 var(--t13)/1.4 var(--f-sans); }
+.acard.is-card > .acard-body { margin-top: 0; padding: 12px 16px 12px 56px; }
+.acard.is-card :is(.acard-part, .letter-words, .acard-question) { font-size: var(--t13); }
+.acard.is-card .acard-fold-inner { padding: 0 16px 12px 56px; }
+.acard.is-card > .decision-note { padding: 0 16px 0 56px; }
+.acard.is-card > .acard-actions { padding: 0 16px 14px 56px; }
+.acard.is-bare > :is(.acard-body, .acard-actions, .decision-note), .acard.is-bare .acard-fold-inner { padding-left: 0; padding-right: 0; }
+.acard.is-leaving { opacity: 0; transition: height var(--m-move) var(--f-ease), opacity var(--m-move) var(--f-ease); }
+
+/* too narrow for both: the list, then the decision */
+@media (max-width: 1099px) {
+  .decide { grid-template-columns: minmax(0, 1fr); }
+  .decide-side { border-right: 0; }
+  .decide-pane, .decide.is-reading > .decide-side { display: none; }
+  .decide.is-reading > .decide-pane { display: block; animation: f-arrive var(--m-state) var(--f-ease); }
+  .decide-steps { top: 8px; left: calc(var(--f-pad) - 12px); right: calc(var(--f-pad) - 8px); }
+  .decide .ln.is-picked > .ln-row { background: none; }
+  .decide-back { display: inline-flex; margin-right: auto; }
+  .decide-scroll { padding: 56px var(--f-pad) 24px; }
+  .decide-name { padding-right: 0; }
+  .decide-bar { padding: 12px var(--f-pad); }
+}
+@media (max-width: 760px) {
+  .section.is-decide:not([hidden]) { height: 100dvh; }
+  .acard .decision-note { flex-direction: column; align-items: stretch; }
+  .decide-bar .button { padding: 0 9px; }
+  .acard.is-card > .acard-body, .acard.is-card .acard-fold-inner, .acard.is-card > .decision-note, .acard.is-card > .acard-actions { padding-left: 16px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .acard-fold, .acard-fold-inner, .acard.is-leaving { transition: none; }
+}
