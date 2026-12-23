@@ -1,22 +1,17 @@
 // The Suggested view (the strip's "Suggested", /console/suggested; the older /console/todo opens it too): the tasks
 // Blatbot suggests to the owner, the same ones it sends him as suggestion cards (the gateway's gate/suggestions.py,
-// read from GET /console/api/suggestions). Laid out as the decision inbox he likes (2026-12-21): plain word tabs by
-// what he must do (Needs you first and shown first, Started, Closed; no counts), then one calm surface of thin rows on
-// fixed columns: the real logo of where it came from (the mail, the chat service, the deal product, the course site;
-// Blatbot's own picture when it came from Blatbot itself), who it concerns in medium weight with where after it muted,
-// the card's own headline in semibold with why now after it muted, where it stands as one plain word, and when. A row
-// that needs him is brighter and heavier; one dealt with is dimmer. A click opens it in place: what it is and why now,
-// ONE primary button in the card's own verb and a quiet Skip, both through the route a card's buttons take in the
-// console (POST /console/api/requests/decide), and More, which unfolds what it would run. Answered anywhere, it moves
-// at once: the page re-reads the list on the event stream's request events. Every value comes from /suggestions.
-import { logoFor, sourceLogo } from './logos.js?v=pass1';
-import { rowHTML, dayHTML, noneHTML, tabsHTML as tabsOf, setRowOpen } from './rows.js?v=pass1';
+// read from GET /console/api/suggestions), on the decision view it shares with Approvals (decide.js, 2026-12-23): plain
+// word tabs by what he must do (Needs you first and shown first, Started, Closed; no counts), the rows of the one shown at
+// the left (the real logo of where it came from, its headline, when), and the one open at the right: who it concerns, what
+// it is and why now, ONE filled button in the card's own verb and a quiet Skip, both through the route a card's buttons
+// take in the console (POST /console/api/requests/decide), and More, which unfolds what it would run. Answered anywhere,
+// it moves at once: the page re-reads the list on the event stream's request events. Every value comes from /suggestions.
+import { logoFor, sourceLogo } from './logos.js?v=pass2';
+import { createDecide } from './decide.js?v=pass2';
 
 // A suggestion that lapsed can still be taken for a day (the gateway's suggestions.EXPIRE_S and decide()).
 export const OPEN_FOR_S = 24 * 3600;
 export const LIMIT = 60;
-// Above this many rows a tab's list is split under plain day headings.
-export const DAYS_OVER = 8;
 
 // The verb on a suggestion's first button, as its Telegram card names it (gate/writekinds.py): the soft form of the
 // kind's default write (DEFAULT_BY_OFFER_KIND, soft_form). A reply or a follow-up ends in a send, so its button is
@@ -122,30 +117,8 @@ export function shownRows(data, tab = '', nowS = Date.now() / 1000) {
 }
 
 const toDate = s => new Date(Number(s || 0) * 1000);
-const dayStart = d => new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime();
-export function dayLabel(ts, now = new Date()) {
-  const d = toDate(ts);
-  const days = Math.round((dayStart(now) - dayStart(d)) / 86400000);
-  if (days <= 0) return 'Today';
-  if (days === 1) return 'Yesterday';
-  if (days < 7) return new Intl.DateTimeFormat(undefined, { weekday: 'long' }).format(d);
-  return new Intl.DateTimeFormat(undefined, { weekday: 'short', month: 'short', day: 'numeric' }).format(d);
-}
-export function groupByDay(rows, now = new Date()) {
-  const out = [];
-  for (const r of rows) {
-    const key = dayStart(toDate(r.created_at));
-    const last = out[out.length - 1];
-    if (last && last.key === key) last.rows.push(r);
-    else out.push({ key, label: dayLabel(r.created_at, now), rows: [r] });
-  }
-  return out;
-}
-export const clock = ts => new Intl.DateTimeFormat(undefined, { hour: 'numeric', minute: '2-digit' }).format(toDate(ts));
-// When, at the right: "8 min ago" within the hour, "3 h ago" within the day, then the date. Under a day heading the
-// clock time (the day is the heading).
-export function whenText(ts, nowS = Date.now() / 1000, underDay = false) {
-  if (underDay) return clock(ts);
+// When, at the right: "8 min ago" within the hour, "3 h ago" within the day, then the date.
+export function whenText(ts, nowS = Date.now() / 1000) {
   const ago = Math.max(0, nowS - Number(ts || 0));
   if (ago < 60) return 'Just now';
   if (ago < 3600) return `${Math.floor(ago / 60)} min ago`;
@@ -160,93 +133,55 @@ export function statusHTML(row, nowS = Date.now() / 1000) {
   return `<span class="st" data-tone="${st.tone}">${esc(st.word)}</span>`;
 }
 
-// One row and what opens under it. `view`: which one is open, which has More open, which is being answered, whether
-// the list is under day headings, and the page's values (apiBase, botAvatar, botTitle).
-export function itemHTML(row, view = {}, nowS = Date.now() / 1000) {
-  const id = String(row.id);
-  const open = view.open === id;
-  const more = open && view.more === id;
-  const busy = view.busy && view.busy.get ? view.busy.get(id) : '';
+// The card's own headline when the gateway gives it, else its first sentence.
+export const titleOf = row => noIds(row.title || '') || nameOf(row.text);
+// Who it concerns, with where it came from after it when that is something else.
+export function whoOf(row, view = {}) {
+  const src = row.source && typeof row.source === 'object' ? row.source : null;
+  const title = src && src.title ? noIds(src.title) : '';
+  const who = noIds(row.who || '') || (markOf(row, view.apiBase || '').bot || !title ? view.botTitle || 'Blatbot' : title);
+  return { who, where: title && title !== who ? title : '' };
+}
+
+// Its row at the left: the mark, the name, where it stands once it is dealt with, when.
+export function rowOf(row, view = {}, nowS = Date.now() / 1000) {
+  const mark = markOf(row, view.apiBase || '');
+  return { mark: mark.logo ? mark : { bot: mark.bot || !row.source ? view.botAvatar : '' }, title: titleOf(row), status: isOpen(row, nowS) ? '' : statusHTML(row, nowS),
+    when: whenText(row.created_at, nowS), at: row.created_at };
+}
+
+// The one open: its name, who it concerns, what it is and why now; what it would run behind More; ONE filled button in
+// the card's own verb and a quiet Skip. `busy` is the answer on its way.
+export function openHTML(row, view = {}, nowS = Date.now() / 1000) {
+  const id = esc(row.id);
   const live = isOpen(row, nowS);
+  const busy = view.busy && view.busy.get ? view.busy.get(String(row.id)) : '';
   const text = wordsOf(row.text);
   const why = noIds(row.why);
   const task = noIds(row.task);
-  const verb = verbFor(row.kind);
+  const { who, where } = whoOf(row, view);
+  const more = task && task !== text;
   const dis = busy ? ' disabled' : '';
-  // The card's own headline when the gateway gives it: who, where, what and why now on one line, each in its column.
-  const subject = noIds(row.title || '');
-  const src = row.source && typeof row.source === 'object' ? row.source : null;
-  const mark = markOf(row, view.apiBase || '');
-  const bot = view.botTitle || 'Blatbot';
-  const title = src && src.title ? noIds(src.title) : '';
-  const who = noIds(row.who || '') || (mark.bot || !title ? bot : title);
-  const actions = live
-    ? `<button type="button" class="button button-primary${busy === 'yes' ? ' is-busy' : ''}" data-sg-act="yes"${dis}>${esc(verb)}</button><button type="button" class="button button-quiet${busy === 'no' ? ' is-busy' : ''}" data-sg-act="no"${dis}>Skip</button>`
-    : '';
-  const moreBtn = task && task !== text ? `<button type="button" class="button button-quiet sg-more-btn" data-sg-more aria-expanded="${more}">${more ? 'Hide' : 'More'}</button>` : '';
-  const body = `<h3 class="op-name">${esc(subject || nameOf(row.text))}</h3>
-      <div class="op-block">${esc(text)}</div>
-      ${why ? `<div class="op-block is-quiet">${esc(why)}</div>` : ''}
-      ${moreBtn ? `<div class="ln-open sg-task${more ? ' is-open' : ''}"><div class="ln-open-in"><div class="op-block">${esc(task)}</div></div></div>` : ''}
-      ${actions || moreBtn ? `<div class="op-acts">${actions}${moreBtn}</div>` : ''}`;
-  return rowHTML({ item: `data-sg="${esc(id)}"`, attrs: `data-sg-open="${esc(id)}"`, label: subject || nameOf(row.text), mark: mark.logo ? mark : { bot: mark.bot || !src ? view.botAvatar : '' }, who,
-    where: title && title !== who ? title : '', title: subject || nameOf(row.text), preview: subject ? why : '', status: statusHTML(row, nowS),
-    when: whenText(row.created_at, nowS, view.underDay), at: row.created_at, needs: live, done: !live, open, body });
+  const facts = [who, where, whenText(row.created_at, nowS)].filter(Boolean).map(f => `<span>${esc(f)}</span>`).join('');
+  const answers = live ? `<button type="button" class="button button-primary${busy === 'yes' ? ' is-busy' : ''}" data-sg-act="yes"${dis}>${esc(verbFor(row.kind))}</button><button type="button" class="button button-quiet${busy === 'no' ? ' is-busy' : ''}" data-sg-act="no"${dis}>Skip</button>` : '';
+  const moreBtn = more ? `<button type="button" class="button button-quiet acard-more" data-card-more aria-expanded="false" aria-controls="sg-task-${id}"><span>More</span></button>` : '';
+  return `<article class="acard" data-sg="${id}">
+    <div class="decide-scroll">
+      <h2 class="decide-name">${esc(titleOf(row))}</h2>
+      <div class="facts">${live ? '' : statusHTML(row, nowS)}${facts}</div>
+      <div class="acard-body"><p class="acard-part acard-text">${esc(text)}</p>${why ? `<p class="acard-trigger"><span class="acard-trig-mark" aria-hidden="true">${view.icon ? view.icon('undo') : ''}</span><span class="acard-text">${esc(why)}</span></p>` : ''}</div>
+      ${more ? `<div class="acard-fold" id="sg-task-${id}" data-open="false"><div class="acard-fold-inner"><p class="acard-part acard-text">${esc(task)}</p></div></div>` : ''}
+    </div>
+    ${answers || moreBtn ? `<footer class="decide-bar"><div class="acard-actions">${answers}${moreBtn}</div></footer>` : ''}
+  </article>`;
 }
-
-export const EMPTY = noneHTML();
-export function listHTML(rows, view = {}, now = new Date()) {
-  if (!rows.length) return EMPTY;
-  const nowS = now.getTime() / 1000;
-  if (rows.length <= DAYS_OVER) return rows.map(r => itemHTML(r, { ...view, underDay: false }, nowS)).join('');
-  return groupByDay(rows, now).map(g => `${dayHTML(g.label)}${g.rows.map(r => itemHTML(r, { ...view, underDay: true }, nowS)).join('')}`).join('');
-}
-
-export const tabsHTML = current => tabsOf(TABS, current, 'data-sg-tab', { label: 'Suggested' });
 
 export function initTodo(ctx) {
-  const { api, post, showNotice, state } = ctx;
-  const t = { data: null, open: '', more: '', busy: new Map(), drawn: '', tab: 'needs' };
+  const { api, post, showNotice, state, icon } = ctx;
+  const t = { data: null, busy: new Map() };
   const apiBase = () => (ctx.apiBase ? ctx.apiBase() : '');
-  const botAvatar = () => (apiBase() ? `${apiBase()}/avatar` : '');
-
-  function frame() {
-    const host = document.getElementById('todo-content');
-    if (!host) return null;
-    if (!host.dataset.ready) {
-      host.dataset.ready = '1';
-      host.innerHTML = '<div class="under" id="sg-tabs"></div><div class="list" id="sg-list"></div>';
-    }
-    return host;
-  }
-
-  // Rows move, never jump: what stays slides from where it was, what is new rises in (FLIP on the row's id). Nothing
-  // animates under reduced motion.
-  const still = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
-  function positions() {
-    const at = new Map();
-    document.querySelectorAll('#sg-list [data-sg]').forEach(r => at.set(r.dataset.sg, r.getBoundingClientRect().top));
-    return at;
-  }
-  function settle(before) {
-    if (!before || !before.size || still()) return;
-    document.querySelectorAll('#sg-list [data-sg]').forEach(r => {
-      const was = before.get(r.dataset.sg);
-      if (was === undefined) {
-        r.animate([{ opacity: 0, transform: 'translateY(6px)' }, { opacity: 1, transform: 'none' }], { duration: 240, easing: 'cubic-bezier(.2,.7,.2,1)' });
-        return;
-      }
-      const dy = was - r.getBoundingClientRect().top;
-      if (dy) r.animate([{ transform: `translateY(${dy}px)` }, { transform: 'none' }], { duration: 260, easing: 'cubic-bezier(.2,.7,.2,1)' });
-    });
-  }
-
-  // The page's fit (fitWords in duet.js) runs on any change to the page: once the fonts are in, the rows are touched
-  // again so every name and preview ends on a whole word at its real width.
-  function refit(card) {
-    const touch = () => { const n = document.createComment(''); card.appendChild(n); requestAnimationFrame(() => n.remove()); };
-    requestAnimationFrame(() => (document.fonts && document.fonts.ready ? document.fonts.ready.then(touch) : touch()));
-  }
+  const looks = () => ({ busy: t.busy, apiBase: apiBase(), botAvatar: apiBase() ? `${apiBase()}/avatar` : '', botTitle: ctx.botTitle || 'Blatbot', icon });
+  const view = createDecide({ host: () => document.getElementById('todo-content'), name: 'suggested', icon, tabs: TABS, onTab: () => render() });
 
   function renderOff() {
     const bar = document.querySelector('#todo .pb-actions');
@@ -254,86 +189,50 @@ export function initTodo(ctx) {
     // Suggestions turned off: the one way to turn them on, as a value that leads to its setting.
     bar.innerHTML = t.data && t.data.enabled === false ? '<a class="button button-secondary sg-off" href="/console/settings" data-route="settings">Off</a>' : '';
   }
-  function render() {
-    const host = frame();
-    const card = document.getElementById('sg-list');
-    if (!host || !card || !t.data) return;
+  function render(options) {
+    const host = document.getElementById('todo-content');
+    if (!host || !t.data) return;
     host.setAttribute('aria-busy', 'false');
     renderOff();
-    const tabs = document.getElementById('sg-tabs');
-    if (tabs) { const th = tabsHTML(t.tab); if (tabs.innerHTML !== th) tabs.innerHTML = th; }
-    const html = listHTML(shownRows(t.data, t.tab), { open: t.open, more: t.more, busy: t.busy, apiBase: apiBase(), botAvatar: botAvatar(), botTitle: ctx.botTitle || 'Blatbot' });
-    if (html === t.drawn) return;
-    const focused = document.activeElement && document.activeElement.closest ? document.activeElement.closest('[data-sg]') : null;
-    const before = positions();
-    card.innerHTML = html;
-    t.drawn = html;
-    settle(before);
-    refit(card);
-    if (focused) document.querySelector(`#sg-list [data-sg-open="${CSS.escape(focused.dataset.sg)}"]`)?.focus({ preventScroll: true });
+    const nowS = Date.now() / 1000;
+    const look = looks();
+    view.render(shownRows(t.data, view.tab, nowS).map(row => ({ key: String(row.id), row: rowOf(row, look, nowS), html: () => openHTML(row, look),
+      sign: JSON.stringify([row.status, row.title, row.text, row.why, row.task, t.busy.get(String(row.id)) || '']) })), options);
   }
 
-  async function refresh({ throwOnError = false } = {}) {
+  async function refresh({ throwOnError = false, arrived = false } = {}) {
     try {
       t.data = await api(`/suggestions?limit=${LIMIT}`);
-      render();
+      render({ arrived });
     } catch (error) {
       if (throwOnError) throw error;
       showNotice(`Suggested not refreshed: ${error.message}`, 'error');
     }
   }
 
-  // Open and close in place, animated (the fold's rows go 0fr to 1fr), one at a time.
-  function setOpen(id) {
-    t.open = id; t.more = '';
-    document.querySelectorAll('#sg-list [data-sg]').forEach(el => {
-      const on = el.dataset.sg === id;
-      setRowOpen(el, on);
-      const fold = el.querySelector('.sg-task');
-      if (fold && !on) fold.classList.remove('is-open');
-      const btn = el.querySelector('[data-sg-more]');
-      if (btn && !on) { btn.textContent = 'More'; btn.setAttribute('aria-expanded', 'false'); }
-    });
-    t.drawn = '';
-  }
-  function setMore(id) {
-    const on = t.more !== id;
-    t.more = on ? id : '';
-    const el = document.querySelector(`#sg-list [data-sg="${CSS.escape(id)}"]`);
-    el?.querySelector('.sg-task')?.classList.toggle('is-open', on);
-    const btn = el?.querySelector('[data-sg-more]');
-    if (btn) { btn.textContent = on ? 'Hide' : 'More'; btn.setAttribute('aria-expanded', String(on)); }
-    t.drawn = '';
-  }
-
   // His answer: the same route a card's button takes from the console, the same answer as the Telegram button.
   async function act(id, decision) {
     if (t.busy.has(id)) return;
-    t.busy.set(id, decision); t.drawn = ''; render();
+    t.busy.set(id, decision); render();
+    let done = false;
     try {
       await post('/requests/decide', { id: Number(id), decision });
+      done = true;
     } catch (error) {
       showNotice(error.message, 'error', 8000);
-    } finally {
-      t.busy.delete(id); t.drawn = '';
-      await refresh();
     }
+    t.busy.delete(id);
+    if (done) {
+      await view.leave(id);
+      t.data = { ...t.data, rows: t.data.rows.map(r => (String(r.id) === id ? { ...r, status: decision === 'yes' ? 'accepted' : 'dismissed' } : r)) };
+    }
+    render();
+    await refresh();
   }
 
   document.addEventListener('click', event => {
-    const el = event.target;
-    if (!el.closest || !el.closest('#todo')) return;
-    const tab = el.closest('[data-sg-tab]');
-    if (tab) { if (t.tab !== tab.dataset.sgTab) { t.tab = tab.dataset.sgTab; t.open = ''; t.more = ''; t.drawn = ''; render(); } return; }
-    const item = el.closest('[data-sg]');
-    const actBtn = el.closest('[data-sg-act]');
-    if (actBtn && item) { act(item.dataset.sg, actBtn.dataset.sgAct); return; }
-    if (el.closest('[data-sg-more]') && item) { setMore(item.dataset.sg); return; }
-    const row = el.closest('[data-sg-open]');
-    if (row) setOpen(t.open === row.dataset.sgOpen ? '' : row.dataset.sgOpen);
-  });
-  document.addEventListener('keydown', event => {
-    if (event.key === 'Escape' && state.activeView === 'todo' && t.open) setOpen('');
+    const act_ = event.target.closest?.('#todo [data-sg-act]');
+    if (act_) act(act_.closest('[data-sg]').dataset.sg, act_.dataset.sgAct);
   });
 
   // The event stream (console.js hands each request event, and the to-do log's, here): a suggestion answered on
@@ -349,5 +248,5 @@ export function initTodo(ctx) {
   setInterval(() => { if (state.activeView === 'todo' && document.visibilityState === 'visible') refresh(); }, 60000);
   document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') onEvent(); });
 
-  return { refresh, onEvent, invalidate: () => { if (state.activeView === 'todo') refresh(); } };
+  return { refresh, onEvent, onKey: event => view.onKey(event), invalidate: () => { if (state.activeView === 'todo') refresh(); } };
 }

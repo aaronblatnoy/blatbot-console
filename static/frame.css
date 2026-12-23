@@ -280,7 +280,7 @@ dialog::backdrop { background: var(--f-veil); }
 .ledger-dialog[open] { animation: sheet-in var(--m-move) var(--f-ease); }
 @keyframes sheet-in { from { transform: translateX(24px); opacity: 0; } }
 .notice {
-  position: fixed; z-index: 70; left: 50%; bottom: 24px; transform: translateX(-50%); max-width: min(560px, calc(100vw - 32px)); padding: 10px 16px; border-radius: var(--r-panel);
+  position: fixed; z-index: 70; left: 50%; bottom: 76px; transform: translateX(-50%); max-width: min(560px, calc(100vw - 32px)); padding: 10px 16px; border-radius: var(--r-panel);
   background: var(--f-fill-2); border: var(--f-hair) solid var(--f-lit); color: var(--f-fg); box-shadow: var(--f-shadow-2);
 }
 .notice.is-error { color: var(--f-bad); }

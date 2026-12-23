@@ -80,12 +80,20 @@ def main():
             page.route('**/console/api/requests?*', requests_route)
             page.route('**/console/api/requests/decide', decide_route)
             page.goto(FRONTEND + path)
-            page.wait_for_selector('#main [data-view]:not([hidden]) .acard, #main [data-view]:not([hidden]) .request-card, #main [data-view]:not([hidden]) .approval-row')
+            page.wait_for_selector('#main [data-view]:not([hidden]) [data-decide-open], #main [data-view]:not([hidden]) .acard, #main [data-view]:not([hidden]) .approval-row')
             page.wait_for_timeout(500)
             return context, page
 
+        def rows(page):
+            return page.locator('#approvals [data-decide-open]')
+
         def card_of(page, rid):
-            return page.locator(f'#approvals .acard[data-request-id="{rid}"]')
+            # The decision view: an ask is opened from its row and drawn beside the list.
+            page.locator(f'#approvals [data-decide-open="ask-{rid}"]').click()
+            card = page.locator(f'#approvals .decide-item:not(.is-out)[data-request-id="{rid}"]')
+            expect(card).to_have_count(1)
+            page.wait_for_timeout(320)
+            return card
 
         def by_kind(kind):
             return next(r for r in CARDS if r['card']['kind'] == kind)
@@ -93,24 +101,32 @@ def main():
         def c1():
             served.update(cards=True, pending=list(CARDS))
             context, page = open_page(1400)
-            expect(page.locator('#approvals .acard')).to_have_count(len(CARDS))
+            expect(rows(page)).to_have_count(len(CARDS))
+            # the first one is open on arrival, one at a time
+            expect(page.locator('#approvals .decide-item')).to_have_count(1)
+            assert 'ask-' + page.locator('#approvals .decide-item').get_attribute('data-request-id') == rows(page).first.get_attribute('data-decide-open')
             for r in CARDS:
                 c = r['card']
                 el = card_of(page, r['id'])
-                assert el.locator('.acard-head').inner_text().strip() == c['headline'], (el.locator('.acard-head').inner_text(), c['headline'])
+                assert el.locator('.decide-name').inner_text().strip() == c['headline'], (el.locator('.decide-name').inner_text(), c['headline'])
                 body = el.locator('.acard-body').inner_text() if el.locator('.acard-body').count() else ''
                 assert body or not (c['words'] or c['trigger_line']), 'the card has words but no body'
-                at = -1
-                for part in c['words']:
-                    for line in [x for x in part.split('\n') if x.strip()]:
-                        found = body.find(line.strip(), at + 1)
-                        assert found > at, ('a word part is missing or out of order', line, body)
-                        at = found
+                if not c.get('email'):
+                    at = -1
+                    for part in c['words']:
+                        for line in [x for x in part.split('\n') if x.strip()]:
+                            found = body.find(line.strip(), at + 1)
+                            assert found > at, ('a word part is missing or out of order', line, body)
+                            at = found
                 if c['trigger_line']:
                     shown = ' '.join(el.locator('.acard-trigger').inner_text().split())
                     assert ' '.join(c['trigger_line'].split()).endswith(shown.lstrip('↩ ').strip()) or ' '.join(c['trigger_line'].split()) == shown, (shown, c['trigger_line'])
             mail = card_of(page, by_kind('email')['id'])
-            assert mail.locator('.acard-mail-body').inner_text().strip() == by_kind('email')['card']['email']['body'].strip()
+            letter = by_kind('email')['card']['email']
+            assert mail.locator('.letter-words').inner_text().strip() == letter['body'].strip()
+            fields = mail.locator('.letter-to').inner_text()
+            for want in ('Dana Whitfield', letter['subject'], *[p['address'] for p in letter['to'] + letter['cc']]):
+                assert want in fields, (want, fields)
             page.screenshot(path=str(SHOTS / 'cards-1400.png'), full_page=True)
             context.close()
 
@@ -153,7 +169,9 @@ def main():
                 card.locator(selector).click()
                 page.wait_for_timeout(700)
                 assert posted[-1] == {'id': int(mail['id']), **want}, (selector, posted[-1])
-                expect(card_of(page, mail['id'])).to_have_count(0)      # settled: folded away and gone
+                # settled: its row is gone and the next one is open in its place
+                expect(page.locator(f'#approvals [data-decide-open="ask-{mail["id"]}"]')).to_have_count(0)
+                expect(page.locator('#approvals .decide-item:not(.is-out)')).to_have_count(1)
                 context.close()
             draftable = dict(mail, card=dict(mail['card'], buttons=[{'label': 'Send', 'does': 'yes', 'row': 0}, {'label': 'Draft', 'does': 'draft', 'row': 0},
                                                                      {'label': 'Skip', 'does': 'skip', 'row': 0}, {'label': 'Edit', 'does': 'edit', 'row': 0}]))
@@ -198,7 +216,7 @@ def main():
             web = card_of(page, by_kind('web')['id'])
             if by_kind('web').get('scopes'):
                 assert web.locator('.acard-fold .acard-machinery .tag').count() >= 1
-                assert web.locator('.acard-body .tag, .acard-bar .tag').count() == 0
+                assert web.locator('.acard-body .tag, .facts .tag').count() == 0
             page.screenshot(path=str(SHOTS / 'cards-more-1400.png'), full_page=True)
             context.close()
 
@@ -206,6 +224,8 @@ def main():
             for width in (1400, 390):
                 served.update(cards=True, pending=list(CARDS))
                 context, page = open_page(width)
+                page.locator('#approvals [data-decide-open]').first.click()
+                page.wait_for_timeout(400)
                 for b in page.locator('#approvals [data-card-more]').all():
                     b.click()
                 page.wait_for_timeout(450)
@@ -221,17 +241,67 @@ def main():
             served.update(cards=True, pending=list(CARDS))
             context, page = open_page(1400, '/console/overview')
             block = page.locator('#home-content .home-waiting')
-            expect(block.locator('.acard')).to_have_count(len(CARDS))
+            # one row each at rest; it opens in place to the same words and the same buttons
+            expect(block.locator('.home-asks > .ln')).to_have_count(len(CARDS))
             for r in CARDS:
-                assert block.locator(f'.acard[data-request-id="{r["id"]}"] .acard-head').inner_text().strip() == r['card']['headline']
+                row = block.locator(f'.ln:has(.acard[data-request-id="{r["id"]}"])')
+                assert row.locator('.ln-what > b').get_attribute('title') or row.locator('.ln-what > b').inner_text().strip() == r['card']['headline']
+                assert row.locator('.ln-open').evaluate('el => el.getBoundingClientRect().height') < 1
+                row.locator('.ln-row').click(); page.wait_for_timeout(400)
+                expect(row.locator('.acard-actions .button').first).to_be_visible()
+                row.locator('.ln-row').click(); page.wait_for_timeout(400)
             context.close()
 
         def c7():
             served.update(cards=False, pending=list(CARDS))
             context, page = open_page(1400)
-            expect(page.locator('#approvals .acard')).to_have_count(0)
-            expect(page.locator('#approvals .request-card')).to_have_count(len(CARDS))
-            expect(page.locator('#approvals [data-decision=yes]').first).to_be_visible()
+            expect(rows(page)).to_have_count(len(CARDS))
+            for name in ('Approve', 'Decline', 'Edit'):
+                expect(page.locator('#approvals .decide-item .acard-actions button', has_text=name)).to_be_visible()
+            context.close()
+
+        def c8():
+            # Up, down, j and k step through the asks in place; the buttons at the top right do the same.
+            served.update(cards=True, pending=list(CARDS))
+            context, page = open_page(1400)
+            order = [k.removeprefix('ask-') for k in rows(page).evaluate_all('els => els.map(e => e.dataset.decideOpen)')]
+            def shown():
+                page.wait_for_timeout(330)
+                return page.locator('#approvals .decide-item:not(.is-out)').get_attribute('data-request-id')
+            assert shown() == order[0]
+            for key, want in (('ArrowDown', 1), ('j', 2), ('k', 1), ('ArrowUp', 0), ('ArrowUp', 0)):
+                page.keyboard.press(key)
+                assert shown() == order[want], (key, shown(), order)
+            page.locator('#approvals [data-decide-step="1"]').click()
+            assert shown() == order[1]
+            assert page.locator('#approvals [data-decide-step="-1"]').is_enabled()
+            # what he is typing is kept while the list is read again
+            web = by_kind('web')
+            card = card_of(page, web['id'])
+            card.locator('[data-show-edit]').click()
+            card.locator('.decision-note textarea').fill('only the second page')
+            page.locator('#refresh-approvals').click()
+            page.wait_for_timeout(700)
+            expect(card.locator('.decision-note textarea')).to_have_value('only the second page')
+            # y answers the open one
+            page.locator('#approvals [data-decide-open]').first.focus()
+            page.keyboard.press('y')
+            page.wait_for_timeout(700)
+            assert posted[-1] == {'id': int(web['id']), 'decision': 'yes', 'note': 'only the second page'} or posted[-1] == {'id': int(web['id']), 'decision': 'yes'}, posted[-1]
+            context.close()
+
+        def c9():
+            # Too narrow for both: the list, then the decision, and back.
+            served.update(cards=True, pending=list(CARDS))
+            context, page = open_page(390)
+            expect(page.locator('#approvals .decide-side')).to_be_visible()
+            expect(page.locator('#approvals .decide-pane')).to_be_hidden()
+            page.locator('#approvals [data-decide-open]').nth(1).click()
+            page.wait_for_timeout(330)
+            expect(page.locator('#approvals .decide-side')).to_be_hidden()
+            expect(page.locator('#approvals .decide-item .acard-actions .button').first).to_be_visible()
+            page.locator('#approvals [data-decide-back]').click()
+            expect(page.locator('#approvals .decide-side')).to_be_visible()
             context.close()
 
         check(1, "Each card shows the card's headline, its words whole in order, and its trigger line", c1)
@@ -239,8 +309,10 @@ def main():
         check(3, 'Each button posts the decision the same tap makes, and a settled card folds away', c3)
         check(4, 'More opens with an animation: the conversation as a thread, the machinery last; none of it at rest', c4)
         check(5, 'Nothing is cut and at 390 nothing scrolls sideways', c5)
-        check(6, "The Overview's waiting block draws the same cards", c6)
-        check(7, 'With no card served the page draws the asks the way it did', c7)
+        check(6, "The Overview's waiting block is a row for each ask that opens to the same card", c6)
+        check(7, 'With no card served an ask is drawn from its own record, with Approve, Decline and Edit', c7)
+        check(8, 'Up, down, j and k step in place; typed words survive a refresh; y answers the open one', c8)
+        check(9, 'In a narrow window the list and the decision are two steps', c9)
         browser.close()
     passed = sum(results)
     print(f'\ncards: {passed}/{len(results)} passed', flush=True)

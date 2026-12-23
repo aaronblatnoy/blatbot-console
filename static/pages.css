@@ -416,7 +416,6 @@ button.row:hover { background: var(--f-press); }
 .person-row .person-name, .person-row .person-role { grid-column: 2; }
 .person-row .person-impact { grid-column: 3; grid-row: 1 / span 2; }
 .person-row.is-selected { background: var(--f-pick); box-shadow: none; }
-.approval-row .row-actions { flex-wrap: nowrap; }
 .advanced-settings > summary::-webkit-details-marker { display: none; }
 .advanced-body { display: grid; gap: 12px; padding: 12px; background: var(--f-page); }
 .settings-group .settings-panel { border: 0; }
@@ -597,8 +596,6 @@ button.row:hover { background: var(--f-press); }
   .loop-link { height: 18px; margin-left: 29px; border-left: 2px solid var(--f-flow); }
   .page-cards, .group-cards { grid-template-columns: minmax(0, 1fr); }
   .bar-item { grid-template-columns: 90px minmax(0, 1fr) 40px; }
-  .approval-row { grid-template-columns: minmax(0, 1fr); }
-  .approval-row .row-actions { justify-content: flex-start; }
   .role-row-can-text { margin-left: 0; }
   .stat-strip dd { font-size: var(--t13); }
 }

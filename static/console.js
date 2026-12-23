@@ -1,21 +1,22 @@
-import { kindIcon, loadExtraRules } from './iconrules.js?v=pass1';
-import { initPrepared } from './prepared.js?v=pass1';
-import { initMemGraph } from './memgraph.js?v=pass1';
-import { initBrain } from './brain.js?v=pass1';
-import { initBrainAccess } from './brainaccess.js?v=pass1';
-import { initGoals } from './goals.js?v=pass1';
-import { initTodo, markOf as suggestionMark, nameOf, wordsOf, noIds } from './todo.js?v=pass1';
-import { initTerminal } from './terminal.js?v=pass1';
-import { initDreams } from './dreams.js?v=pass1';
-import { initArchitecture } from './architecture.js?v=pass1';
-import { initDuet } from './duet.js?v=pass1';
-import { initApprovalCards } from './approvalcard.js?v=pass1';
-import { initTools } from './tools.js?v=pass1';
-import { capabilityGroups, capabilitiesHTML, inListOrder } from './capgroups.js?v=pass1';
-import { logoFor } from './logos.js?v=pass1';
-import { inboxEvents, barHTML, inboxListHTML, openedHTML, INBOX_PAGE } from './inbox.js?v=pass1';
-import { rowHTML, markHTML, noneHTML, endHTML, tabsHTML, factsHTML, dayHTML, setRowOpen } from './rows.js?v=pass1';
-import { showText, foldAt, wholeSentences, dropClippedTail } from './clean.js?v=pass1';
+import { kindIcon, loadExtraRules } from './iconrules.js?v=pass2';
+import { initPrepared } from './prepared.js?v=pass2';
+import { initMemGraph } from './memgraph.js?v=pass2';
+import { initBrain } from './brain.js?v=pass2';
+import { initBrainAccess } from './brainaccess.js?v=pass2';
+import { initGoals } from './goals.js?v=pass2';
+import { initTodo, markOf as suggestionMark, nameOf, wordsOf, noIds } from './todo.js?v=pass2';
+import { initTerminal } from './terminal.js?v=pass2';
+import { initDreams } from './dreams.js?v=pass2';
+import { initArchitecture } from './architecture.js?v=pass2';
+import { initDuet } from './duet.js?v=pass2';
+import { initApprovalCards } from './approvalcard.js?v=pass2';
+import { createDecide } from './decide.js?v=pass2';
+import { initTools } from './tools.js?v=pass2';
+import { capabilityGroups, capabilitiesHTML, inListOrder } from './capgroups.js?v=pass2';
+import { logoFor } from './logos.js?v=pass2';
+import { inboxEvents, barHTML, inboxListHTML, openedHTML, INBOX_PAGE } from './inbox.js?v=pass2';
+import { rowHTML, markHTML, noneHTML, endHTML, tabsHTML, factsHTML, dayHTML, setRowOpen } from './rows.js?v=pass2';
+import { showText, foldAt, wholeSentences, dropClippedTail } from './clean.js?v=pass2';
 
 // Config comes from config.js, served beside this page. Every request this client
 // makes, including the live event stream, goes through these two values.
@@ -83,7 +84,6 @@ const state = {
   settings: ['Speaking', 'Safety', 'Memory', 'Engine', 'Pages', 'Other'],
   settingStatus: {},
   selectedPerson: null,
-  selectedWaiting: 0,
   activityFilter: 'all',
   activityLimit: 40,
   search: '',
@@ -222,7 +222,7 @@ const architecture = initArchitecture({
   navigate: path => navigate(path),
 });
 // An approval drawn as the card he gets on Telegram (the gateway serves it as data) lives in approvalcard.js.
-const approvalCards = initApprovalCards({ escapeHTML, icon, avatar, apiBase: () => API, scopeChips: scopes => scopeLabelChips(scopes) });
+const approvalCards = initApprovalCards({ escapeHTML, icon, avatar, apiBase: () => API, scopeChips: scopes => scopeLabelChips(scopes), formatTime, surfaceWord });
 // The Dreams card under the graph (the nightly memory review) lives in dreams.js.
 const dreams = initDreams({ api, post, escapeHTML, icon, showNotice });
 // The Tools section of the Settings page (every tool's class and the permission that applies to it) lives in tools.js.
@@ -419,7 +419,8 @@ function updateWaitingCount() {
 async function foldGone(pending) {
   const still = new Set(pending.map(request => String(request.id)));
   const gone = pendingRequests().filter(request => !still.has(String(request.id)));
-  await Promise.all(gone.map(request => approvalCards.foldAway($(`#main [data-view]:not([hidden]) .acard[data-request-id="${CSS.escape(String(request.id))}"]`))));
+  await Promise.all(gone.map(request => (state.activeView === 'approvals' ? decisions.leave(`ask-${request.id}`)
+    : approvalCards.foldAway($(`#main [data-view]:not([hidden]) .acard[data-request-id="${CSS.escape(String(request.id))}"]`)))));
 }
 
 // A card answered on Telegram closes here too: while a page that shows the waiting asks is open they are read
@@ -463,7 +464,7 @@ async function loadView(view = state.activeView, { force = false } = {}) {
     if (CHAT_VIEWS.has(view)) await duet.refresh(view, t);
     if (view === 'overview') await refreshHome(t);
     if (view === 'card') await refreshCardScreen(t);
-    if (view === 'approvals') await refreshApprovals(t);
+    if (view === 'approvals') await refreshApprovals({ ...t, arrived: true });
     if (view === 'runs') await refreshActivity(t);
     if (view === 'inbox' || view === 'outbox') { await refreshMessages(t); if (view === 'inbox') readFeeds(); }
     // Upcoming reads only its own two routes. The timers first: they come back in a tenth of a second, while the
@@ -789,17 +790,13 @@ function homeSection(id, title, count, body, { link = '', linkLabel = '', tone =
 
 function homeWaitingBlock() {
   const waiting = pendingRequests();
+  // One line each at rest; an ask opens in place to its own words and answers.
   const row = request => {
-    const message = cleanText(request.original_message);
-    const who = request.sender_name || request.sender || 'Someone';
-    const ask = request.outcome?.ask?.question ? request.outcome.ask.question.replace(/^Asked you:\s*/, '') : '';
-    return `<div class="row approval-row" data-request-id="${escapeHTML(request.id)}">
-      <div class="row-lead">${avatar(who)}<div class="row-main"><span class="row-title">${escapeHTML(lead(clean(request.title || request.summary) || message.text || 'No summary', 160))}</span>
-        <span class="row-meta">${channelMark(request.surface)}<span class="pill">${escapeHTML(who)}</span>${message.group ? `<span class="pill">${escapeHTML(message.group)}</span>` : ''}${ask ? `<span class="outcome-pill outcome-asked" title="${escapeHTML(clean(ask))}">${icon('approvals')}<span>Needs your yes</span></span>` : ''}</span></div></div>
-      <div class="row-actions"><button class="button button-primary button-small" type="button" data-decision="yes">Approve</button><button class="button button-secondary button-small" type="button" data-decision="no">Decline</button></div>
-    </div>`;
+    const card = approvalCards.cardOf(request);
+    const key = `ask:${request.id}`;
+    return rowHTML({ attrs: `data-ln="${escapeHTML(key)}"`, mark: surfaceMark(cameFrom(card, request)), who: request.sender_name || request.sender || BOT_TITLE, title: rowTitle(card.headline),
+      when: relTime(request.created_at), at: request.created_at, needs: true, open: state.rowsOpen.has(key), body: approvalCards.html(request, { compact: true, bare: true }) });
   };
-  const cards = waiting.some(request => request.card);
   // Something that wants his yes is waiting on him, never stuck (the owner, 2026-12-21): a schedule proposed to him
   // sits here with its Approve and Reject, as on Approvals.
   const proposals = waitingProposals();
@@ -811,10 +808,7 @@ function homeWaitingBlock() {
           <div class="row-actions">${homeActionButtons(p.actions)}</div>
         </li>`).join('')}</ul>` : '';
   return homeSection('waiting', 'Waiting on you', waiting.length + proposals.length,
-    waiting.length || proposals.length ? ((waiting.length ? (cards
-      ? `<div class="acard-list">${waiting.map((request, index) => request.card ? approvalCards.html(request, index) : `<div class="row-list">${row(request)}</div>`).join('')}</div>`
-      : `<div class="row-list">${waiting.map(row).join('')}</div>`) : '') + proposalRows)
-      : '<p class="empty-line">None</p>',
+    waiting.length || proposals.length ? (waiting.length ? `<div class="list home-asks">${waiting.map(row).join('')}</div>` : '') + proposalRows : '<p class="empty-line">None</p>',
     { tone: 'waiting', icon: 'approvals', link: 'approvals', linkLabel: 'Open approvals' });
 }
 
@@ -953,39 +947,6 @@ function scopeLabelChips(scopes = []) {
   return labels.map(label => `<span class="tag">${escapeHTML(label)}</span>`).join('');
 }
 
-function requestCard(request, index) {
-  if (request.card) return approvalCards.html(request, index, { selected: index === state.selectedWaiting });
-  const message = cleanText(request.original_message);
-  const summary = clean(request.summary) || message.text || 'No summary';
-  const where = [surfaceWord(request.surface), message.group].filter(Boolean).join(' in ');
-  return `<article class="request-card${index === state.selectedWaiting ? ' is-selected' : ''}" data-request-id="${escapeHTML(request.id)}" data-waiting-index="${index}" data-request-detail="${escapeHTML(request.id)}" role="button" tabindex="0" aria-label="Waiting request from ${escapeHTML(request.sender_name || request.sender)}">
-    <div class="request-main">
-      <div class="request-who">
-        ${avatar(request.sender_name || request.sender || '?', 'lg')}
-        <div class="request-who-text">
-          <div class="sender">${escapeHTML(request.sender_name || request.sender || 'Unknown sender')}</div>
-          <div class="surface">${channelMark(request.surface)}<span>${escapeHTML(where || 'Unknown surface')}</span></div>
-          <div class="request-id"><span class="pill">${escapeHTML(relativeAge(request.created_at))}</span></div>
-        </div>
-      </div>
-      <div class="request-body">
-        <p class="request-summary">${foldedText(summary, 180)}</p>
-        ${request.outcome?.ask?.question ? `<details class="request-ask"><summary><span class="pill tone-waiting">${request.outcome.ask.kind === 'permission' ? 'Needs your yes' : 'Needs your answer'}</span></summary><p>${escapeHTML(clean(request.outcome.ask.question.replace(/^Asked you:\s*/, '')))}</p></details>` : ''}
-        ${request.scopes?.length ? `<div class="tag-line">${scopeLabelChips(request.scopes)}</div>` : ''}
-        ${message.text && message.text !== summary ? `<details class="original-message"><summary>What they wrote</summary><blockquote>${escapeHTML(message.text)}</blockquote></details>` : ''}
-      </div>
-      <div class="request-actions">
-        <button class="button button-primary" type="button" data-decision="yes">Approve</button>
-        <button class="button button-secondary" type="button" data-decision="no">Decline</button>
-        <button class="button button-quiet" type="button" data-show-edit aria-expanded="false">Edit</button>
-      </div>
-    </div>
-    <div class="decision-note" hidden>
-      <textarea aria-label="Edited instruction" placeholder="What it should do instead"></textarea>
-      <button class="button button-primary" type="button" data-decision="edit">Run edit</button>
-    </div>
-  </article>`;
-}
 
 
 async function decide(requestId, decision, note, element = null, extra = {}) {
@@ -1007,7 +968,11 @@ async function decide(requestId, decision, note, element = null, extra = {}) {
     const actualState = result?.state || (decision === 'no' ? 'rejected' : 'approved');
     showNotice(result?.line ? result.line : `${stateWord(actualState)}.`);
     // A settled card folds away (approvalcard.js) before the list is drawn again.
-    if (card.matches('.acard')) await approvalCards.foldAway(card);
+    if (state.activeView === 'approvals') {
+      await decisions.leave(`ask-${requestId}`);
+      state.requests = state.requests.map(request => (String(request.id) === String(requestId) ? { ...request, state: actualState } : request));
+      renderApprovals();
+    } else if (card.matches('.acard')) await approvalCards.foldAway(card);
   } catch (error) {
     const actual = error.payload?.state || error.payload?.current_state || error.payload?.request?.state;
     const detail = actual ? `${error.message} Current state: ${actual}.` : error.message;
@@ -1723,8 +1688,10 @@ function relTime(value) {
   if (!n) return '';
   const diff = n - Date.now() / 1000;
   const abs = Math.abs(diff);
-  const unit = abs < 90 ? [Math.round(abs), 's'] : abs < 5400 ? [Math.round(abs / 60), 'm'] : abs < 129600 ? [Math.round(abs / 3600), 'h'] : [Math.round(abs / 86400), 'd'];
-  const text = `${unit[0]}${unit[1]}`;
+  if (diff <= 0 && abs < 60) return 'Just now';
+  // Past a week a date says it better.
+  if (diff <= 0 && abs > 7 * 86400) return new Date(n * 1000).toLocaleDateString(undefined, abs > 300 * 86400 ? { month: 'short', year: 'numeric' } : { month: 'short', day: 'numeric' });
+  const text = abs < 3600 ? `${Math.max(1, Math.floor(abs / 60))} min` : abs < 86400 ? `${Math.floor(abs / 3600)} h` : `${Math.round(abs / 86400)} d`;
   return diff > 0 ? `in ${text}` : `${text} ago`;
 }
 
@@ -3020,15 +2987,6 @@ function navigate(path, { replace = false } = {}) {
   }
 }
 
-function moveWaiting(direction) {
-  const waiting = pendingRequests();
-  if (!waiting.length) return;
-  state.selectedWaiting = (state.selectedWaiting + direction + waiting.length) % waiting.length;
-  renderApprovals();
-  const selected = $(`#approvals [data-waiting-index="${state.selectedWaiting}"]`);
-  selected?.focus({ preventScroll: true });
-  selected?.scrollIntoView({ block: 'nearest', behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
-}
 
 function isTypingTarget(target) {
   return target.matches('input, textarea, select, [contenteditable="true"]');
@@ -3062,11 +3020,6 @@ document.addEventListener('click', event => {
     const to = new URL(routeLink.getAttribute('href'), location.href);
     navigate(to.pathname + (to.searchParams.has('tool') ? `?tool=${encodeURIComponent(to.searchParams.get('tool'))}` : ''));
     return;
-  }
-  const waitingCard = event.target.closest('[data-waiting-index]');
-  if (waitingCard) {
-    state.selectedWaiting = Number(waitingCard.dataset.waitingIndex);
-    $$('#approvals [data-waiting-index]').forEach((card, index) => card.classList.toggle('is-selected', index === state.selectedWaiting));
   }
   const decisionButton = event.target.closest('[data-decision]');
   if (decisionButton) {
@@ -3274,14 +3227,12 @@ document.addEventListener('keydown', event => {
   if (event.key === '?' && !isTypingTarget(event.target)) { event.preventDefault(); $('#shortcuts-dialog').showModal(); return; }
   if (event.key === '/' && state.activeView === 'people' && !isTypingTarget(event.target)) { event.preventDefault(); $('#people-search').focus(); return; }
   if (isTypingTarget(event.target) || $('dialog[open]')) return;
-  if (state.activeView !== 'approvals') return;
-  if (event.key === 'j') { event.preventDefault(); moveWaiting(1); }
-  if (event.key === 'k') { event.preventDefault(); moveWaiting(-1); }
-  if ((event.key === 'y' || event.key === 'n') && pendingRequests().length) {
-    event.preventDefault();
-    const request = pendingRequests()[state.selectedWaiting];
-    decide(request.id, event.key === 'y' ? 'yes' : 'no');
-  }
+  if (event.target.matches?.('video')) return;
+  if (state.activeView === 'todo') { todoView.onKey(event); return; }
+  if (state.activeView !== 'approvals' || decisions.onKey(event)) return;
+  // y and n answer the open ask, as before; a proof is answered on its bar only.
+  const open = decisions.current();
+  if ((event.key === 'y' || event.key === 'n') && open?.ask) { event.preventDefault(); decide(open.ask.id, event.key === 'y' ? 'yes' : 'no'); }
 });
 
 $('#people-search').addEventListener('input',event => {state.search = event.target.value; renderPeople();});
@@ -3434,7 +3385,7 @@ function openCardDetail(title, text, facts = '') {
   $('#card-detail-body').textContent = text;
   $('#card-detail-dialog').showModal();
 }
-const cardSelector = '[data-request-detail], .role-row';
+const cardSelector = '.role-row';
 document.addEventListener('click', event => {
   if (event.target.closest('[data-person-back]')) {
     if (state.personDirty && !confirm('Discard unsaved changes?')) return;
@@ -3454,9 +3405,6 @@ document.addEventListener('click', event => {
   if (!card || event.target.closest('a, input, textarea, select, label, summary, .role-row-body') || (event.target.closest('button') && event.target.closest('button') !== card)) return;
   if (card.dataset.cardRoute) {
     navigate(VIEW_PATHS[card.dataset.cardRoute]);
-  } else if (card.dataset.requestDetail) {
-    const request = state.requests.find(r => String(r.id) === card.dataset.requestDetail);
-    if (request) openCardDetail(clean(request.summary) || 'Run', [`#${request.id}, ${request.sender_name || request.sender || ''}, ${formatTime(request.created_at)}`, stateWord(request.state), request.outcome?.text, clean(request.original_message), clean(request.result)].filter(Boolean).join('\n\n'), restFactsHTML(card));
   } else if (card.matches('.schedule-card')) {
     card.querySelector('[data-schedule-history]').click();
   } else if (card.matches('.role-row')) {
@@ -3694,7 +3642,7 @@ function recentProofs(list) {
   return (list || []).filter(proof => Number(proof.at) >= since);
 }
 
-async function refreshApprovals({ throwOnError = false } = {}) {
+async function refreshApprovals({ throwOnError = false, arrived = false } = {}) {
   try {
     const [pending, schedules, ledger, proofs] = await Promise.all([api('/requests?state=pending'), api('/schedules').catch(() => null), api('/approvals/ledger?limit=200').catch(() => null), api('/proofs/open').catch(() => null)]);
     if (ledger) state.approvalsLedger = ledger.rows || [];
@@ -3704,109 +3652,84 @@ async function refreshApprovals({ throwOnError = false } = {}) {
       .sort((a, b) => new Date(b.created_at) - new Date(a.created_at));
     if (schedules) state.schedules = schedules.schedules || state.schedules;
     loadScopeLabels();
-    renderApprovals();
+    renderApprovals({ arrived });
   } catch (error) {
     if (throwOnError) throw error;
     showNotice(`Approvals not refreshed: ${error.message}`, 'error');
   }
 }
 
-// History (the owner, 2026-12-20): the ledger of every ask answered or run out and every proof review, newest
-// first. A row is its verdict as a stamp, what it was about, what kind it was and when; a row with words
-// (his comment, how it was answered) opens in place to show them. Columns are shared by every row.
-const LEDGER_TONE = { Approved: 'done', Declined: 'failed', Disapproved: 'failed', Expired: 'neutral', Commented: 'waiting' };
-function approvalsHistory() {
-  const rows = state.approvalsLedger || [];
-  if (!rows.length) return '';
-  const open = state.approvalsLedgerOpen || '';
-  return `<section class="card ledger-card">
-      <header class="title-bar"><span class="tb-icon">${icon('list')}</span><h2>History</h2></header>
-      <div class="ledger-list">${rows.map(r => {
-        const can = !!r.said && r.said !== r.title;
-        const isOpen = can && open === r.key;
-        return `<div class="ledger-row${isOpen ? ' is-open' : ''}"${can ? ` role="button" tabindex="0" aria-expanded="${isOpen}" data-ledger-open="${escapeHTML(r.key)}"` : ''}>
-          <span class="ledger-verdict tone-${LEDGER_TONE[r.verdict] || 'neutral'}">${escapeHTML(r.verdict)}</span>
-          <span class="ledger-title">${escapeHTML(r.title)}</span>
-          <span class="ledger-what">${escapeHTML(r.what)}</span>
-          <time class="ledger-when">${escapeHTML(formatTime(new Date(r.at * 1000).toISOString()))}</time>
-          ${can ? `<div class="ledger-said"><div><p>${escapeHTML(r.said)}</p></div></div>` : ''}
-        </div>`; }).join('')}</div>
-    </section>`;
-}
-document.addEventListener('click', event => {
-  const row = event.target.closest?.('[data-ledger-open]');
-  if (!row) return;
-  state.approvalsLedgerOpen = state.approvalsLedgerOpen === row.dataset.ledgerOpen ? '' : row.dataset.ledgerOpen;
-  $$('.ledger-row[data-ledger-open]').forEach(el => { const on = el.dataset.ledgerOpen === state.approvalsLedgerOpen; el.classList.toggle('is-open', on); el.setAttribute('aria-expanded', String(on)); });
-});
-document.addEventListener('keydown', event => {
-  if ((event.key === 'Enter' || event.key === ' ') && event.target.matches?.('[data-ledger-open]')) { event.preventDefault(); event.target.click(); }
-});
+// Approvals (the owner, 2026-12-20: "i should be able to approve from blatbot console"): the decision view (decide.js).
+// Waiting holds every proof and ask still his to answer and every schedule wanting his yes; History the ledger of every
+// ask answered or run out and every proof review, newest first. A press here is the same press as a tap on Telegram: the
+// gateway records it once and edits the Telegram buttons; a tap on Telegram reaches this page as an event.
+const LEDGER_TONE = { Approved: 'ok', Declined: 'bad', Disapproved: 'bad', Expired: 'off', Commented: 'wait' };
+const isoOf = seconds => (Number(seconds) > 0 ? new Date(Number(seconds) * 1000).toISOString() : '');
+const decisions = createDecide({ host: () => $('#approvals-content'), name: 'approvals', icon,
+  tabs: [['waiting', 'Waiting'], ['history', 'History']], onTab: () => renderApprovals() });
 
-function renderApprovals() {
+// What he was typing, what he had open and the picture he had picked, kept when the item's own record changes under him.
+const keepAsk = el => ({ more: $('.acard-fold', el)?.dataset.open === 'true', open: !$('.decision-note', el)?.hidden, kind: $('.decision-note', el)?.dataset.kind || '',
+  text: $('textarea', el)?.value || '', focused: document.activeElement === $('textarea', el), top: $('.decide-scroll', el)?.scrollTop || 0 });
+function restoreAsk(el, kept) {
+  if (kept.more) { const more = $('[data-card-more]', el); const fold = more && $('.acard-fold', el); if (fold) { fold.style.transition = 'none'; approvalCards.toggleFold(more); fold.offsetHeight; fold.style.transition = ''; } }
+  const area = $('textarea', el);
+  if (kept.open) {
+    const button = kept.kind ? $(`[data-proof-words="${CSS.escape(kept.kind)}"]`, el) : $('[data-show-edit]', el);
+    if (kept.kind && button) approvalCards.toggleWords(button);
+    else if (button) { $('.decision-note', el).hidden = false; button.setAttribute('aria-expanded', 'true'); button.dataset.label = button.textContent; button.textContent = 'Cancel'; }
+  }
+  if (area) { area.value = kept.text; if (kept.focused) area.focus({ preventScroll: true }); else area.blur(); }
+  $('.decide-scroll', el).scrollTop = kept.top;
+}
+
+// A schedule wanting his yes: what it would do and when, with its own answers.
+function scheduleDecision(sch) {
+  return `<article class="acard" data-schedule-id="${escapeHTML(sch.id)}">
+    <div class="decide-scroll"><h2 class="decide-name">${escapeHTML(sch.title)}</h2>
+      ${factsHTML(['Schedule', sentenceCase(sch.cadence_text), sch.next_run ? upWhen(sch.next_run) : ''])}
+      ${sch.prompt ? `<div class="acard-body"><p class="acard-part acard-text">${escapeHTML(clean(sch.prompt))}</p></div>` : ''}</div>
+    <footer class="decide-bar"><div class="acard-actions">${scheduleActionButtons(sch).replaceAll('button-secondary', 'button-quiet').replaceAll(' button-small', '')}</div></footer>
+  </article>`;
+}
+
+// Where an ask came from; one the bot put together by itself came from the bot.
+const cameFrom = (card, request) => (card.source === 'built' ? '' : card.source || request.surface);
+// Its name in the list: without the kind it opens with, and a repository by its own name.
+const rowTitle = text => String(text || '').replace(/^Suggested task:\s*/, '').replace(/(^|\s)[\w.-]+\/([\w.-]+)(?=\s|$)/g, '$1$2');
+function waitingItems() {
+  const proofs = (state.proofs || []).map(proof => ({ key: `proof-${proof.key}`, sign: JSON.stringify(proof), keep: keepAsk, restore: restoreAsk, html: () => approvalCards.proofHtml(proof),
+    row: { mark: { html: icon('image') }, title: proof.title, when: relTime(proof.at), whenTitle: formatTime(isoOf(proof.at)), at: proof.at } }));
+  const asks = pendingRequests().map(request => {
+    const card = approvalCards.cardOf(request);
+    return { key: `ask-${request.id}`, ask: request, sign: JSON.stringify([request.updated_at, request.card, request.scopes]), keep: keepAsk, restore: restoreAsk, html: () => approvalCards.html(request),
+      row: { mark: surfaceMark(cameFrom(card, request)), title: rowTitle(card.headline), when: relTime(request.created_at), whenTitle: formatTime(request.created_at) } };
+  });
+  const held = (state.schedules || []).filter(sch => sch.needs_approval).map(sch => ({ key: `schedule-${sch.id}`, sign: JSON.stringify(sch), html: () => scheduleDecision(sch),
+    row: { mark: { html: icon('schedule') }, title: sch.title, when: '' } }));
+  return [...proofs, ...asks, ...held];
+}
+function historyItems() {
+  return (state.approvalsLedger || []).map(r => {
+    const word = `<span class="st" data-tone="${LEDGER_TONE[r.verdict] || 'off'}">${escapeHTML(r.verdict)}</span>`;
+    const said = r.said && r.said !== r.title ? r.said : '';
+    return { key: r.key, sign: `${r.verdict}\n${r.said}`, html: () => `<article class="acard"><div class="decide-scroll"><h2 class="decide-name">${escapeHTML(r.title)}</h2>
+        <div class="facts">${word}${[r.what, r.surface, formatTime(isoOf(r.at))].filter(Boolean).map(f => `<span>${escapeHTML(f)}</span>`).join('')}</div>
+        ${said ? `<div class="acard-body"><p class="acard-part acard-text">${escapeHTML(said)}</p></div>` : ''}</div></article>`,
+      row: { mark: r.what === 'Proof' ? { html: icon('image') } : surfaceMark(r.surface), title: rowTitle(r.title), status: word, when: relTime(r.at), whenTitle: formatTime(isoOf(r.at)), at: r.at } };
+  });
+}
+function renderApprovals({ arrived = false } = {}) {
   const host = $('#approvals-content');
   if (!host) return;
   host.setAttribute('aria-busy', 'false');
-  // A live update must not throw away an edit the owner is typing into a waiting request.
-  const proofDrafts = keepProofDrafts(host);
-  const drafts = $$('[data-waiting-index]', host).filter(card => $('.decision-note', card)).map(card => ({ id: card.dataset.requestId, open: !$('.decision-note', card).hidden, text: $('textarea', card)?.value || '', more: $('[data-card-more]', card)?.getAttribute('aria-expanded') === 'true' })).filter(d => d.open || d.text || d.more);
-  const focusedId = document.activeElement?.closest?.('[data-waiting-index] textarea') ? document.activeElement.closest('[data-waiting-index]').dataset.requestId : null;
-  const waiting = pendingRequests();
-  const proofs = state.proofs || [];
-  state.selectedWaiting = Math.max(0, Math.min(state.selectedWaiting, waiting.length - 1));
-  const held = (state.schedules || []).filter(s => s.needs_approval);
-  const access = waiting.filter(r => (r.outcome?.text || '').startsWith('Asked you for access')).length;
-  // With the cards served, the page is the cards: the counts over them are the list itself again.
-  const cards = waiting.some(request => request.card) || proofs.length > 0;
-  // A tile counts what waits; a kind with nothing waiting is not drawn (the lists below show it all).
-  const tiles = cards ? '' : [waiting.length - access ? figure({ label: 'Deferred tool calls', value: waiting.length - access, tone: 'waiting' }) : '',
-    access ? figure({ label: 'Access asks', value: access, tone: 'waiting' }) : '',
-    held.length ? figure({ label: 'Schedules waiting', value: held.length, tone: 'waiting' }) : ''].join('');
-  host.innerHTML = `${tiles ? `<div class="figs">${tiles}</div>` : ''}
-    <section class="card">
-      <header class="title-bar"><span class="tb-icon tone-waiting">${icon('approvals')}</span><h2>Waiting on you</h2></header>
-      <div id="waiting-list" class="waiting-list${cards ? ' acard-list' : ''}">${proofs.map(proof => approvalCards.proofHtml(proof)).join('')}${waiting.length || proofs.length || held.length ? waiting.map((request, index) => requestCard(request, index)).join('') : `<div class="approval-empty"><span class="tb-icon">${icon('done')}</span><span>Nothing is waiting on you.</span></div>`}${held.length ? `<div class="row-list waiting-schedules">${held.map(sch => `<div class="row" data-schedule-id="${escapeHTML(sch.id)}"><div class="row-main"><span class="row-title">${escapeHTML(sch.title)}</span><span class="row-meta"><span class="pill">${escapeHTML(sentenceCase(sch.cadence_text))}</span></span></div><div class="row-actions">${scheduleActionButtons(sch)}</div></div>`).join('')}</div>` : ''}</div>
-    </section>
-    ${approvalsHistory()}`;
-  drafts.forEach(draft => {
-    const card = $(`[data-waiting-index][data-request-id="${CSS.escape(draft.id)}"]`, host);
-    if (!card) return;
-    if (draft.more) { const more = $('[data-card-more]', card); const fold = more && $('.acard-fold', card); if (fold) { fold.style.transition = 'none'; approvalCards.toggleFold(more); fold.offsetHeight; fold.style.transition = ''; } }
-    $('.decision-note', card).hidden = !draft.open;
-    $('[data-show-edit]', card)?.setAttribute('aria-expanded', String(draft.open));
-    $('textarea', card).value = draft.text;
-    if (draft.id === focusedId) $('textarea', card).focus({ preventScroll: true });
-  });
-  restoreProofDrafts(host, proofDrafts);
+  decisions.render(decisions.tab === 'history' ? historyItems() : waitingItems(), { arrived });
   updateWaitingCount();
-}
-
-// ---- Proofs waiting on him (the owner, 2026-12-20: "i should be able to approve from blatbot console") ----------
-// Each open proof is a card (approvalcard.js proofHtml). A press here is the same press as a tap on Telegram: the
-// gateway records it once and edits the Telegram buttons; a tap on Telegram reaches this page as "proof.changed".
-function keepProofDrafts(host) {
-  return $$('.acard[data-proof-key]', host).map(card => {
-    const note = $('.proof-words', card);
-    const area = note && $('textarea', note);
-    return { key: card.dataset.proofKey, open: !!note && !note.hidden, kind: note?.dataset.kind || '', text: area?.value || '',
-      focused: !!area && document.activeElement === area };
-  }).filter(d => d.open || d.text);
-}
-function restoreProofDrafts(host, drafts) {
-  for (const draft of drafts) {
-    const card = $(`.acard[data-proof-key="${CSS.escape(draft.key)}"]`, host);
-    const button = card && draft.kind && $(`[data-proof-words="${CSS.escape(draft.kind)}"]`, card);
-    if (!button) continue;
-    approvalCards.toggleWords(button);
-    const area = $('.proof-words textarea', card);
-    area.value = draft.text;
-    if (!draft.focused) area.blur();
-  }
 }
 async function foldGoneProofs(next) {
   const still = new Set(next.map(proof => proof.key));
-  const gone = (state.proofs || []).filter(proof => !still.has(proof.key));
-  await Promise.all(gone.map(proof => approvalCards.foldAway($(`#approvals .acard[data-proof-key="${CSS.escape(proof.key)}"]`))));
+  if (state.activeView !== 'approvals' || decisions.tab !== 'waiting') return;
+  await Promise.all((state.proofs || []).filter(proof => !still.has(proof.key)).map(proof => decisions.leave(`proof-${proof.key}`)));
 }
 async function reviewProof(card, verdict, words = '') {
   if (!card || card.dataset.busy || !verdict) return;
@@ -3826,8 +3749,9 @@ async function reviewProof(card, verdict, words = '') {
   }
   if (settled) {
     if (line) showNotice(line);
-    await approvalCards.foldAway(card);
+    await decisions.leave(`proof-${card.dataset.proofKey}`);
     state.proofs = (state.proofs || []).filter(proof => proof.key !== card.dataset.proofKey);
+    renderApprovals();
   } else {
     delete card.dataset.busy;
     $$('button', card).forEach(button => { button.disabled = false; });
@@ -3848,12 +3772,7 @@ document.addEventListener('click', event => {
   if (!card) return;
   const proof = (state.proofs || []).find(p => p.key === card.dataset.proofKey);
   const shot = event.target.closest('[data-proof-shot]');
-  if (shot) { approvalCards.toggleShot(shot, proof); return; }
-  if (event.target.closest('.proof-big')) {
-    const open = $('[data-proof-shot][aria-expanded="true"]', card);
-    if (open && !event.target.closest('video')) approvalCards.toggleShot(open, proof);
-    return;
-  }
+  if (shot) { approvalCards.pickShot(shot, proof); return; }
   const words = event.target.closest('[data-proof-words]');
   if (words) { approvalCards.toggleWords(words); return; }
   if (event.target.closest('[data-proof-verdict]')) { reviewProof(card, 'approve'); return; }

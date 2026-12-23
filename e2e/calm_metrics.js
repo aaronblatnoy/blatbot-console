@@ -303,7 +303,8 @@
     tile: !!(pageBarEl && [...pageBarEl.querySelectorAll('.pb-icon, .chan-bar-mark')].some(t => shownSet.has(t) && (surfaced(t) || pageBarEl.matches('.chan-bar')))),
     raised: !!(pageBarEl && realShadow(getComputedStyle(pageBarEl).boxShadow)),
   };
-  const bareHeadings = shown.filter(el => /^H[1-3]$/.test(el.tagName) && view.contains(el) && !el.closest(BAR) && !el.closest(ROW) && el.textContent.trim())
+  // The name of the one thing opened (an approval, a row) is that thing's own title, not a section's heading.
+  const bareHeadings = shown.filter(el => /^H[1-3]$/.test(el.tagName) && !el.matches('.decide-name, .op-name') && view.contains(el) && !el.closest(BAR) && !el.closest(ROW) && el.textContent.trim())
     .map(el => describe(el) + ': ' + el.textContent.trim().slice(0, 40));
   const bareBars = shown.filter(el => el.matches('.title-bar, .page-bar') && !surfaced(el)).map(describe);
   const cards = shown.filter(el => el.matches('.card:not(.card-flat), .panel') && view.contains(el));

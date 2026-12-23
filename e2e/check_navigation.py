@@ -52,11 +52,9 @@ with sync_playwright() as pw:
         page.keyboard.press('Enter')
         expect(page.locator(f'[data-view={destination}]')).to_be_visible()
 
-    for name, selector in [('requests', '[data-request-detail]'), ('groups', '.group-row'),
+    for name, selector in [('groups', '.group-row'),
                            ('health', '[data-info-card]'), ('settings', '.setting-row')]:
         goto(name)
-        if name == 'requests':
-            page.locator('.history-block summary').click()
         count = page.locator(selector).count()
         for index in range(count):
             card = page.locator(selector).nth(index)

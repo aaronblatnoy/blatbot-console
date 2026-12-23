@@ -5,7 +5,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 
-const css = readFileSync(new URL('../static/approvalcard.css', import.meta.url), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '');
+const css = readFileSync(new URL('../static/decide.css', import.meta.url), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '');
 const js = readFileSync(new URL('../static/approvalcard.js', import.meta.url), 'utf8');
 const rule = sel => [...css.matchAll(/([^{}]+)\{([^{}]*)\}/g)].filter(m => m[1].split(',').map(s => s.trim()).includes(sel)).map(m => m[2]).join(';');
 
@@ -33,7 +33,7 @@ test('toggleFold runs the height from where it is to where it goes, and settles 
 test('More and Hide take the same room, so the row does not shift', () => {
   assert.match(css, /\.acard-more::before\s*\{\s*content:\s*"More"/);
   assert.match(css, /\.acard-more::after\s*\{\s*content:\s*"Hide"/);
-  assert.equal((js.match(/data-card-more[^>]*><span>More<\/span><\/button>/g) || []).length, 2, 'both cards draw More in its own span');
+  assert.equal((js.match(/data-card-more[^>]*><span>More<\/span><\/button>/g) || []).length, 1, 'every item draws More through one function, in its own span');
 });
 
 test('reduced motion turns the fold and its fade off', () => {

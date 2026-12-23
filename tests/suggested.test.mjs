@@ -4,7 +4,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { verbFor, statusOf, isOpen, shownRows, serviceOf, markOf, noIds, nameOf, wordsOf, itemHTML, listHTML, groupByDay, OPEN_FOR_S, tabOf, tabsHTML, whenText, DAYS_OVER, EMPTY } from '../static/todo.js';
+import { verbFor, statusOf, isOpen, shownRows, serviceOf, markOf, noIds, nameOf, wordsOf, rowOf, openHTML, whoOf, TABS, OPEN_FOR_S, tabOf, whenText } from '../static/todo.js';
 
 const read = p => readFileSync(new URL(`../${p}`, import.meta.url), 'utf8');
 const NOW = 1_800_000_000;
@@ -53,13 +53,10 @@ test('a row carries the real logo of where it came from, Blatbot\'s own picture 
   assert.match(markOf(row({ refs: [], source: { key: 'work_chat', group: 'Chats', connection: 'telegram', title: 'Work chats', logo: '' } }), '/api').logo, /telegram\.svg/);
   assert.deepEqual(markOf(row({ refs: [], source: { key: '', title: '' } })), { bot: true });
   assert.deepEqual(markOf(row({ refs: ['club_tasks:7'] })), {});
-  // the marks drawn: an image, or nothing; never a drawn icon
-  for (const r of [row(), row({ refs: [] }), row({ refs: ['club_tasks:7'] })]) {
-    const head = itemHTML(r, { botAvatar: '/console/api/avatar' }, NOW).split('<span class="ln-who')[0];
-    assert.doesNotMatch(head, /<svg|<path|<circle|sg-kind|prep-stamp/);
-    assert.doesNotMatch(strip(`${head}>`), /\w/);
-  }
-  assert.match(itemHTML(row({ refs: [] }), { botAvatar: '/console/api/avatar' }, NOW), /class="ln-mark is-face"><img src="\/console\/api\/avatar"/);
+  // its row carries that mark, Blatbot's own picture when it raised it itself
+  assert.match(rowOf(row(), {}, NOW).mark.logo, /gmail\.svg/);
+  assert.deepEqual(rowOf(row({ refs: [] }), { botAvatar: '/console/api/avatar' }, NOW).mark, { bot: '/console/api/avatar' });
+  assert.doesNotMatch(openHTML(row(), {}, NOW), /<svg|prep-stamp/);
 });
 
 test('no raw id reaches him', () => {
@@ -68,7 +65,7 @@ test('no raw id reaches him', () => {
   assert.equal(noIds('Read it (message box-a:1a280cf12ffe2d41) and reply'), 'Read it and reply');
   assert.equal(noIds('see 123e4567-e89b-12d3-a456-426614174000 now'), 'see now');
   assert.equal(noIds('Homework #4 is due'), 'Homework #4 is due');
-  const html = itemHTML(row({ text: 'Request #684 failed. I would retry it.', why: 'Schedule #12 failed (mail:box:1a2b3c4d5e6f7a8b).' }), { open: '41', more: '41' }, NOW);
+  const html = openHTML(row({ text: 'Request #684 failed. I would retry it.', why: 'Schedule #12 failed (mail:box:1a2b3c4d5e6f7a8b).' }), {}, NOW);
   assert.doesNotMatch(strip(html), /#\d{2,}|[0-9a-f]{12,}/);
 });
 
@@ -78,28 +75,24 @@ test('the name is the first sentence, whole words, no leftover structure', () =>
   assert.equal(wordsOf('Fw: Plan asked: {"draft": "Hi"}'), 'Fw: Plan asked');
 });
 
-test('at rest a row is its mark, who, its name, where it stands and when; nothing else', () => {
-  const html = itemHTML(row(), {}, NOW);
-  const head = html.match(/<button type="button" class="ln-row"[\s\S]*?<\/time><\/button>/)[0];
-  const words = strip(head);
-  const lead = 'Blatbot Sam Doe asked on the club form whether he can join Waiting on you ';
-  assert.ok(words.startsWith(lead), words);
-  assert.equal(words.slice(lead.length), '10 min ago');
-  assert.match(head, /<span class="ln-st"><span class="st" data-tone="wait">Waiting on you<\/span><\/span>/);
-  assert.match(html, /class="ln is-needs"/);
-  assert.match(html, /aria-expanded="false"/);
+test('a row is its mark, its name and when; where it stands only once it is dealt with', () => {
+  const r = rowOf(row(), {}, NOW);
+  assert.equal(r.title, 'Sam Doe asked on the club form whether he can join');
+  assert.equal(r.when, '10 min ago');
+  assert.equal(r.status, '');
+  assert.match(rowOf(row({ status: 'accepted' }), {}, NOW).status, /<span class="st" data-tone="ok">Started<\/span>/);
 });
 
 test('opened, an open suggestion shows what and why and its card\'s named buttons: the verb, Skip, More', () => {
-  const html = itemHTML(row(), { open: '41' }, NOW);
-  assert.match(html, /class="ln is-needs is-open"/);
-  assert.match(html, /<div class="op-block">Sam Doe asked on the club form whether he can join\. I would check the policy and draft a reply\.<\/div>/);
-  assert.match(html, /<div class="op-block is-quiet">He wrote a few minutes ago\.<\/div>/);
+  const html = openHTML(row(), {}, NOW);
+  assert.match(html, /<h2 class="decide-name">Sam Doe asked on the club form whether he can join<\/h2>/);
+  assert.match(html, /Sam Doe asked on the club form whether he can join\. I would check the policy and draft a reply\./);
+  assert.match(html, /class="acard-trigger">[\s\S]*He wrote a few minutes ago\./);
   assert.match(html, /data-sg-act="yes"[^>]*>Draft<\/button>/);
   assert.match(html, /class="button button-quiet" data-sg-act="no"[^>]*>Skip<\/button>/);
   assert.equal((html.match(/button-primary/g) || []).length, 1);
-  assert.match(html, /data-sg-more aria-expanded="false">More<\/button>/);
-  assert.match(itemHTML(row(), { open: '41', more: '41' }, NOW), /data-sg-more aria-expanded="true">Hide<\/button>/);
+  assert.match(html, /data-card-more aria-expanded="false"[^>]*><span>More<\/span><\/button>/);
+  assert.match(html, /class="acard-fold"[^>]*data-open="false"[\s\S]*Read the form entry and draft a short reply/, 'what it would run is behind More');
   // every control is named in words; none is an icon alone
   for (const b of html.match(/<button[\s\S]*?<\/button>/g)) assert.match(strip(b), /\w/);
 });
@@ -115,43 +108,23 @@ test('where it stands is one plain word from its record, coloured by tone, in it
 
 test('one he answered reads as answered: no buttons, its word in the status column, no stamp or pill', () => {
   for (const [status, word, tone] of [['accepted', 'Started', 'ok'], ['dismissed', 'Skipped', 'off'], ['expired', 'Lapsed', 'off']]) {
-    const html = itemHTML(row({ status, created_at: NOW - 2 * OPEN_FOR_S }), { open: '41' }, NOW);
+    const html = openHTML(row({ status, created_at: NOW - 2 * OPEN_FOR_S }), {}, NOW);
     assert.doesNotMatch(html, /data-sg-act/, status);
-    assert.match(html, /class="ln is-done is-open"/, status);
     assert.match(html, new RegExp(`<span class="st" data-tone="${tone}">${word}</span>`), status);
     assert.doesNotMatch(html, /prep-stamp|class="pill|class="stamp/, status);
   }
 });
 
 test('a pressed button is held until the answer is back', () => {
-  const html = itemHTML(row(), { open: '41', busy: new Map([['41', 'yes']]) }, NOW);
+  const html = openHTML(row(), { busy: new Map([['41', 'yes']]) }, NOW);
   assert.match(html, /button-primary is-busy" data-sg-act="yes" disabled/);
   assert.match(html, /data-sg-act="no" disabled/);
-});
-
-test('days are plain headings with no counts; an empty list is one short word', () => {
-  const now = new Date(NOW * 1000);
-  const rows = [row({ id: 1, created_at: NOW - 60 }), row({ id: 2, created_at: NOW - 86400 - 60 }), row({ id: 3, created_at: NOW - 9 * 86400 })];
-  // a short list has no headings; the time says how long ago, then the date
-  assert.doesNotMatch(listHTML(rows, {}, now), /ln-day/);
-  for (let i = 4; i <= DAYS_OVER + 1; i++) rows.push(row({ id: i, created_at: NOW - 9 * 86400 - i }));
-  const groups = groupByDay(rows, now);
-  assert.equal(groups[0].label, 'Today');
-  assert.equal(groups[1].label, 'Yesterday');
-  const html = listHTML(rows, {}, now);
-  const heads = [...html.matchAll(/<h3 class="ln-day"[^>]*>([^<]*)<\/h3>/g)].map(m => m[1]);
-  assert.equal(heads.length, 3);
-  assert.match(html, /<time[^>]*>\d{1,2}:\d{2}\s?(AM|PM)?<\/time>/i);
-  for (const h of heads) assert.doesNotMatch(h, /\(\d+\)|\b\d+ (items?|tasks?|suggestions?)\b/i);
-  const empty = listHTML([], {}, now);
-  assert.match(empty, /class="ln-none"/);
-  assert.equal(strip(empty), 'None');
 });
 
 test('his answer goes through the same route as a card\'s button in the console', () => {
   const src = read('static/todo.js');
   assert.match(src, /post\('\/requests\/decide', \{ id: Number\(id\), decision \}\)/);
-  assert.match(src, /act\(item\.dataset\.sg, actBtn\.dataset\.sgAct\)/);
+  assert.match(src, /act\(act_\.closest\('\[data-sg\]'\)\.dataset\.sg, act_\.dataset\.sgAct\)/);
   assert.match(src, /api\(`\/suggestions\?limit=\$\{LIMIT\}`\)/);
 });
 
@@ -202,32 +175,29 @@ test('tabs by what he must do, plain words, no counts, Needs you first', () => {
   assert.equal(tabOf(row({ status: 'accepted' }), NOW), 'started');
   assert.equal(tabOf(row({ status: 'dismissed' }), NOW), 'closed');
   assert.equal(tabOf(row({ status: 'expired', created_at: NOW - 2 * OPEN_FOR_S }), NOW), 'closed');
-  const html = tabsHTML('needs');
-  assert.deepEqual([...html.matchAll(/>([^<]+)<\/button>/g)].map(m => m[1]), ['Needs you', 'Started', 'Closed']);
-  assert.match(html, /data-sg-tab="needs" aria-pressed="true"/);
-  assert.doesNotMatch(strip(html), /\d/);
+  assert.deepEqual(TABS.map(([, word]) => word), ['Needs you', 'Started', 'Closed']);
   const data = { rows: [row({ id: 1 }), row({ id: 2, status: 'accepted' }), row({ id: 3, status: 'dismissed' })] };
   assert.deepEqual(shownRows(data, 'needs', NOW).map(r => r.id), [1]);
   assert.deepEqual(shownRows(data, 'started', NOW).map(r => r.id), [2]);
   assert.deepEqual(shownRows(data, 'closed', NOW).map(r => r.id), [3]);
-  assert.equal(listHTML(shownRows({ rows: [] }, 'needs', NOW)), EMPTY);
-  assert.equal(strip(EMPTY), 'None');
-  assert.match(read('static/todo.js'), /tab: 'needs'/);
 });
 
-test('needs him reads brighter and heavier, dealt with dimmer', () => {
-  assert.match(itemHTML(row(), {}, NOW), /class="ln is-needs"/);
-  assert.match(itemHTML(row({ status: 'accepted' }), {}, NOW), /class="ln is-done"/);
-  const css = read('static/list.css');
-  assert.match(css, /\.ln\.is-needs \.ln-who > b, \.ln\.is-needs \.ln-what > b \{ color: var\(--f-fg\); font-weight: 600; \}/);
-  assert.match(css, /\.ln\.is-done \.ln-who > b, \.ln\.is-done \.ln-what > b \{ font-weight: 400; \}/);
+test('it is on the decision view: the first one is open, an answered one gives its place to the next', async () => {
+  const { nextOpen } = await import('../static/decide.js');
+  const at = (...keys) => keys.map(key => ({ key }));
+  assert.equal(nextOpen(at('1', '2', '3'), ''), '1');
+  assert.equal(nextOpen(at('1', '2', '3'), '2'), '2');
+  assert.equal(nextOpen(at('1', '3'), '2', ['1', '2', '3']), '3');
+  assert.equal(nextOpen(at('1', '2'), '3', ['1', '2', '3']), '2');
+  assert.equal(nextOpen([], '3', ['3']), '');
+  assert.match(read('static/todo.js'), /createDecide\(\{ host: \(\) => document\.getElementById\('todo-content'\)/);
 });
 
-test('with the card\'s headline from the gateway: who (then where), what (then why now), status, when', () => {
+test('with the card\'s headline from the gateway: its name, who with where after it, why now', () => {
   const r = row({ title: 'Draft a reply about joining', who: 'Sam Doe', source: { key: 'forms', group: 'Clubs', connection: 'sample-site', title: 'Club site', logo: 'club.example' } });
-  const html = itemHTML(r, { apiBase: '/api' }, NOW);
-  assert.match(html, /<span class="ln-who"><b>Sam Doe<\/b><i>Club site<\/i><\/span><span class="ln-what"><b>Draft a reply about joining<\/b><i>He wrote a few minutes ago\.<\/i><\/span>/);
+  assert.equal(rowOf(r, { apiBase: '/api' }, NOW).title, 'Draft a reply about joining');
+  assert.deepEqual(whoOf(r, { apiBase: '/api' }), { who: 'Sam Doe', where: 'Club site' });
+  assert.match(openHTML(r, { apiBase: '/api' }, NOW), /<div class="facts"><span>Sam Doe<\/span><span>Club site<\/span><span>10 min ago<\/span><\/div>/);
   // what Blatbot raised itself names Blatbot as who
-  const own = itemHTML(row({ refs: [], title: 'Check the deploy lock', who: '', source: null }), { botTitle: 'Blatbot' }, NOW);
-  assert.match(own, /<span class="ln-who"><b>Blatbot<\/b><\/span>/);
+  assert.deepEqual(whoOf(row({ refs: [], title: 'Check the deploy lock', who: '', source: null }), { botTitle: 'Blatbot' }), { who: 'Blatbot', where: '' });
 });
