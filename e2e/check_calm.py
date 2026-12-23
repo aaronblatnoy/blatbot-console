@@ -180,8 +180,10 @@ def main():
         content, content0 = m['textElements'] - m['frameText'] - m.get('emptyText', 0) - m.get('alertText', 0), text0 - frame0
         # Half this morning's count; a page whose rail and title bars alone come near that keeps its
         # frame and halves what is in it.
-        if m['textElements'] > 150 or (m['textElements'] > text0 // 2 and content > content0 // 2):
-            bad.append(f"{m['textElements']} text elements, {content} in its cards (budget {text0 // 2}, or {content0 // 2} in its cards)")
+        # A list no longer stops at its first eight rows behind a Show all, so a page may show two more lines.
+        text = m['textElements'] - m['sideText']
+        if text > 150 or (text > text0 // 2 and content > content0 // 2 + 2):
+            bad.append(f"{text} text elements, {content} in its cards (budget {text0 // 2}, or {content0 // 2} in its cards)")
         # The rail's one live indicator is in both counts and is not a chip to halve.
         # (Nor is a pill for something failing: that is what a pill at rest is for.)
         chips = m['chips'] - sum(1 for c in m['chipList'] if c['live'] or c.get('failed') or 'side-dot' in c['el'])

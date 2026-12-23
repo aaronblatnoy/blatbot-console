@@ -204,6 +204,7 @@ button.h-label:hover { background: var(--f-fill); }
 .ledger-meta { display: flex; align-items: center; gap: 10px; color: var(--f-muted); font-size: var(--t12); margin-bottom: 6px; }
 .ledger-text { white-space: pre-wrap; overflow-wrap: anywhere; color: var(--f-fg); }
 .schedule-dialog form { display: grid; gap: 16px; padding: 0 0 24px; }
+.schedule-dialog form > :not(.dialog-head) { margin: 0 24px; }
 .schedule-dialog label { display: flex; flex-direction: column; gap: 6px; font-size: var(--t13); color: var(--f-fg-2); font-weight: 500; }
 .schedule-dialog label > input, .schedule-dialog label > select, .schedule-dialog label > textarea { font-weight: 400; }
 .schedule-dialog fieldset { border: 1px solid var(--f-line); border-radius: var(--r-ctl); padding: 12px 14px; display: grid; gap: 10px; }
@@ -647,3 +648,6 @@ button.row:hover { background: var(--f-press); }
 .muted { color: var(--f-muted); }
 @media (max-width: 760px) { .f-row { grid-template-columns: minmax(0, 1fr); gap: 6px; padding: 12px 14px; } }
 .editor-pane > .person-access > :not(.sub-bar) { margin-left: 20px; margin-right: 20px; }
+.row > .state:first-child { min-width: 78px; justify-content: center; }
+.row > .state.state-neutral { visibility: hidden; }
+.knowledge-person .pill.tone-waiting { background: var(--f-fill); color: var(--f-fg-2); }
