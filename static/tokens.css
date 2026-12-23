@@ -1,0 +1,99 @@
+/* The one set of values every stylesheet uses. A colour, a font size, a corner radius, a shadow or a length of time is
+   written here and nowhere else (tests/tokens.test.mjs fails on one written anywhere else). */
+
+@font-face {
+  font-family: "Inter"; font-weight: 100 900; font-style: normal; font-display: swap;
+  src: url("/static/fonts/Inter-Variable-latin.woff2") format("woff2-variations"), url("/static/fonts/Inter-Variable-latin.woff2") format("woff2");
+}
+@font-face {
+  font-family: "Space Grotesk"; font-weight: 300 700; font-style: normal; font-display: swap;
+  src: url("/static/fonts/SpaceGrotesk-Variable.woff2") format("woff2-variations"), url("/static/fonts/SpaceGrotesk-Variable.woff2") format("woff2");
+}
+
+:root {
+  color-scheme: dark;
+
+  /* surfaces, darkest to lightest: the window's edge, the page, a panel on it, a control, a control picked */
+  --f-frame: #05070e;
+  --f-page: #0a0d17;
+  --f-card: #0f131f;
+  --f-fill: #161b29;
+  --f-fill-2: #1c2233;
+  --f-veil: rgba(5, 7, 14, .7);
+
+  /* words, brightest to quietest */
+  --f-white: #fff;
+  --f-fg: #eceff7;
+  --f-fg-2: #c4c9d9;
+  --f-fg-3: rgba(236, 239, 247, .72);
+  --f-muted: #949bb1;
+
+  /* the text colour seen through: a shade under a pointer, a shade held, a hairline, a lit edge, a drawn line */
+  --f-hover: rgba(236, 239, 247, .05);
+  --f-press: rgba(236, 239, 247, .075);
+  --f-line: rgba(236, 239, 247, .10);
+  --f-lit: rgba(236, 239, 247, .19);
+  --f-edge: rgba(236, 239, 247, .35);
+  --f-line-solid: #22252f;
+
+  /* the one accent */
+  --f-ring: #3d96ea;
+  --f-ring-hi: #6cb1f2;
+  --f-pick: rgba(61, 150, 234, .15);
+
+  /* status, and only status: waits on him, working, done, failed; the diagram's flow */
+  --f-wait: #ffb547;
+  --f-wait-soft: rgba(255, 181, 71, .12);
+  --f-wait-line: rgba(255, 181, 71, .25);
+  --f-run: #7aa8ff;
+  --f-run-soft: rgba(122, 168, 255, .12);
+  --f-run-line: rgba(122, 168, 255, .24);
+  --f-done: #3ddc97;
+  --f-done-soft: rgba(61, 220, 151, .12);
+  --f-done-line: rgba(61, 220, 151, .22);
+  --f-bad: #ff6b6b;
+  --f-bad-soft: rgba(255, 107, 107, .12);
+  --f-bad-line: rgba(255, 107, 107, .25);
+  --f-flow: #45d6c4;
+  --f-flow-soft: rgba(69, 214, 196, .12);
+  --f-flow-line: rgba(69, 214, 196, .26);
+
+  /* type: six sizes, one family; the second family names a page and an opened item */
+  --t11: 11px;
+  --t12: 12px;
+  --t13: 13px;
+  --t15: 15px;
+  --t18: 18px;
+  --t22: 22px;
+  --f-sans: "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", "Helvetica Neue", Arial, sans-serif;
+  --f-name: "Space Grotesk", "Inter", -apple-system, sans-serif;
+  --f-mono: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+
+  /* corners: a control, a panel or a picture, the page, a face or a dot */
+  --r-ctl: 6px;
+  --r-panel: 10px;
+  --r-page: 14px;
+  --r-full: 999px;
+
+  /* two levels of lift: resting on the page, floating over it */
+  --f-shadow-1: 0 1px 2px rgba(0, 0, 0, .35);
+  --f-shadow-2: 0 10px 15px -3px rgba(0, 0, 0, .45), 0 4px 6px -4px rgba(0, 0, 0, .45);
+
+  /* motion: one curve; one length for a hover or a state, one for opening and moving */
+  --f-ease: cubic-bezier(.2, .7, .2, 1);
+  --m-state: .18s;
+  --m-move: .28s;
+
+  /* the frame's lengths */
+  --f-hair: 1px;
+  --f-strip: 96px;
+  --f-gap: 8px;
+  --f-panel-w: 232px;
+  --f-bar: 56px;
+  --f-pad: 24px;
+  --f-column: 768px;
+}
+@media (min-resolution: 2dppx) { :root { --f-hair: .5px; } }
+@media (max-width: 760px) { :root { --f-pad: 14px; } }
+/* a phone's browser zooms the page when a field smaller than 16px is typed in */
+@media (max-width: 760px) and (hover: none) { :root { --t15: 16px; } }

@@ -7,7 +7,8 @@
 // him is brighter and heavier, one dealt with dimmer. A click opens it in place: its name, a few fact chips, what was
 // said as a message, and one named action when there is something to do.
 // Pure functions: console.js hands in its helpers (esc, clean, status, ...) and draws what these return.
-import { logoFor } from './logos.js?v=tools2';
+import { logoFor, sourceLogo } from './logos.js?v=pass1';
+import { rowHTML, markHTML as rowMark, dayHTML, tabsHTML, factsHTML } from './rows.js?v=pass1';
 
 // Which state an event shows, or none when it is simply finished. The word and tone are the console's own table
 // for an inbox event (statusHTML('event', state) in console.js).
@@ -52,48 +53,73 @@ export function subjectOf(event) {
 // The tabs: plain words by what he must do, no counts.
 export const INBOX_TABS = [['all', 'All'], ['needs', 'Needs you'], ['live', 'In progress'], ['failed', 'Failed'], ['closed', 'Closed']];
 
-// Where it came from: a chat service or coding agent by its real logo, the console by its own mark, and everything
-// Blatbot raised itself (a follow-up, a proof review, a goal, an answer, a watched source) by Blatbot's picture.
+// Where it came from, by its real mark: a chat service or a coding agent, the console, the watched source an outside
+// item arrived on (its own name and logo, from the gateway's list of sources), or Blatbot's own picture for what
+// Blatbot raised itself (a follow-up, a proof review, a goal, an answer), and only for that.
 const CHANNEL = { telegram: ['telegram', 'Telegram'], imessage: ['imessage', 'iMessage'], whatsapp: ['whatsapp', 'WhatsApp'],
   'claude code session': ['claude', 'Claude Code'], session: ['claude', 'Claude Code'] };
-export function sourceOf(event) {
+// An outside item names its source by the gateway's own key ("New work_mail items").
+const ARRIVED = /^New (\S+) items?$/;
+const plainName = key => { const words = String(key || '').replace(/[_-]+/g, ' ').trim(); return words ? words[0].toUpperCase() + words.slice(1) : 'Source'; };
+export function feedOf(event, feeds = []) {
+  if (event?.kind !== 'external') return null;
+  const key = (String(event.preview || '').trim().match(ARRIVED) || [])[1] || '';
+  if (!key) return null;
+  const feed = (feeds || []).find(f => f.source === key);
+  const mac = /(^|_)(mac_)?messages$/.test(key);
+  return { key, name: feed?.title || (mac ? 'Messages' : plainName(key)), group: feed?.group || (/mail/.test(key) ? 'Mail' : mac || /chat|telegram/.test(key) ? 'Chats' : ''),
+    connection: feed?.connection || key, logo: feed?.logo || '' };
+}
+export function sourceOf(event, { feeds = [], apiBase = '' } = {}) {
   const surface = String(event?.surface || '').trim().toLowerCase();
   const hit = CHANNEL[surface];
   const logo = hit ? logoFor(hit[0]) : '';
   if (logo) return { key: hit[0], name: hit[1], logo };
   if (surface === 'console') return { key: 'console', name: 'Console', logo: '/static/brand.svg' };
+  const feed = feedOf(event, feeds);
+  if (feed) {
+    const mark = /messages$/.test(feed.key) ? logoFor('imessage') : sourceLogo(feed, apiBase);
+    const chat = Object.values(CHANNEL).find(([k]) => mark && mark === logoFor(k));
+    return { key: chat ? chat[0] : feed.group === 'Mail' ? 'mail' : 'other', name: chat ? chat[1] : feed.group === 'Mail' ? 'Mail' : 'Other', logo: mark, feed };
+  }
   return { key: 'bot', name: '', bot: true };
 }
 
 // Every event of every lane in one list, newest first, each with the lane it came in on; the tab and the source chip
 // filter it.
-export function inboxEvents(data, { tab = 'all', source = 'all' } = {}) {
+export function inboxEvents(data, { tab = 'all', source = 'all', ...from } = {}) {
   const out = [];
   for (const lane of data?.lanes || []) {
     for (const event of lane.events || []) {
       if (tab !== 'all' && standing(event) !== tab) continue;
-      if (source !== 'all' && sourceOf(event).key !== source) continue;
+      if (source !== 'all' && sourceOf(event, from).key !== source) continue;
       out.push({ event, lane });
     }
   }
   return out.sort((a, b) => (Number(b.event.created_at) || 0) - (Number(a.event.created_at) || 0) || (Number(b.event.id) || 0) - (Number(a.event.id) || 0));
 }
 // The sources in the list, in a fixed order, for the chips.
-const SOURCE_ORDER = ['telegram', 'imessage', 'whatsapp', 'claude', 'console', 'bot'];
-export function presentSources(data) {
+const SOURCE_ORDER = ['telegram', 'imessage', 'whatsapp', 'mail', 'claude', 'console', 'other', 'bot'];
+export function presentSources(data, from = {}) {
   const seen = new Map();
-  for (const lane of data?.lanes || []) for (const event of lane.events || []) { const s = sourceOf(event); if (!seen.has(s.key)) seen.set(s.key, s); }
+  for (const lane of data?.lanes || []) for (const event of lane.events || []) { const s = sourceOf(event, from); if (!seen.has(s.key) || (!seen.get(s.key).logo && s.logo && s.key !== 'other')) seen.set(s.key, s); }
   return SOURCE_ORDER.filter(k => seen.has(k)).map(k => seen.get(k));
 }
 
 const OWNER_LANES = new Set(['owner', 'console:owner']);
 // Who it came from and a muted bit of where: the sender a message names (else its chat), with the chat after it when
 // that is somewhere else; Blatbot itself, with what kind of thing it raised; a coding session by its agent's name.
-export function whoOf(event, lane, botTitle = 'Blatbot') {
+// A chat a source watches says who wrote ("Sam: see you there"): the person, with the chat's name after.
+const SPOKE = /^([^:]{2,40}):\s+(\S[\s\S]*)$/;
+export function whoOf(event, lane, botTitle = 'Blatbot', from = {}) {
   const label = String(lane?.label || '').trim();
   const nameless = !label || label === 'Someone';
   const where = String(event?.where || '').trim();
-  const src = sourceOf(event);
+  const src = sourceOf(event, from);
+  if (src.feed) {
+    const spoke = src.feed.group === 'Chats' && subjectOf(event).match(SPOKE);
+    return spoke ? { who: spoke[1].trim(), where: src.feed.name } : { who: src.feed.name, where: '' };
+  }
   if (event?.kind === 'message') {
     const who = String(event.from || '').trim() || (nameless ? 'Someone' : label);
     // The chat after the name only when it is somewhere else (not the sender's own chat under a longer name).
@@ -112,6 +138,22 @@ export function firstWords(text) {
   const said = String(text || '').replace(BOT_MENTION, '$1').replace(/\bhttps?:\/\/(?:www\.)?([^/\s?#]+)\S*/gi, '$1');
   const bare = said.replace(/\s*\([^()]*\)?/g, ' ').replace(/\s+([.,;:!?])/g, '$1').replace(/\s+/g, ' ').trim();
   return bare || said.replace(/\s+/g, ' ').trim();
+}
+
+// What a row says after who: the short name of what it is about in medium weight, then the words, muted, each once. An
+// outside item with nothing named says what kind of thing arrived.
+const ARRIVED_WORD = { Mail: 'New mail', Chats: 'New messages' };
+export function whatOf(event, clean = v => v, from = {}) {
+  const subject = subjectOf(event);
+  const src = sourceOf(event, from);
+  if (src.feed) {
+    const spoke = src.feed.group === 'Chats' && subject.match(SPOKE);
+    if (spoke) return { title: '', preview: firstWords(spoke[2]) };
+    return subject ? { title: subject, preview: '' } : { title: '', preview: ARRIVED_WORD[src.feed.group] || 'New items' };
+  }
+  let words = firstWords(clean(event?.preview));
+  if (subject && words.toLowerCase().startsWith(subject.toLowerCase())) words = words.slice(subject.length).replace(/^[\s:,.;–—-]+/, '');
+  return { title: subject, preview: words };
 }
 
 // A failure leads to the page that holds what failed: the one action of an opened failed event.
@@ -150,12 +192,12 @@ export function madeMark(made) {
 export function madeHTML(list, h) {
   const items = (list || []).filter(m => m && (m.title || m.name));
   if (!items.length) return '';
-  return `<div class="ib-made">${items.map(m => {
+  return `<div class="made">${items.map(m => {
     const mark = madeMark(m);
     const inner = `${mark.logo ? `<img src="${h.esc(mark.logo)}" alt="" width="14" height="14">` : h.icon(mark.icon)}<span>${h.esc(m.title || m.name)}</span>`;
     return /^https?:\/\//.test(m.link || '')
-      ? `<a class="ib-made-item" href="${h.esc(m.link)}" target="_blank" rel="noopener" title="${h.esc(m.name || '')}">${inner}</a>`
-      : `<span class="ib-made-item" title="${h.esc(m.name || '')}">${inner}</span>`;
+      ? `<a class="made-item" href="${h.esc(m.link)}" target="_blank" rel="noopener" title="${h.esc(m.name || '')}">${inner}</a>`
+      : `<span class="made-item" title="${h.esc(m.name || '')}">${inner}</span>`;
   }).join('')}</div>`;
 }
 
@@ -182,32 +224,29 @@ export function whenText(at, now = Date.now()) {
   return new Date(ms).toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' });
 }
 
-export function markHTML(src, h) {
-  if (src.logo) return `<span class="ib-mark is-logo"><img src="${h.esc(src.logo)}" alt="" width="20" height="20" loading="lazy"></span>`;
-  return `<span class="ib-mark is-bot">${h.botAvatar ? `<img src="${h.esc(h.botAvatar)}" alt="" width="24" height="24" loading="lazy">` : ''}</span>`;
-}
+const markOf = (src, h) => (src.logo ? { logo: src.logo } : src.bot ? { bot: h.botAvatar } : {});
 
-// The bar above the list: the tabs at the left, the source chips (logo and name) at the right.
+// The bar above the list: the tabs at the left, where things came from at the right (each its logo and its name).
 export function barHTML(data, view, esc) {
-  const tabs = INBOX_TABS.map(([key, word]) => `<button type="button" class="ib-tab" data-ib-tab="${key}" aria-pressed="${key === view.tab}">${esc(word)}</button>`).join('');
-  const sources = presentSources(data);
-  const chip = (key, inner, name) => `<button type="button" class="ib-chip" data-ib-source="${key}" aria-pressed="${key === view.source}">${inner}<span>${esc(name)}</span></button>`;
-  const chips = sources.length > 1 ? [chip('all', '', 'All'), ...sources.map(s => chip(s.key, s.logo
-    ? `<img src="${esc(s.logo)}" alt="" width="14" height="14">`
-    : (view.botAvatar ? `<img class="is-bot" src="${esc(view.botAvatar)}" alt="" width="14" height="14">` : ''), s.name || view.botTitle || 'Blatbot'))].join('') : '';
+  const from = { feeds: view.feeds, apiBase: view.apiBase };
+  const sources = presentSources(data, from);
+  const nameOf = s => s.name || view.botTitle || 'Blatbot';
+  const choice = (key, inner, name) => `<button type="button" class="tab from" data-ib-source="${key}" aria-pressed="${key === view.source}">${inner}<span>${esc(name)}</span></button>`;
+  const markOfSource = s => (s.key === 'other' ? '' : s.logo ? `<img src="${esc(s.logo)}" alt="" width="14" height="14">` : view.botAvatar ? `<img class="is-bot" src="${esc(view.botAvatar)}" alt="" width="14" height="14">` : '');
+  const choices = sources.length > 1 ? [choice('all', '', 'All'), ...sources.map(s => choice(s.key, markOfSource(s), nameOf(s)))].join('') : '';
   // In a narrow window the same choice is one named menu, so the bar never runs past the page.
-  const menu = sources.length > 1 ? `<select class="ib-source-menu" data-ib-source-menu aria-label="From"><option value="all"${view.source === 'all' ? ' selected' : ''}>Every source</option>${sources.map(s => `<option value="${s.key}"${view.source === s.key ? ' selected' : ''}>${esc(s.name || view.botTitle || 'Blatbot')}</option>`).join('')}</select>` : '';
-  return `<nav class="ib-tabs" aria-label="Inbox">${tabs}</nav>${chips ? `<div class="ib-chips" role="group" aria-label="From">${chips}${menu}</div>` : ''}`;
+  const menu = sources.length > 1 ? `<select class="from-menu" data-ib-source-menu aria-label="From"><option value="all"${view.source === 'all' ? ' selected' : ''}>Every source</option>${sources.map(s => `<option value="${s.key}"${view.source === s.key ? ' selected' : ''}>${esc(nameOf(s))}</option>`).join('')}</select>` : '';
+  return `${tabsHTML(INBOX_TABS, view.tab, 'data-ib-tab', { label: 'Inbox' })}${choices ? `<div class="tabs from-tabs" role="group" aria-label="From">${choices}</div>${menu}` : ''}`;
 }
 
 // The list: day headings and rows. `h` carries the page's helpers: esc, clean, status (the status word of a state),
-// open (the ids opened), body (the opened part of one row), now, botAvatar, botTitle.
+// open (the ids opened), body (the opened part of one row), feeds and apiBase (the watched sources), now, botAvatar, botTitle.
 export function inboxListHTML(items, h) {
   const out = [];
   let day = null;
   for (const { event, lane } of items) {
     const label = dayLabel(event.created_at, h.now);
-    if (label !== day) { day = label; out.push(`<h3 class="ib-day">${h.esc(label)}</h3>`); }
+    if (label !== day) { day = label; out.push(dayHTML(label)); }
     out.push(inboxRowHTML(event, lane, h));
   }
   return out.join('');
@@ -215,56 +254,48 @@ export function inboxListHTML(items, h) {
 
 export function inboxRowHTML(event, lane, h) {
   const id = Number(event.id);
-  const open = h.open?.has(id);
+  const open = Boolean(h.open?.has(id));
   const st = rowState(event);
   const stand = standing(event);
-  const { who, where } = whoOf(event, lane, h.botTitle);
-  const text = firstWords(h.clean(event.preview));
-  const subject = subjectOf(event);
-  // What: the short subject in semibold, then the muted preview on the same line; the preview alone when no record
-  // names it.
-  const what = subject
-    ? `<span class="ib-what"><b class="row-title ib-subject">${h.esc(subject)}</b><span class="row-title ib-preview">${h.esc(text)}</span></span>`
-    : `<span class="row-title">${h.esc(text)}</span>`;
-  return `<div class="ib-row is-${stand}${open ? ' is-open' : ''}" data-ev="${id}">
-    <button type="button" class="ib-line" data-ib-toggle="${id}" aria-expanded="${open ? 'true' : 'false'}" aria-controls="ib-open-${id}"><span class="ib-dot${stand === 'needs' ? ' is-on' : ''}"></span>${markHTML(sourceOf(event), h)}<span class="ib-who"><b class="row-who">${h.esc(who)}</b>${where ? `<i class="row-who">${h.esc(where)}</i>` : ''}</span>${what}<span class="ib-state">${st ? h.status(st.state, st.kind) : ''}</span><time datetime="${h.esc(new Date(Number(event.created_at) * 1000 || 0).toISOString())}">${h.esc(whenText(event.created_at, h.now))}</time></button>
-    <div class="ib-open" id="ib-open-${id}"${open ? '' : ' inert'}><div class="ib-open-inner">${open ? h.body(event, lane) : ''}</div></div>
-  </div>`;
+  const from = { feeds: h.feeds, apiBase: h.apiBase };
+  return rowHTML({ item: `data-ev="${id}"`, attrs: `data-ib-toggle="${id}"`, id: `ib-open-${id}`, mark: markOf(sourceOf(event, from), h),
+    ...whoOf(event, lane, h.botTitle, from), ...whatOf(event, h.clean, from), status: st ? h.status(st.state, st.kind) : '',
+    when: whenText(event.created_at, h.now), at: event.created_at, needs: stand === 'needs', done: stand === 'closed', open, body: open ? h.body(event, lane) : '' });
 }
 
-// What a row opens to: its name, a few fact chips, what was said as a message (the mark, the name, the time and the
-// chat at the right; the whole words; a proof's pictures), Blatbot's own line when it failed, what became of it as
-// Blatbot's own message (where the request stands, its one-line result, the real things it made as links), and one
-// named action.
+// What a row opens to: its name, its facts on one line, what was said as a message (the mark, the name, the time; the
+// whole words; a proof's pictures), Blatbot's own line when it failed, what became of it as Blatbot's own message (where
+// the request stands, its one-line result, the real things it made as links), and one named action.
 export function openedHTML(event, lane, h) {
-  const src = sourceOf(event);
-  const { who, where } = whoOf(event, lane, h.botTitle);
-  const said = h.whole ?? h.clean(event.preview);
-  const chips = [
-    src.bot ? '' : src.name || h.surfaceWord(event.surface),
-    src.bot ? '' : where,
+  const from = { feeds: h.feeds, apiBase: h.apiBase };
+  const src = sourceOf(event, from);
+  const { who, where } = whoOf(event, lane, h.botTitle, from);
+  const said = src.feed ? '' : h.whole ?? h.clean(event.preview);
+  const facts = factsHTML([
+    src.feed ? src.feed.name : src.bot ? '' : src.name || h.surfaceWord(event.surface),
+    src.feed || src.bot ? '' : where,
+    src.feed ? h.formatTime(event.created_at) : '',
     String(event.kind_label || '').startsWith('Added to ') ? event.kind_label : '',
     Number(event.attempts) > 1 ? `Tried ${event.attempts} times` : '',
-  ].filter(Boolean);
-  const quote = event.quote ? `<blockquote class="ib-quote">${h.esc(h.clean(event.quote))}</blockquote>` : '';
+  ]);
+  const quote = event.quote ? `<blockquote class="said-quote">${h.esc(h.clean(event.quote))}</blockquote>` : '';
   const pics = (event.pictures || []).filter(p => p && p.caption);
-  const pictures = pics.length ? `<ul class="ib-pictures">${pics.map(p => `<li>${h.icon('image')}<span>${h.esc(p.caption)}</span></li>`).join('')}</ul>` : '';
-  const head = (mark, name, at, right = '', st = '') => `<div class="ib-msg-head">${mark}<b>${h.esc(name)}</b><time>${h.esc(at ? h.formatTime(at) : '')}</time>${right ? `<span class="ib-msg-src">${h.esc(right)}</span>` : ''}${st ? `<span class="ib-msg-st">${st}</span>` : ''}</div>`;
-  const message = `<div class="ib-msg">${head(markHTML(src, h), who, event.created_at, src.bot ? '' : where)}${quote}${said ? `<div class="ib-said">${h.esc(said)}</div>` : ''}${pictures}</div>`;
-  const failure = event.error ? `<div class="ib-msg is-bot">${head(markHTML({ bot: true }, h), h.botTitle || 'Blatbot', event.finished_at || event.created_at)}<p class="ib-error">${h.esc(h.clean(event.error) || event.error)}</p></div>` : '';
+  const pictures = pics.length ? `<ul class="said-pictures">${pics.map(p => `<li>${h.icon('image')}<span>${h.esc(p.caption)}</span></li>`).join('')}</ul>` : '';
+  const head = (mark, name, at, st = '') => `<div class="said-head">${rowMark(mark)}<b>${h.esc(name)}</b><time>${h.esc(at ? h.formatTime(at) : '')}</time>${st}</div>`;
+  const message = said || quote || pictures ? `<div class="said">${head(markOf(src, h), who, event.created_at)}${quote}${said ? `<div class="said-words">${h.esc(said)}</div>` : ''}${pictures}</div>` : '';
+  const bot = { bot: h.botAvatar };
+  const failure = event.error ? `<div class="said is-bot">${head(bot, h.botTitle || 'Blatbot', event.finished_at || event.created_at)}<p class="said-words is-bad">${h.esc(h.clean(event.error) || event.error)}</p></div>` : '';
   const o = event.outcome;
   const result = o ? h.clean(o.result || '') : '';
   const made = o ? madeHTML(o.made, h) : '';
-  const outcome = o && o.state ? `<div class="ib-msg is-bot ib-outcome">${head(markHTML({ bot: true }, h), h.botTitle || 'Blatbot', o.at || event.finished_at, '', h.status(o.state, 'request'))}${result ? `<div class="ib-said">${h.esc(result)}</div>` : ''}${made}</div>` : '';
+  const outcome = o && o.state ? `<div class="said is-bot is-outcome">${head(bot, h.botTitle || 'Blatbot', o.at || event.finished_at, h.status(o.state, 'request'))}${result ? `<div class="said-words">${h.esc(result)}</div>` : ''}${made}</div>` : '';
   const act = actionOf(event);
   const href = act && h.paths?.[act.route] ? h.paths[act.route] + (act.sub ? `/${encodeURIComponent(act.sub)}` : '') : '';
-  const action = href ? `<div class="ib-actions"><a class="button button-primary" href="${h.esc(href)}" data-route="${h.esc(act.route)}">${h.esc(act.label)}</a></div>` : '';
+  const action = href ? `<div class="op-acts"><a class="button button-primary" href="${h.esc(href)}" data-route="${h.esc(act.route)}">${h.esc(act.label)}</a></div>` : '';
   // Its name: the short subject the records give it; else what Blatbot raised, or who said it.
   const name = subjectOf(event) || (src.bot && where ? where : who);
-  return `<h4 class="ib-name">${h.esc(name)}</h4>
-    ${chips.length ? `<div class="ib-facts">${chips.map(c => `<span class="ib-fact">${h.esc(c)}</span>`).join('')}</div>` : ''}
-    ${message}${failure}${outcome}${action}`;
+  return `<h4 class="op-name">${h.esc(name)}</h4>${facts}${message}${failure}${outcome}${action}`;
 }
 
-// How many rows show before More; More shows this many again.
+// How many rows are drawn at first; as many again each time the end of the list comes near the view.
 export const INBOX_PAGE = 60;

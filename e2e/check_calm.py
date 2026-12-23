@@ -21,12 +21,13 @@ The rules, each page at rest (as loaded, nothing opened or hovered):
   K6  nothing is cut with an ellipsis, by the styles or in the text;
   K7  at 390 the page never scrolls sideways;
 and the counts (2026-12-12 20:03), at 1400:
-  K8  the Overview at rest: at most 70 text elements, no chip but one for something failing, no
+  K8  the Overview at rest, beside its pages list: at most 60 text elements, no chip but one for something failing, no
       diagram mark outside a hovered or opened node, at most 3 moving elements while nothing flows;
   K9  every other page: at most half its count this morning (BEFORE below, read from the console
       as it was before 2026-12-12's passes on this same made-up backend) for text elements and for
       chips, and never above 150 text elements;
-  K10 the rail on a wide screen: one group open at rest, the one holding the current page;
+  K10 the pages behind the gear are one list under three quiet names: every page shown, once, the
+      current one marked (2026-12-23; it was three folds);
 and (2026-12-20, "text should never ever ever wrap"):
   K11 the text of a row, a heading, a tab, a stamp or a chip is on one line (tests/no-wrap.test.mjs holds
       the styles; this holds what is drawn).
@@ -45,8 +46,8 @@ SHOTS = Path.home() / 'scratch/calm-shots'
 SHOTS.mkdir(parents=True, exist_ok=True)
 
 PAGES = [
-    ('Conversations', '/console/'), ('Overview', '/console/overview'), ('Approvals', '/console/approvals?mode=console'),
-    ('Runs', '/console/runs'), ('Proactive', '/console/proactive'), ('Goals', '/console/goals?mode=console'),
+    ('Conversations', '/console/'), ('Overview', '/console/overview'), ('Approvals', '/console/approvals'),
+    ('Runs', '/console/runs'), ('Proactive', '/console/proactive'), ('Goals', '/console/goals'),
     ('Inbox', '/console/inbox'), ('Timers', '/console/timers'), ('Memory', '/console/memory'),
     ('Permissions', '/console/permissions'), ('Outbox', '/console/outbox'), ('People', '/console/people'),
     ('Connections', '/console/connections'), ('Bot', '/console/bots'), ('Group chats', '/console/groups'),
@@ -96,12 +97,10 @@ def main():
                     page.evaluate(f'window.__calmSkip = {SKIP!r}')
                 m = page.evaluate(METRICS)
                 m['side_scroll'] = page.evaluate('document.documentElement.scrollWidth > document.documentElement.clientWidth + 1')
-                rail = page.evaluate("""() => { const g = [...document.querySelectorAll('.topbar .nav-group')].filter(x => x.getClientRects().length);
-                    if (!g.length || !g[0].querySelector('.nav-group-label') || getComputedStyle(g[0].querySelector('.nav-group-label')).display === 'none') return [null, null];
-                    const open = g.filter(x => !x.classList.contains('is-folded'));
-                    const cur = document.querySelector('.topbar .nav-group a[aria-current="page"]');
-                    return [open.length, cur ? !cur.closest('.nav-group').classList.contains('is-folded') : null]; }""")
-                m['railOpen'], m['railHoldsCurrent'] = rail
+                m['pages'] = page.evaluate("""() => { const all = [...document.querySelectorAll('.side-pages .main-nav a')];
+                    if (document.body.dataset.side === 'main' || !all.some(a => a.getClientRects().length)) return null;
+                    return { hidden: all.filter(a => !a.getClientRects().length).length, twice: all.length - new Set(all.map(a => a.dataset.route)).size,
+                      current: all.filter(a => a.getAttribute('aria-current') === 'page').length, groups: document.querySelectorAll('.side-pages .nav-group').length }; }""")
                 m['status_chips'] = page.evaluate("""() => [...document.querySelectorAll('.pill-live, .pill-connecting, .pill-offline, .loop-card > .title-bar .pill')]
                     .filter(e => e.id !== 'stream-pill' && !e.closest('#stream-pill') && e.getClientRects().length && getComputedStyle(e).visibility !== 'hidden')
                     .map(e => e.textContent.trim())""")
@@ -161,11 +160,12 @@ def main():
     def overview(m, w):
         if w != 1400 or m['pageBar']['title'] != 'Overview':
             return None
-        loud = [c['text'] for c in m['chipList'] if c['text'] and not c['live'] and not c.get('failed') and not c.get('approval') and 'nav-count' not in c['el']]  # the rail's dots are marks
+        loud = [c['text'] for c in m['chipList'] if c['text'] and not c['live'] and not c.get('failed') and not c.get('approval') and 'nav-count' not in c['el'] and 'side-dot' not in c['el']]  # the rail's dots are marks
         bad = []
         # Waiting on you is drawn as the owner's approval card by a separate change; it is counted there.
-        text = m['textElements'] - m.get('approvalText', 0)
-        if text > 70: bad.append(f"{text} text elements")
+        # The pages list beside it is the frame, the same on every page (K10).
+        text = m['textElements'] - m.get('approvalText', 0) - m['sideText']
+        if text > 60: bad.append(f"{text} text elements")
         if loud: bad.append(f'chips {loud[:4]}')
         if m['marks']: bad.append(f"{m['marks']} marks")
         if m['moving'] > 3: bad.append(f"{m['moving']} moving: {m['movingList'][:4]}")
@@ -184,7 +184,7 @@ def main():
             bad.append(f"{m['textElements']} text elements, {content} in its cards (budget {text0 // 2}, or {content0 // 2} in its cards)")
         # The rail's one live indicator is in both counts and is not a chip to halve.
         # (Nor is a pill for something failing: that is what a pill at rest is for.)
-        chips = m['chips'] - sum(1 for c in m['chipList'] if c['live'] or c.get('failed'))
+        chips = m['chips'] - sum(1 for c in m['chipList'] if c['live'] or c.get('failed') or 'side-dot' in c['el'])
         # A page that had one chip may keep one: a state that is not normal is still a pill.
         if chips > max(1, (chips0 - 1) // 2): bad.append(f"{chips} chips (budget {max(1, (chips0 - 1) // 2)}): {[c['text'] for c in m['chipList'] if not c['live']][:6]}")
         return bad and ', '.join(bad)
@@ -193,12 +193,12 @@ def main():
         bad = [f'{name} at {width}: {p}' for (name, width), m in readings.items() for p in [fn(name, m, width)] if p]
         assert not bad, '; '.join(bad[:8])
 
-    check(8, 'The Overview at rest: at most 70 text elements, a chip only for something failing, no marks, at most 3 moving while nothing flows',
+    check(8, 'The Overview at rest: at most 60 text elements, a chip only for something failing, no marks, at most 3 moving while nothing flows',
           lambda: each(overview))
     check(9, 'Every other page at rest: at most half its count this morning for text and for chips, never above 150 text elements',
           lambda: each_named(halved))
-    check(10, 'The rail at rest on a wide screen: one group open, the one holding the current page',
-          lambda: each(lambda m, w: w == 1400 and m['railOpen'] is not None and (m['railOpen'] > 1 or m['railHoldsCurrent'] is False) and f"{m['railOpen']} groups open"))
+    check(10, 'The pages behind the gear are one list under three names: every page shown, once, the current one marked',
+          lambda: each(lambda m, w: w == 1400 and m['pages'] is not None and (m['pages']['hidden'] or m['pages']['twice'] or m['pages']['current'] != 1 or m['pages']['groups'] != 3) and f"{m['pages']}"))
 
     passed = sum(results)
     print(f'\ncalm: {passed}/{len(results)} passed', flush=True)

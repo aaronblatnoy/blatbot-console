@@ -1,0 +1,142 @@
+/* The one row (rows.js), its day headings, its tabs and the line of figures: worn by every list of the console.
+   One grid for a list and its headings: mark, who, what, where it stands, when. A row's words start on the page's own
+   left edge; its shade under a pointer reaches 12px past them on both sides. */
+.list { container: list / inline-size; min-width: 0; --ln: 20px 168px minmax(0, 1fr) 112px 96px; }
+.list.is-dated { --ln: 20px 168px minmax(0, 1fr) 112px 128px; --ln-mid: 20px 132px minmax(0, 1fr) 100px 128px; }
+.ln { position: relative; }
+.ln-row, .ln-none {
+  display: grid; grid-template-columns: var(--ln); column-gap: 12px; align-items: center; box-sizing: border-box; width: calc(100% + 24px); height: 40px;
+  margin: 0 -12px; padding: 0 12px; border: 0; border-radius: var(--r-ctl); background: none; color: inherit; font: inherit; font-size: var(--t13); text-align: left; text-decoration: none;
+}
+.ln-row { cursor: pointer; transition: background-color var(--m-state) var(--f-ease); }
+.ln-row:hover, .ln.is-open > .ln-row { background: var(--f-hover); }
+.ln-row > * { min-width: 0; white-space: nowrap; overflow: hidden; }
+.ln + .ln > .ln-row::before { content: ""; position: absolute; top: 0; left: 0; right: 0; height: var(--f-hair); background: var(--f-hover); }
+
+/* the mark: the real logo of where it came from, a person's face, or the bot's own picture */
+.ln-mark { display: grid; place-items: center; width: 20px; height: 20px; color: var(--f-muted); }
+.ln-mark img { display: block; width: 18px; height: 18px; object-fit: contain; }
+.ln-mark.is-face img { width: 20px; height: 20px; border-radius: var(--r-full); object-fit: cover; }
+.ln-mark .ic { width: 16px; height: 16px; }
+
+/* who, with where after it; what, with a muted preview after it: each ends on a whole word (fitWords, duet.js) */
+.ln-who, .ln-what { display: flex; align-items: baseline; gap: 8px; }
+.ln-who > *, .ln-what > * { display: block; min-width: 0; overflow: hidden; white-space: nowrap; font-style: normal; }
+.ln-who > b, .ln-what > b { flex: 0 1 auto; font-weight: 500; color: var(--f-fg-2); }
+.ln-who > i, .ln-what > i { flex: 1 1 0; color: var(--f-muted); }
+.ln-what > b { flex-shrink: 0; max-width: 100%; }
+.ln-when { color: var(--f-muted); font-size: var(--t12); text-align: right; font-variant-numeric: tabular-nums; }
+.ln-st { display: flex; align-items: center; }
+
+/* what needs him is brighter and heavier, with a dot in the row's margin; what is dealt with recedes */
+.ln.is-needs .ln-who > b, .ln.is-needs .ln-what > b { color: var(--f-fg); font-weight: 600; }
+.ln.is-needs .ln-what > i { color: var(--f-fg-2); }
+.ln.is-needs > .ln-row::after { content: ""; position: absolute; left: -8px; top: 18px; width: 5px; height: 5px; border-radius: var(--r-full); background: var(--f-wait); }
+.ln.is-done .ln-who > b, .ln.is-done .ln-what > b { font-weight: 400; }
+.ln.is-done .ln-mark { opacity: .6; }
+.ln.is-picked > .ln-row { background: var(--f-press); }
+.ln:is(:hover, .is-open) .ln-mark { opacity: 1; }
+.ln.is-open .ln-what > b, .ln.is-open .ln-who > b { color: var(--f-fg); }
+
+/* a day: a plain heading on the rows' own left edge */
+.ln-day { margin: 0; padding: 20px 0 6px; color: var(--f-muted); font: 500 var(--t12)/16px var(--f-sans); white-space: nowrap; }
+.ln-day:first-child { padding-top: 12px; }
+.ln-none { display: flex; padding-left: 12px; color: var(--f-muted); }
+.ln-end { height: 1px; }
+
+/* opened in place: the fold eases to its own height; its words start under who */
+.ln-open { display: grid; grid-template-rows: 0fr; transition: grid-template-rows var(--m-move) var(--f-ease); }
+.ln.is-open > .ln-open { grid-template-rows: 1fr; }
+.ln-open-in { min-height: 0; overflow: hidden; padding-left: 32px; opacity: 0; transition: opacity var(--m-move) var(--f-ease); }
+.ln.is-open > .ln-open > .ln-open-in { opacity: 1; }
+.ln-open-in > :first-child { margin-top: 12px; }
+.ln-open-in > :last-child { margin-bottom: 24px; }
+.op-name { margin: 0; color: var(--f-fg); font: 600 var(--t18)/1.3 var(--f-name); letter-spacing: -.01em; overflow-wrap: anywhere; }
+.facts { display: flex; flex-wrap: wrap; gap: 2px 20px; margin-top: 6px; color: var(--f-muted); font-size: var(--t12); line-height: 20px; }
+.facts > span { white-space: nowrap; }
+.op-block { max-width: 760px; margin-top: 16px; color: var(--f-fg-2); font-size: var(--t13); line-height: 1.6; white-space: pre-wrap; overflow-wrap: anywhere; }
+.op-label { display: block; margin-top: 16px; color: var(--f-muted); font-size: var(--t12); font-weight: 500; }
+.op-label + .op-block { margin-top: 4px; }
+.op-acts { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; margin-top: 16px; }
+.op-acts > .button-quiet:first-child { margin-left: -12px; }
+
+/* what was said, inside an opened row: whose mark, whose name, when; then the whole words */
+.said { max-width: 760px; margin-top: 20px; }
+.said-head { display: flex; align-items: center; gap: 10px; }
+.said-head b { color: var(--f-fg); font-weight: 600; white-space: nowrap; }
+.said-head time { color: var(--f-muted); font-size: var(--t12); }
+.said-head .st { margin-left: auto; }
+.said > :not(.said-head) { margin: 6px 0 0 30px; }
+.said-words { color: var(--f-fg-2); line-height: 1.6; white-space: pre-wrap; overflow-wrap: anywhere; }
+.is-bad { color: var(--f-bad); }
+.is-quiet { color: var(--f-muted); }
+.said-quote { padding-left: 12px; border-left: 2px solid var(--f-line); color: var(--f-muted); line-height: 1.5; white-space: pre-wrap; }
+.said-pictures { display: grid; gap: 4px; color: var(--f-fg-2); }
+.said-pictures li { display: flex; align-items: center; gap: 8px; }
+.made { display: flex; flex-wrap: wrap; gap: 8px; }
+.made-item { display: inline-flex; align-items: center; gap: 7px; height: 28px; max-width: 100%; padding: 0 10px; border-radius: var(--r-ctl); background: var(--f-fill); color: var(--f-fg-2); white-space: nowrap; overflow: hidden; text-decoration: none; transition: background-color var(--m-state) var(--f-ease); }
+a.made-item:hover { background: var(--f-fill-2); color: var(--f-fg); }
+.made-item :is(img, .ic) { width: 14px; height: 14px; flex: none; object-fit: contain; }
+
+/* rows folded under a plain heading of their own */
+button.ln-day { display: flex; align-items: center; gap: 6px; width: 100%; border: 0; background: none; text-align: left; cursor: pointer; transition: color var(--m-state) var(--f-ease); }
+button.ln-day:hover { color: var(--f-fg); }
+button.ln-day .ic { width: 14px; height: 14px; transition: transform var(--m-move) var(--f-ease); transform: rotate(-90deg); }
+.more-rows.is-open > .ln-day .ic { transform: none; }
+.more-rows.is-open > .ln-open, .ln-open.is-open { grid-template-rows: 1fr; }
+:is(.more-rows.is-open > .ln-open, .ln-open.is-open) > .ln-open-in { opacity: 1; }
+.more-rows > .ln-open > .ln-open-in, .section > .ln-open > .ln-open-in { padding: 0 12px; margin: 0 -12px; }
+.more-rows .ln-open-in > :first-child { margin-top: 0; }
+
+/* plain words that choose what a list shows, under the page's header; the one shown is underlined */
+.tabs { display: flex; align-items: center; gap: 20px; min-width: 0; height: 40px; margin: 0; }
+.tab {
+  position: relative; flex: none; height: 40px; padding: 0; border: 0; background: none; color: var(--f-muted); font: 500 var(--t13)/40px var(--f-sans);
+  text-decoration: none; white-space: nowrap; cursor: pointer; transition: color var(--m-state) var(--f-ease);
+}
+.tab:hover { color: var(--f-fg-2); }
+.tab::after { content: ""; position: absolute; left: 0; right: 0; bottom: 0; height: 2px; border-radius: var(--r-full); background: var(--f-fg); opacity: 0; transform: scaleX(.6); transition: opacity var(--m-state) var(--f-ease), transform var(--m-state) var(--f-ease); }
+.tab:is([aria-pressed="true"], [aria-selected="true"]) { color: var(--f-fg); }
+.tab:is([aria-pressed="true"], [aria-selected="true"])::after { opacity: 1; transform: none; }
+/* the line under a page's header: its tabs at the left, what else narrows the list at the right */
+.under { display: flex; align-items: center; justify-content: space-between; gap: 0 24px; min-height: 40px; margin-bottom: 8px; box-shadow: inset 0 calc(-1 * var(--f-hair)) 0 var(--f-line); }
+.under > .tabs { overflow: hidden; }
+.under > :is(select, .button) { flex: none; }
+.under > select { height: 28px; border-color: transparent; background-color: transparent; color: var(--f-fg-2); font-size: var(--t12); }
+/* where things came from, beside the tabs: a logo and its name; one menu when the window is narrow */
+.from { display: inline-flex; align-items: center; gap: 6px; font-size: var(--t12); }
+.from::after { display: none; }
+.from img { width: 14px; height: 14px; object-fit: contain; opacity: .7; transition: opacity var(--m-state) var(--f-ease); }
+.from:is(:hover, [aria-pressed="true"]) img { opacity: 1; }
+.from img.is-bot { border-radius: var(--r-full); object-fit: cover; }
+.from-tabs { gap: 14px; }
+.from-menu { display: none; }
+
+/* a page's figures: one quiet line of name and value, the small chart kept in it */
+.figs { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 28px; min-height: 48px; box-shadow: inset 0 calc(-1 * var(--f-hair)) 0 var(--f-line); }
+.figs:empty { display: none; }
+.fig { position: relative; display: inline-flex; align-items: center; gap: 8px; height: 32px; padding: 0; border: 0; background: none; color: var(--f-muted); font: 400 var(--t12)/1 var(--f-sans); text-decoration: none; white-space: nowrap; }
+.fig b { color: var(--f-fg); font-size: var(--t15); font-weight: 600; font-variant-numeric: tabular-nums; }
+.fig b[data-tone="wait"] { color: var(--f-wait); }
+.fig b[data-tone="bad"] { color: var(--f-bad); }
+.fig b[data-tone="done"] { color: var(--f-done); }
+.fig small { font-size: var(--t12); }
+:is(a, button).fig { cursor: pointer; transition: color var(--m-state) var(--f-ease); }
+:is(a, button).fig:hover { color: var(--f-fg-2); }
+.fig .spark { display: block; width: 96px; height: 20px; }
+.spark rect { fill: var(--f-ring); opacity: .55; }
+.spark rect.is-now { fill: var(--f-ring-hi); opacity: 1; }
+
+@container list (max-width: 900px) {
+  .ln-row { grid-template-columns: var(--ln-mid, 20px 132px minmax(0, 1fr) 100px 88px); }
+}
+/* a phone: who and when on the first line, what and where it stands on the second */
+@container list (max-width: 620px) {
+  .ln-row { grid-template-columns: 20px minmax(0, 1fr) auto; grid-template-areas: "mark who when" "mark what st"; row-gap: 2px; height: 56px; align-content: center; }
+  .ln-mark { grid-area: mark; align-self: start; }
+  .ln-who { grid-area: who; } .ln-what { grid-area: what; } .ln-st { grid-area: st; justify-self: end; } .ln-when { grid-area: when; }
+  .ln.is-needs > .ln-row::after { top: 25px; }
+}
+@media (max-width: 1240px) { .from-tabs { display: none; } .under > .from-menu { display: block; } }
+@media (max-width: 760px) { .tabs { gap: 16px; } .under { flex-wrap: wrap; } .under > .tabs { overflow-x: auto; scrollbar-width: none; } }
+@media (prefers-reduced-motion: reduce) { .ln-row, .ln-open, .ln-open-in, .tab, .tab::after, .fig { transition: none; } }

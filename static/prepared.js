@@ -1,8 +1,11 @@
-import { tabsHTML, listHTML, ACTIONS_PAGE } from './actions.js?v=pa2';
+import { outcomeMenuHTML, listHTML, ACTIONS_PAGE } from './actions.js?v=pass1';
+import { tabsHTML, endHTML, rowHTML, dayHTML, noneHTML } from './rows.js?v=pass1';
+import { sourceLogo } from './logos.js?v=pass1';
 
 // The Proactive view: what Blatbot does on its own from the feeds it watches. Each row is one
 // prepared action (the work done, the one write held for a yes, how it ended); the sources are
-// shown with their health and can be switched or dry-run; the settings change in place.
+// shown with their health and can be switched or dry-run; the settings change in place. One page of
+// plain word tabs: the actions first, then the suggestions, the sources, what was learned, the settings.
 // Loaded by console.js, which hands over its helpers; nothing here touches another view.
 
 const OUTCOMES = {
@@ -23,7 +26,7 @@ export function initPrepared(ctx) {
   const { api, post, icon, kindIcon, relTime, formatTime, showNotice } = ctx;
   const esc = ctx.escapeHTML;
   const prep = {
-    data: null, filter: 'all', panel: null, dry: null, dryBusy: '', editing: '', help: new Set(), busy: new Set(),
+    data: null, tab: 'actions', filter: 'all', panel: null, dry: null, dryBusy: '', editing: '', help: new Set(), busy: new Set(),
     loopAt: 0, loopBusy: false, loopFeeds: null, loopDay: null,
     learn: null, learnEditing: 0, learnAdding: false, learnBusy: new Set(),
   };
@@ -39,14 +42,29 @@ export function initPrepared(ctx) {
   const stamp = (spec, word = spec.word) => `<span class="prep-stamp is-${spec.tone}"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10"/><circle class="in" cx="12" cy="12" r="8"/><path d="${spec.mark}"/></svg><b>${esc(word)}</b></span>`;
   const ago = ts => (ts ? relTime(ts) : '–');
 
-  // Chrome once; the parts inside it are redrawn so the side panel keeps its place.
+  // The tabs; only the one shown is drawn on the page. ?open=<tab> in the address opens it (a link from Memory's Layers).
+  const TABS = [['actions', 'Actions'], ['suggestions', 'Suggestions'], ['sources', 'Sources'], ['learned', 'Learned'], ['settings', 'Settings']];
   function frame() {
     const host = document.getElementById('proactive-content');
-    if (!host || host.dataset.ready) return host;
+    if (!host) return host;
+    const want = (new URLSearchParams(location.search).get('open') || '').toLowerCase();
+    if (prep.asked !== want) { prep.asked = want; if (TABS.some(([k]) => k === want)) prep.tab = want; }
+    if (host.dataset.ready) return host;
     host.dataset.ready = '1';
-    host.innerHTML = '<section class="card" id="prep-settings-card"></section><section class="card" id="prep-sources-card"></section><section class="card" id="prep-list-card"></section><section class="card" id="prep-learn-card"></section><section class="card" id="prep-down-card"></section>';
+    host.innerHTML = `<div id="prep-list" class="list" data-prep-view="actions"></div><div id="prep-sources" data-prep-view="sources"></div>
+      <div id="prep-learn" data-prep-view="learned"></div><div id="prep-settings" data-prep-view="settings"></div>`;
     return host;
   }
+  function renderTabs() {
+    const bar = document.getElementById('prep-tabs');
+    if (!bar) return;
+    const tabs = TABS.filter(([k]) => k !== 'learned' || prep.learn || (prep.data?.downgrades || []).length);
+    bar.innerHTML = tabsHTML(tabs, prep.tab, 'data-prep-tab', { label: 'Proactive' }) + (prep.tab === 'actions' && prep.data ? outcomeMenuHTML(prep.data.totals, prep.filter, rowHelpers())
+      : prep.tab === 'learned' && prep.learn ? `<button type="button" class="button button-quiet" data-learn-new>${icon('plus')}Add</button>` : '');
+    document.querySelectorAll('#proactive [data-prep-view]').forEach(view => { view.hidden = view.dataset.prepView !== prep.tab; });
+  }
+  const rowHelpers = () => ({ esc, statusHTML: ctx.statusHTML, statusOf: ctx.statusOf, ago, open: prep.panel && prep.panel.type === 'row' ? prep.panel.id : null, botTitle: ctx.botTitle,
+    apiBase: ctx.apiBase ? ctx.apiBase() : '', botAvatar: ctx.apiBase ? `${ctx.apiBase()}/avatar` : '' });
 
   // ---- Settings, changed in place ----------------------------------------------------------------
   function settingText(s) {
@@ -72,11 +90,10 @@ export function initPrepared(ctx) {
     return `<form class="prep-edit" data-prep-save="${esc(s.name)}"><input type="number" name="v" value="${esc(+(Number(s.value) / f).toFixed(2))}" min="${esc((s.min ?? 0) / f)}" max="${esc((s.max ?? 1e6) / f)}" step="${esc((s.step ?? 1) / f)}" aria-label="${esc(SETTING_NAMES[s.name])}" required>${unit ? `<span class="prep-unit">${unit}</span>` : ''}</form>`;
   }
   function renderSettings() {
-    const card = document.getElementById('prep-settings-card');
+    const card = document.getElementById('prep-settings');
     if (!card || !prep.data) return;
     const rows = SETTING_ORDER.map(n => prep.data.settings.find(s => s.name === n)).filter(Boolean);
-    card.innerHTML = `<header class="title-bar"><span class="tb-icon">${icon('settings')}</span><h2>Settings</h2></header>
-      <div class="prep-set-list">${rows.map(s => {
+    card.innerHTML = `<div class="prep-set-list">${rows.map(s => {
         const open = prep.help.has(s.name);
         const control = s.kind === 'bool'
           ? `<button type="button" class="prep-switch${s.value ? ' is-on' : ''}" role="switch" aria-checked="${!!s.value}" aria-label="${esc(SETTING_NAMES[s.name])}" data-prep-switch="${esc(s.name)}"${prep.busy.has(s.name) ? ' disabled' : ''}><i></i><span>${settingText(s)}</span></button>`
@@ -136,7 +153,7 @@ export function initPrepared(ctx) {
       </div>`;
   }
   function renderSources() {
-    const card = document.getElementById('prep-sources-card');
+    const card = document.getElementById('prep-sources');
     if (!card || !prep.data) return;
     const order = prep.data.groups || [];
     const groups = new Map();
@@ -152,8 +169,7 @@ export function initPrepared(ctx) {
     const open = prep.help.has('__not_sources');
     const notBlock = not.length ? `<div class="prep-row prep-src prep-group"><span class="prep-mark"></span><button type="button" class="prep-group-name prep-set-name" data-prep-help="__not_sources" aria-expanded="${open}">Not watched<span class="prep-chev" aria-hidden="true"></span></button></div>
         <div class="prep-fold prep-not${open ? ' is-open' : ''}"><div>${not.map(n => `<div class="prep-row prep-src prep-not-row"><span class="prep-mark"><span class="prep-logo is-dim" aria-hidden="true">${icon(kindIcon(n.connection))}</span></span><span class="prep-name">${esc(n.connection)}</span><span class="prep-cell prep-why">${esc(n.why)}</span></div>`).join('')}</div></div>` : '';
-    card.innerHTML = `<header class="title-bar"><span class="tb-icon">${icon('plug')}</span><h2>Sources</h2></header>
-      <div class="prep-table prep-src-table">
+    card.innerHTML = `<div class="prep-table prep-src-table">
         <div class="prep-row prep-head prep-src" aria-hidden="true"><span></span><span>Source</span><span>State</span><span>On</span><span>Polled</span><span>New item</span><span class="num">Seen</span><span class="num">Prepared</span><span>Error</span><span></span></div>
         ${blocks}
         ${notBlock}
@@ -170,58 +186,18 @@ export function initPrepared(ctx) {
 
   // ---- The list ---------------------------------------------------------------------------------
   function renderList() {
-    const card = document.getElementById('prep-list-card');
-    if (!card || !prep.data) return;
-    const { items, totals } = prep.data;
-    const shown = items.filter(i => prep.filter === 'all' || i.outcome === prep.filter);
-    const open = prep.panel && prep.panel.type === 'row' ? prep.panel.id : null;
-    const h = { esc, statusHTML: ctx.statusHTML, statusOf: ctx.statusOf, ago, open, botAvatar: ctx.apiBase ? `${ctx.apiBase()}/avatar` : '' };
+    renderTabs();
+    const host = document.getElementById('prep-list');
+    if (!host || !prep.data) return;
+    const shown = prep.data.items.filter(i => prep.filter === 'all' || i.outcome === prep.filter);
     const limit = prep.shown || ACTIONS_PAGE;
-    card.innerHTML = `<header class="title-bar"><span class="tb-icon tone-waiting">${icon('auto')}</span><h2>Actions</h2></header>
-      ${tabsHTML(totals, prep.filter, h)}
-      <div class="pa-list">${shown.length ? listHTML(shown.slice(0, limit), h) : '<div class="prep-empty">–</div>'}</div>
-      ${shown.length > limit ? '<div class="pa-more-rows"><button type="button" class="button button-quiet button-small" data-prep-rows>More</button></div>' : ''}`;
-    fitTabs(card);
-    watchWidth(card);
+    host.innerHTML = listHTML(shown.slice(0, limit), rowHelpers()) + endHTML('actions', shown.length > limit);
   }
-  // The tabs stay on one line: while they run past the card, the last one (never All or the one shown) moves into More.
-  function fitTabs(card) {
-    const bar = card.querySelector('.pa-tabs');
-    const menu = bar && bar.querySelector('[data-prep-more]');
-    if (!bar || !menu) return;
-    const movable = [...bar.querySelectorAll('.pa-tab')].filter(b => b.dataset.prepFilter !== 'all' && b.getAttribute('aria-pressed') !== 'true');
-    while (bar.scrollWidth > bar.clientWidth + 1 && movable.length) {
-      const b = movable.pop();
-      b.hidden = true;
-      const opt = document.createElement('option');
-      opt.value = b.dataset.prepFilter; opt.textContent = b.textContent;
-      menu.insertBefore(opt, menu.options[1] || null);
-      menu.hidden = false;
-    }
-  }
-  // The card narrows when a side panel pushes in, or with the window: the tabs are fitted again at its new width.
-  function watchWidth(card) {
-    if (card._fitWatch) return;
-    let width = Math.round(card.getBoundingClientRect().width);
-    card._fitWatch = new ResizeObserver(entries => {
-      const w = Math.round(entries[0]?.contentRect.width || 0);
-      if (w && w !== width) { width = w; renderList(); }
-    });
-    card._fitWatch.observe(card);
-  }
-
-  function renderDowngrades() {
-    const card = document.getElementById('prep-down-card');
-    if (!card || !prep.data) return;
-    const rows = prep.data.downgrades.map(d => `<div class="prep-row prep-down">
-        <span class="prep-mark">${logo(d.source_logo, '', (d.source || '') + ' ' + d.source_title)}</span>
-        <span class="prep-name">${esc(d.source_title)}</span>
-        <span class="prep-held">${esc(KIND_WORDS[d.kind] || d.kind)}</span>
-        <span class="prep-cell">${d.declined ? `Declined ${d.declined}` : ''}</span>
-        <span class="prep-cell">${d.lapsed ? `Lapsed ${d.lapsed}` : ''}</span>
-      </div>`).join('');
-    card.innerHTML = `<header class="title-bar"><span class="tb-icon tone-failed">${icon('stuck')}</span><h2>Downgraded</h2></header>
-      <div class="prep-table">${rows || '<div class="prep-empty">–</div>'}</div>`;
+  // What was moved from acting to telling, under the notes: the source, the kind of work, how often it was turned down.
+  function downgradedHTML() {
+    const rows = (prep.data?.downgrades || []).map(d => { const mark = sourceLogo({ logo: d.source_logo, connection: d.source }, rowHelpers().apiBase); return rowHTML({ tag: 'div', opens: false, mark: mark ? { logo: mark } : {}, who: d.source_title, title: KIND_WORDS[d.kind] || d.kind,
+      preview: [d.declined ? `Declined ${d.declined}` : '', d.lapsed ? `Lapsed ${d.lapsed}` : ''].filter(Boolean).join('  ') }); }).join('');
+    return rows ? `<div class="list">${dayHTML('Downgraded')}${rows}</div>` : '';
   }
 
   // ---- Learned: the notes his corrections taught, changed or removed by clicking ---------------------------------
@@ -232,10 +208,9 @@ export function initPrepared(ctx) {
   };
   const learnScopes = () => [{ value: 'voice', name: 'Voice' }].concat(((prep.data && prep.data.feeds) || []).filter(f => f.available).map(f => ({ value: `motion:${f.source}:reply`, name: `${f.title} · Reply` })));
   function renderLearned() {
-    const card = document.getElementById('prep-learn-card');
+    const card = document.getElementById('prep-learn');
     if (!card) return;
-    if (!prep.learn) { card.hidden = true; return; }
-    card.hidden = false;
+    if (!prep.learn) { card.innerHTML = downgradedHTML() || noneHTML(); return; }
     const rows = prep.learn.notes.map(n => {
       const m = scopeMark(n);
       const busy = prep.learnBusy.has(n.id);
@@ -259,11 +234,10 @@ export function initPrepared(ctx) {
           <span class="prep-cell"></span><span class="prep-cell"></span>
           <span class="prep-cell end"><button type="submit" class="learn-x is-ok" aria-label="Add">${icon('check')}</button></span>
         </form>` : '';
-    card.innerHTML = `<header class="title-bar"><span class="tb-icon">${icon('notes')}</span><h2>Learned</h2><div class="prep-chips"><button type="button" class="button button-secondary button-small" data-learn-new>${icon('plus')}Add</button></div></header>
-      <div class="prep-table">
+    card.innerHTML = `<div class="prep-table">
         <div class="prep-row prep-head prep-learn" aria-hidden="true"><span></span><span>Note</span><span>Scope</span><span class="num">Used</span><span>Last</span><span></span></div>
-        ${adding}${rows || (adding ? '' : '<div class="prep-empty">–</div>')}
-      </div>`;
+        ${adding}${rows || (adding ? '' : noneHTML())}
+      </div>${downgradedHTML()}`;
     const input = card.querySelector('.learn-edit input, .learn-add input');
     if (input) { input.focus(); input.select && input.select(); }
   }
@@ -350,7 +324,7 @@ export function initPrepared(ctx) {
     const host = frame();
     if (!host) return;
     host.setAttribute('aria-busy', 'false');
-    renderSettings(); renderSources(); renderList(); renderLearned(); renderDowngrades();
+    renderSettings(); renderSources(); renderList(); renderLearned();
     if (prep.panel && prep.panel.type === 'row') renderPanel();
   }
   async function refresh({ throwOnError = false } = {}) {
@@ -380,9 +354,8 @@ export function initPrepared(ctx) {
     if (edit) { prep.editing = edit.dataset.prepEdit; renderSettings(); return; }
     const dry = t.closest('[data-prep-dry]');
     if (dry) { dryRun(dry.dataset.prepDry); return; }
-    const filter = t.closest('[data-prep-filter]');
-    if (filter) { prep.filter = filter.dataset.prepFilter; prep.shown = ACTIONS_PAGE; renderList(); return; }
-    if (t.closest('[data-prep-rows]')) { prep.shown = (prep.shown || ACTIONS_PAGE) + ACTIONS_PAGE; renderList(); return; }
+    const tab = t.closest('[data-prep-tab]');
+    if (tab) { prep.tab = tab.dataset.prepTab; if (prep.panel) closePanel(); renderTabs(); return; }
     const row = t.closest('[data-prep-open]');
     if (row) { const id = Number(row.dataset.prepOpen); if (prep.panel && prep.panel.type === 'row' && prep.panel.id === id) closePanel(); else openPanel({ type: 'row', id }); return; }
     if (t.closest('[data-prep-close]')) { closePanel(); return; }
@@ -394,13 +367,11 @@ export function initPrepared(ctx) {
     if (learnX) { learnCall('/learned/retire', { id: Number(learnX.dataset.learnRetire) }, Number(learnX.dataset.learnRetire)); }
   });
   document.addEventListener('change', event => {
-    const menu = event.target.closest && event.target.closest('[data-prep-more]');
-    if (!menu || !menu.value) return;
+    const menu = event.target.closest && event.target.closest('[data-prep-outcome]');
+    if (!menu) return;
     prep.filter = menu.value; prep.shown = ACTIONS_PAGE; renderList();
   });
   document.addEventListener('keydown', event => {
-    const row = event.target.closest && event.target.closest('[data-prep-open]');
-    if (row && (event.key === 'Enter' || event.key === ' ')) { event.preventDefault(); row.click(); return; }
     if (event.key === 'Escape' && (prep.learnEditing || prep.learnAdding)) { prep.learnEditing = 0; prep.learnAdding = false; renderLearned(); return; }
     if (event.key === 'Escape') {
       if (prep.editing) { prep.editing = ''; renderSettings(); }
@@ -451,5 +422,5 @@ export function initPrepared(ctx) {
       .finally(() => { prep.loopBusy = false; prep.loopAt = Date.now(); redraw(); });
   }
 
-  return { refresh, loopNode, sourceIcon, ensureLoop, invalidate: () => { if (ctx.state.activeView === 'proactive') refresh(); } };
+  return { refresh, loopNode, sourceIcon, ensureLoop, grow: () => { prep.shown = (prep.shown || ACTIONS_PAGE) + ACTIONS_PAGE; renderList(); }, invalidate: () => { if (ctx.state.activeView === 'proactive') refresh(); } };
 }

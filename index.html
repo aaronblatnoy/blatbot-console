@@ -4,32 +4,29 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="color-scheme" content="dark">
-  <meta name="theme-color" content="#090d1d">
+  <meta name="theme-color" content="#05070e">
   <title>Blatbot console</title>
   <link rel="icon" id="favicon" type="image/png" sizes="64x64" href="/favicon.png?v=3">
   <link rel="apple-touch-icon" id="touch-icon" sizes="180x180" href="/apple-touch-icon.png?v=3">
-  <link rel="stylesheet" href="/static/console.css?v=nofocus1">
-  <link rel="stylesheet" href="/static/theme.css?v=nofocus1">
-  <link rel="stylesheet" href="/static/prepared.css?v=pa1">
-  <link rel="stylesheet" href="/static/memgraph.css?v=gearpages1">
-  <link rel="stylesheet" href="/static/brainaccess.css?v=viewas1">
-  <link rel="stylesheet" href="/static/dreams.css?v=nofocus1">
-  <link rel="stylesheet" href="/static/brain.css?v=gearpages1">
-  <link rel="stylesheet" href="/static/goals.css?v=nexthist1">
-  <link rel="stylesheet" href="/static/todo.css?v=sugg2">
-  <link rel="stylesheet" href="/static/architecture.css?v=nofocus1">
+  <link rel="stylesheet" href="/static/tokens.css?v=pass1">
+  <link rel="stylesheet" href="/static/frame.css?v=pass1">
+  <link rel="stylesheet" href="/static/list.css?v=pass1">
+  <link rel="stylesheet" href="/static/pages.css?v=pass1">
+  <link rel="stylesheet" href="/static/chat.css?v=pass1">
+  <link rel="stylesheet" href="/static/approvalcard.css?v=pass1">
+  <link rel="stylesheet" href="/static/prepared.css?v=pass1">
+  <link rel="stylesheet" href="/static/goals.css?v=pass1">
+  <link rel="stylesheet" href="/static/memgraph.css?v=pass1">
+  <link rel="stylesheet" href="/static/brain.css?v=pass1">
+  <link rel="stylesheet" href="/static/brainaccess.css?v=pass1">
+  <link rel="stylesheet" href="/static/dreams.css?v=pass1">
+  <link rel="stylesheet" href="/static/architecture.css?v=pass1">
+  <link rel="stylesheet" href="/static/tools.css?v=pass1">
+  <link rel="stylesheet" href="/static/capabilities.css?v=pass1">
+  <link rel="stylesheet" href="/static/terminal.css?v=pass1">
   <link rel="stylesheet" href="/static/vendor/xterm-5.5.0/xterm.css?v=duet20261210a">
-  <link rel="stylesheet" href="/static/terminal.css?v=gearpages1">
-  <link rel="stylesheet" href="/static/duet.css?v=nofocus1">
-  <link rel="stylesheet" href="/static/calm.css?v=nofocus1">
-  <link rel="stylesheet" href="/static/approvalcard.css?v=nofocus1">
-  <link rel="stylesheet" href="/static/frame.css?v=sugg3">
-  <link rel="stylesheet" href="/static/tools.css?v=nofocus1">
-  <link rel="stylesheet" href="/static/inbox.css?v=ref2">
-  <link rel="stylesheet" href="/static/upcoming.css?v=up2">
-  <link rel="stylesheet" href="/static/capabilities.css?v=names1">
   <script src="/static/config.js"></script>
-  <script src="/static/keys.js?v=keys1"></script>
+  <script src="/static/keys.js?v=pass1"></script>
 </head>
 <body>
   <svg class="sprite" aria-hidden="true" focusable="false">
@@ -113,79 +110,71 @@
   <a class="skip-link" href="#main">Skip to console</a>
 
   <aside id="side" class="side" aria-label="Blatbot">
-    <span class="strip-mark" aria-hidden="true"><img class="brand-avatar" alt="" width="64" height="64"></span>
-    <div class="side-top">
-      <button class="side-icon" type="button" data-side-collapse aria-label="Hide sidebar"><svg class="ic"><use href="#i-panel"/></svg></button>
-    </div>
-    <div class="side-title bot-switch">
-      <button id="bot-switch" class="bot-switch-btn brand-avatar-link is-single" type="button" aria-expanded="false" aria-controls="bot-menu"><img class="brand-avatar" alt="" width="64" height="64"><span class="wordmark">Blatbot</span><svg class="ic bot-chev" aria-hidden="true"><use href="#i-chev"/></svg></button>
-      <div id="bot-menu" class="bot-menu" role="menu" aria-label="Bots" hidden></div>
-    </div>
-    <nav class="side-nav" aria-label="Main">
-      <span class="strip-bar" aria-hidden="true"></span>
-      <a href="/console/" data-route="everything"><svg class="ic"><use href="#i-layers"/></svg><span class="nav-text">Conversations</span></a>
-      <a href="/console/approvals" data-route="approvals"><svg class="ic"><use href="#i-tasks"/></svg><span class="nav-text">Approvals</span><span id="duet-waiting-count" class="side-dot" hidden></span></a>
-      <a href="/console/suggested" data-route="todo"><svg class="ic"><use href="#i-auto"/></svg><span class="nav-text">Suggested</span></a>
-      <a href="/console/goals" data-route="goals"><svg class="ic"><use href="#i-goal"/></svg><span class="nav-text">Goals</span></a>
-    </nav>
-    <div class="side-scroll">
-      <div class="side-head" data-sec-head="workstreams">
-        <h2 class="side-head-title">Conversations</h2>
-        <div class="side-head-actions">
-          <button class="side-icon" type="button" data-new-conversation aria-label="New conversation" aria-expanded="false"><svg class="ic"><use href="#i-plus"/></svg></button>
-          <button class="side-link" type="button" data-workstreams-more aria-expanded="false" hidden>Show all</button>
-        </div>
+    <div class="strip">
+      <a class="strip-mark brand-avatar-link" href="/console/" data-route="everything" data-home aria-label="Conversations"><img class="brand-avatar" alt="" width="64" height="64"></a>
+      <nav class="side-nav" aria-label="Main">
+        <a href="/console/" data-route="everything"><svg class="ic"><use href="#i-layers"/></svg><span class="nav-text">Conversations</span></a>
+        <a href="/console/approvals" data-route="approvals"><svg class="ic"><use href="#i-tasks"/></svg><span class="nav-text">Approvals</span><span id="duet-waiting-count" class="side-dot" hidden></span></a>
+        <a href="/console/suggested" data-route="todo"><svg class="ic"><use href="#i-auto"/></svg><span class="nav-text">Suggested</span></a>
+        <a href="/console/goals" data-route="goals"><svg class="ic"><use href="#i-goal"/></svg><span class="nav-text">Goals</span></a>
+      </nav>
+      <div class="side-foot">
+        <span class="side-user"><span id="side-user-avatar" class="avatar" aria-hidden="true"><svg class="ic"><use href="#i-user"/></svg></span><span id="side-user-name" class="side-user-name"></span></span>
+        <a class="side-icon" href="/console/overview" data-route="overview" data-gear aria-label="Settings"><svg class="ic"><use href="#i-gear"/></svg></a>
       </div>
-      <nav id="side-workstreams" class="side-list" aria-label="Conversations"><span class="side-skel"><i></i><i></i><i></i><i></i></span></nav>
+      <span class="strip-bar" aria-hidden="true"></span>
     </div>
-    <div class="side-foot">
-      <span class="side-user"><span id="side-user-avatar" class="avatar" aria-hidden="true"><svg class="ic"><use href="#i-user"/></svg></span><span id="side-user-name" class="side-user-name"></span></span>
-      <a class="side-icon" href="/console/overview" data-route="overview" aria-label="Settings"><svg class="ic"><use href="#i-gear"/></svg></a>
+    <div class="side-panel side-chats">
+      <div class="side-top">
+        <div class="bot-switch">
+          <button id="bot-switch" class="bot-switch-btn brand-avatar-link is-single" type="button" aria-expanded="false" aria-controls="bot-menu"><span class="wordmark">Blatbot</span><svg class="ic bot-chev" aria-hidden="true"><use href="#i-chev"/></svg></button>
+        </div>
+        <button class="side-icon" type="button" data-side-collapse aria-label="Hide sidebar"><svg class="ic"><use href="#i-panel"/></svg></button>
+      </div>
+      <div id="bot-menu" class="bot-menu" role="menu" aria-label="Bots" hidden></div>
+      <div class="side-scroll">
+        <div class="side-head" data-sec-head="workstreams">
+          <h2 class="side-head-title">Conversations</h2>
+          <div class="side-head-actions">
+            <button class="side-link" type="button" data-workstreams-more aria-expanded="false" hidden>Show all</button>
+            <button class="side-icon" type="button" data-new-conversation aria-label="New conversation" aria-expanded="false"><svg class="ic"><use href="#i-plus"/></svg></button>
+          </div>
+        </div>
+        <nav id="side-workstreams" class="side-list" aria-label="Conversations"><span class="side-skel"><i></i><i></i><i></i><i></i></span></nav>
+      </div>
+    </div>
+    <div class="side-panel side-pages">
+      <nav class="main-nav" aria-label="Pages">
+        <div class="nav-group" role="group" aria-labelledby="nav-g-loop">
+          <div class="nav-group-label" id="nav-g-loop">Agent loop</div>
+          <a href="/console/overview" data-route="overview"><svg class="ic"><use href="#i-overview"/></svg><span class="nav-text">Overview</span></a>
+          <a href="/console/runs" data-route="runs"><svg class="ic"><use href="#i-runs"/></svg><span class="nav-text">Runs</span><span id="nav-running-count" class="nav-count nav-count-live" hidden></span></a>
+          <a href="/console/proactive" data-route="proactive"><svg class="ic"><use href="#i-auto"/></svg><span class="nav-text">Proactive</span></a>
+        </div>
+        <div class="nav-group" role="group" aria-labelledby="nav-g-prim">
+          <div class="nav-group-label" id="nav-g-prim">Primitives</div>
+          <a href="/console/inbox" data-route="inbox"><svg class="ic"><use href="#i-inbox"/></svg><span class="nav-text">Inbox</span><span id="nav-inbox-count" class="nav-count nav-count-live" hidden></span></a>
+          <a href="/console/upcoming" data-route="timers"><svg class="ic"><use href="#i-timers"/></svg><span class="nav-text">Upcoming</span></a>
+          <a href="/console/memory" data-route="memory"><svg class="ic"><use href="#i-memory"/></svg><span class="nav-text">Memory</span></a>
+          <a href="/console/permissions" data-route="permissions"><svg class="ic"><use href="#i-permissions"/></svg><span class="nav-text">Permissions</span></a>
+          <a href="/console/outbox" data-route="outbox"><svg class="ic"><use href="#i-outbox"/></svg><span class="nav-text">Outbox</span><span id="nav-messages-count" class="nav-count nav-count-alert" hidden></span></a>
+        </div>
+        <div class="nav-group" role="group" aria-labelledby="nav-g-extra">
+          <div class="nav-group-label wordmark" id="nav-g-extra">Blatbot</div>
+          <a href="/console/people" data-route="people"><svg class="ic"><use href="#i-people"/></svg><span class="nav-text">People</span></a>
+          <a href="/console/connections" data-route="connections"><svg class="ic"><use href="#i-plug"/></svg><span class="nav-text">Connections</span></a>
+          <a href="/console/bots" data-route="bots"><img class="nav-bot-avatar" alt="" width="18" height="18"><span class="nav-text">Bot</span></a>
+          <a href="/console/groups" data-route="groups"><svg class="ic"><use href="#i-groups"/></svg><span class="nav-text">Group chats</span></a>
+          <a href="/console/pages" data-route="pages"><svg class="ic"><use href="#i-pages"/></svg><span class="nav-text">Pages</span></a>
+          <a href="/console/settings" data-route="settings"><svg class="ic"><use href="#i-settings"/></svg><span class="nav-text">Settings</span></a>
+        </div>
+      </nav>
+      <div class="connection" aria-live="polite">
+        <a class="connection-link" href="/console/settings" data-route="settings" title="System status"><span id="stream-pill" class="stream-state"><span id="stream-dot" class="stream-dot is-connecting"></span><span id="stream-label">Connecting</span></span></a>
+        <button class="side-link key-button" type="button" data-open-shortcuts>Shortcuts</button>
+      </div>
     </div>
   </aside>
-
-  <header class="topbar">
-    <div class="identity">
-      <a class="brand-avatar-link back-link" href="/console/" data-route="everything" aria-label="Back to chat"><svg class="ic back-arrow"><use href="#i-back"/></svg><img class="brand-avatar" alt="" width="64" height="64"><span class="wordmark">Blatbot</span></a>
-    </div>
-    <nav class="main-nav" aria-label="Console sections">
-      <div class="nav-group" role="group" aria-labelledby="nav-g-loop" data-nav-group="loop">
-        <button type="button" class="nav-group-label" id="nav-g-loop" aria-expanded="true" aria-controls="nav-g-loop-items">Agent loop<span class="nav-group-dot" aria-hidden="true" hidden></span><svg class="ic nav-group-chev" aria-hidden="true"><use href="#i-chev"/></svg></button>
-        <div class="nav-group-items" id="nav-g-loop-items"><div class="nav-group-inner">
-            <a href="/console/overview" data-route="overview"><svg class="ic"><use href="#i-overview"/></svg><span class="nav-text">Overview</span></a>
-            <a href="/console/approvals" data-route="approvals"><svg class="ic"><use href="#i-approvals"/></svg><span class="nav-text">Approvals</span><span id="nav-waiting-count" class="nav-count" hidden></span></a>
-            <a href="/console/runs" data-route="runs"><svg class="ic"><use href="#i-runs"/></svg><span class="nav-text">Runs</span><span id="nav-running-count" class="nav-count nav-count-live" hidden></span></a>
-            <a href="/console/proactive" data-route="proactive"><svg class="ic"><use href="#i-auto"/></svg><span class="nav-text">Proactive</span></a>
-            <a href="/console/goals" data-route="goals"><svg class="ic"><use href="#i-goal"/></svg><span class="nav-text">Goals</span></a>
-        </div></div>
-      </div>
-      <div class="nav-group" role="group" aria-labelledby="nav-g-prim" data-nav-group="prim">
-        <button type="button" class="nav-group-label" id="nav-g-prim" aria-expanded="true" aria-controls="nav-g-prim-items">Primitives<span class="nav-group-dot" aria-hidden="true" hidden></span><svg class="ic nav-group-chev" aria-hidden="true"><use href="#i-chev"/></svg></button>
-        <div class="nav-group-items" id="nav-g-prim-items"><div class="nav-group-inner">
-            <a href="/console/inbox" data-route="inbox"><svg class="ic"><use href="#i-inbox"/></svg><span class="nav-text">Inbox</span><span id="nav-inbox-count" class="nav-count nav-count-live" hidden></span></a>
-            <a href="/console/upcoming" data-route="timers"><svg class="ic"><use href="#i-timers"/></svg><span class="nav-text">Upcoming</span></a>
-            <a href="/console/memory" data-route="memory"><svg class="ic"><use href="#i-memory"/></svg><span class="nav-text">Memory</span></a>
-            <a href="/console/permissions" data-route="permissions"><svg class="ic"><use href="#i-permissions"/></svg><span class="nav-text">Permissions</span></a>
-            <a href="/console/outbox" data-route="outbox"><svg class="ic"><use href="#i-outbox"/></svg><span class="nav-text">Outbox</span><span id="nav-messages-count" class="nav-count nav-count-alert" hidden></span></a>
-        </div></div>
-      </div>
-      <div class="nav-group" role="group" aria-labelledby="nav-g-extra" data-nav-group="extra">
-        <button type="button" class="nav-group-label" id="nav-g-extra" aria-expanded="true" aria-controls="nav-g-extra-items">Blatbot<span class="nav-group-dot" aria-hidden="true" hidden></span><svg class="ic nav-group-chev" aria-hidden="true"><use href="#i-chev"/></svg></button>
-        <div class="nav-group-items" id="nav-g-extra-items"><div class="nav-group-inner">
-            <a href="/console/people" data-route="people"><svg class="ic"><use href="#i-people"/></svg><span class="nav-text">People</span></a>
-            <a href="/console/connections" data-route="connections"><svg class="ic"><use href="#i-plug"/></svg><span class="nav-text">Connections</span></a>
-            <a href="/console/bots" data-route="bots"><img class="nav-bot-avatar" alt="" width="18" height="18"><span class="nav-text">Bot</span></a>
-            <a href="/console/groups" data-route="groups"><svg class="ic"><use href="#i-groups"/></svg><span class="nav-text">Group chats</span></a>
-            <a href="/console/pages" data-route="pages"><svg class="ic"><use href="#i-pages"/></svg><span class="nav-text">Pages</span></a>
-            <a href="/console/settings" data-route="settings"><svg class="ic"><use href="#i-settings"/></svg><span class="nav-text">Settings</span></a>
-        </div></div>
-      </div>
-    </nav>
-    <div class="connection" aria-live="polite">
-      <a class="connection-link" href="/console/settings" data-route="settings" title="System status"><span id="stream-pill" class="pill pill-connecting"><span id="stream-dot" class="stream-dot is-connecting"></span><span id="stream-label">Connecting</span></span></a>
-      <button class="key-button" type="button" data-open-shortcuts aria-label="Show keyboard shortcuts"><svg class="ic"><use href="#i-keyboard"/></svg></button>
-    </div>
-  </header>
 
   <div id="startup-banner" class="startup-banner" role="status" hidden>
     <div>
@@ -232,90 +221,79 @@
       <form class="composer composer-session" data-composer="session" autocomplete="off" hidden></form>
       <form class="composer" data-composer="sessionmsg" autocomplete="off" hidden></form>
     </section>
-    <section id="overview" class="section f-skin f-wide" data-view="overview" hidden aria-labelledby="overview-title">
+    <section id="overview" class="section" data-view="overview" hidden aria-labelledby="overview-title">
       <header class="page-bar">
+        <button class="side-icon chan-side-toggle" type="button" data-side-open aria-label="Show sidebar"><svg class="ic"><use href="#i-panel"/></svg></button>
         <span class="pb-icon"><svg class="ic"><use href="#i-overview"/></svg></span>
         <h1 id="overview-title">Overview</h1>
-        <span id="overview-live" class="pill pill-live" hidden>Live</span>
-        <div class="pb-actions"><button id="refresh-overview" class="button button-secondary" type="button"><svg class="ic"><use href="#i-refresh"/></svg>Refresh</button></div>
+        <div class="pb-actions"><button id="refresh-overview" class="button button-quiet" type="button"><svg class="ic"><use href="#i-refresh"/></svg>Refresh</button></div>
       </header>
       <div id="home-content" class="overview-grid" aria-live="polite" aria-busy="true"></div>
     </section>
 
-    <section id="card" class="section f-skin f-wide" data-view="card" aria-labelledby="card-title" hidden>
+    <section id="card" class="section" data-view="card" aria-labelledby="card-title" hidden>
       <div id="card-content" class="stack" aria-live="polite" aria-busy="true"></div>
     </section>
 
-    <section id="approvals" class="section f-skin" data-view="approvals" aria-labelledby="approvals-title" hidden>
+    <section id="approvals" class="section" data-view="approvals" aria-labelledby="approvals-title" hidden>
       <header class="page-bar">
         <button class="side-icon chan-side-toggle" type="button" data-side-open aria-label="Show sidebar"><svg class="ic"><use href="#i-panel"/></svg></button>
-        <span class="pb-icon tone-waiting"><svg class="ic"><use href="#i-approvals"/></svg></span>
+        <span class="pb-icon"><svg class="ic"><use href="#i-approvals"/></svg></span>
         <h1 id="approvals-title">Approvals</h1>
-        <div class="pb-actions"><button id="refresh-approvals" class="button button-secondary" type="button"><svg class="ic"><use href="#i-refresh"/></svg>Refresh</button></div>
+        <div class="pb-actions"><button id="refresh-approvals" class="button button-quiet" type="button"><svg class="ic"><use href="#i-refresh"/></svg>Refresh</button></div>
       </header>
       <div id="approvals-content" class="stack" aria-live="polite" aria-busy="true"></div>
     </section>
 
-    <section id="runs" class="section f-skin f-wide" data-view="runs" aria-labelledby="runs-title" hidden>
+    <section id="runs" class="section" data-view="runs" aria-labelledby="runs-title" hidden>
       <header class="page-bar">
+        <button class="side-icon chan-side-toggle" type="button" data-side-open aria-label="Show sidebar"><svg class="ic"><use href="#i-panel"/></svg></button>
         <span class="pb-icon"><svg class="ic"><use href="#i-runs"/></svg></span>
         <h1 id="runs-title">Runs</h1>
-        <div class="pb-actions"><button id="refresh-activity" class="button button-secondary" type="button"><svg class="ic"><use href="#i-refresh"/></svg>Refresh</button></div>
+        <div class="pb-actions"><button class="button button-quiet" type="button" data-show-parts aria-expanded="false" aria-controls="runs-fold">Engines</button><button id="refresh-activity" class="button button-quiet" type="button"><svg class="ic"><use href="#i-refresh"/></svg>Refresh</button></div>
       </header>
-      <div id="runs-stats" class="stat-cards"></div>
-      <div id="runs-parts"></div>
-      <div class="card">
-        <header class="title-bar">
-          <span class="tb-icon"><svg class="ic"><use href="#i-list"/></svg></span>
-          <h2>Runs and sessions</h2>
-          <div class="tb-actions">
-            <div class="segmented" role="group" aria-label="Filter runs">
-              <button type="button" data-activity-filter="all" aria-pressed="true">All <span class="seg-count" data-activity-count="all"></span></button>
-              <button type="button" data-activity-filter="waiting" aria-pressed="false">Waiting <span class="seg-count" data-activity-count="waiting"></span></button>
-              <button type="button" data-activity-filter="running" aria-pressed="false">Running <span class="seg-count" data-activity-count="running"></span></button>
-              <button type="button" data-activity-filter="done" aria-pressed="false">Done <span class="seg-count" data-activity-count="done"></span></button>
-              <button type="button" data-activity-filter="failed" aria-pressed="false">Failed <span class="seg-count" data-activity-count="failed"></span></button>
-            </div>
-          </div>
-        </header>
-        <div id="activity-list" class="row-list activity-list" aria-live="polite" aria-busy="true"></div>
-      </div>
+      <div id="runs-stats" class="figs"></div>
+      <div id="runs-fold" class="ln-open" inert><div class="ln-open-in"><div id="runs-parts"></div></div></div>
+      <div id="runs-tabs" class="under"></div>
+      <div id="activity-list" class="list" aria-live="polite" aria-busy="true"></div>
     </section>
 
-    <section id="inbox" class="section f-skin f-wide" data-view="inbox" aria-labelledby="inbox-title" hidden>
+    <section id="inbox" class="section" data-view="inbox" aria-labelledby="inbox-title" hidden>
       <header class="page-bar">
+        <button class="side-icon chan-side-toggle" type="button" data-side-open aria-label="Show sidebar"><svg class="ic"><use href="#i-panel"/></svg></button>
         <span class="pb-icon"><svg class="ic"><use href="#i-inbox"/></svg></span>
         <h1 id="inbox-title">Event inbox</h1>
-        <div class="pb-actions"><button id="refresh-inbox" class="button button-secondary" type="button"><svg class="ic"><use href="#i-refresh"/></svg>Refresh</button></div>
+        <div class="pb-actions"><button id="refresh-inbox" class="button button-quiet" type="button"><svg class="ic"><use href="#i-refresh"/></svg>Refresh</button></div>
       </header>
-      <div id="inbox-content" class="stack" aria-live="polite" aria-busy="true"></div>
-      <div id="inbox-parts"></div>
+      <div id="inbox-content" aria-live="polite" aria-busy="true"></div>
     </section>
 
-    <section id="timers" class="section f-skin f-wide" data-view="timers" aria-labelledby="timers-title" hidden>
+    <section id="timers" class="section" data-view="timers" aria-labelledby="timers-title" hidden>
       <header class="page-bar">
+        <button class="side-icon chan-side-toggle" type="button" data-side-open aria-label="Show sidebar"><svg class="ic"><use href="#i-panel"/></svg></button>
         <span class="pb-icon"><svg class="ic"><use href="#i-timers"/></svg></span>
         <h1 id="timers-title">Upcoming</h1>
         <div class="pb-actions"><button id="add-schedule" class="button button-quiet" type="button"><svg class="ic"><use href="#i-plus"/></svg>New schedule</button></div>
       </header>
-      <div id="upcoming-list" class="up-surface" aria-live="polite" aria-busy="true"></div>
+      <div id="upcoming-list" class="list is-dated" aria-live="polite" aria-busy="true"></div>
     </section>
 
-    <section id="outbox" class="section f-skin f-wide" data-view="outbox" aria-labelledby="outbox-title" hidden>
+    <section id="outbox" class="section" data-view="outbox" aria-labelledby="outbox-title" hidden>
       <header class="page-bar">
+        <button class="side-icon chan-side-toggle" type="button" data-side-open aria-label="Show sidebar"><svg class="ic"><use href="#i-panel"/></svg></button>
         <span class="pb-icon"><svg class="ic"><use href="#i-outbox"/></svg></span>
         <h1 id="outbox-title">Outbox</h1>
-        <div class="pb-actions"><button id="refresh-messages" class="button button-secondary" type="button"><svg class="ic"><use href="#i-refresh"/></svg>Refresh</button></div>
+        <div class="pb-actions"><button id="refresh-messages" class="button button-quiet" type="button"><svg class="ic"><use href="#i-refresh"/></svg>Refresh</button></div>
       </header>
-      <div id="outbox-content" class="stack" aria-live="polite" aria-busy="true"></div>
-      <div id="outbox-parts"></div>
+      <div id="outbox-content" aria-live="polite" aria-busy="true"></div>
     </section>
 
-    <section id="memory" class="section f-skin f-wide" data-view="memory" aria-labelledby="memory-title" hidden>
+    <section id="memory" class="section" data-view="memory" aria-labelledby="memory-title" hidden>
       <header class="page-bar">
+        <button class="side-icon chan-side-toggle" type="button" data-side-open aria-label="Show sidebar"><svg class="ic"><use href="#i-panel"/></svg></button>
         <span class="pb-icon"><svg class="ic"><use href="#i-memory"/></svg></span>
         <h1 id="memory-title">Memory</h1>
-        <div class="pb-actions"><button id="refresh-memory" class="button button-secondary" type="button"><svg class="ic"><use href="#i-refresh"/></svg>Refresh</button></div>
+        <div class="pb-actions"><button id="refresh-memory" class="button button-quiet" type="button"><svg class="ic"><use href="#i-refresh"/></svg>Refresh</button></div>
       </header>
       <div id="memgraph-host"></div>
       <div id="brain-host" hidden></div>
@@ -325,8 +303,9 @@
       <div id="memory-content" class="stack" aria-live="polite" aria-busy="true"></div>
     </section>
 
-    <section id="permissions" class="section f-skin f-wide" data-view="permissions" aria-labelledby="permissions-title" hidden>
+    <section id="permissions" class="section" data-view="permissions" aria-labelledby="permissions-title" hidden>
       <header class="page-bar">
+        <button class="side-icon chan-side-toggle" type="button" data-side-open aria-label="Show sidebar"><svg class="ic"><use href="#i-panel"/></svg></button>
         <span class="pb-icon"><svg class="ic"><use href="#i-permissions"/></svg></span>
         <h1 id="permissions-title">Permissions</h1>
         <div class="pb-actions">
@@ -336,11 +315,11 @@
           </label>
         </div>
       </header>
-      <div class="tabs" role="tablist" aria-label="Permission sections">
-        <a href="/console/permissions" data-route="permissions" role="tab" aria-selected="true">Roles and grants</a>
-        <a href="/console/permissions/all" data-route="scopes" role="tab" aria-selected="false">Every permission</a>
-      </div>
-      <div id="automode-content" class="stat-cards"></div>
+      <div class="under"><div class="tabs" role="tablist" aria-label="Permission sections">
+        <a class="tab" href="/console/permissions" data-route="permissions" role="tab" aria-selected="true">Roles and grants</a>
+        <a class="tab" href="/console/permissions/all" data-route="scopes" role="tab" aria-selected="false">Every permission</a>
+      </div></div>
+      <div id="automode-content" class="figs"></div>
       <div id="who-can-results" class="who-can-results panel" hidden></div>
       <div class="card">
         <header class="title-bar">
@@ -371,15 +350,16 @@
       </div>
     </section>
 
-    <section id="scopes" class="section f-skin f-wide" data-view="scopes" aria-labelledby="scopes-title" hidden>
+    <section id="scopes" class="section" data-view="scopes" aria-labelledby="scopes-title" hidden>
       <header class="page-bar">
+        <button class="side-icon chan-side-toggle" type="button" data-side-open aria-label="Show sidebar"><svg class="ic"><use href="#i-panel"/></svg></button>
         <span class="pb-icon"><svg class="ic"><use href="#i-permissions"/></svg></span>
         <h1 id="scopes-title">Permissions</h1>
       </header>
-      <div class="tabs" role="tablist" aria-label="Permission sections">
-        <a href="/console/permissions" data-route="permissions" role="tab" aria-selected="false">Roles and grants</a>
-        <a href="/console/permissions/all" data-route="scopes" role="tab" aria-selected="true">Every permission</a>
-      </div>
+      <div class="under"><div class="tabs" role="tablist" aria-label="Permission sections">
+        <a class="tab" href="/console/permissions" data-route="permissions" role="tab" aria-selected="false">Roles and grants</a>
+        <a class="tab" href="/console/permissions/all" data-route="scopes" role="tab" aria-selected="true">Every permission</a>
+      </div></div>
       <div class="card">
         <header class="title-bar">
           <span class="tb-icon"><svg class="ic"><use href="#i-list"/></svg></span>
@@ -389,8 +369,9 @@
       </div>
     </section>
 
-    <section id="people" class="section f-skin f-wide" data-view="people" aria-labelledby="people-title" hidden>
+    <section id="people" class="section" data-view="people" aria-labelledby="people-title" hidden>
       <header class="page-bar">
+        <button class="side-icon chan-side-toggle" type="button" data-side-open aria-label="Show sidebar"><svg class="ic"><use href="#i-panel"/></svg></button>
         <span class="pb-icon"><svg class="ic"><use href="#i-people"/></svg></span>
         <h1 id="people-title">People</h1>
         <div class="pb-actions">
@@ -426,21 +407,23 @@
       </div>
     </section>
 
-    <section id="groups" class="section f-skin f-wide" data-view="groups" aria-labelledby="groups-title" hidden>
+    <section id="groups" class="section" data-view="groups" aria-labelledby="groups-title" hidden>
       <header class="page-bar">
+        <button class="side-icon chan-side-toggle" type="button" data-side-open aria-label="Show sidebar"><svg class="ic"><use href="#i-panel"/></svg></button>
         <span class="pb-icon"><svg class="ic"><use href="#i-groups"/></svg></span>
         <h1 id="groups-title">Group chats</h1>
-        <div class="pb-actions"><button id="refresh-groups" class="button button-secondary" type="button"><svg class="ic"><use href="#i-refresh"/></svg>Refresh</button></div>
+        <div class="pb-actions"><button id="refresh-groups" class="button button-quiet" type="button"><svg class="ic"><use href="#i-refresh"/></svg>Refresh</button></div>
       </header>
       <div id="groups-list" class="group-cards" aria-live="polite" aria-busy="true"></div>
     </section>
 
-    <section id="connections" class="section f-skin f-wide" data-view="connections" aria-labelledby="connections-title" hidden>
+    <section id="connections" class="section" data-view="connections" aria-labelledby="connections-title" hidden>
       <header class="page-bar">
+        <button class="side-icon chan-side-toggle" type="button" data-side-open aria-label="Show sidebar"><svg class="ic"><use href="#i-panel"/></svg></button>
         <span class="pb-icon"><svg class="ic"><use href="#i-plug"/></svg></span>
         <h1 id="connections-title">Connections</h1>
         <div class="pb-actions">
-          <button id="refresh-connections" class="button button-secondary" type="button" aria-label="Refresh"><svg class="ic"><use href="#i-refresh"/></svg></button>
+          <button id="refresh-connections" class="button button-quiet" type="button"><svg class="ic"><use href="#i-refresh"/></svg>Refresh</button>
           <button id="add-connection" class="button button-primary" type="button" aria-expanded="false" aria-controls="connections-add"><svg class="ic"><use href="#i-plus"/></svg>Add</button>
         </div>
       </header>
@@ -448,42 +431,39 @@
       <div id="connections-list" class="stack" aria-live="polite" aria-busy="true"></div>
     </section>
 
-    <section id="bots" class="section f-skin f-wide" data-view="bots" aria-labelledby="bots-title" hidden>
+    <section id="bots" class="section" data-view="bots" aria-labelledby="bots-title" hidden>
       <header class="page-bar">
+        <button class="side-icon chan-side-toggle" type="button" data-side-open aria-label="Show sidebar"><svg class="ic"><use href="#i-panel"/></svg></button>
         <span class="pb-icon"><svg class="ic"><use href="#i-system"/></svg></span>
         <h1 id="bots-title">Bot</h1>
         <div class="pb-actions">
-          <button id="refresh-bots" class="button button-secondary" type="button" aria-label="Refresh"><svg class="ic"><use href="#i-refresh"/></svg></button>
+          <button id="refresh-bots" class="button button-quiet" type="button"><svg class="ic"><use href="#i-refresh"/></svg>Refresh</button>
         </div>
       </header>
       <div id="bots-list" class="stack" aria-live="polite" aria-busy="true"></div>
     </section>
 
-    <section id="proactive" class="section f-skin f-wide" data-view="proactive" aria-labelledby="proactive-title" hidden>
+    <section id="proactive" class="section" data-view="proactive" aria-labelledby="proactive-title" hidden>
       <header class="page-bar">
+        <button class="side-icon chan-side-toggle" type="button" data-side-open aria-label="Show sidebar"><svg class="ic"><use href="#i-panel"/></svg></button>
         <span class="pb-icon"><svg class="ic"><use href="#i-auto"/></svg></span>
         <h1 id="proactive-title">Proactive</h1>
-        <div class="pb-actions"><button id="refresh-proactive" class="button button-secondary" type="button" aria-label="Refresh"><svg class="ic"><use href="#i-refresh"/></svg></button></div>
+        <div class="pb-actions"><button id="refresh-proactive" class="button button-quiet" type="button"><svg class="ic"><use href="#i-refresh"/></svg>Refresh</button></div>
       </header>
+      <div id="prep-tabs" class="under"></div>
       <div id="prep-layout" class="prep-layout">
         <div id="proactive-content" aria-live="polite" aria-busy="true"></div>
         <aside id="prep-side" class="prep-side" aria-hidden="true" aria-label="Details"><div id="prep-side-body" class="prep-side-inner"></div></aside>
       </div>
-      <div class="card prep-suggestions">
-        <header class="title-bar">
-          <span class="tb-icon"><svg class="ic"><use href="#i-followup"/></svg></span>
-          <h2>Suggestions</h2>
-        </header>
-        <div id="suggestions-content" aria-live="polite"></div>
-      </div>
+      <div id="suggestions-content" aria-live="polite" data-prep-view="suggestions" hidden></div>
     </section>
 
-    <section id="goals" class="section f-skin" data-view="goals" aria-labelledby="goals-title" hidden>
+    <section id="goals" class="section" data-view="goals" aria-labelledby="goals-title" hidden>
       <header class="page-bar">
         <button class="side-icon chan-side-toggle" type="button" data-side-open aria-label="Show sidebar"><svg class="ic"><use href="#i-panel"/></svg></button>
         <span class="pb-icon"><svg class="ic"><use href="#i-goal"/></svg></span>
         <h1 id="goals-title">Goals</h1>
-        <div class="pb-actions"><button id="refresh-goals" class="button button-secondary" type="button" aria-label="Refresh"><svg class="ic"><use href="#i-refresh"/></svg></button></div>
+        <div class="pb-actions"><button id="refresh-goals" class="button button-quiet" type="button"><svg class="ic"><use href="#i-refresh"/></svg>Refresh</button></div>
       </header>
       <div id="goal-layout" class="prep-layout">
         <div id="goals-content" aria-live="polite" aria-busy="true"></div>
@@ -491,7 +471,7 @@
       </div>
     </section>
 
-    <section id="todo" class="section f-skin" data-view="todo" aria-labelledby="todo-title" hidden>
+    <section id="todo" class="section" data-view="todo" aria-labelledby="todo-title" hidden>
       <header class="page-bar">
         <button class="side-icon chan-side-toggle" type="button" data-side-open aria-label="Show sidebar"><svg class="ic"><use href="#i-panel"/></svg></button>
         <span class="pb-icon"><svg class="ic"><use href="#i-auto"/></svg></span>
@@ -501,20 +481,22 @@
       <div id="todo-content" aria-live="polite" aria-busy="true"></div>
     </section>
 
-    <section id="pages" class="section f-skin f-wide" data-view="pages" aria-labelledby="pages-title" hidden>
+    <section id="pages" class="section" data-view="pages" aria-labelledby="pages-title" hidden>
       <header class="page-bar">
+        <button class="side-icon chan-side-toggle" type="button" data-side-open aria-label="Show sidebar"><svg class="ic"><use href="#i-panel"/></svg></button>
         <span class="pb-icon"><svg class="ic"><use href="#i-pages"/></svg></span>
         <h1 id="pages-title">Pages</h1>
-        <div class="pb-actions"><button id="refresh-pages" class="button button-secondary" type="button"><svg class="ic"><use href="#i-refresh"/></svg>Refresh</button></div>
+        <div class="pb-actions"><button id="refresh-pages" class="button button-quiet" type="button"><svg class="ic"><use href="#i-refresh"/></svg>Refresh</button></div>
       </header>
       <div id="pages-content" class="stack" aria-live="polite" aria-busy="true"></div>
     </section>
 
-    <section id="settings" class="section f-skin" data-view="settings" aria-labelledby="settings-title" hidden>
+    <section id="settings" class="section" data-view="settings" aria-labelledby="settings-title" hidden>
       <header class="page-bar">
+        <button class="side-icon chan-side-toggle" type="button" data-side-open aria-label="Show sidebar"><svg class="ic"><use href="#i-panel"/></svg></button>
         <span class="pb-icon"><svg class="ic"><use href="#i-settings"/></svg></span>
         <h1 id="settings-title">Settings</h1>
-        <div class="pb-actions"><button id="refresh-health" class="button button-secondary" type="button"><svg class="ic"><use href="#i-refresh"/></svg>Refresh</button></div>
+        <div class="pb-actions"><button id="refresh-health" class="button button-quiet" type="button"><svg class="ic"><use href="#i-refresh"/></svg>Refresh</button></div>
       </header>
       <div id="health-content" class="system-block" aria-busy="true"></div>
       <div id="tools-host" aria-busy="true"></div>
@@ -607,6 +589,6 @@
     </fieldset>
   </template>
 
-  <script type="module" src="/static/console.js?v=ib3"></script>
+  <script type="module" src="/static/console.js?v=pass1"></script>
 </body>
 </html>

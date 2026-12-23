@@ -75,7 +75,7 @@ const blueDominant = ([r, g, b]) => b >= 128 && b - Math.max(r, g) >= 40;
 export function hasBlueColour(value) { return BLUE_WORDS.test(value) || channels(value).some(blueDominant); }
 
 // ---- tokens: an accent by name, or any custom property that resolves (anywhere) to a blue ----------------------------
-const ACCENTS = ['f-ring', 'f-ring-hi', 'accent', 'accent-hi', 'glow', 'd-accent', 'd-accent-hi', 'f-accent', 'f-pick', 'mark-hi', 'mark-line', 'mark-fill'];
+const ACCENTS = ['f-ring', 'f-ring-hi', 'f-pick', 'f-run'];
 const all = FILES.map(file => ({ file, rules: parse(readFileSync(new URL(file, DIR), 'utf8')) }));
 const defs = new Map();
 for (const { rules } of all) for (const r of rules) for (const d of r.decls) if (d.prop.startsWith('--')) {

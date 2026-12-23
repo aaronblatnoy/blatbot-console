@@ -9,7 +9,7 @@
 // reply is read back into the thread like every other message. A new session starts a code change
 // (POST /code/change), whose merge comes back as an ordinary ask.
 
-import { showText, showTitle, foldLead, splitRunOn, sessionName, splitRouting, splitQuote, stripMedia, wholeSentences, dropClippedTail, splitInlineBullets } from './clean.js?v=who1';
+import { showText, showTitle, foldLead, splitRunOn, sessionName, splitRouting, splitQuote, stripMedia, wholeSentences, dropClippedTail, splitInlineBullets } from './clean.js?v=pass1';
 
 // No blobs at rest: a message past about four lines or 280 characters shows its lead and structure;
 // the rest opens from one control (clean.js foldLead).
@@ -168,6 +168,9 @@ export function initDuet(deps) {
   // ---- conversations: made by hand (owner, 2026-12-20) -------------------------------------------------
   // + under Conversations opens a name field in place at the top of the list; Enter makes it and opens it,
   // Escape or a click away closes it. Nothing is made for him: the list holds only what he named here.
+  // Folding the panel (and only that) slides the page beside it.
+  let slideTimer = 0;
+  function slideSide() { document.body.classList.add('side-moving'); clearTimeout(slideTimer); slideTimer = setTimeout(() => document.body.classList.remove('side-moving'), 320); }
   function openNewConversation(btn) {
     const host = $('#side-workstreams');
     const open = host.querySelector('.side-new');
@@ -247,7 +250,9 @@ export function initDuet(deps) {
   // text stays in its title. Runs after each draw and on resize.
   let fitWatch = null;
   function watchPage() { fitWatch.observe(document.body, { childList: true, subtree: true }); }
-  const FIT_SEL = '.acard.kind-proof .acard-head, .side .nav-text, .msg-first, .ws-sess-name, .chan-bar h1:not([contenteditable="true"]), .msg-quote, .run-title, .prep-row .prep-name, .sg-who > *, .sg-what-line > *, .goal-row .goal-step, .prep-not-row .prep-why, .ledger-title, .goal-line-text, .goal-live-text, .goal-title, .goal-made span, .row-title, .prep-cell, .prep-main b, .prep-main span, .prep-held, .prep-side-head h2, .prep-dry-head b, .dr-cell, .dr-side-head h2, .dr-kv span, .mg-hit b, .mg-side-head h2, .mg-other, .row-who, .person-name, .group-member-name, .stat-note, .conn-name, .bot-contact-value, .dialog-titles h2, .lane-head .who-line strong, .group-row-head .group-row-title';
+  const FIT_SEL = '.acard.kind-proof .acard-head, .side-panel .nav-text, .ln-who > *, .ln-what > *, .msg-first, .ws-sess-name, .chan-bar h1:not([contenteditable="true"]), .msg-quote, .run-title, .prep-row .prep-name, .goal-row .goal-step, .prep-not-row .prep-why, .ledger-title, .goal-line-text, .goal-live-text, .goal-title, .goal-made span, .row-title, .prep-cell, .prep-main b, .prep-main span, .prep-held, .prep-side-head h2, .prep-dry-head b, .dr-cell, .dr-side-head h2, .dr-kv span, .mg-hit b, .mg-side-head h2, .mg-other, .row-who, .person-name, .group-member-name, .stat-note, .conn-name, .bot-contact-value, .dialog-titles h2, .lane-head .who-line strong, .group-row-head .group-row-title, .learn-note';
+  let fontsIn = false;
+  document.fonts?.ready.then(() => { fontsIn = true; fitWords(); });
   function fitWords(root = document) {
     if (fitWatch) fitWatch.disconnect();
     try { fitAll(root); } finally { if (fitWatch) { fitWatch.takeRecords(); watchPage(); } }
@@ -255,6 +260,10 @@ export function initDuet(deps) {
   function fitAll(root) {
     for (const el of root.querySelectorAll(FIT_SEL)) {
       if (el.children.length || !el.offsetParent) continue;
+      // Already fitted to this much room: nothing to measure again (a list redraws its ends, not its rows).
+      const room = `${el.parentElement.clientWidth}${fontsIn ? '' : ' early'}`;
+      if (el._room === room && el.textContent === el.dataset.shown) continue;
+      el._room = room;
       if (el.dataset.full === undefined || el.textContent !== el.dataset.shown) el.dataset.full = el.textContent;
       const text = el.dataset.full;
       el.textContent = text;
@@ -270,6 +279,8 @@ export function initDuet(deps) {
         if (cut.split('(').length > cut.split(')').length && cut.lastIndexOf('(') > 0) cut = cut.slice(0, cut.lastIndexOf('('));
         cut = cut.replace(/[\s,;:–—-]+$/, '').replace(/\s+(?:and|or|but|the|a|an|to|with|of|for|in|on|is|it)$/i, '');
       }
+      // A row's muted preview with no room for its first words is left out, never clipped inside a word.
+      if (el.tagName === 'I') { el.textContent = cut; if (el.clientWidth < 48 || el.scrollWidth > el.clientWidth + 1) cut = ''; }
       el.textContent = cut; el.dataset.shown = cut; el.classList.add('is-cut');
       if (!el.title) el.title = text;
     }
@@ -594,12 +605,12 @@ export function initDuet(deps) {
   // The marks of the compact line: a person for what the owner said, the bot's own picture for what it said.
   function whoMark(m) {
     if (m.dir === 'in') return `<span class="msg-who">${icon('user')}</span>`;
-    const src = $('#bot-switch .brand-avatar')?.getAttribute('src') || '';
+    const src = $('.strip-mark .brand-avatar')?.getAttribute('src') || '';
     return `<span class="msg-who">${src ? `<img class="msg-av" src="${esc(src)}" alt="" width="22" height="22">` : icon('chat')}</span>`;
   }
   // The bot's picture beside what it said, in the comfortable view (the compact line carries its own).
   function botMark() {
-    const src = $('#bot-switch .brand-avatar')?.getAttribute('src') || '';
+    const src = $('.strip-mark .brand-avatar')?.getAttribute('src') || '';
     return `<span class="msg-bot" aria-hidden="true">${src ? `<img src="${esc(src)}" alt="" width="24" height="24">` : icon('chat')}</span>`;
   }
   // The first line of a message, plain: no markup, no list marks, no quote.
@@ -1100,10 +1111,10 @@ export function initDuet(deps) {
       return;
     }
     if (t.closest('[data-ws-sessions-more]')) { D.wsAllSessions = !D.wsAllSessions; renderWsSessions(D.wsThread); return; }
-    if (t.closest('[data-side-collapse]')) { document.body.classList.add('side-closed'); document.body.classList.remove('side-open'); return; }
+    if (t.closest('[data-side-collapse]')) { slideSide(); document.body.classList.add('side-closed'); document.body.classList.remove('side-open'); return; }
     if (t.closest('[data-side-open]')) {
       if (matchMedia('(max-width: 760px)').matches) document.body.classList.toggle('side-open');
-      else document.body.classList.remove('side-closed');
+      else { slideSide(); document.body.classList.remove('side-closed'); }
       return;
     }
     if (t.closest('#side a[href]') && matchMedia('(max-width: 760px)').matches) document.body.classList.remove('side-open');

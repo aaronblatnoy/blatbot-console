@@ -6,16 +6,18 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 
-const frame = readFileSync(new URL('../static/frame.css', import.meta.url), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '');
+const read = name => readFileSync(new URL(`../static/${name}`, import.meta.url), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '');
+const frame = read('frame.css'); const tokens = read('tokens.css');
 
 test('the strip is at least 96 wide', () => {
-  const m = frame.match(/--f-strip\s*:\s*(\d+)px/);
+  const m = tokens.match(/--f-strip\s*:\s*(\d+)px/);
   assert.ok(m && Number(m[1]) >= 96, `--f-strip is ${m && m[1]}`);
 });
 
 test("the strip's names are no larger than 11px", () => {
   const rule = [...frame.matchAll(/([^{}]+)\{([^{}]*)\}/g)].find(m => /\.side-nav a\s*$/.test(m[1].trim()));
   assert.ok(rule, 'no rule for .side-nav a');
-  const size = rule[2].match(/font-size\s*:\s*([\d.]+)px/);
+  const token = rule[2].match(/font(?:-size)?\s*:[^;]*var\(--(t\d+)\)/);
+  const size = token && tokens.match(new RegExp(`--${token[1]}\\s*:\\s*([\\d.]+)px`));
   assert.ok(size && Number(size[1]) <= 11, `the names are ${size && size[1]}px`);
 });

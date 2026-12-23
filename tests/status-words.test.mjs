@@ -63,6 +63,9 @@ test('no shared state-word map and no pill status remain', () => {
 });
 
 test('the status style is the plain word block in frame.css', () => {
-  assert.match(frame, /\.st \{ display: inline-block; font: 500 12\.5px\/1\.3 var\(--f-sans, inherit\); letter-spacing: 0; text-transform: none; white-space: nowrap; color: var\(--f-muted\); background: none; border: 0; padding: 0; \}/);
+  const rule = (frame.match(/^\.st \{([^}]*)\}/m) || [])[1] || '';
+  assert.match(rule, /color: var\(--f-muted\)/);
+  assert.match(rule, /white-space: nowrap/);
+  assert.doesNotMatch(rule, /background: (?!none)|border: (?!0)|border-radius|padding: (?!0)|uppercase/, 'a word, never a pill or a stamp');
   for (const t of ['wait', 'bad', 'run', 'off']) assert.match(frame, new RegExp(`\\.st\\[data-tone="${t}"\\]`));
 });

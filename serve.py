@@ -251,6 +251,8 @@ def main():
     # box's Tailscale address so the frontend, like the backend, is reachable only
     # over the tailnet -- never 0.0.0.0.
     host = os.getenv("BIND_HOST", "127.0.0.1")
+    # A page asks for its forty files at once: with the default queue of five some are refused and the page starts late or not at all.
+    ThreadingHTTPServer.request_queue_size = 128
     server = ThreadingHTTPServer((host, port), Handler)
     print(f"blatbot-console frontend listening on http://{host}:{port}")
     server.serve_forever()

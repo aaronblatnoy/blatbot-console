@@ -7,7 +7,7 @@ import { readdirSync, readFileSync } from 'node:fs';
 
 const DIR = new URL('../static/', import.meta.url);
 // What is one line: rows of every list, their cells, headings, tabs, stamps and chips.
-const ONE_LINE = /\.(?:prep-row|sg-row|goal-row|ledger-row|ledger-title|ledger-verdict|prep-name|prep-cell|goal-line|goal-line-text|goal-title|goal-act|goal-step|prep-why|sg-who|sg-what-line|sg-day|sg-tab|st|row-title|row-who|person-name|conn-name|group-member-name|title-bar|page-bar|chan-bar|side-head-title|nav-text|pill|tag|stamp|prep-stamp)\b/;
+const ONE_LINE = /\.(?:ln-row|ln-who|ln-what|ln-st|ln-when|ln-day|ln-none|tab|fig|prep-row|goal-row|ledger-row|ledger-title|ledger-verdict|prep-name|prep-cell|goal-line|goal-line-text|goal-title|goal-act|goal-step|prep-why|st|row-title|row-who|person-name|conn-name|group-member-name|title-bar|page-bar|chan-bar|side-head-title|nav-text|pill|tag|stamp|prep-stamp)\b/;
 // What is prose and may run over lines: what opens under a row after a click.
 const PROSE = /\.(?:ledger-said|prep-side|prep-not\b(?!-row)|goal-event|msg|card-msg|decision-note)/;
 const WRAPS = /(?:white-space\s*:\s*(?:normal|pre-wrap|pre-line|break-spaces)|overflow-wrap\s*:\s*(?:anywhere|break-word)|word-break\s*:\s*break-all|-webkit-line-clamp\s*:\s*[2-9])/;
@@ -33,7 +33,8 @@ test('no stylesheet lets the text of a row, a heading, a tab, a stamp or a chip 
   assert.deepEqual(found, [], `these rules let one-line text wrap:\n${found.join('\n')}`);
 });
 
-test('the rule that keeps rows on one line is in the last stylesheet loaded', () => {
-  const frame = readFileSync(new URL('frame.css', DIR), 'utf8');
-  assert.match(frame, /\.prep-row > \*[^{]*\{ white-space: nowrap; \}/);
+test('the shared row keeps every cell on one line', () => {
+  const list = readFileSync(new URL('list.css', DIR), 'utf8');
+  assert.match(list, /\.ln-who > \*, \.ln-what > \* \{[^}]*white-space: nowrap/);
+  assert.match(list, /\.ln-row[^{]*\{[^}]*white-space: nowrap/);
 });
