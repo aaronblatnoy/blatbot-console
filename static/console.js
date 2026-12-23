@@ -1,22 +1,22 @@
-import { kindIcon, loadExtraRules } from './iconrules.js?v=pass2';
-import { initPrepared } from './prepared.js?v=pass2';
-import { initMemGraph } from './memgraph.js?v=pass2';
-import { initBrain } from './brain.js?v=pass2';
-import { initBrainAccess } from './brainaccess.js?v=pass2';
-import { initGoals } from './goals.js?v=pass2';
-import { initTodo, markOf as suggestionMark, nameOf, wordsOf, noIds } from './todo.js?v=pass2';
-import { initTerminal } from './terminal.js?v=pass2';
-import { initDreams } from './dreams.js?v=pass2';
-import { initArchitecture } from './architecture.js?v=pass2';
-import { initDuet } from './duet.js?v=pass2';
-import { initApprovalCards } from './approvalcard.js?v=pass2';
-import { createDecide } from './decide.js?v=pass2';
-import { initTools } from './tools.js?v=pass2';
-import { capabilityGroups, capabilitiesHTML, inListOrder } from './capgroups.js?v=pass2';
-import { logoFor } from './logos.js?v=pass2';
-import { inboxEvents, barHTML, inboxListHTML, openedHTML, INBOX_PAGE } from './inbox.js?v=pass2';
-import { rowHTML, markHTML, noneHTML, endHTML, tabsHTML, factsHTML, dayHTML, setRowOpen } from './rows.js?v=pass2';
-import { showText, foldAt, wholeSentences, dropClippedTail } from './clean.js?v=pass2';
+import { kindIcon, loadExtraRules } from './iconrules.js?v=pass3';
+import { initPrepared } from './prepared.js?v=pass3';
+import { initMemGraph } from './memgraph.js?v=pass3';
+import { initBrain } from './brain.js?v=pass3';
+import { initBrainAccess } from './brainaccess.js?v=pass3';
+import { initGoals } from './goals.js?v=pass3';
+import { initTodo, markOf as suggestionMark, nameOf, wordsOf, noIds } from './todo.js?v=pass3';
+import { initTerminal } from './terminal.js?v=pass3';
+import { initDreams } from './dreams.js?v=pass3';
+import { initArchitecture } from './architecture.js?v=pass3';
+import { initDuet } from './duet.js?v=pass3';
+import { initApprovalCards } from './approvalcard.js?v=pass3';
+import { createDecide } from './decide.js?v=pass3';
+import { initTools } from './tools.js?v=pass3';
+import { capabilityGroups, capabilitiesHTML, inListOrder } from './capgroups.js?v=pass3';
+import { logoFor } from './logos.js?v=pass3';
+import { inboxEvents, barHTML, inboxListHTML, openedHTML, INBOX_PAGE } from './inbox.js?v=pass3';
+import { rowHTML, markHTML, noneHTML, endHTML, tabsHTML, factsHTML, dayHTML, setRowOpen } from './rows.js?v=pass3';
+import { showText, foldAt, wholeSentences, dropClippedTail } from './clean.js?v=pass3';
 
 // Config comes from config.js, served beside this page. Every request this client
 // makes, including the live event stream, goes through these two values.
@@ -227,7 +227,7 @@ const approvalCards = initApprovalCards({ escapeHTML, icon, avatar, apiBase: () 
 const dreams = initDreams({ api, post, escapeHTML, icon, showNotice });
 // The Tools section of the Settings page (every tool's class and the permission that applies to it) lives in tools.js.
 const toolsView = initTools({ api, post, escapeHTML, icon, formatTime, botTitle: () => BOT_TITLE, avatarUrl: () => `${API}/avatar` });
-const duet = initDuet({ botTitle: BOT_TITLE, apiBase: () => API, api, post, escapeHTML, icon, avatar: (...a) => avatar(...a), channelMark: (...a) => channelMark(...a), formatTime, showNotice, state, navigate: (...a) => navigate(...a), surfaceWord: (...a) => surfaceWord(...a) });
+const duet = initDuet({ botTitle: BOT_TITLE, apiBase: () => API, api, post, escapeHTML, icon, avatar: (...a) => avatar(...a), channelMark: (...a) => channelMark(...a), formatTime, showNotice, state, navigate: (...a) => navigate(...a), surfaceWord: (...a) => surfaceWord(...a), relTime });
 
 function escapeHTML(value = '') {
   return String(value).replace(/[&<>'"]/g, char => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', "'": '&#39;', '"': '&quot;' })[char]);
@@ -4172,7 +4172,7 @@ function renderShellBots() {
     return `<button type="button" class="bot-row${off ? ' is-offline' : ''}" role="menuitemradio" aria-checked="${b.slug === CURRENT_BOT}" data-bot-switch="${escapeHTML(b.slug)}">
       <span class="bot-row-av">${noAvatar(botAvatarSrc(b)) ? botRowMark().outerHTML : `<img alt="" src="${escapeHTML(botAvatarSrc(b))}" data-bot-av>`}</span><span class="bot-row-name">${escapeHTML(b.title)}</span>
       ${off ? '<span class="bot-off" role="img" aria-label="Offline"></span>' : ''}${b.slug === CURRENT_BOT ? `<span class="bot-row-check">${icon('check')}</span>` : ''}</button>`;
-  }).join('') + `<div class="bot-menu-foot"><a class="bot-add" href="${VIEW_PATHS.newbot}" data-route="newbot" aria-label="New bot" title="New bot">${icon('plus')}</a></div>`;
+  }).join('') + `<div class="bot-menu-foot"><a class="bot-add" href="${VIEW_PATHS.newbot}" data-route="newbot" aria-label="New bot">${icon('plus')}<span>New bot</span></a></div>`;
   // A bot with no picture shows the neutral bot mark; a picture that failed once is not asked for again.
   menu.querySelectorAll('img[data-bot-av]').forEach(img => img.addEventListener('error', () => {
     try { const k = 'console.noavatar'; const a = JSON.parse(localStorage.getItem(k) || '[]'); if (!a.includes(img.src)) localStorage.setItem(k, JSON.stringify([...a, img.src].slice(-20))); } catch { /* asked again next time */ }

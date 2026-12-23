@@ -198,7 +198,7 @@ def main():
                     page.goto(frontend + '/console/')
                     page.wait_for_selector('body[data-side="main"] .side')
                     chat = page.evaluate("""() => ({ list: getComputedStyle(document.querySelector('.side'), '::before').backgroundColor,
-                                                   head: getComputedStyle(document.querySelector('.side-scroll > .side-head')).backgroundColor,
+                                                   head: getComputedStyle(document.querySelector('.side-panel')).backgroundColor,
                                                    page: getComputedStyle(document.querySelector('main')).backgroundColor })""")
                     assert chat['list'] == chat['head'], (width, chat)
                     if width > 760:

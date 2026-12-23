@@ -1,10 +1,38 @@
 /* The conversations: a thread and its message box (duet.js). The frame around them is frame.css. */
+
+/* nothing said yet: the message box a little above the middle, the bot's picture over it, and, while the column
+   beside the page is folded away, the conversations he had last under it; the dots lie behind them, on the page itself. The box keeps its place whether or not there are rows. */
+.begin-face, .begin-last { display: none; }
+.is-begin > .thread { display: none; }
+.is-begin > .begin-face {
+  display: grid; place-items: center; flex: none; width: 56px; height: 56px; margin: auto auto 24px; border-radius: var(--r-full); overflow: hidden; background: var(--f-fill); color: var(--f-muted);
+  animation: f-arrive var(--m-move) var(--f-ease);
+}
+.begin-face img { width: 100%; height: 100%; object-fit: cover; }
+.begin-face .ic { width: 26px; height: 26px; }
+.is-begin > .composer { padding-bottom: 0; }
+.is-begin > .begin-last { display: block; flex: none; box-sizing: border-box; width: 100%; max-width: calc(var(--f-column) + 32px); height: 220px; margin: 20px auto auto; padding: 0 30px; animation: f-arrive var(--m-move) var(--f-ease); }
+.begin-last .ln-mark { display: none; }
+.begin-last.list { --ln: minmax(0, 1fr) 64px; }
+.begin-last .ln-what { grid-column: 1; }
+.begin-last .ln-when { grid-column: 2; }
+.is-begin .density-btn { visibility: hidden; }
+/* the column beside the page already lists them while it is open */
+@media (min-width: 761px) { body:not(.side-closed) .begin-last > * { visibility: hidden; } }
+.is-begin, #session.is-new { isolation: isolate; }
+.is-begin::before, #session.is-new::before {
+  content: ""; position: absolute; inset: var(--f-bar) 0 0; z-index: -1; pointer-events: none; background-color: var(--f-ring); opacity: .13;
+  -webkit-mask-image: url("/static/patterns/dot-matrix.svg"), radial-gradient(ellipse at 50% 42%, #000 0, rgba(0, 0, 0, .35) 34%, transparent 64%);
+  mask-image: url("/static/patterns/dot-matrix.svg"), radial-gradient(ellipse at 50% 42%, #000 0, rgba(0, 0, 0, .35) 34%, transparent 64%);
+  -webkit-mask-repeat: repeat, no-repeat; mask-repeat: repeat, no-repeat; -webkit-mask-size: auto, 100% 100%; mask-size: auto, 100% 100%; -webkit-mask-composite: source-in; mask-composite: intersect;
+}
+.thread-none { padding: 12px max(12px, calc((100% - var(--f-column)) / 2)); color: var(--f-muted); font-size: var(--t13); }
 .sess-dot { border-radius: var(--r-full); background: var(--f-muted); width: 7px; height: 7px; flex: none; }
 .sess-dot.dot-running { background: var(--f-run); box-shadow: 0 0 0 3px var(--f-run-soft); animation: breathe 2.4s ease-in-out infinite; }
 .sess-dot.dot-pending { background: var(--f-wait); box-shadow: 0 0 0 3px var(--f-wait-soft); }
 .sess-dot.dot-failed { background: var(--f-bad); }
 .sess-dot.dot-done { background: var(--f-done); }
-.chat-view { max-width: none; display: flex; flex-direction: column; height: calc(100dvh - 2 * var(--f-gap)); }
+.chat-view { position: relative; max-width: none; padding-bottom: 0; display: flex; flex-direction: column; height: calc(100dvh - 2 * var(--f-gap)); }
 .chan-bar-mark .ic { stroke-width: 1.6; color: var(--f-muted); width: 15px; height: 15px; }
 .chan-bar-mark .avatar { width: 24px; height: 24px; font-size: var(--t11); }
 .chan-bar-meta { display: inline-flex; align-items: center; gap: 4px; margin-left: auto; }
@@ -24,10 +52,6 @@
   -webkit-mask-image: linear-gradient(180deg, transparent 0, #000 16px); mask-image: linear-gradient(180deg, transparent 0, #000 16px);
 }
 .thread-inner { margin: 0 auto; display: flex; flex-direction: column; max-width: var(--f-column); gap: 24px; }
-.thread-empty {
-  display: flex; align-items: center; justify-content: center; position: relative; isolation: isolate; margin: 8px auto; max-width: var(--f-column);
-  height: calc(100% - 16px); border: var(--f-hair) solid var(--f-line); border-radius: var(--r-panel); color: var(--f-muted);
-}
 .thread-more { display: flex; justify-content: center; }
 .day-sep { display: flex; justify-content: center; margin: 18px 0 4px; }
 .msg { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
@@ -127,29 +151,12 @@
 .ws-title:hover { background: var(--f-hover); }
 .ws-title[contenteditable="true"] { background: var(--f-hover); box-shadow: none !important; text-overflow: clip; }
 .ws-menu-row { justify-content: flex-start; gap: 2px; padding: 4px; width: max-content; margin: 0 0 0 auto; border-radius: var(--r-ctl); }
-.ws-sessions { flex: none; padding: 4px 16px 0; padding-left: 26px; padding-right: 26px; }
-.ws-sess-row {
-  display: flex; margin: 0 auto 6px; flex-wrap: nowrap; overflow: hidden; margin-bottom: 4px; -webkit-mask-image: linear-gradient(90deg, #000 88%, transparent);
-  mask-image: linear-gradient(90deg, #000 88%, transparent); max-width: var(--f-column); overflow-x: auto; gap: 6px;
-}
-.ws-sess {
-  display: inline-flex; align-items: center; flex: none; max-width: 280px; border: var(--f-hair) solid var(--f-line); border-top-color: var(--f-lit);
-  background: var(--f-card); box-shadow: none; border-radius: var(--r-ctl);
-}
-.ws-sess a { display: inline-flex; align-items: center; min-width: 0; text-decoration: none; height: 30px; font-size: var(--t13); color: var(--f-fg-2); padding: 0 2px 0 10px; gap: 8px; }
-.ws-sess-name { overflow: hidden; white-space: nowrap; }
 .ws-move {
   display: inline-flex; align-items: center; justify-content: center; margin-right: 1px; border: 0; background: transparent; color: var(--f-muted); opacity: .6;
   transition: opacity var(--m-state) var(--f-ease), background-color var(--m-state) var(--f-ease); width: 26px; height: 26px; border-radius: var(--r-ctl);
 }
-.ws-sess:hover .ws-move, .ws-move:focus-visible, .ws-move[aria-expanded="true"] { opacity: 1; color: var(--f-fg-2); }
+.ws-move:focus-visible, .ws-move[aria-expanded="true"] { opacity: 1; color: var(--f-fg-2); }
 .ws-move .ic { width: 15px; height: 15px; stroke-width: 1.7; }
-.ws-sess-more {
-  width: 30px; height: 30px; border: var(--f-hair) solid var(--f-line); border-radius: var(--r-ctl); background: transparent; color: var(--f-muted); display: inline-flex;
-  align-items: center; justify-content: center; flex: none;
-}
-.ws-sess-more:hover { background: var(--f-hover); color: var(--f-fg); }
-.ws-sess-more .ic { width: 15px; height: 15px; }
 .ws-chip {
   display: inline-flex; align-items: center; gap: 6px; padding: 0 10px; text-decoration: none; height: 28px; border: var(--f-hair) solid var(--f-line);
   border-radius: var(--r-ctl); font-size: var(--t13); color: var(--f-fg-2);
@@ -183,8 +190,6 @@
 @keyframes msg-in { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
 .composer textarea { min-height: 26px; font-size: var(--t15); line-height: 1.5; color: var(--f-fg); }
 .send-btn:disabled { opacity: .38; box-shadow: none; }
-.ws-sess-row.is-all { flex-wrap: wrap; -webkit-mask-image: none; mask-image: none; overflow-x: visible; }
-.ws-sessions + .thread { padding-top: 14px; }
 .msg-quote {
   display: block; max-width: 44ch; margin: 0 0 6px; padding-left: 10px; border-left: 2px solid var(--f-line); color: var(--f-muted); font-size: var(--t13); line-height: 1.4;
   overflow: hidden; text-overflow: clip; white-space: nowrap; opacity: 1;
@@ -236,7 +241,6 @@ body[data-density="compact"] .thread { padding-top: 10px; }
   height: 26px; border-radius: var(--r-ctl); background: var(--f-hover);
 }
 .card-msg:hover .fold-btn, .card-msg .fold-btn:focus-visible, .card-msg .fold-btn.is-open { opacity: 1; }
-.ws-sess-row::-webkit-scrollbar { display: none; }
 .msg-sys .msg-stamp { flex: none; }
 .msg.is-stack .card-msg { box-shadow: none; }
 #session.is-new .thread { display: none; }
@@ -248,7 +252,7 @@ body[data-density="compact"] .thread { padding-top: 10px; }
   font-family: var(--f-mono); font-size: var(--t12); height: 26px; border-radius: var(--r-ctl);
   border: var(--f-hair) solid var(--f-line); background: var(--f-fill); color: var(--f-fg-2);
 }
-.msg-first, .ws-sess-name, .msg-quote, .move-menu button { text-overflow: clip; }
+.msg-first, .msg-quote, .move-menu button { text-overflow: clip; }
 .msg-withheld {
   display: inline-flex; align-items: center; justify-content: center; width: 22px; height: 22px; flex: none; border-radius: var(--r-ctl); background: var(--f-fill-2);
   color: var(--f-muted);
@@ -347,22 +351,13 @@ body.is-density-anim .thread { transition: padding-top var(--dens); }
 .msg-run .run-sum:hover, .msg-sum:hover { background: var(--f-hover); color: var(--f-fg); }
 .msg-run .run-sum time, .msg-sum time { color: var(--f-muted); font-size: var(--t11); }
 .msg-who, .msg-withheld { background: var(--f-fill); color: var(--f-muted); }
-.thread-empty::before {
-  content: ""; position: absolute; inset: 0; z-index: -1; pointer-events: none; border-radius: inherit; background-color: var(--f-ring); opacity: .16;
-  -webkit-mask-image: url("/static/patterns/dot-matrix.svg"), radial-gradient(circle at 85% 15%, #000 0, rgba(0, 0, 0, .4) 30%, transparent 60%);
-  mask-image: url("/static/patterns/dot-matrix.svg"), radial-gradient(circle at 85% 15%, #000 0, rgba(0, 0, 0, .4) 30%, transparent 60%);
-  -webkit-mask-repeat: repeat, no-repeat; mask-repeat: repeat, no-repeat; -webkit-mask-size: auto, 100% 100%; mask-size: auto, 100% 100%; -webkit-mask-composite: source-in;
-  mask-composite: intersect;
-}
-.thread-empty .ic { width: 32px; height: 32px; stroke-width: 1.4; }
 .composer textarea::placeholder, .composer-repo::placeholder { color: var(--f-muted); }
 .composer-icon:hover, .composer-icon[aria-expanded="true"] { background: var(--f-hover); color: var(--f-fg); }
 .send-btn:hover { background: var(--f-fg-3); }
 .send-btn:active { transform: scale(.97); }
 .send-btn .ic { width: 16px; height: 16px; stroke-width: 2.2; }
 .composer:not(.has-text) .send-btn, .send-btn:disabled { opacity: .5; box-shadow: none; }
-.ws-sess a:hover { color: var(--f-fg); }
-.ws-move:hover, .ws-sess-more:hover { background: var(--f-hover); }
+.ws-move:hover { background: var(--f-hover); }
 .ws-chip:hover { background: var(--f-hover); }
 body[data-side="main"][data-density="compact"] .msg-bot { display: none; }
 body[data-side="main"][data-density="compact"] .msg-out .msg-body-in { display: flex; }
@@ -375,13 +370,6 @@ body[data-side="main"][data-density="compact"] .card-msg { padding: 0; font-size
 #session-meta:empty { display: none; }
 #session-meta:empty ~ .density-btn { margin-left: auto; }
 #session-meta .sess-dot { margin: 0 6px; }
-#session.is-new .composer-session::before {
-  content: ""; position: absolute; inset: 0; z-index: -1; pointer-events: none; background-color: var(--f-ring); opacity: .12;
-  -webkit-mask-image: url("/static/patterns/dot-matrix.svg"), radial-gradient(circle at 50% 45%, #000 0, rgba(0, 0, 0, .35) 32%, transparent 62%);
-  mask-image: url("/static/patterns/dot-matrix.svg"), radial-gradient(circle at 50% 45%, #000 0, rgba(0, 0, 0, .35) 32%, transparent 62%);
-  -webkit-mask-repeat: repeat, no-repeat; mask-repeat: repeat, no-repeat; -webkit-mask-size: auto, 100% 100%; mask-size: auto, 100% 100%; -webkit-mask-composite: source-in;
-  mask-composite: intersect;
-}
 .composer .composer-repo, .composer .composer-repo:focus {
   height: auto; padding: 2px 0 8px; border: 0; border-bottom: var(--f-hair) solid var(--f-line); border-radius: 0; background: transparent; box-shadow: none;
   font-size: var(--t13); color: var(--f-fg);
@@ -410,7 +398,6 @@ body[data-side="main"][data-density="compact"] .card-msg { padding: 0; font-size
 @keyframes f-arrive { from { opacity: 0; } to { opacity: 1; } }
 @keyframes f-rise { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
 @keyframes f-dot { 0%, 60%, 100% { opacity: .35; transform: translateY(0); } 30% { opacity: 1; transform: translateY(-1.5px); } }
-#ws-mark, #ws-sessions { display: none !important; }
 .composer .composer-box { border-color: var(--f-line) !important; box-shadow: none !important; }
 @media (max-width: 760px) {
   .chan-menu { padding: 0 10px 8px; }
@@ -419,8 +406,8 @@ body[data-side="main"][data-density="compact"] .card-msg { padding: 0; font-size
   .composer { padding: 4px 10px 10px; }
   body[data-density="compact"] .msg-sum time { width: 4.2em; }
   body[data-density="compact"] .msg.is-open .msg-body-in { padding-left: 12px; }
-  .ws-sessions { padding: 4px 14px 0; }
   .chat-view { height: 100dvh; }
+  .is-begin > .begin-last { padding: 0 24px; }
   .composer textarea { font-size: var(--t15); }
   .bubble { max-width: 86%; }
   .msg-out .msg-body-in { grid-template-columns: 22px minmax(0, 1fr); column-gap: 10px; }

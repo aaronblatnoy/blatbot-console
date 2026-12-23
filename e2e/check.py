@@ -389,7 +389,7 @@ def main():
             assert 'Northwind' in names and 'Harbor Club' in names, names
             # no state dot (nor any circle) before a conversation's name
             assert page.locator('#side-workstreams .ws-dot, #side-workstreams .sess-dot, #side-workstreams [class*="dot-"]').count() == 0
-            expect(page.locator('#side .side-head-title', has_text='Conversations')).to_be_visible()
+            expect(page.locator('#side-workstreams')).to_be_visible(); expect(page.locator('#side .side-top [data-new-conversation]')).to_be_visible()
             assert page.locator('#side .side-head-title', has_text='Workstreams').count() == 0
             listed = [w['name'] for w in api('/workstreams?manual=1')['workstreams']]
             assert names == listed, (names, listed)
@@ -400,7 +400,7 @@ def main():
             assert page.locator('#side-channels').count() == 0
             assert page.locator('#side .side-head-title', has_text='Channels').count() == 0
             assert page.locator('#side a[href^="/console/c/"]').count() == 0
-            page.wait_for_selector('#everything-thread .thread-inner, #everything-thread .thread-empty')
+            page.wait_for_selector('#everything-thread .thread-inner, #everything.is-begin .composer')
             assert page.locator('#everything a[href^="/console/c/"]').count() == 0
             # an old channel address still opens
             page.goto(FRONTEND + '/console/c/Priya%20Nair'); expect(page.locator('#channel')).to_be_visible()
@@ -418,7 +418,7 @@ def main():
             # no row of session chips and no dot before the name: both are hidden, and nothing in the thread links to a session
             expect(page.locator('#ws-sessions')).to_be_hidden(); expect(page.locator('#ws-mark')).to_be_hidden()
             assert page.locator('#workstream a[href^="/console/s/"]:visible').count() == 0
-            assert page.locator('#ws-thread .msg-chan').count() >= 1
+            assert page.locator('#ws-thread .msg-chan').count() == 0, 'a thread holds only its own chat: no chat name over a message'
             assert page.locator('#ws-thread a.msg-chan, #ws-thread a[href^="/console/c/"]').count() == 0
             body = page.locator('#ws-thread').inner_text()
             assert 'seed-chat' not in body and 'scopes:' not in body
@@ -476,15 +476,14 @@ def main():
                     page.set_viewport_size({'width': width, 'height': height})
                     open_shell()
                     if width < 500: page.locator('#everything [data-side-open]').click(); page.wait_for_timeout(350)
-                    page.locator('[data-workstreams-more]').click(); page.wait_for_timeout(300)    # every conversation listed, so the middle has more than it can show
                     page.locator('#side .side-scroll').evaluate('el => el.scrollTop = el.scrollHeight')
                     page.wait_for_timeout(100)
                     box = page.locator('#side .side-scroll').bounding_box()
-                    # the middle scrolls; its one heading (Conversations) waits at the top of it while the list passes under
+                    # the middle scrolls; the bot and + stay over it while the list passes under
                     page.locator('#side .side-scroll').evaluate('el => el.scrollTop = 400')
                     page.wait_for_timeout(100)
-                    ws_head = page.locator('[data-sec-head=workstreams]').bounding_box()
-                    assert abs(ws_head['y'] - box['y']) <= 1, (ws_head, box)
+                    ws_head = page.locator('#side .side-top').bounding_box()
+                    assert abs(ws_head['y'] + ws_head['height'] - box['y']) <= 1, (ws_head, box)
                     assert page.evaluate("(() => { const el = document.querySelector('#side .side-scroll'); return el.scrollHeight > el.clientHeight + 100; })()"), 'the middle scrolls'
                     expect(page.locator('#side .side-nav a[data-route=everything]')).to_be_in_viewport()
                     expect(page.locator('#side .side-foot a[aria-label=Settings]')).to_be_in_viewport()
@@ -592,7 +591,7 @@ def main():
             page.locator(area_selector + ' .send-btn').click()
 
         def everything_sends():
-            open_shell(); page.wait_for_selector('#everything-thread .thread-inner, #everything-thread .thread-empty')
+            open_shell(); page.wait_for_selector('#everything-thread .thread-inner, #everything.is-begin .composer')
             for dead in ('[data-scope-toggle]', '[data-scope-pick]', '[data-scope-name]'):
                 assert page.locator('form.composer ' + dead).count() == 0, dead
             typed('[data-composer=everything]', 'What is left on the launch?')
@@ -646,7 +645,7 @@ def main():
         check(26, 'A message typed in a session continues that session and the reply renders', session_sends)
 
         def failed_then_retry():
-            open_shell(); page.wait_for_selector('#everything-thread .thread-inner, #everything-thread .thread-empty')
+            open_shell(); page.wait_for_selector('#everything-thread .thread-inner, #everything.is-begin .composer')
             fail = {'on': True}
             def maybe(route):
                 if fail['on']: route.abort()
@@ -731,21 +730,19 @@ def main():
                 page.set_viewport_size({'width': width, 'height': height})
                 open_shell()
                 if width < 500: page.locator('#everything [data-side-open]').click(); page.wait_for_timeout(350)
-                more = page.locator('[data-workstreams-more]')
-                expect(more).to_be_visible(); expect(more).to_have_text('Show all')
-                shown = page.locator('#side-workstreams a[data-ws-key]').count()
-                assert shown < 43, shown
+                # every conversation is in the list, most recently active first; the list scrolls and what is over it stays
+                page.wait_for_function("document.querySelectorAll('#side-workstreams a[data-ws-key]').length >= 43")
                 names = page.evaluate("[...document.querySelectorAll('#side-workstreams a[data-ws-key]')].map(a => a.dataset.wsKey)")
-                assert 'Line 0' not in names and sorted(names[:3]) == ['Backoffice', 'Harbor Club', 'Northwind'], names     # most recently active first
+                assert len(names) >= 43 and names[-1] == 'Line 0', names
+                assert page.locator('#side [data-workstreams-more]').count() == 0
+                top = page.locator('#side .side-top').bounding_box()
+                page.locator('.side-scroll').evaluate('e => e.scrollTo(0, 600)'); page.wait_for_timeout(150)
+                assert abs(page.locator('#side .side-top').bounding_box()['y'] - top['y']) <= 1, 'the bot and + stay in view'
                 page.screenshot(path=str(SHOTS / f'sidebar-sections-{width}.png'))
-                more.click()
-                expect(page.locator('[data-workstreams-more]')).to_have_text('Show fewer')
-                assert page.locator('#side-workstreams a[data-ws-key]').count() >= 43
-                page.locator('[data-workstreams-more]').click()
             finally:
                 page.unroute(only_list)
                 page.set_viewport_size({'width': 1400, 'height': 900})
-        check(29, 'Conversations collapse to the most recent with their own show-all, 1400 and 390', ws_collapse)
+        check(29, 'The list of conversations is whole, most recently active first, and scrolls under the bot and +, 1400 and 390', ws_collapse)
 
         def bot_menu():
             def instances(route):
@@ -756,10 +753,10 @@ def main():
                 route.fulfill(json={'instances': bots, 'options': {}, 'machine_key': ''})
             page.route('**/console/api/instances', instances)
             open_shell()
-            row_top = page.locator('#side .side-nav a[data-route=everything]').bounding_box()['y']
+            row_top = page.locator('#side-workstreams').bounding_box()['y']
             page.locator('#bot-switch').click(); expect(page.locator('#bot-menu')).to_be_visible(); page.wait_for_timeout(400)
             menu = page.locator('#bot-menu').bounding_box()
-            pushed = page.locator('#side .side-nav a[data-route=everything]').bounding_box()['y']
+            pushed = page.locator('#side-workstreams').bounding_box()['y']
             assert pushed >= menu['y'] + menu['height'] - 1 and pushed > row_top, (pushed, menu, row_top)
             expect(page.locator('#bot-menu .bot-row-av .bot-row-mark svg')).to_be_visible(timeout=8000)
             expect(page.locator('#bot-menu .bot-add')).to_have_attribute('aria-label', 'New bot')
@@ -796,7 +793,7 @@ def main():
             assert sessions, 'the made-up Backoffice has sessions'
             titles = {}
             for sess in sessions:
-                page.goto(FRONTEND + f"/console/s/{sess['id']}"); page.wait_for_selector('#session-thread .msg, #session-thread .thread-empty'); page.wait_for_timeout(300)
+                page.goto(FRONTEND + f"/console/s/{sess['id']}"); page.wait_for_selector('#session-thread .msg, #session.is-begin .composer-box'); page.wait_for_timeout(300)
                 shown = page.locator('#session-title').inner_text().strip()
                 titles[sess['id']] = shown
                 assert 'hunter2xyz9' not in page.locator('#session').inner_text() and 'hunter2xyz9' not in page.locator('#side').inner_text(), shown
@@ -809,7 +806,7 @@ def main():
                 route.fulfill(response=resp, json=body)
             sid = sessions[0]['id']
             page.route(f'**/console/api/tasks/{sid}', leaky)
-            page.goto(FRONTEND + f'/console/s/{sid}'); page.wait_for_selector('#session-thread .msg, #session-thread .thread-empty'); page.wait_for_timeout(300)
+            page.goto(FRONTEND + f'/console/s/{sid}'); page.wait_for_selector('#session-thread .msg, #session.is-begin .composer-box'); page.wait_for_timeout(300)
             leaked = page.locator('#session-title').inner_text()
             page.unroute(f'**/console/api/tasks/{sid}')
             assert 'Tr0ub4dor3xx' not in leaked and 'sk-live1234567890' not in leaked and '••••' in leaked, leaked
@@ -851,7 +848,7 @@ def main():
             assert not any(u.startswith(('/inbox', '/outbox', '/messages/text')) for u in apis), apis
             assert all(not u.startswith(('/tasks', '/groups', '/instances', '/requests')) for u in apis[:first]), apis
             assert not any('xterm.js' in u for u in asked), [u for u in asked if 'xterm.js' in u]
-            asked.clear(); page.goto(FRONTEND + '/console/'); page.wait_for_selector('#everything-thread .thread-inner, #everything-thread .thread-empty'); page.wait_for_timeout(500)
+            asked.clear(); page.goto(FRONTEND + '/console/'); page.wait_for_selector('#everything-thread .thread-inner, #everything.is-begin .composer'); page.wait_for_timeout(500)
             lists = [u.split('/console/api', 1)[1] for u in asked if '/console/api/inbox' in u or '/console/api/outbox' in u]
             assert lists and all('limit=1000' not in u for u in lists), lists
             assert page.locator('#everything-thread .thread-inner > .msg').count() <= 80
@@ -963,7 +960,7 @@ def main():
         def runs_only():
             sid = next(t['id'] for t in api('/tasks') if t['title'] == 'Nightly review')
             page.goto(FRONTEND + f'/console/s/{sid}'); page.wait_for_selector('#session-thread .msg-run')
-            assert page.locator('#session-thread .thread-empty').count() == 0
+            assert page.locator('#session.is-begin').count() == 0
             runs = page.locator('#session-thread .msg-run')
             assert runs.count() == 3, runs.count()
             for i in range(3):
@@ -1912,7 +1909,7 @@ def main():
               return found;
             }"""
             for path in ('/console/', '/console/w/Northwind'):
-                open_shell(path); page.wait_for_selector('.thread-inner, .thread-empty')
+                open_shell(path); page.wait_for_selector('.thread-inner, .thread-none, .chat-view.is-begin:not([hidden]) .composer')
                 area = '[data-composer=everything]' if path == '/console/' else '[data-composer=workstream]'
                 page.locator(area + ' textarea').click(); page.locator(area + ' textarea').type('typing here'); page.wait_for_timeout(300)
                 assert page.evaluate("document.activeElement.tagName") == 'TEXTAREA'
@@ -2073,6 +2070,39 @@ def main():
                 page.unroute(only_list)
                 page.set_viewport_size({'width': 1400, 'height': 900})
         check(70, "A conversation name too long for the sidebar is one line that ends on a whole word, with the whole of it in its title, at 1400 and 390", long_names_one_line)
+
+        def nothing_said_yet():
+            page.route('**/console/api/inbox?*', lambda r: r.fulfill(json={'counts': {}, 'lanes': []}))
+            page.route('**/console/api/outbox?*', lambda r: r.fulfill(json={'counts': {}, 'rows': []}))
+            page.route('**/console/api/owner/message', lambda r: r.fulfill(json={'ok': True, 'event': 1}))
+            try:
+                for width, height in ((1400, 900), (390, 844)):
+                    page.set_viewport_size({'width': width, 'height': height})
+                    open_shell(); page.wait_for_selector('#everything.is-begin .composer-box'); page.wait_for_timeout(500)
+                    box = page.locator('#everything .composer-box').bounding_box()
+                    middle = (box['y'] + box['height'] / 2) / height
+                    assert .3 < middle < .52, (width, middle)
+                    face = page.locator('#everything .begin-face').bounding_box()
+                    assert face['y'] + face['height'] < box['y'], 'the picture is over the box'
+                    if width > 760:
+                        # the column beside it lists them already; folded away, the last ones are under the box
+                        expect(page.locator('#everything .begin-last a[data-ws-key]').first).to_be_hidden()
+                        page.locator('[data-side-collapse]').click(); page.wait_for_timeout(400)
+                    last = page.locator('#everything .begin-last a[data-ws-key]')
+                    assert 1 <= last.count() <= 5
+                    expect(last.first).to_be_visible()
+                    assert last.first.bounding_box()['y'] > box['y'] + box['height'], 'the last conversations are under it'
+                    page.locator('#everything textarea').fill('Hello there'); page.keyboard.press('Enter')
+                    expect(page.locator('#everything-thread .bubble')).to_have_text('Hello there')
+                    page.wait_for_timeout(500)
+                    foot = page.locator('#everything .composer-box').bounding_box()
+                    assert foot['y'] + foot['height'] > height - 60, (width, foot)
+                    expect(page.locator('#everything .begin-last')).to_be_hidden()
+                    if width > 760: page.locator('#everything [data-side-open]').click(); page.wait_for_timeout(400)
+            finally:
+                for path in ('inbox?*', 'outbox?*', 'owner/message'): page.unroute('**/console/api/' + path)
+                page.set_viewport_size({'width': 1400, 'height': 900})
+        check(72, 'Nothing said yet: the message box sits a little above the middle with the picture over it and the last conversations under it; the first message takes it to the foot', nothing_said_yet)
 
         def conversation_by_hand():
             open_shell()

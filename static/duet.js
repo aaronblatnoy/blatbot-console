@@ -9,14 +9,15 @@
 // reply is read back into the thread like every other message. A new session starts a code change
 // (POST /code/change), whose merge comes back as an ordinary ask.
 
-import { showText, showTitle, foldLead, splitRunOn, sessionName, splitRouting, splitQuote, stripMedia, wholeSentences, dropClippedTail, splitInlineBullets } from './clean.js?v=pass2';
+import { showText, showTitle, foldLead, splitRunOn, sessionName, splitRouting, splitQuote, stripMedia, wholeSentences, dropClippedTail, splitInlineBullets } from './clean.js?v=pass3';
 
 // No blobs at rest: a message past about four lines or 280 characters shows its lead and structure;
 // the rest opens from one control (clean.js foldLead).
 const PREVIEW_CHARS = 240; // the API's short preview; a message longer than this has its whole text fetched
+import { rowHTML } from './rows.js?v=pass3';
 
 export function initDuet(deps) {
-  const { botTitle = 'Blatbot', apiBase = () => '/console/api', api, post, escapeHTML, icon, avatar, channelMark, formatTime, showNotice, state, navigate, surfaceWord } = deps;
+  const { botTitle = 'Blatbot', apiBase = () => '/console/api', api, post, escapeHTML, icon, avatar, channelMark, formatTime, showNotice, state, navigate, surfaceWord, relTime } = deps;
   const $ = (s, r = document) => r.querySelector(s);
   const $$ = (s, r = document) => [...r.querySelectorAll(s)];
   const D = { inbox: null, outbox: null, tasks: null, groups: null, requests: null, loadedAt: 0, dirty: true,
@@ -211,12 +212,7 @@ export function initDuet(deps) {
     if (wsHost) wsHost.querySelectorAll('a[data-ws-key]').forEach(a => firstPos.set(a.dataset.wsKey, a.getBoundingClientRect().top));
     if (wsHost && D.workstreams) {
       const ordered = D.workstreams.slice().sort((a, b) => (b.last_at || 0) - (a.last_at || 0));
-      const cap = wsCap();
-      let wsShown = D.allWs ? ordered : ordered.slice(0, cap);
-      if (!D.allWs && state.activeView === 'workstream' && !wsShown.some(w => w.name === state.workstreamKey)) { const cur = ordered.find(w => w.name === state.workstreamKey); if (cur) wsShown = [...wsShown.slice(0, Math.max(0, cap - 1)), cur]; }
-      const wsMore = $('[data-workstreams-more]');
-      if (wsMore) { wsMore.textContent = D.allWs ? 'Show fewer' : 'Show all'; wsMore.setAttribute('aria-expanded', String(!!D.allWs)); wsMore.hidden = !D.allWs && ordered.length <= cap; }
-      wsHost.innerHTML = wsShown.map(w => `<a href="/console/w/${encodeURIComponent(w.name)}" data-route="workstream" data-ws-key="${esc(w.name)}"${state.activeView === 'workstream' && state.workstreamKey === w.name ? ' aria-current="page"' : ''} title="${esc(w.name)}">
+      wsHost.innerHTML = ordered.map(w => `<a href="/console/w/${encodeURIComponent(w.name)}" data-route="workstream" data-ws-key="${esc(w.name)}"${state.activeView === 'workstream' && state.workstreamKey === w.name ? ' aria-current="page"' : ''} title="${esc(w.name)}">
         <span class="side-mark" aria-hidden="true"></span><span class="nav-text">${esc(w.name)}</span></a>`).join('')
         || `<span class="side-empty">${icon('layers')}</span>`;
       if (firstPos.size && !matchMedia('(prefers-reduced-motion: reduce)').matches) {
@@ -228,21 +224,6 @@ export function initDuet(deps) {
           a.animate([{ transform: `translateY(${dy}px)` }, { transform: 'none' }], { duration: 260, easing: 'cubic-bezier(.2,.7,.2,1)' });
         });
       }
-    }
-    const sess = $('#side-sessions');
-    if (sess) {
-      const tasks = D.tasks || [];
-      const live = tasks.filter(t => (['running', 'open'].includes(t.state) || /^waiting_[a-z]+$/.test(t.state)) || (t.runs || []).some(r => r.state === 'running' || r.state === 'pending'));
-      const byNew = (list) => list.slice().sort((a, b) => (b.updated_at || 0) - (a.updated_at || 0));
-      const shown = D.allSessions ? byNew(tasks) : byNew(live.length ? live : tasks).slice(0, 8);
-      if (!D.allSessions && state.activeView === 'session' && state.sessionId !== 'new' && !shown.some(t => String(t.id) === String(state.sessionId))) { const cur = tasks.find(t => String(t.id) === String(state.sessionId)); if (cur) shown.push(cur); }
-      const more = $('[data-sessions-more]');
-      if (more) { more.textContent = D.allSessions ? 'Show fewer' : 'Show all'; more.setAttribute('aria-expanded', String(!!D.allSessions)); more.hidden = !D.allSessions && tasks.length <= shown.length; }
-      sess.innerHTML = shown.map(t => {
-        const st = taskState(t);
-        return `<a href="/console/s/${encodeURIComponent(t.id)}" data-route="session" data-session-id="${esc(t.id)}"${state.activeView === 'session' && String(state.sessionId) === String(t.id) ? ' aria-current="page"' : ''} title="${esc(sideName(t))}">
-          <span class="side-mark"><span class="sess-dot dot-${st}"></span></span><span class="nav-text">${esc(sideName(t))}</span></a>`;
-      }).join('') || (D.tasks ? `<span class="side-empty">${icon('terminal')}</span>` : '');
     }
   }
 
@@ -293,22 +274,6 @@ export function initDuet(deps) {
   fitWatch = new MutationObserver(() => fitSoon());
   watchPage();
 
-  // Workstreams and Sessions share the middle of the sidebar: Workstreams shows only as many rows as leave
-  // Sessions three, the most recently active first, and the rest sit behind its own Show all.
-  const SIDE_ROW = 38;
-  function wsCap() {
-    const box = $('.side-scroll');
-    if (!box || !box.clientHeight) return 8;
-    const heads = [...box.querySelectorAll('.side-head')].reduce((n, h) => n + h.offsetHeight, 0);
-    return Math.max(3, Math.floor((box.clientHeight - heads - 3 * SIDE_ROW - 28) / SIDE_ROW));
-  }
-  let resizeTimer = 0;
-  addEventListener('resize', () => { clearTimeout(resizeTimer); resizeTimer = setTimeout(() => { if (D.workstreams) renderSide(); }, 120); });
-  const WS_WORD = { waiting: 'Waiting on you', running: 'Running', quiet: 'Quiet' };
-  function wsMark(st) {
-    const cls = st === 'waiting' ? 'pending' : st === 'running' ? 'running' : 'neutral';
-    return `<span class="sess-dot ws-dot dot-${cls}" role="img" aria-label="${esc(WS_WORD[st] || 'Quiet')}"></span>`;
-  }
   const SKELETON = '<div class="thread-skel" aria-hidden="true"><i></i><i class="r"></i><i></i><i class="r w"></i></div>';
 
   function taskState(t) {
@@ -570,6 +535,8 @@ export function initDuet(deps) {
     if (diff === 1) return 'Yesterday';
     return d.toLocaleDateString(undefined, { weekday: 'short', month: 'short', day: 'numeric' });
   }
+  // His own bubbles are at the right and need no name; anyone else's carries theirs.
+  const mine = m => m.own === true || Boolean(m.sentId) || String(m.from || '').trim().toLowerCase() === String(D.owner || '').trim().toLowerCase() || String(D.owner || '').toLowerCase().startsWith(`${String(m.from || '').trim().toLowerCase()} `);
   function msgHTML(m, { showChan = false } = {}) {
     const when = m.at ? `${formatTime(m.at)}${m.surface ? ` · ${surfaceWord(m.surface)}` : ''}` : '';
     const chan = showChan && m.chan && named(m.chan) ? `<span class="msg-chan">${icon('chat')}${esc(m.chan)}</span>` : '';
@@ -592,7 +559,7 @@ export function initDuet(deps) {
     if (m.dir === 'in') {
       const quote = m.quote ? `<span class="msg-quote">${esc(quoteLead(m.quote))}</span>` : '';
       const photo = m.photos ? photosHTML(m) : '';
-      return `<div class="msg msg-in${m.own === false ? ' is-other' : ''}${open}" title="${esc(when)}"${m.sentId ? ` data-sent-id="${esc(m.sentId)}"` : ''}>${chan}${sum}<div class="msg-body"><div class="msg-body-in">${m.from && named(m.from) ? `<span class="msg-from">${icon('user')}${esc(m.from)}</span>` : ''}<div class="bubble">${quote}${photo}${showText(m.text) ? renderFolded(m.text) : ''}</div>${m.sent ? sentMark(m.sent) : ''}${m.held ? `<span class="msg-held" role="img" aria-label="Held" title="Held">${icon('timers')}</span>` : ''}${trouble}</div></div></div>`;
+      return `<div class="msg msg-in${m.own === false ? ' is-other' : ''}${open}" title="${esc(when)}"${m.sentId ? ` data-sent-id="${esc(m.sentId)}"` : ''}>${chan}${sum}<div class="msg-body"><div class="msg-body-in">${m.from && named(m.from) && !mine(m) ? `<span class="msg-from">${icon('user')}${esc(m.from)}</span>` : ''}<div class="bubble">${quote}${photo}${showText(m.text) ? renderFolded(m.text) : ''}</div>${m.sent ? sentMark(m.sent) : ''}${m.held ? `<span class="msg-held" role="img" aria-label="Held" title="Held">${icon('timers')}</span>` : ''}${trouble}</div></div></div>`;
     }
     return `<div class="msg msg-out${open}${m.stacked ? ' is-stack' : ''}" title="${esc(when)}">${chan}${sum}<div class="msg-body"><div class="msg-body-in">${botMark()}<article class="card-msg${m.pending ? ' is-pending' : ''}">
       ${m.pending ? '<span class="typing"><i></i><i></i><i></i></span>' : renderFolded(m.text)}
@@ -670,6 +637,36 @@ export function initDuet(deps) {
       return head + msgHTML(m, { showChan });
     }).join('');
   }
+  // A conversation with nothing said yet is its message box in the middle of the page: the bot's picture over it, the
+  // conversations he had last under it, as rows. The first message takes the box to the foot in one motion.
+  function setBegin(view, begin) {
+    if (!view) return;
+    const form = view.querySelector('form.composer:not([hidden])');
+    const was = view.classList.contains('is-begin');
+    if (begin) drawBegin(view, form);
+    if (was === begin || !form) return;
+    const still = matchMedia('(prefers-reduced-motion: reduce)').matches || !view.dataset.began;
+    const from = form.getBoundingClientRect().top;
+    view.classList.toggle('is-begin', begin);
+    view.dataset.began = '1';
+    if (still) return;
+    const dy = from - form.getBoundingClientRect().top;
+    if (dy) form.animate([{ transform: `translateY(${dy}px)` }, { transform: 'none' }], { duration: 280, easing: 'cubic-bezier(.2, .7, .2, 1)' });
+  }
+  function drawBegin(view, form) {
+    if (!form) return;
+    if (!view.querySelector('.begin-face')) {
+      form.insertAdjacentHTML('beforebegin', '<div class="begin-face" aria-hidden="true"></div>');
+      form.insertAdjacentHTML('afterend', '<div class="begin-last list is-brief"></div>');
+    }
+    const src = $('.strip-mark .brand-avatar')?.getAttribute('src') || '';
+    const face = view.querySelector('.begin-face');
+    if (face.dataset.src !== src) { face.dataset.src = src; face.innerHTML = src && !$('.strip-mark').classList.contains('no-photo') ? `<img src="${esc(src)}" alt="" width="64" height="64">` : icon('system'); }
+    const last = view.dataset.view !== 'everything' ? [] : (D.workstreams || []).slice().sort((a, b) => (b.last_at || 0) - (a.last_at || 0)).slice(0, 5);
+    const html = last.map(w => rowHTML({ tag: 'a', opens: false, body: null, attrs: `href="/console/w/${encodeURIComponent(w.name)}" data-route="workstream" data-ws-key="${esc(w.name)}"`, title: w.name, when: w.last_at ? relTime(w.last_at) : '' })).join('');
+    const host = view.querySelector('.begin-last');
+    if (host.innerHTML !== html) host.innerHTML = html;
+  }
   const seen = new WeakMap(); // host -> ids already drawn there, so only what is new eases in
   function drawThread(host, list, opts = {}) {
     list = collapseStatus(list.map(m => (m.dir === 'out' && !m.pending ? { ...m, text: stripReceipt(m.text) } : m)));
@@ -677,7 +674,8 @@ export function initDuet(deps) {
     const before = host.dataset.drawn ? (seen.get(host) || new Set()) : null;
     const more = list.length > D.shown ? `<div class="thread-more"><button class="button button-secondary button-small" type="button" data-thread-more>${icon('timers')}${list.length - D.shown}</button></div>` : '';
     const shown = list.filter(m => m.pending || m.dir === 'sys' || m.dir === 'run' || m.photos || showText(m.text)).slice(-D.shown);
-    host.innerHTML = shown.length ? `<div class="thread-inner">${more}${threadHTML(shown, opts)}</div>` : `<div class="thread-empty">${icon(opts.emptyIcon || 'chat')}</div>`;
+    host.innerHTML = shown.length ? `<div class="thread-inner">${more}${threadHTML(shown, opts)}</div>` : '';
+    setBegin(host.closest('.chat-view'), !shown.length);
     const msgs = host.querySelectorAll('.thread-inner > .msg');
     shown.forEach((m, i) => { if (before && !before.has(m.id) && msgs[i]) msgs[i].classList.add('is-new'); });
     seen.set(host, new Set(shown.map(m => m.id)));
@@ -691,7 +689,7 @@ export function initDuet(deps) {
   function renderEverything() {
     const host = $('#everything-thread');
     if (!host) return;
-    drawThread(host, withSent(messages(), '*'), { showChan: true });
+    drawThread(host, withSent(messages(), '*'));
     composer('everything', botTitle);
   }
 
@@ -731,31 +729,12 @@ export function initDuet(deps) {
       return { id: `w${n}`, dir: 'sys', chan: '', at: i.at, kind: i.waiting ? '' : (i.kind || ''), text: i.text === '[withheld]' ? '' : i.text, status: i.waiting ? 'pending' : '' };
     }).filter(m => !(m.dir === 'sys' && m.status === 'pending' && !plainSentence(m.text)));
   }
-  function chipName(s) {
-    const t = cleanTitle(s.title);
-    if (t && !/^untitled/i.test(t)) return wordCut(t, 30);
-    const first = (D.wsThread?.items || []).find(i => i.session === s.id && i.dir === 'in');
-    return wordCut(plainSentence(first?.text || '') || 'Session', 30);
-  }
-  function sessChip(s) {
-    const st = { waiting: 'pending', running: 'running' }[s.mark] || taskState(s);
-    return `<span class="ws-sess"><a href="/console/s/${encodeURIComponent(s.id)}" data-route="session" title="${esc(s.title)}"><span class="sess-dot dot-${st}"></span><span class="ws-sess-name">${esc(chipName(s))}</span></a><button class="ws-move" type="button" data-move-session="${esc(s.id)}" aria-haspopup="menu" aria-expanded="false" aria-label="Move to another workstream">${icon('merge')}</button></span>`;
-  }
-  function renderWsSessions(data) {
-    const host = $('#ws-sessions');
-    const all = data?.sessions || [];
-    const cap = 6;
-    const list = D.wsAllSessions ? all : all.slice(0, cap);
-    fitSoon();
-    host.innerHTML = list.length ? `<div class="ws-sess-row${D.wsAllSessions ? ' is-all' : ''}">${list.map(sessChip).join('')}${all.length > cap ? `<button class="ws-sess-more" type="button" data-ws-sessions-more aria-expanded="${D.wsAllSessions}" aria-label="${D.wsAllSessions ? 'Fewer sessions' : 'Every session'}">${icon(D.wsAllSessions ? 'close' : 'more')}</button>` : ''}</div>` : '';
-  }
   async function renderWorkstream({ fetch = true } = {}) {
     const name = state.workstreamKey;
     const host = $('#ws-thread');
     if (D.wsName !== name) {
-      D.wsThread = null; D.wsAllSessions = false;
+      D.wsThread = null;
       host.innerHTML = SKELETON; host.setAttribute('aria-busy', 'true'); delete host.dataset.drawn;
-      $('#ws-sessions').innerHTML = '';
       $('#ws-menu').hidden = true;
     }
     $('#ws-title').textContent = name;
@@ -764,15 +743,13 @@ export function initDuet(deps) {
     if (fetch || !D.wsThread) {
       let data;
       try { data = await api(`/workstreams/thread?name=${encodeURIComponent(name)}&from=${FROM_CONSOLE}`); }
-      catch (error) { if (state.workstreamKey === name) { host.innerHTML = `<div class="thread-empty">${icon('layers')}</div>`; host.setAttribute('aria-busy', 'false'); } throw error; }
+      catch (error) { if (state.workstreamKey === name) { host.innerHTML = '<div class="thread-none">Not found</div>'; host.setAttribute('aria-busy', 'false'); } throw error; }
       if (state.workstreamKey !== name) return;
       D.wsThread = data; D.wsName = name;
     }
     const data = D.wsThread;
     if (document.activeElement !== $('#ws-title')) $('#ws-title').textContent = data.name;
-    $('#ws-mark').innerHTML = wsMark(data.state);
-    renderWsSessions(data);
-    drawThread(host, withSent(wsItems(data), `ws:${name}`), { showChan: true, emptyIcon: 'layers' });
+    drawThread(host, withSent(wsItems(data), `ws:${name}`));
   }
 
   function startRename() {
@@ -840,7 +817,7 @@ export function initDuet(deps) {
       msgForm.hidden = true;
       $('#session-title').textContent = 'New session';
       $('#session-meta').innerHTML = '';
-      host.innerHTML = `<div class="thread-empty">${icon('code')}</div>`;
+      host.innerHTML = '';
       host.setAttribute('aria-busy', 'false');
       form.hidden = false;
       $('#session').classList.add('is-new');
@@ -901,10 +878,10 @@ export function initDuet(deps) {
       const runs = [...task.runs].sort((a, b) => (a.created_at || 0) - (b.created_at || 0)).map(r => ({
         id: `r${r.id}`, dir: 'run', chan: '', at: r.created_at, state: runState(r.state),
         title: plainSentence(cleanTitle(r.summary || ''), 90) || cleanTitle(r.summary || '') || 'Run', text: plainSentence(r.outcome?.text || '', 200) }));
-      drawThread(host, runs, { emptyIcon: 'terminal' });
+      drawThread(host, runs, {});
       return;
     }
-    drawThread(host, withSent(list, `s:${id}`), { emptyIcon: 'terminal' });
+    drawThread(host, withSent(list, `s:${id}`), {});
   }
   function runState(state) {
     const s = String(state || '').toLowerCase();
@@ -1082,7 +1059,6 @@ export function initDuet(deps) {
   document.addEventListener('input', event => {
     const area = event.target.closest?.('form.composer textarea');
     if (area) autosize(area);
-    if (event.target.id === 'channel-search') { D.query = event.target.value; renderSide(); }
   });
   document.addEventListener('focusout', event => { if (event.target.id === 'ws-title') finishRename(true); });
   document.addEventListener('click', async event => {
@@ -1110,7 +1086,6 @@ export function initDuet(deps) {
       } catch (error) { showNotice(error.message, 'error', 8000); }
       return;
     }
-    if (t.closest('[data-ws-sessions-more]')) { D.wsAllSessions = !D.wsAllSessions; renderWsSessions(D.wsThread); return; }
     if (t.closest('[data-side-collapse]')) { slideSide(); document.body.classList.add('side-closed'); document.body.classList.remove('side-open'); return; }
     if (t.closest('[data-side-open]')) {
       if (matchMedia('(max-width: 760px)').matches) document.body.classList.toggle('side-open');
@@ -1120,14 +1095,6 @@ export function initDuet(deps) {
     if (t.closest('#side a[href]') && matchMedia('(max-width: 760px)').matches) document.body.classList.remove('side-open');
     const back = t.closest('[data-side-back]');
     if (back) { event.preventDefault(); navigate(state.lastMainPath || '/console/', { shell: true }); return; }
-    const searchToggle = t.closest('[data-channel-search-toggle]');
-    if (searchToggle) {
-      const box = $('[data-channel-search]');
-      box.hidden = !box.hidden;
-      searchToggle.setAttribute('aria-expanded', String(!box.hidden));
-      if (!box.hidden) $('#channel-search').focus(); else { D.query = ''; $('#channel-search').value = ''; renderSide(); }
-      return;
-    }
     const sort = t.closest('[data-channel-sort]');
     if (sort) { D.sort = D.sort === 'recent' ? 'name' : 'recent'; sort.setAttribute('aria-pressed', String(D.sort === 'name')); renderSide(); return; }
     if (t.closest('#channel-more')) {
@@ -1184,8 +1151,6 @@ export function initDuet(deps) {
       return;
     }
     if (t.closest('[data-thread-more]')) { const host = t.closest('#everything-thread, #ws-thread, #session-thread, #channel-thread'); if (host) showOlder(host); else { D.shown += 100; redraw(); } }
-    if (t.closest('[data-sessions-more]')) { D.allSessions = !D.allSessions; renderSide(); return; }
-    if (t.closest('[data-workstreams-more]')) { D.allWs = !D.allWs; renderSide(); return; }
     if (t.closest('[data-new-conversation]')) { openNewConversation(t.closest('[data-new-conversation]')); return; }
     if (t.closest('[data-channels-more]')) { event.preventDefault(); D.allChannels = !D.allChannels; renderSide(); }
   });
@@ -1255,9 +1220,6 @@ export function initDuet(deps) {
     const wt = $('#ws-thread'); if (wt) delete wt.dataset.drawn;
     $$('#side-workstreams [data-ws-key]').forEach(a => {
       if (state.activeView === 'workstream' && a.dataset.wsKey === state.workstreamKey) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current');
-    });
-    $$('#side-sessions [data-session-id]').forEach(a => {
-      if (state.activeView === 'session' && a.dataset.sessionId === String(state.sessionId)) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current');
     });
   }
   function sideCacheKey() { return `console.side.${new URL(location.href).searchParams.get('bot') || 'blatbot'}`; }
