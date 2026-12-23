@@ -7,8 +7,8 @@
 // him is brighter and heavier, one dealt with dimmer. A click opens it in place: its name, a few fact chips, what was
 // said as a message, and one named action when there is something to do.
 // Pure functions: console.js hands in its helpers (esc, clean, status, ...) and draws what these return.
-import { logoFor, sourceLogo } from './logos.js?v=pass2';
-import { rowHTML, markHTML as rowMark, dayHTML, tabsHTML, factsHTML } from './rows.js?v=pass2';
+import { logoFor, sourceLogo } from './logos.js?v=pass3';
+import { rowHTML, markHTML as rowMark, dayHTML, tabsHTML, factsHTML } from './rows.js?v=pass3';
 
 // Which state an event shows, or none when it is simply finished. The word and tone are the console's own table
 // for an inbox event (statusHTML('event', state) in console.js).

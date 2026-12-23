@@ -5,7 +5,7 @@
 // words); a call reads as named fields; a proof is its pictures at the size the page allows.
 // html()/proofHtml() draw the open item of the decision view (decide.js); html(request, { compact: true }) draws the same
 // ask as a card inside something else (a goal), or bare inside its opened row (the Overview). Loaded by console.js, which hands over its helpers.
-import { factsHTML } from './rows.js?v=pass2';
+import { factsHTML } from './rows.js?v=pass3';
 
 export const KIND_ICON = { email: 'mail', message: 'chat', calendar: 'calendar', web: 'web', code: 'code',
   access: 'permissions', question: 'bubble', other: 'approvals' };
