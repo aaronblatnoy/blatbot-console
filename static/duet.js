@@ -9,12 +9,12 @@
 // reply is read back into the thread like every other message. A new session starts a code change
 // (POST /code/change), whose merge comes back as an ordinary ask.
 
-import { showText, showTitle, foldLead, splitRunOn, sessionName, splitRouting, splitQuote, stripMedia, wholeSentences, dropClippedTail, splitInlineBullets } from './clean.js?v=pass4';
+import { showText, showTitle, foldLead, splitRunOn, sessionName, splitRouting, splitQuote, stripMedia, wholeSentences, dropClippedTail, splitInlineBullets } from './clean.js?v=pass5';
 
 // No blobs at rest: a message past about four lines or 280 characters shows its lead and structure;
 // the rest opens from one control (clean.js foldLead).
 const PREVIEW_CHARS = 240; // the API's short preview; a message longer than this has its whole text fetched
-import { rowHTML } from './rows.js?v=pass4';
+import { rowHTML } from './rows.js?v=pass5';
 
 export function initDuet(deps) {
   const { botTitle = 'Blatbot', apiBase = () => '/console/api', api, post, escapeHTML, icon, avatar, channelMark, formatTime, showNotice, state, navigate, surfaceWord, relTime } = deps;

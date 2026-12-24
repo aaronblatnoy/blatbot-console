@@ -7,7 +7,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import {
   inboxEvents, eventState, standing, whoOf, sourceOf, presentSources, dayLabel, whenText, firstWords, inboxListHTML, openedHTML,
-  fixPage, barHTML, INBOX_TABS, rowState, subjectOf, actionOf, madeMark, madeHTML,
+  fixPage, barHTML, INBOX_TABS, rowState, subjectOf, actionOf, madeMark, madeHTML, whatOf,
 } from '../static/inbox.js';
 
 const esc = v => String(v ?? '').replace(/[&<>'"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', "'": '&#39;', '"': '&quot;' })[c]);
@@ -191,4 +191,9 @@ test('the list re-reads on the gateway\'s inbox hint and drops its 20-second rea
   const listen = src.slice(src.indexOf('function inboxListen('), src.indexOf('function renderOutbox()'));
   assert.match(listen, /addEventListener\('inbox\.changed', \(\) => \{ state\.inboxHeard = true; \}\)/);
   assert.match(listen, /if \(state\.inboxHeard\) \{ clearInterval\(inboxTick\); return; \}/);
+});
+
+test('a subject the gateway cut to its first words is the message it opens', () => {
+  const said = whatOf({ preview: 'hi Gardenbot, when does the greenhouse open', subject: 'Hi Gardenbot, when does the' });
+  assert.equal(said.title.toLowerCase(), 'hi gardenbot, when does the greenhouse open');
 });

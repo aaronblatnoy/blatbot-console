@@ -5,8 +5,8 @@
 // words); a call reads as named fields; a proof is its pictures at the size the page allows.
 // html()/proofHtml() draw the open item of the decision view (decide.js); html(request, { compact: true }) draws the same
 // ask as a card inside something else (a goal), or bare inside its opened row (the Overview). Loaded by console.js, which hands over its helpers.
-import { factsHTML } from './rows.js?v=pass4';
-import { wholeName, mayBeCut } from './clean.js?v=pass4';
+import { factsHTML } from './rows.js?v=pass5';
+import { wholeName, mayBeCut, askWhole } from './clean.js?v=pass5';
 
 export const KIND_ICON = { email: 'mail', message: 'chat', calendar: 'calendar', web: 'web', code: 'code',
   access: 'permissions', question: 'bubble', other: 'approvals' };
@@ -198,7 +198,8 @@ export function initApprovalCards(ctx) {
     const question = card.question && !(card.words || []).some(part => part.includes(card.question)) && !String(card.headline || '').includes(card.question)
       ? `<p class="acard-question">${lines(card.question)}</p>` : '';
     // His order: what it would do (its name), the one line that led to it, then the original and the work.
-    const body = `${triggerLine(card.trigger_line)}${words(card)}${question}`;
+    const { name, told } = askWhole(card);
+    const body = `${told ? '' : triggerLine(card.trigger_line)}${words(card)}${question}`;
     const note = `<div class="decision-note acard-edit" hidden>
         <textarea aria-label="${card.takes_words ? 'Your answer' : 'Your change'}" rows="3"></textarea>
         <button class="button button-primary" type="button" data-decision="edit">${card.takes_words ? 'Answer' : 'Change'}</button>
@@ -211,7 +212,7 @@ export function initApprovalCards(ctx) {
     </article>`;
     return `<article ${open}>
       <div class="decide-scroll">
-        <h2 class="decide-name" id="acard-head-${uid}">${text(card.headline)}</h2>
+        <h2 class="decide-name" id="acard-head-${uid}">${text(name)}</h2>
         ${factsHTML([KIND_WORD[card.kind], card.source === 'built' ? '' : surfaceWord(card.source || request.surface), formatTime(request.created_at)])}
         ${body ? `<div class="acard-body">${body}</div>` : ''}${foldHTML(foldId, foldBody)}
       </div>
