@@ -9,12 +9,12 @@
 // reply is read back into the thread like every other message. A new session starts a code change
 // (POST /code/change), whose merge comes back as an ordinary ask.
 
-import { showText, showTitle, foldLead, splitRunOn, sessionName, splitRouting, splitQuote, stripMedia, wholeSentences, dropClippedTail, splitInlineBullets } from './clean.js?v=pass3';
+import { showText, showTitle, foldLead, splitRunOn, sessionName, splitRouting, splitQuote, stripMedia, wholeSentences, dropClippedTail, splitInlineBullets } from './clean.js?v=pass4';
 
 // No blobs at rest: a message past about four lines or 280 characters shows its lead and structure;
 // the rest opens from one control (clean.js foldLead).
 const PREVIEW_CHARS = 240; // the API's short preview; a message longer than this has its whole text fetched
-import { rowHTML } from './rows.js?v=pass3';
+import { rowHTML } from './rows.js?v=pass4';
 
 export function initDuet(deps) {
   const { botTitle = 'Blatbot', apiBase = () => '/console/api', api, post, escapeHTML, icon, avatar, channelMark, formatTime, showNotice, state, navigate, surfaceWord, relTime } = deps;
@@ -247,21 +247,26 @@ export function initDuet(deps) {
       el._room = room;
       if (el.dataset.full === undefined || el.textContent !== el.dataset.shown) el.dataset.full = el.textContent;
       const text = el.dataset.full;
+      const own = text.replace(/…$/, '');
       el.textContent = text;
       if (el.scrollWidth <= el.clientWidth + 1) { el.dataset.shown = text; el.classList.remove('is-cut'); continue; }
-      const words = text.split(/\s+/);
+      const words = own.split(/\s+/);
       let lo = 1, hi = words.length - 1;
-      while (lo < hi) { const mid = Math.ceil((lo + hi) / 2); el.textContent = words.slice(0, mid).join(' '); if (el.scrollWidth <= el.clientWidth + 1) lo = mid; else hi = mid - 1; }
+      while (lo < hi) { const mid = Math.ceil((lo + hi) / 2); el.textContent = `${words.slice(0, mid).join(' ')}…`; if (el.scrollWidth <= el.clientWidth + 1) lo = mid; else hi = mid - 1; }
       // A cut never ends on a small joining word ("Fellowship of the" ends "Fellowship"), however many there are.
       let cut = words.slice(0, lo).join(' ');
       // Nor inside a bracket it never closes: "Planner (the demo board" ends "Planner".
       for (let prev = ''; prev !== cut;) {
         prev = cut;
         if (cut.split('(').length > cut.split(')').length && cut.lastIndexOf('(') > 0) cut = cut.slice(0, cut.lastIndexOf('('));
-        cut = cut.replace(/[\s,;:–—-]+$/, '').replace(/\s+(?:and|or|but|the|a|an|to|with|of|for|in|on|is|it)$/i, '');
+        cut = cut.replace(/[\s,;:.–—-]+$/, '').replace(/\s+(?:and|or|but|the|a|an|to|with|of|for|in|on|is|it)$/i, '');
       }
+      // Cut is always seen to be cut (2026-12-23: nothing may read as whole when it is not).
+      cut = `${cut}…`;
+      el.textContent = cut;
+      while (el.scrollWidth > el.clientWidth + 1 && cut.length > 2) { cut = `${cut.slice(0, -2)}…`; el.textContent = cut; }   // one word wider than the room
       // A row's muted preview with no room for its first words is left out, never clipped inside a word.
-      if (el.tagName === 'I') { el.textContent = cut; if (el.clientWidth < 48 || el.scrollWidth > el.clientWidth + 1) cut = ''; }
+      if (el.tagName === 'I' && (el.clientWidth < 48 || cut.length < 5)) cut = '';
       el.textContent = cut; el.dataset.shown = cut; el.classList.add('is-cut');
       if (!el.title) el.title = text;
     }
@@ -743,7 +748,7 @@ export function initDuet(deps) {
     if (fetch || !D.wsThread) {
       let data;
       try { data = await api(`/workstreams/thread?name=${encodeURIComponent(name)}&from=${FROM_CONSOLE}`); }
-      catch (error) { if (state.workstreamKey === name) { host.innerHTML = '<div class="thread-none">Not found</div>'; host.setAttribute('aria-busy', 'false'); } throw error; }
+      catch (error) { if (state.workstreamKey === name) { host.innerHTML = '<div class="thread-none">Not found</div>'; host.setAttribute('aria-busy', 'false'); } if (error.status === 404) return; throw error; }
       if (state.workstreamKey !== name) return;
       D.wsThread = data; D.wsName = name;
     }

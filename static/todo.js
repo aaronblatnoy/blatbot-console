@@ -6,8 +6,9 @@
 // it is and why now, ONE filled button in the card's own verb and a quiet Skip, both through the route a card's buttons
 // take in the console (POST /console/api/requests/decide), and More, which unfolds what it would run. Answered anywhere,
 // it moves at once: the page re-reads the list on the event stream's request events. Every value comes from /suggestions.
-import { logoFor, sourceLogo } from './logos.js?v=pass3';
-import { createDecide } from './decide.js?v=pass3';
+import { logoFor, sourceLogo } from './logos.js?v=pass4';
+import { createDecide } from './decide.js?v=pass4';
+import { wholeName, mayBeCut } from './clean.js?v=pass4';
 
 // A suggestion that lapsed can still be taken for a day (the gateway's suggestions.EXPIRE_S and decide()).
 export const OPEN_FOR_S = 24 * 3600;
@@ -96,7 +97,7 @@ export function isOpen(row, nowS = Date.now() / 1000) {
 // own column): waiting on him while he can still take it (pending, or lapsed under a day ago, which a late yes still
 // runs); Started once he took it (his card settles to "Started."); Skipped when he skipped it; Lapsed after that day.
 export function statusOf(row, nowS = Date.now() / 1000) {
-  if (isOpen(row, nowS)) return { word: 'Waiting on you', tone: 'wait' };
+  if (isOpen(row, nowS)) return { word: 'Needs you', tone: 'wait' };
   if (row && row.status === 'accepted') return { word: 'Started', tone: 'ok' };
   if (row && row.status === 'dismissed') return { word: 'Skipped', tone: 'off' };
   return { word: 'Lapsed', tone: 'off' };
@@ -134,7 +135,7 @@ export function statusHTML(row, nowS = Date.now() / 1000) {
 }
 
 // The card's own headline when the gateway gives it, else its first sentence.
-export const titleOf = row => noIds(row.title || '') || nameOf(row.text);
+export const titleOf = row => wholeName(noIds(row.title || ''), noIds(row.text)) || nameOf(row.text);
 // Who it concerns, with where it came from after it when that is something else.
 export function whoOf(row, view = {}) {
   const src = row.source && typeof row.source === 'object' ? row.source : null;
@@ -150,7 +151,7 @@ export function rowOf(row, view = {}, nowS = Date.now() / 1000) {
     when: whenText(row.created_at, nowS), at: row.created_at };
 }
 
-// The one open: its name, who it concerns, what it is and why now; what it would run behind More; ONE filled button in
+// The one open: its name, the one line on why now, and its few facts as a small table; what it is and what it would run behind More; ONE filled button in
 // the card's own verb and a quiet Skip. `busy` is the answer on its way.
 export function openHTML(row, view = {}, nowS = Date.now() / 1000) {
   const id = esc(row.id);
@@ -160,17 +161,20 @@ export function openHTML(row, view = {}, nowS = Date.now() / 1000) {
   const why = noIds(row.why);
   const task = noIds(row.task);
   const { who, where } = whoOf(row, view);
-  const more = task && task !== text;
   const dis = busy ? ' disabled' : '';
-  const facts = [who, where, whenText(row.created_at, nowS)].filter(Boolean).map(f => `<span>${esc(f)}</span>`).join('');
+  const facts = [['Who', who === (view.botTitle || 'Blatbot') ? '' : who], ['From', where], ['When', whenText(row.created_at, nowS)], ['Status', live ? '' : statusOf(row, nowS).word]].filter(([, v]) => v);
   const answers = live ? `<button type="button" class="button button-primary${busy === 'yes' ? ' is-busy' : ''}" data-sg-act="yes"${dis}>${esc(verbFor(row.kind))}</button><button type="button" class="button button-quiet${busy === 'no' ? ' is-busy' : ''}" data-sg-act="no"${dis}>Skip</button>` : '';
-  const moreBtn = more ? `<button type="button" class="button button-quiet acard-more" data-card-more aria-expanded="false" aria-controls="sg-task-${id}"><span>More</span></button>` : '';
+  const name = titleOf(row);
+  const atRest = text && text !== name && mayBeCut(name);     // a name that may be cut has its words with it
+  const more = (text && text !== name && !atRest) || (task && task !== text);
+  const moreBtn = !more ? '' : `<button type="button" class="button button-quiet acard-more" data-card-more aria-expanded="false" aria-controls="sg-task-${id}"><span>More</span></button>`;
   return `<article class="acard" data-sg="${id}">
     <div class="decide-scroll">
-      <h2 class="decide-name">${esc(titleOf(row))}</h2>
-      <div class="facts">${live ? '' : statusHTML(row, nowS)}${facts}</div>
-      <div class="acard-body"><p class="acard-part acard-text">${esc(text)}</p>${why ? `<p class="acard-trigger"><span class="acard-trig-mark" aria-hidden="true">${view.icon ? view.icon('undo') : ''}</span><span class="acard-text">${esc(why)}</span></p>` : ''}</div>
-      ${more ? `<div class="acard-fold" id="sg-task-${id}" data-open="false"><div class="acard-fold-inner"><p class="acard-part acard-text">${esc(task)}</p></div></div>` : ''}
+      <h2 class="decide-name">${esc(name)}</h2>
+      ${why ? `<p class="acard-trigger"><span class="acard-trig-mark" aria-hidden="true">${view.icon ? view.icon('undo') : ''}</span><span class="acard-text">${esc(why)}</span></p>` : ''}
+      ${atRest ? `<div class="acard-body"><p class="acard-part acard-text">${esc(text)}</p></div>` : ''}
+      <dl class="ask-facts">${facts.map(([name, value]) => `<dt>${esc(name)}</dt><dd>${esc(value)}</dd>`).join('')}</dl>
+      ${!more ? '' : `<div class="acard-fold" id="sg-task-${id}" data-open="false"><div class="acard-fold-inner">${atRest ? '' : `<p class="acard-part acard-text">${esc(text)}</p>`}${task && task !== text ? `<p class="acard-part acard-text">${esc(task)}</p>` : ''}</div></div>`}
     </div>
     ${answers || moreBtn ? `<footer class="decide-bar"><div class="acard-actions">${answers}${moreBtn}</div></footer>` : ''}
   </article>`;

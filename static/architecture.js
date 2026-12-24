@@ -322,9 +322,9 @@ export function initArchitecture(ctx) {
       if (engine === 'jev') parts[0] = { ...parts[0], name: 'Jev' };
     }
     return { num: n(counts.running || 0), unit: 'running', parts,
-      chips: [[`${counts.done_today || 0} done today`, 'done', 'runs?show=done'], [`${counts.stuck || 0} stuck`, counts.stuck ? 'failed' : '', '#home-stuck-title']],
+      chips: [[`${counts.done_today || 0} done today`, 'done', 'runs?show=done'], [`${counts.stuck || 0} stuck`, counts.stuck ? 'failed' : '', '#home-stuck']],
       extra: [{ key: 'done_today', name: 'Done today', icon: 'done', value: n(counts.done_today || 0), to: 'runs?show=done' },
-        { key: 'stuck', name: 'Stuck', icon: 'stuck', value: n(counts.stuck || 0), to: '#home-stuck-title' }] };
+        { key: 'stuck', name: 'Stuck', icon: 'stuck', value: n(counts.stuck || 0), to: '#home-stuck' }] };
   }
   function memory() {
     const mem = state.memory;
@@ -766,6 +766,9 @@ export function initArchitecture(ctx) {
   // A chip's way on: a page (through the console's own navigation) or a block on this page.
   function follow(target) {
     if (target.startsWith('#')) {
+      // One of the lists under the diagram: its word is picked and the page moves to it.
+      const tab = document.querySelector(`[data-home-tab="${target.slice('#home-'.length)}"]`);
+      if (tab) { tab.click(); document.getElementById('home-now').scrollIntoView({ behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth', block: 'start' }); return; }
       const el = document.getElementById(target.slice(1));
       if (!el) return;
       // A block folded at rest opens as it is reached.

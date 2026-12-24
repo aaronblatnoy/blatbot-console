@@ -33,14 +33,11 @@ test('one list, newest first; the tabs are what he must do and the chips where i
   assert.deepEqual(presentSources(DATA).map(s => s.key), ['telegram', 'bot']);
 });
 
-test('the bar: plain word tabs and named chips, no counts; a menu stands in for the chips when narrow', () => {
+test('the bar: plain word tabs, and one named menu for where things came from; no counts', () => {
   const bar = barHTML(DATA, { tab: 'all', source: 'all', botTitle: 'Blatbot', botAvatar: '/a' }, esc);
   assert.doesNotMatch(bar.replace(/<[^>]+>/g, ' '), /\d/);
-  assert.match(bar, /data-ib-source="telegram"[^>]*><img[^>]*telegram\.svg[^>]*><span>Telegram<\/span>/);
-  assert.match(bar, /data-ib-source="bot"[^>]*><img class="is-bot"[^>]*><span>Blatbot<\/span>/);
   assert.match(bar, /<select class="from-menu" data-ib-source-menu aria-label="From">/);
-  const css = readFileSync(new URL('../static/list.css', import.meta.url), 'utf8');
-  assert.match(css, /@media \(max-width: 1240px\) \{ \.from-tabs \{ display: none; \} \.under > \.from-menu \{ display: block; \} \}/);
+  assert.deepEqual([...bar.matchAll(/<option[^>]*>([^<]*)</g)].map(m => m[1]), ['Every source', 'Telegram', 'Blatbot']);
 });
 
 test('a status word only when not simply finished; a dot and full weight only when it needs him', () => {
@@ -102,7 +99,7 @@ test('opened: its name, fact chips, the message with name and time, Blatbot\'s l
   assert.match(html, /<div class="said-words">All of it.\nSecond line.<\/div>/);
   assert.match(html, /said is-bot[\s\S]*class="said-words is-bad">it broke/);
   assert.equal((html.match(/button-primary/g) || []).length, 1);
-  assert.match(html, /href="\/console\/goals" data-route="goals">Open in Goals<\/a>/);
+  assert.match(html, /href="\/console\/goals" data-route="goals">Open<\/a>/);
   const msg = openedHTML(ev(1, { from: 'Kim', where: 'Garden club', attempts: 3 }), { lane: 'tg:-1', label: 'Garden club' }, h);
   assert.match(msg, /<div class="facts"><span>Telegram<\/span><span>Garden club<\/span><span>Tried 3 times<\/span><\/div>/);
   assert.doesNotMatch(msg, /button-primary/);
@@ -125,7 +122,7 @@ test('the page draws through the console\'s one status function, with no card pe
   const body = src.slice(src.indexOf('function inboxHelpers()'), src.indexOf('function renderOutbox()'));
   assert.match(body, /status: \(st, kind = 'event'\) => statusHTML\(kind, st\)/);
   assert.doesNotMatch(body, /lane-card|statCard|seg-count|Lanes by person/);
-  assert.match(src, /event: \{[^}]*open: \['Open', 'run'\], held: \['Held for you', 'wait'\]/);
+  assert.match(src, /event: \{[^}]*open: \['Open', 'run'\], held: \['Held', 'wait'\]/);
 });
 
 // The gateway names each event and says what became of it (console/inboxfacts.py, 2026-12-21): the row reads who,
@@ -135,9 +132,9 @@ const named = ev(5, { subject: 'Fix the leaderboard double count', preview: 'hey
   outcome: { state: 'done', title: 'Fix the leaderboard double count', result: 'Merged the fix.', at: at(4),
     made: [{ kind: 'merged', name: 'Pull request merged', title: 'Fix double count', link: PR }, { kind: 'file', name: 'File made', title: 'Notes', link: '' }], task_id: 41 } });
 
-test('a row with a subject: the subject heavier, then the preview, each fitted on its own', () => {
+test('a row is one short line: its subject, or with none the first of its words, never both', () => {
   const html = inboxListHTML([{ event: named, lane: { lane: 'person:a', label: 'Robin' } }], h);
-  assert.match(html, /<span class="ln-what"><b>Fix the leaderboard double count<\/b><i>hey can you fix the leaderboard before sunday<\/i><\/span>/);
+  assert.match(html, /<span class="ln-what"><b>Fix the leaderboard double count<\/b><\/span>/);
   const bare = inboxListHTML([{ event: ev(6), lane: { lane: 'person:a', label: 'Robin' } }], h);
   assert.match(bare, /<span class="ln-what"><i>made-up words 6<\/i><\/span><span class="ln-st">/);
   assert.equal(subjectOf({ subject: '  Two\n words ' }), 'Two words');
@@ -167,15 +164,15 @@ test('opened: named by its subject, then what became of it as Blatbot\'s message
   assert.match(html, /<div class="said is-bot is-outcome"><div class="said-head"><span class="ln-mark is-face">[\s\S]*?<b>Blatbot<\/b><time>May 15<\/time><span class="st" data-kind="request">done<\/span><\/div><div class="said-words">Merged the fix.<\/div>/);
   assert.match(html, /<a class="made-item" href="https:\/\/github\.com\/example-org\/example-repo\/pull\/7" target="_blank" rel="noopener" title="Pull request merged"><img src="[^"]*logos\/github\.svg[^"]*"[^>]*><span>Fix double count<\/span><\/a>/);
   assert.match(html, /<span class="made-item" title="File made"><span>Notes<\/span><\/span>/);
-  assert.match(html, /<a class="button button-primary" href="\/console\/runs\/41" data-route="runs">Open in Runs<\/a>/);
+  assert.match(html, /<a class="button button-primary" href="\/console\/runs\/41" data-route="runs">Open<\/a>/);
   assert.equal((html.match(/button-primary/g) || []).length, 1);
   assert.doesNotMatch(html.replace(/<[^>]+>/g, ' '), /\b41\b/, 'no raw id in any words');
 });
 
 test('the one action: what failed, else Approvals for a request waiting on him, else its run', () => {
-  assert.deepEqual(actionOf(ev(8, { status: 'failed', kind: 'goal', outcome: { state: 'pending' } })), { route: 'goals', label: 'Open in Goals' });
-  assert.deepEqual(actionOf(ev(8, { outcome: { state: 'pending', task_id: 3 } })), { route: 'approvals', label: 'Open in Approvals' });
-  assert.deepEqual(actionOf(ev(8, { outcome: { state: 'done', task_id: 3 } })), { route: 'runs', label: 'Open in Runs', sub: '3' });
+  assert.deepEqual(actionOf(ev(8, { status: 'failed', kind: 'goal', outcome: { state: 'pending' } })), { route: 'goals', label: 'Open' });
+  assert.deepEqual(actionOf(ev(8, { outcome: { state: 'pending', task_id: 3 } })), { route: 'approvals', label: 'Open' });
+  assert.deepEqual(actionOf(ev(8, { outcome: { state: 'done', task_id: 3 } })), { route: 'runs', label: 'Open', sub: '3' });
   assert.equal(actionOf(ev(8)), null);
   assert.equal(actionOf(ev(8, { outcome: { state: 'done' } })), null);
 });

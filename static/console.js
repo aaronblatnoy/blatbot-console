@@ -1,22 +1,22 @@
-import { kindIcon, loadExtraRules } from './iconrules.js?v=pass3';
-import { initPrepared } from './prepared.js?v=pass3';
-import { initMemGraph } from './memgraph.js?v=pass3';
-import { initBrain } from './brain.js?v=pass3';
-import { initBrainAccess } from './brainaccess.js?v=pass3';
-import { initGoals } from './goals.js?v=pass3';
-import { initTodo, markOf as suggestionMark, nameOf, wordsOf, noIds } from './todo.js?v=pass3';
-import { initTerminal } from './terminal.js?v=pass3';
-import { initDreams } from './dreams.js?v=pass3';
-import { initArchitecture } from './architecture.js?v=pass3';
-import { initDuet } from './duet.js?v=pass3';
-import { initApprovalCards } from './approvalcard.js?v=pass3';
-import { createDecide } from './decide.js?v=pass3';
-import { initTools } from './tools.js?v=pass3';
-import { capabilityGroups, capabilitiesHTML, inListOrder } from './capgroups.js?v=pass3';
-import { logoFor } from './logos.js?v=pass3';
-import { inboxEvents, barHTML, inboxListHTML, openedHTML, INBOX_PAGE } from './inbox.js?v=pass3';
-import { rowHTML, markHTML, noneHTML, endHTML, tabsHTML, factsHTML, dayHTML, setRowOpen } from './rows.js?v=pass3';
-import { showText, foldAt, wholeSentences, dropClippedTail } from './clean.js?v=pass3';
+import { kindIcon, loadExtraRules } from './iconrules.js?v=pass4';
+import { initPrepared } from './prepared.js?v=pass4';
+import { initMemGraph } from './memgraph.js?v=pass4';
+import { initBrain } from './brain.js?v=pass4';
+import { initBrainAccess } from './brainaccess.js?v=pass4';
+import { initGoals } from './goals.js?v=pass4';
+import { initTodo, markOf as suggestionMark, titleOf as suggestionTitle, wordsOf, noIds } from './todo.js?v=pass4';
+import { initTerminal } from './terminal.js?v=pass4';
+import { initDreams } from './dreams.js?v=pass4';
+import { initArchitecture } from './architecture.js?v=pass4';
+import { initDuet } from './duet.js?v=pass4';
+import { initApprovalCards } from './approvalcard.js?v=pass4';
+import { createDecide } from './decide.js?v=pass4';
+import { initTools } from './tools.js?v=pass4';
+import { capabilityGroups, capabilitiesHTML, inListOrder } from './capgroups.js?v=pass4';
+import { logoFor } from './logos.js?v=pass4';
+import { inboxEvents, barHTML, inboxListHTML, openedHTML, INBOX_PAGE } from './inbox.js?v=pass4';
+import { rowHTML, markHTML, noneHTML, endHTML, tabsHTML, factsHTML, dayHTML, setRowOpen } from './rows.js?v=pass4';
+import { showText, foldAt, wholeSentences, dropClippedTail, wholeName } from './clean.js?v=pass4';
 
 // Config comes from config.js, served beside this page. Every request this client
 // makes, including the live event stream, goes through these two values.
@@ -273,27 +273,27 @@ function setStarting(isStarting, detail = '') {
 // map made timers he had approved read "Waiting on you". Tones: wait (needs him), bad (failed, declined),
 // run (working now), ok (done, sent, scheduled), off (cancelled, expired, lapsed).
 const STATUS = {
-  request: { pending: ['Waiting on you', 'wait'], queued: ['Queued', 'run'], approved: ['Approved', 'run'], running: ['Running', 'run'],
+  request: { pending: ['Needs you', 'wait'], queued: ['Queued', 'run'], approved: ['Approved', 'run'], running: ['Running', 'run'],
     done: ['Done', 'ok'], failed: ['Failed', 'bad'], interrupted: ['Interrupted', 'bad'], rejected: ['Declined', 'bad'],
     cancelled: ['Cancelled', 'off'], expired: ['Expired', 'off'], suggested: ['Suggested', 'ok'] },
   task: { open: ['Open', 'run'], running: ['Running', 'run'], done: ['Done', 'ok'], failed: ['Failed', 'bad'], closed: ['Closed', 'off'] },
   // An inbox event: "open" is a proof review kept open until a later proof answers it; "held" is a message whose
   // request waits for his go after a usage limit.
   event: { pending: ['Queued', 'run'], queued: ['Queued', 'run'], running: ['Running', 'run'], done: ['Done', 'ok'], failed: ['Failed', 'bad'],
-    open: ['Open', 'run'], held: ['Held for you', 'wait'] },
+    open: ['Open', 'run'], held: ['Held', 'wait'] },
   message: { queued: ['Queued', 'run'], sending: ['Sending', 'run'], held: ['Held', 'wait'], failed: ['Failed', 'bad'],
     sent: ['Sent', 'ok'], delivered: ['Delivered', 'ok'], quiet: ['Quiet', 'off'] },
   // A follow-up timer: the gateway's derived state (console/timerstate.py) first; its stored status only on an
   // older gateway, where "pending" is a timer not fired yet.
-  followup: { scheduled: ['Scheduled', 'ok'], due: ['Due now', 'run'], running: ['Running', 'run'], waiting: ['Waiting on you', 'wait'],
+  followup: { scheduled: ['Scheduled', 'ok'], due: ['Due now', 'run'], running: ['Running', 'run'], waiting: ['Needs you', 'wait'],
     done: ['Done', 'ok'], declined: ['Declined', 'bad'], failed: ['Failed', 'bad'], cancelled: ['Cancelled', 'off'],
     pending: ['Scheduled', 'ok'], fired: ['Done', 'ok'] },
   // A prepared action on the Proactive page, by its outcome (gate/prepared.py).
   prepared: { preparing: ['Preparing', 'run'], pending: ['Asked', 'wait'], asked: ['Asked', 'wait'], deferred: ['Asked', 'wait'],
-    done: ['Done', 'ok'], taken: ['Taken', 'ok'], delivered: ['Delivered', 'ok'], already: ['Already done', 'ok'],
-    declined: ['Declined', 'bad'], failed: ['Failed', 'bad'], no_route: ['No way to send', 'bad'],
+    done: ['Done', 'ok'], taken: ['Taken', 'ok'], delivered: ['Delivered', 'ok'], already: ['Done', 'ok'],
+    declined: ['Declined', 'bad'], failed: ['Failed', 'bad'], no_route: ['No route', 'bad'],
     lapsed: ['Lapsed', 'off'], dropped: ['Dropped', 'off'], withdrawn: ['Withdrawn', 'off'], dismissed: ['Dismissed', 'off'] },
-  schedule: { proposed: ['Needs your yes', 'wait'], active: ['Scheduled', 'ok'], running: ['Running', 'run'], failing: ['Failing', 'bad'],
+  schedule: { proposed: ['Needs you', 'wait'], active: ['Scheduled', 'ok'], running: ['Running', 'run'], failing: ['Failing', 'bad'],
     paused: ['Paused', 'off'], ended: ['Ended', 'off'], stopped: ['Stopped', 'off'] },
   suggestion: { pending: ['Suggested', 'run'], accepted: ['Accepted', 'ok'], approved: ['Accepted', 'ok'], dismissed: ['Dismissed', 'off'],
     rejected: ['Dismissed', 'off'], expired: ['Expired', 'off'] },
@@ -303,11 +303,13 @@ const STATUS = {
 const WAITING_STATE = /^waiting_[a-z]+$/;
 function statusOf(kind, value) {
   const v = String(value || '');
-  if ((kind === 'request' || kind === 'task') && WAITING_STATE.test(v)) return { word: 'Waiting on you', tone: 'wait' };
+  if ((kind === 'request' || kind === 'task') && WAITING_STATE.test(v)) return { word: 'Needs you', tone: 'wait' };
   const hit = STATUS[kind]?.[v];
   return hit ? { word: hit[0], tone: hit[1] } : { word: v.replace(/_/g, ' ').replace(/^./, c => c.toUpperCase()), tone: 'ok' };
 }
 function stateWord(value, kind = 'request') { return statusOf(kind, value).word; }
+// A row's status only when there is something to say: what simply went as it should (done, sent, set) shows nothing.
+function rowStatus(kind, value) { return statusOf(kind, value).tone === 'ok' ? '' : statusHTML(kind, value); }
 function statusHTML(kind, value) {
   const s = statusOf(kind, value);
   return `<span class="st" data-tone="${s.tone}">${escapeHTML(s.word)}</span>`;
@@ -436,7 +438,7 @@ async function checkWaiting() {
   state.requests = [...pending, ...state.requests.filter(request => request.state !== 'pending')]
     .sort((a, b) => new Date(b.created_at) - new Date(a.created_at));
   if (state.activeView === 'approvals') renderApprovals();
-  else { const block = $('#home-content .home-waiting'); if (block) block.outerHTML = homeWaitingBlock(); updateWaitingCount(); }
+  else { renderHomeNow(); updateWaitingCount(); }
 }
 setInterval(checkWaiting, 20000);
 document.addEventListener('visibilitychange', () => { if (!document.hidden) checkWaiting(); });
@@ -608,8 +610,6 @@ async function refreshLoopData() {
 
 // Overview wording comes from the API; legacy missing reasons are resolved
 // from the schedule last run above. Labels and empty states are UI chrome.
-const HOME_OUTCOME_STATE = { finished: 'done', could_not_finish: 'pending', declined: 'neutral', failed: 'failed' };
-const HOME_OUTCOME_WORD = { finished: 'Finished', could_not_finish: 'Could not finish', declined: 'Declined', failed: 'Failed' };
 
 function homeActionButtons(actions) {
   return (actions || [])
@@ -774,94 +774,52 @@ function restFactsHTML(row) {
   return parts.length ? `<div class="detail-facts">${parts.join('')}</div>` : '';
 }
 
-function homeSection(id, title, count, body, { link = '', linkLabel = '', tone = '', icon: iconName = 'list' } = {}) {
-  const key = `home-${id}`;
-  // Waiting on you stays open: approvals are drawn as the owner's Telegram card (another change).
-  if (id === 'waiting' && state.folds?.[key] === undefined) state.folds = { ...(state.folds || {}), [key]: true };
-  return `<section class="card home-block home-${id}${foldIsOpen(key) ? '' : ' is-folded'}" data-fold="${key}" aria-labelledby="home-${id}-title">
-    <header class="title-bar">
-      <span class="tb-icon${tone ? ` tone-${tone}` : ''}">${icon(iconName)}</span>
-      <h2 id="home-${id}-title">${escapeHTML(title)}</h2>
-      <div class="tb-actions">${link ? `<a class="button button-secondary button-small fold-show" href="${VIEW_PATHS[link]}" data-route="${link}">${escapeHTML(linkLabel)}</a>` : ''}${foldChevron(key, title)}</div>
-    </header>
-    ${foldBody(key, body)}
-  </section>`;
+// Under the diagram, one list (2026-12-23; it was five blocks): what needs him first, then what is stuck, running, coming up
+// and done today, each a word over the list. A row is one line and opens in place to its words and its controls.
+const HOME_TABS = [['waiting', 'Needs you'], ['stuck', 'Stuck'], ['running', 'Running'], ['coming', 'Coming up'], ['done', 'Done']];
+const HOME_PAGE = { waiting: 'approvals', running: 'runs', coming: 'timers', done: 'runs' };
+const HOME_OUTCOME = { could_not_finish: ['Unfinished', 'wait'], declined: ['Declined', 'bad'], failed: ['Failed', 'bad'] };
+function homeRow(tab, key, row, extra = {}) {
+  const said = clean(row.sentence || '');
+  const name = wholeName(clean(row.title || ''), said) || said;
+  const full = said.startsWith(`${name}: `) ? said.slice(name.length + 2) : said;
+  const actions = homeActionButtons(row.actions);
+  const body = `${full && full !== name ? `<div class="op-block">${escapeHTML(full)}</div>` : ''}${row.latest_step ? `<div class="op-block">${escapeHTML(row.latest_step)}</div>` : ''}${actions ? `<div class="op-acts">${actions}</div>` : ''}`;
+  const id = `home:${tab}:${key}`;
+  return rowHTML({ attrs: body ? `data-ln="${escapeHTML(id)}"` : '', tag: body ? 'button' : 'div', opens: Boolean(body), title: name, open: state.rowsOpen.has(id), body, ...extra });
 }
-
-function homeWaitingBlock() {
-  const waiting = pendingRequests();
-  // One line each at rest; an ask opens in place to its own words and answers.
-  const row = request => {
-    const card = approvalCards.cardOf(request);
-    const key = `ask:${request.id}`;
-    return rowHTML({ attrs: `data-ln="${escapeHTML(key)}"`, mark: surfaceMark(cameFrom(card, request)), who: request.sender_name || request.sender || BOT_TITLE, title: rowTitle(card.headline),
-      when: relTime(request.created_at), at: request.created_at, needs: true, open: state.rowsOpen.has(key), body: approvalCards.html(request, { compact: true, bare: true }) });
-  };
+function homeRows(tab) {
+  const o = state.overview || {};
+  if (tab === 'stuck') return (o.stuck || []).filter(row => row.kind !== 'approval').map(row => homeRow(tab, `${row.kind}:${row.id}`, row, { mark: { html: icon(row.kind === 'schedule' ? 'schedule' : 'stuck') }, when: homeWhen(row.since_text) }));
+  if (tab === 'running') return (o.running || []).map(row => homeRow(tab, row.id, row, { mark: surfaceMark(''), when: homeWhen(row.started_text) }));
+  if (tab === 'coming') return (o.coming_up || []).map(row => homeRow(tab, row.id, { title: row.title }, { mark: { html: icon('schedule') }, when: homeWhen(row.next_run_text) }));
+  if (tab === 'done') return (o.done_today || []).map(row => { const st = HOME_OUTCOME[row.outcome]; return homeRow(tab, row.id, row, { mark: surfaceMark(''), done: !st, status: st ? `<span class="st" data-tone="${st[1]}">${st[0]}</span>` : '', when: homeWhen(row.time_text) }); });
   // Something that wants his yes is waiting on him, never stuck (the owner, 2026-12-21): a schedule proposed to him
   // sits here with its Approve and Reject, as on Approvals.
-  const proposals = waitingProposals();
-  const proposalRows = proposals.length ? `<ul class="row-list">${proposals.map(p => `<li class="row stuck-row">
-          <div class="row-main">
-            <p class="row-title">${escapeHTML(clean(p.title || p.sentence))}</p>
-            ${p.since_text ? `<span class="row-meta">${escapeHTML(p.since_text)}</span>` : ''}
-          </div>
-          <div class="row-actions">${homeActionButtons(p.actions)}</div>
-        </li>`).join('')}</ul>` : '';
-  return homeSection('waiting', 'Waiting on you', waiting.length + proposals.length,
-    waiting.length || proposals.length ? (waiting.length ? `<div class="list home-asks">${waiting.map(row).join('')}</div>` : '') + proposalRows : '<p class="empty-line">None</p>',
-    { tone: 'waiting', icon: 'approvals', link: 'approvals', linkLabel: 'Open approvals' });
+  return [...pendingRequests().map(request => {
+    const card = approvalCards.cardOf(request);
+    const key = `ask:${request.id}`;
+    return rowHTML({ attrs: `data-ln="${escapeHTML(key)}"`, mark: surfaceMark(cameFrom(card, request)), title: rowTitle(card.headline), when: relTime(request.created_at), at: request.created_at, needs: true,
+      open: state.rowsOpen.has(key), body: approvalCards.html(request, { compact: true, bare: true }) });
+  }), ...waitingProposals().map(row => homeRow(tab, `${row.kind}:${row.id}`, row, { mark: { html: icon('schedule') }, needs: true, when: homeWhen(row.since_text) }))];
 }
+function homeNowHTML() {
+  const tab = state.homeTab || 'waiting';
+  const rows = homeRows(tab);
+  const page = HOME_PAGE[tab];
+  return `<div class="under">${tabsHTML(HOME_TABS, tab, 'data-home-tab', { label: 'Now' })}${page ? `<a class="button button-quiet button-small" href="${VIEW_PATHS[page]}" data-route="${page}">Open</a>` : ''}</div>
+    <div class="list">${rows.length ? rows.join('') : noneHTML()}</div>`;
+}
+function renderHomeNow() { const host = $('#home-now'); if (host) host.innerHTML = homeNowHTML(); }
+document.addEventListener('click', event => {
+  const tab = event.target.closest('[data-home-tab]');
+  if (tab) { state.homeTab = tab.dataset.homeTab; renderHomeNow(); $(`[data-home-tab="${state.homeTab}"]`)?.focus({ preventScroll: true }); }
+});
 
 // What the overview lists as wanting his yes that is not already a pending request's card: proposed schedules.
 function waitingProposals() {
   const pendingIds = new Set(pendingRequests().map(request => String(request.id)));
   return (state.overview?.stuck || []).filter(row => row.kind === 'approval' && !pendingIds.has(String(row.id)));
-}
-
-function homeStuckBlock() {
-  // Anything that wants his yes sits in Waiting on you; Stuck lists only what failed or cannot go on.
-  const rows = (state.overview?.stuck || []).filter(row => row.kind !== 'approval');
-  return homeSection('stuck', 'Stuck', rows.length, `<div>${rows.length
-    ? `<ul class="row-list">${rows.map(row => `<li class="row stuck-row">
-          <div class="row-main">
-            <p class="row-title">${foldedText(clean(row.sentence), 150)}</p>
-            ${row.since_text ? `<span class="row-meta">${escapeHTML(row.since_text)}</span>` : ''}
-          </div>
-          <div class="row-actions">${homeActionButtons(row.actions)}</div>
-        </li>`).join('')}</ul>`
-    : '<p class="empty-line">None</p>'}</div>`, { tone: 'failed', icon: 'stuck' });
-}
-
-function homeRunningBlock() {
-  const rows = state.overview?.running || [];
-  return homeSection('running', 'Running', rows.length, `<div>${rows.length
-    ? `<ul class="row-list">${rows.map(row => `<li class="row">
-          <span class="state state-running">Running</span>
-          <div class="row-main"><p class="row-title">${foldedText(clean(row.sentence), 150)}</p>${row.latest_step ? `<span class="row-meta">${escapeHTML(row.latest_step)}</span>` : ''}</div>
-          <span class="row-time">${escapeHTML(row.started_text || '')}</span>
-        </li>`).join('')}</ul>`
-    : '<p class="empty-line">None</p>'}</div>`, { link: 'runs', linkLabel: 'Runs', tone: 'running', icon: 'running' });
-}
-
-function homeDoneTodayBlock() {
-  const rows = state.overview?.done_today || [];
-  return homeSection('done', 'Done today', rows.length, `<div>${rows.length
-    ? `<ul class="row-list">${rows.map(row => `<li class="row">
-          <span class="state state-${HOME_OUTCOME_STATE[row.outcome] || 'neutral'}">${escapeHTML(HOME_OUTCOME_WORD[row.outcome] || row.outcome)}</span>
-          <div class="row-main"><p class="row-title">${foldedText(clean(row.sentence), 150)}</p></div>
-          <span class="row-time">${escapeHTML(shortTimeText(row.time_text))}</span>
-        </li>`).join('')}</ul>`
-    : '<p class="empty-line">None</p>'}</div>`, { link: 'runs', linkLabel: 'Runs', tone: 'done', icon: 'done' });
-}
-
-function homeComingUpBlock() {
-  const rows = state.overview?.coming_up || [];
-  return homeSection('coming', 'Coming up', rows.length, `<div>${rows.length
-    ? `<ul class="row-list">${rows.map(s => `<li class="row">
-          <div class="row-main"><p class="row-title">${escapeHTML(s.title)}</p><span class="row-meta">${escapeHTML(sentenceCase(s.cadence_text))}</span></div>
-          <span class="row-time">${escapeHTML(shortTimeText(s.next_run_text))}</span>
-        </li>`).join('')}</ul>`
-    : '<p class="empty-line">None</p>'}</div>`, { link: 'timers', linkLabel: 'Upcoming', icon: 'coming' });
 }
 
 // "Mon Nov 16, 9:57 PM EST" reads as just the time when it is today.
@@ -872,6 +830,8 @@ function shortTimeText(text) {
   const today = `${part({ weekday: 'short' })} ${part({ month: 'short' })} ${part({ day: 'numeric' })}`;
   return value.startsWith(`${today}, `) ? value.slice(today.length + 2) : value;
 }
+// The same, without the day of the week, the year or the zone: "Dec 7, 2:34 AM".
+const homeWhen = text => shortTimeText(text).replace(/^(?:Mon|Tue|Wed|Thu|Fri|Sat|Sun) /, '').replace(/ [A-Z]{2,4}$/, '');
 
 async function homeAction(action) {
   const target = action?.target || {};
@@ -912,13 +872,8 @@ function renderHome() {
   const host = $('#home-content');
   host.setAttribute('aria-busy', 'false');
   if (!state.overview) { host.innerHTML = '<div class="empty-state">Not loaded</div>'; return; }
-  host.innerHTML = `<section class="card loop-card" aria-labelledby="loop-title">
-      <header class="title-bar"><span class="tb-icon tone-flow">${icon('overview')}</span><h2 id="loop-title">Architecture</h2></header>
-      <div id="loop-slot" class="loop-wrap">${loopHTML()}</div>
-    </section>
-    ${homeWaitingBlock()}
-    <div class="overview-columns">${homeStuckBlock()}<div class="overview-side">${homeRunningBlock()}${homeComingUpBlock()}</div></div>
-    ${homeDoneTodayBlock()}`;
+  host.innerHTML = `<section class="card loop-card" aria-label="Architecture"><div id="loop-slot" class="loop-wrap">${loopHTML()}</div></section>
+    <section id="home-now" aria-label="Now">${homeNowHTML()}</section>`;
   architecture.bind($('#loop-slot'));
   updateWaitingCount();
   updateNavCounts();
@@ -1070,7 +1025,7 @@ function renderPersonEditor() {
     <form id="person-form"><label class="field">Name<input name="display" value="${escapeHTML(p.display || '')}"></label><label class="field">Note<textarea name="note" rows="3">${escapeHTML(p.note || '')}</textarea></label><div class="person-save-actions"><button class="button button-primary" type="submit" disabled>Save</button><button class="button button-quiet" type="button" data-discard-person disabled>Discard</button><span id="person-dirty-label" class="row-meta" hidden>Unsaved changes</span></div></form>
     ${personMet(p)}${subBar('Contacts', 'user', contacts.length)}<div id="person-contacts">${contacts.length ? contacts.map(c => `<div class="person-contact" data-contact-id="${escapeHTML(c.id)}"><select aria-label="Contact type" data-contact-kind>${kindOptions(c.kind)}</select><input aria-label="Contact value" data-contact-value value="${escapeHTML(c.raw_value || c.value)}" placeholder="${escapeHTML(contactKind(c.kind).hint)}"><button class="button button-quiet button-small" type="button" data-remove-contact>Remove</button><div class="contact-status" role="status"></div></div>`).join('') : '<p class="empty-line">No contacts.</p>'}</div>
     <form id="contact-add-form" class="person-contact"><select aria-label="New contact type" name="kind">${kindOptions()}</select><input name="value" aria-label="New contact value" required placeholder="${escapeHTML((state.contactKinds || []).find(k => k.addable)?.hint || '')}"><button class="button button-secondary button-small" type="submit">Add</button><div class="contact-status" role="status"></div></form>
-    <div class="person-access">${subBar('Roles', 'roles', heldRoles(p.role).length)}${personRoleChips(p)}<p class="person-can-text">${escapeHTML(p.can_text || '')}</p><p class="person-can-text-link"><a class="button button-secondary button-small" href="/console/permissions" data-route="permissions">Edit roles</a></p></div>
+    <div class="person-access">${subBar('Roles', 'roles', heldRoles(p.role).length)}${personRoleChips(p)}${p.can_text ? `<details class="can-do"><summary>Can do</summary><p class="person-can-text">${escapeHTML(p.can_text)}</p></details>` : ''}<p class="person-can-text-link"><a class="button button-secondary button-small" href="/console/permissions" data-route="permissions">Edit roles</a></p></div>
     ${p.commander ? '<p class="person-commander-note"><span class="pill tone-accent" title="This person cannot be deleted or merged into another person here.">${icon(\'approvals\')}Locked</span></p>' : `<details class="person-advanced"><summary>Move or merge</summary><form id="contact-move-form"><label class="field">Contact<select name="contact_id" required><option value="">Choose contact</option>${contacts.map(c => `<option value="${escapeHTML(c.id)}">${escapeHTML(contactKind(c.kind).label + ' ' + (c.raw_value || c.value))}</option>`).join('')}</select></label><label class="field">To person (or Unassigned)<select name="person_id"><option value="">Unassigned</option>${personOptions(p.id)}</select></label><button class="button button-secondary button-small" type="submit">Move</button></form><form id="person-merge-form"><label class="field">This is the same person as<select name="keep_id" required><option value="">Choose person</option>${personOptions(p.id)}</select></label><p class="row-meta">Their contacts move to that person. Roles and note are not combined.</p><button class="button button-secondary button-small" type="submit">Merge into them</button></form></details><div class="danger-zone"><button class="button button-secondary is-danger" type="button" data-delete-person>Delete person</button></div>`}`;
 }
 function markPersonDirty() {
@@ -1730,7 +1685,7 @@ function outboxRowHTML(row) {
   const body = `${factsHTML([row.kind_label, row.surface && row.surface !== 'quiet' ? surfaceWord(row.surface) : '', formatTime(row.sent_at || row.created_at), row.attempts > 1 ? `${row.attempts} tries` : '', ...sessionTimes(row)])}
     <div class="op-block">${escapeHTML(sentWords(whole || row.preview) || 'No text')}</div>${row.error ? `<div class="op-block is-bad">${escapeHTML(row.error)}</div>` : ''}`;
   return rowHTML({ item: `data-out="${Number(row.id)}"`, attrs: `data-ln="${key}"`, mark: surfaceMark(row.surface), who: session ? 'Claude Code' : row.to, where: session ? session[2] : '',
-    title: lines[0] || row.kind_label || '', preview: lines.slice(1).join(' '), status: statusHTML('message', row.status),
+    title: lines[0] || row.kind_label || '', status: rowStatus('message', row.status),
     when: relTime(row.sent_at || row.created_at), whenTitle: formatTime(row.sent_at || row.created_at), at: row.sent_at || row.created_at,
     needs: row.status === 'held', done: ['sent', 'delivered', 'quiet'].includes(row.status), open, body });
 }
@@ -1886,20 +1841,26 @@ function renderOutbox() {
   const days = dayBuckets(rows.filter(r => r.status === 'sent').map(r => r.sent_at || r.created_at), 14);
   const kind = name => rows.filter(r => r.kind === name).length;
   const limit = state.outboxShown;
+  // What is wrong and how much goes out; the rest of the counts are behind Totals.
+  const statuses = [['all', 'All'], ['queued', 'Queued'], ['sending', 'Sending'], ['held', 'Held'], ['failed', 'Failed'], ['sent', 'Sent'], ['delivered', 'Delivered'], ['quiet', 'Quiet']]
+    .filter(([k]) => k === 'all' || k === state.outboxStatus || rows.some(r => r.status === k));
+  const open = $('#outbox-fold')?.classList.contains('is-open');
   host.innerHTML = `<div class="figs">
-      ${figure({ label: 'Failed', value: counts.failed || 0, tone: 'failed' })}${figure({ label: 'Held', value: counts.held || 0, tone: 'waiting' })}${figure({ label: 'Queued', value: counts.queued || 0 })}${figure({ label: 'Sending', value: counts.sending || 0 })}
-      ${figure({ label: 'Sends per day', value: days.reduce((a, b) => a + b, 0), unit: 'in 14 days', chart: sparkBars(days) })}
-      ${figure({ label: 'Replies', value: kind('reply') })}${figure({ label: 'Notices to you', value: kind('notice') })}${figure({ label: 'Approval asks', value: kind('approval') })}
-      ${figure({ label: 'Sent', value: counts.sent || 0 })}${figure({ label: 'Quiet', value: counts.quiet || 0 })}
+      ${figure({ label: 'Failed', value: counts.failed || 0, tone: 'failed' })}${figure({ label: 'Held', value: counts.held || 0, tone: 'waiting' })}
+      ${figure({ label: 'Two weeks', value: days.reduce((a, b) => a + b, 0), chart: sparkBars(days) })}
     </div>
-    <div class="under">${tabsHTML([['all', 'All'], ['queued', 'Queued'], ['sending', 'Sending'], ['held', 'Held'], ['failed', 'Failed'], ['sent', 'Sent'], ['delivered', 'Delivered']], state.outboxStatus, 'data-outbox-status', { label: 'Outbox' })}</div>
+    <div id="outbox-fold" class="ln-open${open ? ' is-open' : ''}"${open ? '' : ' inert'}><div class="ln-open-in"><div class="figs">
+      ${figure({ label: 'Sent', value: counts.sent || 0 })}${figure({ label: 'Quiet', value: counts.quiet || 0 })}${figure({ label: 'Queued', value: counts.queued || 0 })}${figure({ label: 'Sending', value: counts.sending || 0 })}
+      ${figure({ label: 'Replies', value: kind('reply') })}${figure({ label: 'Notices', value: kind('notice') })}${figure({ label: 'Asks', value: kind('approval') })}
+    </div></div></div>
+    <div class="under">${tabsHTML(statuses, state.outboxStatus, 'data-outbox-status', { label: 'Outbox' })}</div>
     <div class="list">${shown.length ? shown.slice(0, limit).map(outboxRowHTML).join('') : noneHTML()}${endHTML('outbox', shown.length > limit)}</div>`;
 }
 
 function suggestionRowHTML(row) {
   const key = `sugg:${row.id}`;
   return rowHTML({ attrs: `data-ln="${key}"`, mark: suggestionMark(row, API).logo ? suggestionMark(row, API) : { bot: `${API}/avatar` }, who: row.who || row.source?.title || BOT_TITLE,
-    title: row.title || nameOf(row.text), preview: row.title ? row.why || '' : '', status: statusHTML('suggestion', row.status),
+    title: suggestionTitle(row), status: statusHTML('suggestion', row.status),
     when: relTime(row.decided_at || row.created_at), whenTitle: formatTime(row.created_at), at: row.created_at, done: row.status !== 'pending', open: state.rowsOpen.has(key),
     body: `<div class="op-block">${escapeHTML(wordsOf(row.text))}</div>${row.why ? `<div class="op-block is-quiet">${escapeHTML(noIds(row.why))}</div>` : ''}` });
 }
@@ -1925,7 +1886,7 @@ function renderSuggestions() {
   // On follows what comes up (no fixed times); an older server still lists its times. Off leads to the
   // setting that turns it on.
   const head = data ? `<div class="figs">${data.enabled
-    ? (data.mode === 'events' ? figure({ label: 'Suggestions', value: 'On' }) : (data.times || []).map(t => figure({ label: 'Suggestions', value: t })).join(''))
+    ? (data.mode === 'events' ? '' : (data.times || []).map(t => figure({ label: 'At', value: t })).join(''))
     : figure({ label: 'Suggestions', value: 'Off', tone: 'failed', href: VIEW_PATHS.settings, route: 'settings' })}</div>` : '';
   const marks = data?.not_wanted || [];
   host.innerHTML = `${head}<div class="list">${rows.map(suggestionRowHTML).join('') || (data ? noneHTML() : '')}${marks.length ? dayHTML('Not wanted') + marks.map(notWantedRowHTML).join('') : ''}</div>`;
@@ -1996,7 +1957,7 @@ async function refreshSuggestions() {
 
 
 // ---- Activity: every task, and every run that is not part of a listed task -----------
-const ACTIVITY_STATUS_WORD = { waiting: 'Waiting on you', running: 'Running', done: 'Done', failed: 'Failed', open: 'Open' };
+const ACTIVITY_STATUS_WORD = { waiting: 'Needs you', running: 'Running', done: 'Done', failed: 'Failed', open: 'Open' };
 const ACTIVITY_TONE = { waiting: 'wait', running: 'run', done: 'ok', failed: 'bad' };
 const REQUEST_STATUS = { pending: 'waiting', running: 'running', done: 'done', failed: 'failed' };
 function taskStatus(task) {
@@ -2028,17 +1989,15 @@ function runBody(id) {
   if (!r) return '';
   const said = clean(r.original_message);
   const result = clean(r.result);
-  return `<h4 class="op-name">${escapeHTML(clean(r.summary) || 'Run')}</h4>${factsHTML([surfaceWord(r.surface), cleanText(r.original_message).group, formatTime(r.created_at), r.tmux])}
+  return `<h4 class="op-name">${escapeHTML(clean(r.summary) || 'Run')}</h4>${factsHTML([r.sender_name, surfaceWord(r.surface), cleanText(r.original_message).group, formatTime(r.created_at), r.tmux])}
     ${said ? `<span class="op-label">Asked</span><div class="op-block">${escapeHTML(said)}</div>` : ''}${result || r.outcome?.text ? `<span class="op-label">Result</span><div class="op-block">${escapeHTML(result || clean(r.outcome.text))}</div>` : ''}`;
 }
 function activityRowHTML(row) {
   const task = row.kind === 'task';
   const key = `run:${row.id}`;
-  const [who, ...others] = String(row.who || '').split(', ');
-  const outcome = row.outcome && row.outcome.kind !== 'none' && row.outcome.text ? clean(row.outcome.text) : '';
+  const who = String(row.who || '').split(', ')[0];
   return rowHTML({ attrs: task ? `data-task-id="${escapeHTML(row.id)}" aria-haspopup="dialog"` : `data-ln="${key}"`, opens: !task, mark: who || row.where ? surfaceMark(row.surface) : surfaceMark(''),
-    who: who || row.where || BOT_TITLE, where: row.where && row.where !== who ? row.where : others.length ? `and ${others.length} more` : '',
-    title: lead(row.title, 140), preview: row.tmux ? `${row.tmux}${outcome ? ` · ${outcome}` : ''}` : outcome, status: row.status === 'open' ? '' : `<span class="st" data-tone="${ACTIVITY_TONE[row.status]}">${ACTIVITY_STATUS_WORD[row.status]}</span>`,
+title: row.title, status: ['done', 'open'].includes(row.status) ? '' : `<span class="st" data-tone="${ACTIVITY_TONE[row.status]}">${ACTIVITY_STATUS_WORD[row.status]}</span>`,
     when: relTime(row.at), whenTitle: formatTime(row.at), at: row.at, needs: row.status === 'waiting', done: ['done', 'open'].includes(row.status), open: !task && state.rowsOpen.has(key), body: task ? null : runBody(row.id) });
 }
 const RUN_TABS = [['all', 'All'], ['waiting', 'Waiting'], ['running', 'Running'], ['done', 'Done'], ['failed', 'Failed']];
@@ -2053,11 +2012,9 @@ function renderActivity() {
   const outcomes = countBy(state.requests.map(r => ({ kind: r.outcome?.kind || 'none' })), 'kind');
   const stats = $('#runs-stats');
   if (stats) stats.innerHTML = `
-    ${figure({ label: 'Runs per hour', value: state.requests.filter(r => Number(r.created_at) > Date.now() / 1000 - 86400).length, unit: 'today', chart: sparkBars(hourBuckets(state.requests.map(r => r.created_at), 24)) })}
-    ${figure({ label: 'Sent', value: outcomes.sent || 0 })}
-    ${figure({ label: 'Stayed quiet', value: outcomes.quiet || 0 })}
-    ${figure({ label: 'Deferred to you', value: (outcomes.asked || 0) + (outcomes.deferred || 0), tone: 'waiting', href: VIEW_PATHS.approvals, route: 'approvals' })}
-    ${figure({ label: 'Did not finish', value: outcomes.failed || 0, tone: 'failed' })}`;
+    ${figure({ label: 'Today', value: state.requests.filter(r => Number(r.created_at) > Date.now() / 1000 - 86400).length, chart: sparkBars(hourBuckets(state.requests.map(r => r.created_at), 24)) })}
+    ${figure({ label: 'Needs you', value: (outcomes.asked || 0) + (outcomes.deferred || 0), tone: 'waiting', href: VIEW_PATHS.approvals, route: 'approvals' })}
+    ${figure({ label: 'Failed', value: outcomes.failed || 0, tone: 'failed' })}`;
   updateNavCounts();
 }
 async function refreshActivity({ throwOnError = false } = {}) {
@@ -2327,7 +2284,7 @@ function upcomingRowHTML(item) {
   // A job that repeats says so before what it does; one that runs once needs no word for it.
   const repeats = item.rhythm && item.rhythm !== 'Once' ? item.rhythm : '';
   return rowHTML({ item: `data-up-key="${escapeHTML(key)}"${ids}`, attrs: `data-up="${escapeHTML(key)}"`, mark: surfaceMark(item.surface), who: item.where, title: item.name,
-    preview: repeats || item.preview, status: statusHTML(item.kind, item.key), when: upWhen(item.at), whenTitle: relTime(item.at), at: item.at, needs: item.needsHim, done: !item.live, open,
+    status: item.live && !item.needsHim ? repeats && `<span class="st">${escapeHTML(repeats)}</span>` || '' : statusHTML(item.kind, item.key), when: upWhen(item.at), whenTitle: relTime(item.at), at: item.at, needs: item.needsHim, done: !item.live, open,
     body: `<h3 class="op-name">${escapeHTML(item.name)}</h3>${factsHTML(facts)}${body}${controls ? `<div class="op-acts">${controls}</div>` : ''}` });
 }
 function renderUpcoming() {
@@ -2769,7 +2726,7 @@ function renderSettings() {
   </section>`).join('');
   const split = advanced => [...groups.entries()].map(([group, settings]) => [group, settings.filter(setting => ADVANCED_SETTINGS.has(setting.name) === advanced)]).filter(([, settings]) => settings.length);
   host.innerHTML = groupHTML('settings-group', split(false))
-    + `<details class="advanced-settings card"${state.advancedOpen ? ' open' : ''}><summary class="title-bar"><span class="tb-icon">${icon('auto')}</span><h2>Advanced</h2></summary><div class="advanced-body">
+    + `<details class="advanced-settings card"${state.advancedOpen ? ' open' : ''}><summary class="title-bar"><span class="tb-icon">${icon('auto')}</span><h2>Advanced</h2><span class="fold-chev" aria-hidden="true">${icon('chev')}</span></summary><div class="advanced-body">
       ${groupHTML('settings-advanced', split(true))}
       <p class="advanced-link"><a class="button button-secondary button-small" href="${VIEW_PATHS.scopes}" data-route="scopes">Every permission</a></p>
     </div></details>`;
@@ -3609,7 +3566,9 @@ function drawPageParts() {
   const host = $(`#${state.activeView}-parts`);
   if (!host) return;
   // The Engines are a line of names and values, like the page's figures; Memory's Layers stay the tiles that open its parts.
-  const next = state.activeView === 'runs' ? `<div class="figs">${architecture.partsList('runs').map(p => figure({ label: p.name, value: p.word, tone: p.key === 'stuck' && Number(p.word) ? 'failed' : '', chip: p.to, href: p.to ? architecture.href(p.to) : '' }) || figure({ label: p.name, value: String(p.word) })).join('')}</div>`
+  const ended = { sent: 0, quiet: 0 };
+  for (const r of state.requests) if (r.outcome?.kind in ended) ended[r.outcome.kind] += 1;
+  const next = state.activeView === 'runs' ? `<div class="figs">${figure({ label: 'Sent', value: ended.sent })}${figure({ label: 'Quiet', value: ended.quiet })}${architecture.partsList('runs').map(p => figure({ label: p.name, value: p.word, tone: p.key === 'stuck' && Number(p.word) ? 'failed' : '', chip: p.to, href: p.to ? architecture.href(p.to) : '' }) || figure({ label: p.name, value: String(p.word) })).join('')}</div>`
     : architecture.partsCard(...spec, null, memoryLayerGo());
   if (host._drawn !== next) { host.innerHTML = next; host._drawn = next; }
   // A value that leads to another page goes there through the console's own navigation.
@@ -3699,7 +3658,7 @@ const cameFrom = (card, request) => (card.source === 'built' ? '' : card.source 
 const rowTitle = text => String(text || '').replace(/^Suggested task:\s*/, '').replace(/(^|\s)[\w.-]+\/([\w.-]+)(?=\s|$)/g, '$1$2');
 function waitingItems() {
   const proofs = (state.proofs || []).map(proof => ({ key: `proof-${proof.key}`, sign: JSON.stringify(proof), keep: keepAsk, restore: restoreAsk, html: () => approvalCards.proofHtml(proof),
-    row: { mark: { html: icon('image') }, title: proof.title, when: relTime(proof.at), whenTitle: formatTime(isoOf(proof.at)), at: proof.at } }));
+    row: { mark: { html: icon('image') }, title: wholeName(proof.title, proof.about), when: relTime(proof.at), whenTitle: formatTime(isoOf(proof.at)), at: proof.at } }));
   const asks = pendingRequests().map(request => {
     const card = approvalCards.cardOf(request);
     return { key: `ask-${request.id}`, ask: request, sign: JSON.stringify([request.updated_at, request.card, request.scopes]), keep: keepAsk, restore: restoreAsk, html: () => approvalCards.html(request),
@@ -3713,10 +3672,10 @@ function historyItems() {
   return (state.approvalsLedger || []).map(r => {
     const word = `<span class="st" data-tone="${LEDGER_TONE[r.verdict] || 'off'}">${escapeHTML(r.verdict)}</span>`;
     const said = r.said && r.said !== r.title ? r.said : '';
-    return { key: r.key, sign: `${r.verdict}\n${r.said}`, html: () => `<article class="acard"><div class="decide-scroll"><h2 class="decide-name">${escapeHTML(r.title)}</h2>
+    return { key: r.key, sign: `${r.verdict}\n${r.said}`, html: () => `<article class="acard"><div class="decide-scroll"><h2 class="decide-name">${escapeHTML(wholeName(r.title, r.said))}</h2>
         <div class="facts">${word}${[r.what, r.surface, formatTime(isoOf(r.at))].filter(Boolean).map(f => `<span>${escapeHTML(f)}</span>`).join('')}</div>
         ${said ? `<div class="acard-body"><p class="acard-part acard-text">${escapeHTML(said)}</p></div>` : ''}</div></article>`,
-      row: { mark: r.what === 'Proof' ? { html: icon('image') } : surfaceMark(r.surface), title: rowTitle(r.title), status: word, when: relTime(r.at), whenTitle: formatTime(isoOf(r.at)), at: r.at } };
+      row: { mark: r.what === 'Proof' ? { html: icon('image') } : surfaceMark(r.surface), title: rowTitle(wholeName(r.title, r.said)), status: word, when: relTime(r.at), whenTitle: formatTime(isoOf(r.at)), at: r.at } };
   });
 }
 function renderApprovals({ arrived = false } = {}) {
@@ -3819,17 +3778,17 @@ function renderMemory() {
   const msgs = Object.entries(m.messages?.by_kind || {}).map(([k, v]) => [kindWords[k] || sentenceCase(k), v]).sort((a, b) => b[1] - a[1]);
   const msgTotal = msgs.reduce((a, [, v]) => a + v, 0);
   const taskWords = { open: 'Open', running: 'Running', done: 'Done', failed: 'Failed', closed: 'Closed' };
-  const tasks = Object.entries(m.tasks?.by_state || {}).map(([k, v]) => [WAITING_STATE.test(k) ? 'Waiting on you' : (taskWords[k] || sentenceCase(k)), v]).sort((a, b) => b[1] - a[1]);
+  const tasks = Object.entries(m.tasks?.by_state || {}).map(([k, v]) => [WAITING_STATE.test(k) ? 'Needs you' : (taskWords[k] || sentenceCase(k)), v]).sort((a, b) => b[1] - a[1]);
   const taskTotal = tasks.reduce((a, [, v]) => a + v, 0);
   const reported = Object.entries(m.reported?.by_kind || {}).sort((a, b) => b[1] - a[1]);
   const paragraphs = m.instructions?.paragraphs || [];
   const workstreams = (state.memoryWorkstreams || []).slice().sort((a, b) => (b.last_at || 0) - (a.last_at || 0));
   host.innerHTML = `<div class="figs">
-      ${figure({ open: 'User instructions', label: 'User instructions', value: paragraphs.length, unit: paragraphs.length === 1 ? 'paragraph' : 'paragraphs', note: m.instructions?.updated_at ? relTime(m.instructions.updated_at) : '' })}
-      ${figure({ open: 'User notes', label: 'User notes', value: m.notes?.total || 0, unit: m.notes?.total === 1 ? 'note' : 'notes' })}
-      ${figure({ open: 'Past messages', label: 'Past messages', value: msgTotal, unit: pl(m.messages?.chats || 0, 'chat'), chart: sparkBars(m.messages?.per_day || [], 'flow') })}
-      ${figure({ open: 'Task progress', label: 'Task progress', value: taskTotal, unit: taskTotal === 1 ? 'task' : 'tasks', note: pl(m.tasks?.ledger_entries || 0, 'ledger line') })}
-      ${figure({ open: 'Graph memory', label: 'Graph memory', value: m.graph?.enabled ? 'On' : 'Off', tone: m.graph?.enabled ? 'done' : 'failed', note: m.graph?.pending_writes ? `${m.graph.pending_writes} queued` : '' })}
+      ${figure({ open: 'User instructions', label: 'Instructions', value: paragraphs.length })}
+      ${figure({ open: 'User notes', label: 'Notes', value: m.notes?.total || 0 })}
+      ${figure({ open: 'Past messages', label: 'Messages', value: msgTotal, chart: sparkBars(m.messages?.per_day || [], 'flow') })}
+      ${figure({ open: 'Task progress', label: 'Tasks', value: taskTotal })}
+      ${figure({ open: 'Graph memory', label: 'Graph', value: m.graph?.enabled ? 'On' : 'Off', tone: m.graph?.enabled ? 'done' : 'failed', note: m.graph?.pending_writes ? `${m.graph.pending_writes} queued` : '' })}
     </div>
     <div class="memory-grid">
       <div class="memory-col">
@@ -3897,9 +3856,9 @@ function renderPages() {
   const pages = data.pages || [];
   const audience = (CHOICE_WORDS.GATE_HTML_PAGES_AUDIENCE || {})[data.audience] || sentenceCase(data.audience || '');
   host.innerHTML = `<div class="figs">
-      ${figure({ label: 'Live pages', value: pages.length })}
-      ${figure({ label: 'Who gets them', value: audience || 'Unknown' })}
-      ${figure({ label: 'Kept for', value: Math.round(data.days || 0), unit: Math.round(data.days || 0) === 1 ? 'day' : 'days' })}
+      ${figure({ label: 'Live', value: pages.length })}
+      ${figure({ label: 'Audience', value: audience || 'Unknown' })}
+      ${figure({ label: 'Kept', value: Math.round(data.days || 0), unit: Math.round(data.days || 0) === 1 ? 'day' : 'days' })}
     </div>
     ${pages.length ? `<div class="page-cards">${pages.map(page => `<a class="card page-card" href="${escapeHTML(page.url)}" target="_blank" rel="noopener noreferrer">
         <div class="page-thumb" aria-hidden="true">${page.token ? `<iframe src="${escapeHTML(API)}/pages/preview/${escapeHTML(page.token)}" sandbox loading="lazy" tabindex="-1" title=""></iframe>` : '<i></i><i></i><i></i><i></i>'}</div>
@@ -3918,15 +3877,16 @@ window.addEventListener('resize', () => { if (state.activeView === 'pages') fitP
 function renderAutoMode() {
   const host = $('#automode-content');
   if (!host || !state.settings.length) return;
+  const PERMISSION_WORD = { GATE_AUTO_MODE: 'Auto mode', GATE_NATIVE_DEFER: 'Exact calls', GATE_ACCESS_ASKS: 'Access asks' };
   const card = (name, iconName) => {
     const st = settingValue(name);
     if (!st) return '';
     const on = st.kind === 'bool' ? !!st.value : st.value != null;
-    return figure({ label: st.label, value: st.kind === 'bool' ? (on ? 'On' : 'Off') : String(st.value), tone: on ? 'done' : '', href: VIEW_PATHS.settings, route: 'settings' });
+    return figure({ label: PERMISSION_WORD[name] || st.label, value: st.kind === 'bool' ? (on ? 'On' : 'Off') : String(st.value), tone: on ? 'done' : '', href: VIEW_PATHS.settings, route: 'settings' });
   };
   const waiting = pendingRequests().length;
   host.innerHTML = [card('GATE_AUTO_MODE', 'auto'), card('GATE_NATIVE_DEFER', 'runs'), card('GATE_ACCESS_ASKS', 'permissions'),
-    figure({ label: 'Approvals waiting', value: waiting, tone: waiting ? 'waiting' : '', href: VIEW_PATHS.approvals, route: 'approvals' })].join('');
+    figure({ label: 'Needs you', value: waiting, tone: waiting ? 'waiting' : '', href: VIEW_PATHS.approvals, route: 'approvals' })].join('');
 }
 
 

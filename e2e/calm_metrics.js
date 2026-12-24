@@ -194,7 +194,9 @@
       if (fs > 0) { sizes.add(fs); (sizeWhere[fs] = sizeWhere[fs] || new Set()).add(describe(el)); }
       weights.add(cs.fontWeight);
       addHue(el, parseColors(el instanceof SVGElement ? cs.fill : cs.color)[0], 'text');
-      if (/…$|\.\.\.$/.test(own)) ellipsis.push(describe(el) + ': ' + own.slice(-40));
+      // A line cut to its room by the console ends on a whole word and a visible … with the whole of it in its title (2026-12-23).
+      const honest = /…$/.test(own) && (el.dataset.full || el.title || '').startsWith(own.slice(0, -1).trimEnd());
+      if (/…$|\.\.\.$/.test(own) && !honest) ellipsis.push(describe(el) + ': ' + own.slice(-40));
       if (el instanceof HTMLElement && !el.children.length && el.closest(ONE_LINE) && !el.closest(PROSE)) {
         // Lines of TEXT, not the box (a padded button or pill is taller than a line and is still one): a Range
         // over the element's text, its line boxes grouped by their top within a few pixels.
@@ -255,7 +257,7 @@
     const live = el.id === 'stream-pill' || !!el.closest('#stream-pill');
     const cls = typeof el.className === 'string' ? el.className : (el.className && el.className.baseVal) || '';
     const failed = /tone-failed|state-failed|state-interrupted|outcome-failed|is-failed/.test(cls);
-    return { el: describe(el), text, zero, normal: normal && !live, live, failed, approval: !!el.closest('.home-waiting, #approvals-content') };
+    return { el: describe(el), text, zero, normal: normal && !live, live, failed, approval: !!el.closest('#home-now, #approvals-content') };
   });
 
   // ---- motion at rest ---------------------------------------------------------------------------
@@ -341,7 +343,7 @@
     // The page's frame: the rail and the title bars, which a page keeps however little it shows.
     frameText: textEls.filter(el => el.closest('#side, .page-bar, .chan-bar, .title-bar, .sub-bar, .under')).length,
     // Approvals as drawn by the approval card (a separate change owns how an approval is drawn).
-    approvalText: textEls.filter(el => el.closest('.home-waiting .fold-body, #approvals-content')).length,
+    approvalText: textEls.filter(el => el.closest('#home-now .ln-open, #approvals-content')).length,
     // A tile or dispatch cell that counts something not normal (waiting, running, held, failing) is a
     // status at rest, like a pill: it is not counted as content to halve.
     alertText: textEls.filter(el => el.closest('.dispatch-cell, .fig:has(b[data-tone])')).length,

@@ -7,8 +7,8 @@
 // him is brighter and heavier, one dealt with dimmer. A click opens it in place: its name, a few fact chips, what was
 // said as a message, and one named action when there is something to do.
 // Pure functions: console.js hands in its helpers (esc, clean, status, ...) and draws what these return.
-import { logoFor, sourceLogo } from './logos.js?v=pass3';
-import { rowHTML, markHTML as rowMark, dayHTML, tabsHTML, factsHTML } from './rows.js?v=pass3';
+import { logoFor, sourceLogo } from './logos.js?v=pass4';
+import { rowHTML, markHTML as rowMark, dayHTML, tabsHTML, factsHTML } from './rows.js?v=pass4';
 
 // Which state an event shows, or none when it is simply finished. The word and tone are the console's own table
 // for an inbox event (statusHTML('event', state) in console.js).
@@ -141,15 +141,14 @@ export function firstWords(text) {
 }
 
 // What a row says after who: the short name of what it is about in medium weight, then the words, muted, each once. An
-// outside item with nothing named says what kind of thing arrived.
-const ARRIVED_WORD = { Mail: 'New mail', Chats: 'New messages' };
+// outside item with nothing named is its source's name alone.
 export function whatOf(event, clean = v => v, from = {}) {
   const subject = subjectOf(event);
   const src = sourceOf(event, from);
   if (src.feed) {
     const spoke = src.feed.group === 'Chats' && subject.match(SPOKE);
     if (spoke) return { title: '', preview: firstWords(spoke[2]) };
-    return subject ? { title: subject, preview: '' } : { title: '', preview: ARRIVED_WORD[src.feed.group] || 'New items' };
+    return subject ? { title: subject, preview: '' } : { title: '', preview: '' };
   }
   let words = firstWords(clean(event?.preview));
   if (subject && words.toLowerCase().startsWith(subject.toLowerCase())) words = words.slice(subject.length).replace(/^[\s:,.;–—-]+/, '');
@@ -157,10 +156,10 @@ export function whatOf(event, clean = v => v, from = {}) {
 }
 
 // A failure leads to the page that holds what failed: the one action of an opened failed event.
-const FIX_PAGE = { goal: ['goals', 'Open in Goals'], timer: ['timers', 'Open in Upcoming'], schedule: ['timers', 'Open in Upcoming'], proof: ['approvals', 'Open in Approvals'] };
+const FIX_PAGE = { goal: ['goals', 'Open'], timer: ['timers', 'Open'], schedule: ['timers', 'Open'], proof: ['approvals', 'Open'] };
 export function fixPage(event) {
   if (String(event?.status || '') !== 'failed') return null;
-  const [route, label] = FIX_PAGE[event.kind] || ['runs', 'Open in Runs'];
+  const [route, label] = FIX_PAGE[event.kind] || ['runs', 'Open'];
   return { route, label };
 }
 // The one action of an opened row: a failure leads to what failed; a request waiting on his yes to Approvals; any
@@ -170,9 +169,9 @@ export function actionOf(event) {
   if (fix) return fix;
   const state = outcomeState(event);
   if (!state) return null;
-  if (WAITS_ON_HIM.test(state)) return { route: 'approvals', label: 'Open in Approvals' };
+  if (WAITS_ON_HIM.test(state)) return { route: 'approvals', label: 'Open' };
   const task = Number(event.outcome.task_id);
-  return Number.isInteger(task) && task > 0 ? { route: 'runs', label: 'Open in Runs', sub: String(task) } : null;
+  return Number.isInteger(task) && task > 0 ? { route: 'runs', label: 'Open', sub: String(task) } : null;
 }
 
 // The real things the request made, each a link with its real mark: the logo of the product the link is on (a pull
@@ -226,17 +225,14 @@ export function whenText(at, now = Date.now()) {
 
 const markOf = (src, h) => (src.logo ? { logo: src.logo } : src.bot ? { bot: h.botAvatar } : {});
 
-// The bar above the list: the tabs at the left, where things came from at the right (each its logo and its name).
+// The bar above the list: the tabs at the left, where things came from at the right.
 export function barHTML(data, view, esc) {
   const from = { feeds: view.feeds, apiBase: view.apiBase };
   const sources = presentSources(data, from);
   const nameOf = s => s.name || view.botTitle || 'Blatbot';
-  const choice = (key, inner, name) => `<button type="button" class="tab from" data-ib-source="${key}" aria-pressed="${key === view.source}">${inner}<span>${esc(name)}</span></button>`;
-  const markOfSource = s => (s.key === 'other' ? '' : s.logo ? `<img src="${esc(s.logo)}" alt="" width="14" height="14">` : view.botAvatar ? `<img class="is-bot" src="${esc(view.botAvatar)}" alt="" width="14" height="14">` : '');
-  const choices = sources.length > 1 ? [choice('all', '', 'All'), ...sources.map(s => choice(s.key, markOfSource(s), nameOf(s)))].join('') : '';
-  // In a narrow window the same choice is one named menu, so the bar never runs past the page.
+  // Where things came from is one named menu beside the tabs.
   const menu = sources.length > 1 ? `<select class="from-menu" data-ib-source-menu aria-label="From"><option value="all"${view.source === 'all' ? ' selected' : ''}>Every source</option>${sources.map(s => `<option value="${s.key}"${view.source === s.key ? ' selected' : ''}>${esc(nameOf(s))}</option>`).join('')}</select>` : '';
-  return `${tabsHTML(INBOX_TABS, view.tab, 'data-ib-tab', { label: 'Inbox' })}${choices ? `<div class="tabs from-tabs" role="group" aria-label="From">${choices}</div>${menu}` : ''}`;
+  return `${tabsHTML(INBOX_TABS, view.tab, 'data-ib-tab', { label: 'Inbox' })}${menu}`;
 }
 
 // The list: day headings and rows. `h` carries the page's helpers: esc, clean, status (the status word of a state),

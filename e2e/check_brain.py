@@ -459,8 +459,9 @@ def main():
                 page.fill("#mg-search", "member")
                 page.wait_for_selector("#mg-found .mg-hit")
                 hit = page.locator("#mg-found .mg-hit b").text_content()
-                # A search hit is a row: one line that ends on a whole word (the whole of it when it fits).
-                assert hit and LONG_NAME.startswith(hit.strip()) and (hit.strip() == LONG_NAME or LONG_NAME[len(hit.strip())] == " ") and not hit.rstrip().endswith(("…", "..")), hit
+                # A search hit is a row: one line, whole when it fits, else ending on a whole word and a visible ….
+                hit = (hit or "").strip()
+                assert hit == LONG_NAME or (hit.endswith("…") and LONG_NAME.startswith(hit[:-1]) and not LONG_NAME[len(hit) - 1].isalnum()), hit
                 page.click("#mg-found .mg-hit")
                 page.wait_for_selector("#mg-side-body .mg-side-head")
                 page.wait_for_timeout(600)
@@ -468,12 +469,11 @@ def main():
                 assert lines and len(lines) > 1, lines
                 assert " ".join(lines) == LONG_NAME, lines
                 assert not any("…" in l or l.endswith("...") for l in lines), lines
-                # In the panel the name is a heading: one line (2026-12-20, text never wraps) that ends on a whole word,
-                # never on dots, with the whole of it in its title.
+                # In the panel the name is a heading: one line (2026-12-20, text never wraps) that ends on a whole word
+                # and a visible … when there is more, with the whole of it in its title.
                 head_el = page.locator("#mg-side-body .mg-side-head h2")
                 head = head_el.text_content().strip()
-                assert head and LONG_NAME.startswith(head) and (head == LONG_NAME or LONG_NAME[len(head)] == " "), head
-                assert not head.endswith(("…", "...", "..")), head
+                assert head == LONG_NAME or (head.endswith("…") and LONG_NAME.startswith(head[:-1]) and not LONG_NAME[len(head) - 1].isalnum()), head
                 assert LONG_NAME in (head_el.get_attribute("title") or head_el.get_attribute("data-full") or head), "the whole name stays with the heading"
                 assert page.evaluate("""(() => { const h = document.querySelector('#mg-side-body .mg-side-head h2');
                     const r = document.createRange(); r.selectNodeContents(h);

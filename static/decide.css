@@ -3,7 +3,7 @@
 .section.is-decide:not([hidden]) { display: flex; flex-direction: column; height: 100%; padding-bottom: 0; }
 .is-decide > .page-bar { flex: none; }
 .is-decide > [id$="-content"] { flex: 1; display: grid; min-height: 0; margin: 0 calc(-1 * var(--f-pad)) !important; }
-.decide { display: grid; grid-template-columns: 360px minmax(0, 1fr); min-width: 0; min-height: 0; }
+.decide { display: grid; grid-template-columns: clamp(340px, 32%, 460px) minmax(0, 1fr); min-width: 0; min-height: 0; }
 .decide.is-empty { grid-template-columns: minmax(0, 1fr); }
 .decide.is-empty > .decide-pane { display: none; }
 .decide-side { display: flex; flex-direction: column; min-width: 0; min-height: 0; border-right: var(--f-hair) solid var(--f-line); }
@@ -82,6 +82,19 @@
 .letter-to + .letter-words { border-top: var(--f-hair) solid var(--f-line); }
 .letter-words p { max-width: 72ch; white-space: pre-wrap; overflow-wrap: anywhere; }
 .letter-words p + p { margin-top: 12px; }
+details.letter > summary { display: flex; align-items: center; justify-content: space-between; list-style: none; cursor: pointer; transition: background-color var(--m-state) var(--f-ease); }
+details.letter > summary::-webkit-details-marker { display: none; }
+details.letter > summary:hover { background: var(--f-fill-2); }
+details.letter > summary .ic { width: 14px; height: 14px; color: var(--f-muted); transform: rotate(-90deg); transition: transform var(--m-move) var(--f-ease); }
+details.letter[open] > summary .ic { transform: none; }
+details.letter:not([open]) > summary { border-bottom: 0; }
+/* the few facts of a suggestion, as a small table */
+.decide-name + .acard-trigger { margin: 14px 0 0; }
+.ask-facts { display: grid; grid-template-columns: 72px minmax(0, 1fr); max-width: 520px; margin: 20px 0 0; font-size: var(--t15); }
+.ask-facts > * { margin: 0; padding: 11px 0; border-top: var(--f-hair) solid var(--f-line); line-height: 1.4; }
+.ask-facts > :nth-last-child(-n+2) { border-bottom: var(--f-hair) solid var(--f-line); }
+.ask-facts dt { color: var(--f-muted); font-size: var(--t13); line-height: 21px; }
+.ask-facts dd { color: var(--f-fg); }
 /* the one line that says what led to it */
 .acard-trigger { display: flex; align-items: flex-start; gap: 8px; max-width: 72ch; color: var(--f-muted); line-height: 20px; }
 .acard-trig-mark { display: inline-grid; place-items: center; flex: none; width: 20px; height: 20px; color: var(--f-muted); }
@@ -109,8 +122,6 @@
 
 /* the same ask inside something else: a card on a goal, bare in its opened row on the Overview */
 .acard.is-card { position: relative; display: grid; overflow: hidden; }
-.home-asks { padding: 0 16px; }
-.home-asks + .row-list { border-top: var(--f-hair) solid var(--f-line); }
 .acard.is-card > .title-bar { border-bottom: 0; }
 .acard.is-card .acard-head { flex: 1; min-width: 0; overflow: hidden; white-space: nowrap; font: 600 var(--t13)/1.4 var(--f-sans); }
 .acard.is-card > .acard-body { margin-top: 0; padding: 12px 16px 12px 56px; }

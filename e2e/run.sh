@@ -66,7 +66,7 @@ echo "Starting frontend on 127.0.0.1:${FRONTEND_PORT} -> api ${BACKEND_TAILNET_B
 FRONTEND_PID=$!
 
 # wait for both to report ready
-for i in $(seq 1 50); do
+for i in $(seq 1 200); do
   grep -q READY "$BACKEND_LOG" 2>/dev/null && grep -q READY "$FRONTEND_LOG" 2>/dev/null && grep -q READY "$SECOND_LOG" 2>/dev/null && break
   sleep 0.2
 done
