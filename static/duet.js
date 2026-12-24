@@ -9,12 +9,12 @@
 // reply is read back into the thread like every other message. A new session starts a code change
 // (POST /code/change), whose merge comes back as an ordinary ask.
 
-import { showText, showTitle, foldLead, splitRunOn, sessionName, splitRouting, splitQuote, stripMedia, wholeSentences, dropClippedTail, splitInlineBullets } from './clean.js?v=pass6';
+import { showText, showTitle, foldLead, splitRunOn, sessionName, splitRouting, splitQuote, stripMedia, wholeSentences, dropClippedTail, splitInlineBullets } from './clean.js?v=pass7';
 
 // No blobs at rest: a message past about four lines or 280 characters shows its lead and structure;
 // the rest opens from one control (clean.js foldLead).
 const PREVIEW_CHARS = 240; // the API's short preview; a message longer than this has its whole text fetched
-import { rowHTML } from './rows.js?v=pass6';
+import { rowHTML } from './rows.js?v=pass7';
 
 export function initDuet(deps) {
   const { botTitle = 'Blatbot', apiBase = () => '/console/api', api, post, escapeHTML, icon, avatar, channelMark, formatTime, showNotice, state, navigate, surfaceWord, relTime } = deps;
@@ -1153,6 +1153,7 @@ export function initDuet(deps) {
     const fold = t.closest('[data-fold-word]')?.parentElement.querySelector('[data-fold-toggle]') || t.closest('[data-fold-toggle]');
     if (fold) {
       const rest = fold.parentElement.querySelector('.fold-rest');
+      if (!rest) return;   // a part of a page behind the gear, which opens itself (toggleFold, console.js)
       const open = rest.hidden;
       rest.hidden = !open;
       fold.setAttribute('aria-expanded', String(open));

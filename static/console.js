@@ -1,22 +1,22 @@
-import { kindIcon, loadExtraRules } from './iconrules.js?v=pass6';
-import { initPrepared } from './prepared.js?v=pass6';
-import { initMemGraph } from './memgraph.js?v=pass6';
-import { initBrain } from './brain.js?v=pass6';
-import { initBrainAccess } from './brainaccess.js?v=pass6';
-import { initGoals } from './goals.js?v=pass6';
-import { initTodo, markOf as suggestionMark, titleOf as suggestionTitle, wordsOf, noIds } from './todo.js?v=pass6';
-import { initTerminal } from './terminal.js?v=pass6';
-import { initDreams } from './dreams.js?v=pass6';
-import { initArchitecture } from './architecture.js?v=pass6';
-import { initDuet } from './duet.js?v=pass6';
-import { initApprovalCards } from './approvalcard.js?v=pass6';
-import { createDecide } from './decide.js?v=pass6';
-import { initTools } from './tools.js?v=pass6';
-import { capabilityGroups, capabilitiesHTML, inListOrder } from './capgroups.js?v=pass6';
-import { logoFor } from './logos.js?v=pass6';
-import { inboxEvents, barHTML, inboxListHTML, openedHTML, INBOX_PAGE } from './inbox.js?v=pass6';
-import { rowHTML, markHTML, noneHTML, endHTML, tabsHTML, factsHTML, dayHTML, setRowOpen } from './rows.js?v=pass6';
-import { showText, foldAt, wholeSentences, dropClippedTail, wholeName, askName, askWhole } from './clean.js?v=pass6';
+import { kindIcon, loadExtraRules } from './iconrules.js?v=pass7';
+import { initPrepared } from './prepared.js?v=pass7';
+import { initMemGraph } from './memgraph.js?v=pass7';
+import { initBrain } from './brain.js?v=pass7';
+import { initBrainAccess } from './brainaccess.js?v=pass7';
+import { initGoals } from './goals.js?v=pass7';
+import { initTodo, markOf as suggestionMark, titleOf as suggestionTitle, wordsOf, noIds } from './todo.js?v=pass7';
+import { initTerminal } from './terminal.js?v=pass7';
+import { initDreams } from './dreams.js?v=pass7';
+import { initArchitecture } from './architecture.js?v=pass7';
+import { initDuet } from './duet.js?v=pass7';
+import { initApprovalCards } from './approvalcard.js?v=pass7';
+import { createDecide } from './decide.js?v=pass7';
+import { initTools } from './tools.js?v=pass7';
+import { capabilityGroups, capabilitiesHTML, inListOrder } from './capgroups.js?v=pass7';
+import { logoFor } from './logos.js?v=pass7';
+import { inboxEvents, barHTML, inboxListHTML, openedHTML, INBOX_PAGE } from './inbox.js?v=pass7';
+import { rowHTML, markHTML, noneHTML, endHTML, tabsHTML, factsHTML, dayHTML, foldHTML, kvHTML, setRowOpen } from './rows.js?v=pass7';
+import { showText, foldAt, wholeSentences, dropClippedTail, wholeName, askName, askWhole } from './clean.js?v=pass7';
 
 // Config comes from config.js, served beside this page. Every request this client
 // makes, including the live event stream, goes through these two values.
@@ -81,7 +81,7 @@ const state = {
   outbox: null,
   followups: null,
   suggestions: null,
-  settings: ['Speaking', 'Safety', 'Memory', 'Engine', 'Pages', 'Other'],
+  settings: [],
   settingStatus: {},
   selectedPerson: null,
   activityFilter: 'all',
@@ -238,7 +238,7 @@ const approvalCards = initApprovalCards({ escapeHTML, icon, avatar, apiBase: () 
 // The Dreams card under the graph (the nightly memory review) lives in dreams.js.
 const dreams = initDreams({ api, post, escapeHTML, icon, showNotice });
 // The Tools section of the Settings page (every tool's class and the permission that applies to it) lives in tools.js.
-const toolsView = initTools({ api, post, escapeHTML, icon, formatTime, botTitle: () => BOT_TITLE, avatarUrl: () => `${API}/avatar` });
+const toolsView = initTools({ api, post, escapeHTML, icon, formatTime, botTitle: () => BOT_TITLE, avatarUrl: () => `${API}/avatar`, onDrawn: () => { drawTabs('settings'); if (tabOf('settings') === 'changes') toolsView.openChanges(); } });
 const duet = initDuet({ botTitle: BOT_TITLE, apiBase: () => API, api, post, escapeHTML, icon, avatar: (...a) => avatar(...a), channelMark: (...a) => channelMark(...a), formatTime, showNotice, state, navigate: (...a) => navigate(...a), surfaceWord: (...a) => surfaceWord(...a), relTime });
 
 function escapeHTML(value = '') {
@@ -662,9 +662,7 @@ document.addEventListener('click', event => {
 // scrolled (growLists). What each page folds is named here.
 const REST_FOLD = {
   memory: ['User instructions', 'Past messages', 'User notes', 'Who can read it', 'Graph memory', 'Task progress', 'Workstreams'],
-  goals: ['Heartbeat'],
   permissions: ['Always allowed', 'Notes and memory'],
-  settings: ['Speaking', 'Safety', 'Memory', 'Engine', 'Pages', 'Other'],
 };
 // Sections inside a card that fold under their own band: [heading selector, its text].
 const REST_SECTIONS = {
@@ -712,6 +710,50 @@ function applyRest() {
     }
   }
 }
+// ---- A page's parts as tabs (2026-12-23, round 2: one primary thing on a screen) ------------------------------------
+// [data-tabs] is the line under a page's header and each [data-part] on that page one of its parts; only the chosen one
+// is drawn. The offer is the page's own (a settings group the gateway adds is a tab with no change here): [key, word,
+// waits] where waits puts a dot by the word. The choice is in the address (?tab=), so a reload or a link comes back to it.
+const PAGE_TABS = {
+  settings: () => (state.settings.length ? [...new Set(state.settings.map(s => s.group || 'Other'))].map(g => [g, g]) : [])
+    .concat(toolsView.missing() ? [] : [['tools', 'Tools'], ['changes', 'Changes']], [['system', 'System', systemWaits()]]),
+};
+state.tabs = {};
+function tabOf(view, tabs = PAGE_TABS[view]?.() || []) { return tabs.some(([k]) => k === state.tabs[view]) ? state.tabs[view] : tabs[0]?.[0]; }
+function drawTabs(view = state.activeView) {
+  const page = PAGE_TABS[view] && document.getElementById(view);
+  const bar = page?.querySelector(':scope > [data-tabs]');
+  if (!bar) return;
+  const tabs = PAGE_TABS[view]();
+  const on = tabOf(view, tabs);
+  const words = tabs.map(t => t.slice(0, 2).join('=')).join('|');
+  if (bar._words !== words) {
+    bar._words = words;
+    bar.querySelector(':scope > .tabs')?.remove();
+    bar.insertAdjacentHTML('afterbegin', tabsHTML(tabs, on, 'data-page-tab', { label: VIEW_TITLES[view] }));
+  }
+  tabs.forEach(([key, , waits]) => {
+    const tab = bar.querySelector(`[data-page-tab="${CSS.escape(key)}"]`);
+    tab.setAttribute('aria-pressed', String(key === on));
+    tab.toggleAttribute('data-dot', Boolean(waits));
+  });
+  for (const part of page.querySelectorAll('[data-part]')) part.classList.toggle('is-on', part.dataset.part === on);
+}
+function showTab(view, key, { address = true } = {}) {
+  state.tabs[view] = key;
+  drawTabs(view);
+  if (view === 'settings' && key === 'changes') toolsView.openChanges();
+  if (view === 'settings') $$('#settings-list [data-part].is-on textarea').forEach(growSettingTextarea);
+  if (!address || state.activeView !== view) return;
+  const url = new URL(location.href);
+  url.searchParams.delete('open'); url.searchParams.delete('tool');
+  url.searchParams.set('tab', key);
+  history.replaceState(history.state, '', url);
+}
+document.addEventListener('click', event => {
+  const tab = event.target.closest('[data-page-tab]');
+  if (tab) { showTab(tab.closest('[data-view]').dataset.view, tab.dataset.pageTab); pageTop(); }
+});
 // A list goes on as it is scrolled: when its end comes near the view, the page draws the next rows (no "Show all").
 const GROW = {
   inbox: () => growInbox(),
@@ -754,10 +796,13 @@ function revealFold(key, view = state.activeView, tries = 0) {
   history.replaceState(history.state, '', url);
 }
 function openFromAddress(view) {
-  const want = new URLSearchParams(location.search).get('open');
+  const asked = new URLSearchParams(location.search);
+  const want = asked.get('open');
+  if (PAGE_TABS[view] && (asked.get('tab') || want)) state.tabs[view] = asked.get('tab') || want;
   if (want && REST_FOLD[view]?.includes(want)) revealFold(restKey(view, want), view);
   const tool = new URLSearchParams(location.search).get('tool');
-  if (view === 'settings' && tool) toolsView.reveal(tool);
+  if (view === 'settings' && tool) { state.tabs.settings = 'tools'; toolsView.reveal(tool); }
+  drawTabs(view);
 }
 document.addEventListener('click', event => {
   const go = event.target.closest('[data-open-section]');
@@ -2099,16 +2144,22 @@ function renderHealth() {
   const tunnelUp = tunnel === 'up' || tunnel === true || (tunnel && tunnel.connected === true);
   const tunnelWhere = tunnel && typeof tunnel === 'object' ? (tunnel.url || tunnel.mode || '') : '';
   const line = item => escapeHTML(typeof item === 'string' ? item : (item?.text || item?.message || JSON.stringify(item)));
-  const problems = interruptedCount + errors.length + (tunnelUp ? 0 : 1);
-  $('#health-content').innerHTML = `<section class="card"><header class="title-bar"><span class="tb-icon tone-${problems ? 'waiting' : 'done'}">${icon('system')}</span><h2>System</h2>${tunnelUp && !errors.length ? '' : '<span class="pill tone-waiting">Check</span>'}</header>
-  <dl class="stat-strip">
-    <div class="stat"><dt>Tunnel</dt><dd>${tunnelUp ? 'Up' : '<span class="state state-failed">Down</span>'}${tunnelWhere ? `<span class="stat-note">${escapeHTML(String(tunnelWhere).replace(/^https?:\/\//, ''))}</span>` : ''}</dd></div>
-    <div class="stat"><dt>Uptime</dt><dd class="num">${escapeHTML(formatDuration(state.health.uptime_s ?? state.health.uptime_seconds))}</dd></div>
-    <div class="stat"><dt>Last restart</dt><dd class="num">${escapeHTML(formatTime(state.health.last_restart))}</dd></div>
-    <div class="stat"><dt>Interrupted runs</dt><dd class="num${interruptedCount ? ' is-warn' : ''}">${interruptedCount}</dd></div>
-    <div class="stat"><dt>Recent errors</dt><dd class="num${errors.length ? ' is-bad' : ''}">${errors.length}</dd></div>
-  </dl>
-  ${interrupted.length || errors.length ? `<ul class="row-list system-log">${interrupted.map(item => `<li class="row"><span class="state state-pending">Interrupted</span><span class="row-main"><span class="row-title">${line(item)}</span></span></li>`).join('')}${errors.map(item => `<li class="row"><span class="state state-failed">Error</span><span class="row-main"><span class="row-title">${line(item)}</span></span></li>`).join('')}</ul>` : ''}</section>`;
+  const log = (word, tone, item) => `<div class="kv"><b><span class="st" data-tone="${tone}">${word}</span></b><div class="kv-v">${line(item)}</div></div>`;
+  $('#health-content').innerHTML = kvHTML('Tunnel', '', { html: tunnelUp ? 'Up' : '<span class="st" data-tone="bad">Down</span>' })
+    + kvHTML('Address', String(tunnelWhere).replace(/^https?:\/\//, ''))
+    + kvHTML('Uptime', formatDuration(state.health.uptime_s ?? state.health.uptime_seconds))
+    + kvHTML('Last restart', formatTime(state.health.last_restart))
+    + kvHTML('Interrupted runs', '', { html: `<span class="st"${interruptedCount ? ' data-tone="wait"' : ''}>${interruptedCount}</span>` })
+    + kvHTML('Recent errors', '', { html: `<span class="st"${errors.length ? ' data-tone="bad"' : ''}>${errors.length}</span>` })
+    + interrupted.map(item => log('Interrupted', 'wait', item)).join('') + errors.map(item => log('Error', 'bad', item)).join('');
+  drawTabs('settings');
+}
+// A dot by System on the Settings tabs: the tunnel is down or something went wrong lately.
+function systemWaits() {
+  const h = state.health;
+  if (!h) return false;
+  const t = h.tunnel;
+  return !(t === 'up' || t === true || t?.connected === true) || (h.errors || h.recent_errors || []).length > 0;
 }
 
 async function refreshHealth({ throwOnError = false } = {}) {
@@ -2712,41 +2763,36 @@ function renderSettings() {
     return map;
   }, new Map());
   const SOURCE_WORDS = { console: 'Changed here', environment: 'Set on the server' };
-  const rowHTML = setting => {
+  const settingRow = setting => {
     const serious = isSeriousSetting(setting);
     const status = state.settingStatus[setting.name];
     const changed = setting.source === 'console' || setting.value !== setting.default;
+    const source = SOURCE_WORDS[setting.source];
     return `<div class="setting-row f-row${serious ? ' is-serious' : ''}" data-setting-name="${escapeHTML(setting.name)}">
         <div class="setting-copy">
-          ${setting.help ? `<details class="setting-about f-fold"><summary class="setting-label" title="${escapeHTML(setting.name)}">${escapeHTML(setting.label)}${serious ? '<span class="tag tag-warn">Serious</span>' : ''}</summary><div class="f-fold-body"><p class="setting-help">${escapeHTML(setting.help)}</p></div></details>`
-            : `<div class="setting-label" title="${escapeHTML(setting.name)}">${escapeHTML(setting.label)}${serious ? '<span class="tag tag-warn">Serious</span>' : ''}</div>`}
+          ${setting.help ? `<details class="setting-about f-fold"><summary class="setting-label">${escapeHTML(setting.label)}${serious ? '<span class="st" data-tone="wait">Serious</span>' : ''}</summary><div class="f-fold-body"><p class="setting-help">${escapeHTML(setting.help)}</p>${source ? `<p class="setting-help">${source}</p>` : ''}</div></details>`
+            : `<div class="setting-label"${source ? ` title="${source}"` : ''}>${escapeHTML(setting.label)}${serious ? '<span class="st" data-tone="wait">Serious</span>' : ''}</div>`}
         </div>
-        <div class="setting-value">
-          ${settingControl(setting)}
-          <div class="setting-meta">
-            ${SOURCE_WORDS[setting.source] ? `<span class="pill f-chip${setting.source === 'console' ? ' tone-accent' : ''}">${SOURCE_WORDS[setting.source]}</span>` : ''}
-            ${changed ? '<button class="button button-quiet button-small setting-reset f-quiet" type="button" data-reset-setting>Reset</button>' : ''}
-            <span class="setting-save-state${status?.type === 'error' ? ' is-error' : ''}" role="status">${escapeHTML(status?.text || '')}</span>
-          </div>
+        <div class="setting-meta">
+          <span class="setting-save-state${status?.type === 'error' ? ' is-error' : ''}" role="status">${escapeHTML(status?.text || '')}</span>
+          ${changed ? '<button class="button button-quiet button-small setting-reset f-quiet" type="button" data-reset-setting>Reset</button>' : ''}
         </div>
+        <div class="setting-value">${settingControl(setting)}</div>
       </div>`;
   };
-  const GROUP_ICONS = { Speaking: 'groups', Safety: 'approvals', Memory: 'memory', Pages: 'pages', Schedules: 'schedule', Engine: 'runs', Models: 'runs' };
-  const groupHTML = (prefix, entries) => entries.map(([group, settings], groupIndex) => `<section class="card settings-group" aria-labelledby="${prefix}-${groupIndex}">
-    <header class="title-bar"><span class="tb-icon">${icon(GROUP_ICONS[group] || 'settings')}</span><h2 id="${prefix}-${groupIndex}">${escapeHTML(group)}</h2></header>
-    <div class="settings-panel">${settings.map(rowHTML).join('')}</div>
-  </section>`).join('');
-  const split = advanced => [...groups.entries()].map(([group, settings]) => [group, settings.filter(setting => ADVANCED_SETTINGS.has(setting.name) === advanced)]).filter(([, settings]) => settings.length);
-  host.innerHTML = groupHTML('settings-group', split(false))
-    + `<details class="advanced-settings card"${state.advancedOpen ? ' open' : ''}><summary class="title-bar"><span class="tb-icon">${icon('auto')}</span><h2>Advanced</h2><span class="fold-chev" aria-hidden="true">${icon('chev')}</span></summary><div class="advanced-body">
-      ${groupHTML('settings-advanced', split(true))}
-      <p class="advanced-link"><a class="button button-secondary button-small" href="${VIEW_PATHS.scopes}" data-route="scopes">Every permission</a></p>
-    </div></details>`;
-  $('.advanced-settings', host)?.addEventListener('toggle', event => { state.advancedOpen = event.target.open; });
+  // Each group is a tab of its own (PAGE_TABS): its everyday settings as rows, the rarely used ones folded at the end.
+  host.innerHTML = [...groups.entries()].map(([group, settings]) => {
+    const usual = settings.filter(s => !ADVANCED_SETTINGS.has(s.name)), rare = settings.filter(s => ADVANCED_SETTINGS.has(s.name));
+    const key = `settings:advanced:${group}`;
+    return `<section class="settings-group" data-part="${escapeHTML(group)}" aria-label="${escapeHTML(group)}">${usual.map(settingRow).join('')}${rare.length && usual.length
+      ? foldHTML({ key, title: 'Advanced', open: foldIsOpen(key), chev: icon('chev'), body: rare.map(settingRow).join('') }) : rare.map(settingRow).join('')}</section>`;
+  }).join('');
+  drawTabs('settings');
   $$('textarea[data-setting-control]', host).forEach(growSettingTextarea);
 }
 
 function growSettingTextarea(textarea) {
+  if (!textarea.offsetParent) return;
   textarea.style.height = 'auto';
   textarea.style.height = `${textarea.scrollHeight + 2}px`;
 }
@@ -2985,9 +3031,10 @@ document.addEventListener('click', event => {
     if (routeLink.matches('[data-home]')) { navigate(document.body.dataset.side === 'main' ? VIEW_PATHS.everything : state.lastMainPath || VIEW_PATHS.everything); return; }
     // On the strip's own pages only the gear leads behind it (and a value that names the setting it is).
     if (document.body.dataset.side === 'main' && !SHELL_ROUTES.has(routeLink.dataset.route) && !routeLink.matches('[data-gear], .sg-off')) return;
-    // a link may carry what to open on its page (?tool= opens one tool in Settings)
+    // a link may carry what to open on its page (?tool= one tool in Settings, ?tab= one part of a page)
     const to = new URL(routeLink.getAttribute('href'), location.href);
-    navigate(to.pathname + (to.searchParams.has('tool') ? `?tool=${encodeURIComponent(to.searchParams.get('tool'))}` : ''));
+    const carries = ['tool', 'tab'].find(k => to.searchParams.has(k));
+    navigate(to.pathname + (carries ? `?${carries}=${encodeURIComponent(to.searchParams.get(carries))}` : ''));
     return;
   }
   const decisionButton = event.target.closest('[data-decision]');

@@ -11,11 +11,11 @@ post, so it changes nothing anywhere. It reads the page headless (WebKit when it
 the owner uses Safari, else Chromium). Run it against a running frontend (as e2e/run.sh does), or
 with no argument: it then serves this repo's frontend itself on a free port and stops it after.
 
-  S1  every setting is a row (.setting-row.f-row, data-setting-name) with its control, in its group;
+  S1  every setting is a row (.setting-row.f-row, data-setting-name) with its control, on its group's tab;
   S2  a row's words sit behind its name at rest, open on a click and shut on a second click;
   S3  a switch, a choice, a number and a text each post {name, value} to /settings, as before;
   S4  the page wears the frame (2026-12-23, on every page): the frame's page level behind it, the header a
-      56px row with its mark in a tile, cards on the frame's card level;
+      56px row with its mark in a tile, its rows straight on the page, no card (2026-12-23, round 2);
   S5  at 390 the page never scrolls sideways, with a group and a row's words open;
   S6  the side menu and the page share the chat area's colouring (2026-12-17: "dark sidebar nonsidebar same
       coloring"): on Settings the menu's background is the chat side list's and the page's is the chat page's,
@@ -111,13 +111,15 @@ def main():
                 page.route('**/console/api/**', api)
                 page.goto(frontend + '/console/settings')
                 expect(page.locator('#settings-list .setting-row')).not_to_have_count(0)
-                # every group open, so every row and control is on screen (the page folds its groups at rest)
-                page.wait_for_selector('#settings .settings-group[data-fold]', state='attached')
-                page.wait_for_timeout(200)
-                page.evaluate("""() => { document.querySelectorAll('#settings [data-fold].is-folded [data-fold-toggle]').forEach(b => b.click());
-                                       const adv = document.querySelector('#settings .advanced-settings'); if (adv) adv.open = true; }""")
+                # each group is a tab (2026-12-23, round 2); the rarely used ones are open in every one of them
+                expect(page.locator('#settings [data-page-tab="Speaking"]')).to_have_attribute('aria-pressed', 'true')
+                page.evaluate("() => document.querySelectorAll('#settings [data-fold].is-folded [data-fold-toggle]').forEach(b => b.click())")
                 page.wait_for_timeout(400)
                 return context, page
+
+            def tab(page, name):
+                page.locator(f'#settings [data-page-tab="{name}"]').click()
+                expect(page.locator(f'#settings-list [data-part="{name}"]')).to_be_visible()
 
             def s1():
                 context, page = open_page(1400)
@@ -128,8 +130,11 @@ def main():
                     expect(row).to_have_count(1)
                     expect(row.locator(kinds[s['kind']])).to_have_count(1)
                     expect(row.locator('.setting-label')).to_contain_text(s['label'])
-                    group = row.locator('xpath=ancestor::section[contains(@class,"settings-group")][1]//h2').first.inner_text().strip()
+                    group = row.locator('xpath=ancestor::section[contains(@class,"settings-group")][1]').get_attribute('data-part')
                     assert group == s['group'], (s['name'], group)
+                    tab(page, group)
+                    expect(row).to_be_visible()
+                    assert page.locator('#settings-list [data-part].is-on').count() == 1, 'one group on screen at a time'
                 context.close()
 
             def s2():
@@ -154,8 +159,10 @@ def main():
                 row = lambda n: page.locator(f'#settings-list [data-setting-name="{n}"]')
                 row('WATCH_EVENTS').locator('.setting-toggle').click()
                 row('UPDATES_CHANNEL').locator('select').select_option('imessage')
+                tab(page, 'Engine')
                 num = row('SESSION_HOURS').locator('input[type=number]')
                 num.fill('96')
+                tab(page, 'Speaking')
                 text = row('ROOM_ROLE').locator('textarea')
                 text.fill('A quiet assistant.')
                 page.wait_for_timeout(1200)
@@ -169,15 +176,15 @@ def main():
             def s4():
                 context, page = open_page(1400)
                 look = page.evaluate("""() => {
-                  const s = document.querySelector('#settings'), bar = s.querySelector(':scope > .page-bar'), card = s.querySelector('.card');
+                  const s = document.querySelector('#settings'), bar = s.querySelector(':scope > .page-bar');
                   const root = getComputedStyle(document.documentElement);
                   const bg = el => getComputedStyle(el).backgroundColor;
                   const probe = v => { const d = document.createElement('div'); d.style.background = root.getPropertyValue(v); document.body.append(d); const c = bg(d); d.remove(); return c; };
                   return { page: (e => { for (let el = e; el && el !== document.body; el = el.parentElement) { const c = getComputedStyle(el).backgroundColor; if (c !== 'rgba(0, 0, 0, 0)' && c !== 'transparent') return c; } return getComputedStyle(document.body, '::before').backgroundColor; })(s.closest('main')), wantPage: probe('--f-page'), barH: bar.getBoundingClientRect().height,
-                           tile: getComputedStyle(bar.querySelector('.pb-icon')).width, card: bg(card), wantCard: probe('--f-card') };
+                           tile: getComputedStyle(bar.querySelector('.pb-icon')).width, cards: [...s.querySelectorAll('.card, .panel')].length };
                 }""")
                 assert look['page'] == look['wantPage'], look
-                assert look['card'] == look['wantCard'], look
+                assert look['cards'] == 0, look
                 assert abs(look['barH'] - 56) < 1, look
                 assert look['tile'] == '28px', look
                 context.close()
@@ -208,10 +215,10 @@ def main():
                     assert gear['page'] == chat['page'], (width, gear, chat)
                     context.close()
 
-            check(1, 'Every setting is a row with its control, in its group', s1)
+            check(1, "Every setting is a row with its control, on its group's tab", s1)
             check(2, "A row's words sit behind its name, open on a click and shut on a second", s2)
             check(3, 'A switch, a choice, a number and a text post the same payload to /settings', s3)
-            check(4, "The page wears the chat area's skin: page level, 56px header, mark tile, card level", s4)
+            check(4, "The page wears the chat area's skin: page level, 56px header, mark tile, no card", s4)
             check(5, 'At 390 nothing scrolls sideways', s5)
             check(6, "The side menu and the page share the chat area's colouring, at 1400 and 390", s6)
             browser.close()

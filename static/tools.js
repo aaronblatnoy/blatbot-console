@@ -7,7 +7,7 @@
 // allowed), the tools by connection, and the changes. The table is read once per visit (GET /tools) and filtered
 // here; connections are folded and a connection's rows are drawn only when it is opened. Every change posts at once,
 // shows on its row that it was saved, and a failed one says so on the row and puts the control back.
-import { logoFor, loadPrivateLogos, properWords } from './logos.js?v=pass6';
+import { logoFor, loadPrivateLogos, properWords } from './logos.js?v=pass7';
 
 const CLASSES = ['read', 'write', 'hard_write'];
 const CLASS_NAME = { read: 'Read', write: 'Write', hard_write: 'Hard write' };
@@ -64,11 +64,11 @@ export function changeView(ch, classNames) {
            connection: String(ch.connection || ''), name: readableName(String(ch.target || '').split('#')[0] || ch.tool) || ch.tool };
 }
 
-export function initTools({ api, post, escapeHTML: esc, icon, formatTime, botTitle, avatarUrl }) {
+export function initTools({ api, post, escapeHTML: esc, icon, formatTime, botTitle, avatarUrl, onDrawn = () => {} }) {
   const S = {
     loaded: false, missing: false, failed: '', loading: null, drawnAt: 0,
     tools: [], by: new Map(), classes: {}, groups: [], groupBy: new Map(),
-    listOpen: false, changesOpen: false, open: new Set(), openTool: '', q: '', cls: '', only: '',
+    changesOpen: false, open: new Set(), openTool: '', q: '', cls: '', only: '',
     changes: null, changesFailed: '', status: new Map(), timers: new Map(), want: null,
   };
   const host = () => document.getElementById('tools-host');
@@ -228,9 +228,8 @@ export function initTools({ api, post, escapeHTML: esc, icon, formatTime, botTit
         <span class="tc-val">${num(n)}</span>
         <span class="tc-end">${icon('chev')}</span>
       </button>` : '';
-    return `<section class="card tc-card" id="tool-classes" aria-labelledby="tc-classes-title">
-      <header class="title-bar"><span class="tb-icon">${icon('permissions')}</span><h2 id="tc-classes-title">Tool classes</h2></header>
-      <div class="tc-rows">${CLASSES.map(row).join('')}${c.unclassified || c.unconfirmed ? `<div class="tc-rule-line"></div>${look('unclassified', c.unclassified)}${look('unconfirmed', c.unconfirmed)}` : ''}</div>
+    return `<section class="tc-card" id="tool-classes" aria-label="Tool classes">
+      <div class="tc-rows">${CLASSES.map(row).join('')}${c.unclassified || c.unconfirmed ? `${look('unclassified', c.unclassified)}${look('unconfirmed', c.unconfirmed)}` : ''}</div>
     </section>`;
   }
 
@@ -360,17 +359,9 @@ export function initTools({ api, post, escapeHTML: esc, icon, formatTime, botTit
     return `<div class="tc-bar">
         <label class="tc-search">${icon('search')}<span class="visually-hidden">Find a tool</span><input type="search" data-tc-q value="${esc(S.q)}" autocomplete="off" spellcheck="false"></label>
         <div class="tc-seg tc-filter" role="group" aria-label="Class">${segBtn('data-tc-cls', '', 'All', !S.cls, null)}${CLASSES.map(k => segBtn('data-tc-cls', k, CLASS_NAME[k], S.cls === k, null)).join('')}</div>
-        <div class="tc-seg tc-filter" role="group" aria-label="Unclassified or unconfirmed">${c.unclassified ? segBtn('data-tc-only', 'unclassified', 'Unclassified', S.only === 'unclassified', c.unclassified) : ''}${c.unconfirmed ? segBtn('data-tc-only', 'unconfirmed', 'Unconfirmed', S.only === 'unconfirmed', c.unconfirmed) : ''}</div>
+        <div class="tc-seg tc-filter" role="group" aria-label="Unclassified or unconfirmed">${c.unclassified ? segBtn('data-tc-only', 'unclassified', 'Unclassified', S.only === 'unclassified', null) : ''}${c.unconfirmed ? segBtn('data-tc-only', 'unconfirmed', 'Unconfirmed', S.only === 'unconfirmed', null) : ''}</div>
       </div>
       <div class="tc-groups" role="list">${groups.length ? groups.map(x => groupHTML(x, openAll)).join('') : '<div class="tc-none">None</div>'}</div>`;
-  }
-
-  function foldCard(id, key, title, iconName, open, body) {
-    return `<section class="card tc-card tc-fold${open ? '' : ' is-folded'}" id="${id}" data-tc-fold="${key}" aria-labelledby="${id}-title">
-      <header class="title-bar" data-tc-toggle="${key}"><span class="tb-icon">${icon(iconName)}</span><h2 id="${id}-title">${title}</h2>
-        <div class="tb-actions"><button type="button" class="icon-button fold-chev" data-tc-toggle="${key}" aria-expanded="${open}" aria-controls="${id}-body" aria-label="${title}">${icon('chev')}</button></div></header>
-      <div class="tc-body" id="${id}-body"${open ? '' : ' inert'}><div class="tc-inner">${open ? body() : ''}</div></div>
-    </section>`;
   }
 
   function changesInner() {
@@ -404,12 +395,11 @@ export function initTools({ api, post, escapeHTML: esc, icon, formatTime, botTit
     const after = valueWords(ch.what, ch.after);
     const kind = ch.what === 'class' ? 'Class' : ch.what === 'permission' ? 'Permission' : 'Own permission';
     const f = changeFacts(ch);
-    return `<div class="tc-row tc-chrow" role="listitem" title="${esc(who(ch.by || ''))}">
+    return `<div class="tc-row tc-chrow" role="listitem" title="${esc([kind, who(ch.by || '')].join(', '))}">
       <span class="tc-mark">${f.mark}</span>
-      <span class="tc-name"><span class="tc-chwhat">${esc(f.name)}</span><span class="tc-chkind">${f.conn ? `<span class="tc-chconn">${esc(f.conn)}</span>` : ''}<span>${kind}</span></span></span>
+      <span class="tc-name"><span class="tc-chwhat">${esc(f.name)}</span>${f.conn ? `<span class="tc-chconn">${esc(f.conn)}</span>` : ''}</span>
       <span class="tc-chmove"><span>${esc(before)}</span>${icon('chev')}<span>${esc(after)}</span></span>
       <span class="tc-val">${esc(relTimeShort(ch.at))}</span>
-      <span class="tc-end"></span>
     </div>`;
   }
   function relTimeShort(at) {
@@ -423,23 +413,25 @@ export function initTools({ api, post, escapeHTML: esc, icon, formatTime, botTit
   function draw() {
     const el = host();
     if (!el) return;
-    if (S.missing) { el.hidden = true; el.innerHTML = ''; return; }
+    if (S.missing) { el.hidden = true; el.innerHTML = ''; onDrawn(); return; }
     el.hidden = false;
     el.setAttribute('aria-busy', String(!S.loaded && !S.failed));
     if (!S.loaded) {
-      el.innerHTML = S.failed ? `<section class="card tc-card"><header class="title-bar"><span class="tb-icon tone-failed">${icon('permissions')}</span><h2>Tool classes</h2></header><div class="tc-none is-error">${esc(S.failed)}</div></section>` : '';
+      el.innerHTML = S.failed ? `<section data-part="tools"><div class="tc-none is-error">${esc(S.failed)}</div></section>` : '';
+      onDrawn();
       return;
     }
     const keep = el.querySelector('[data-tc-q]') === document.activeElement;
-    el.innerHTML = classesCard()
-      + foldCard('tool-list', 'list', 'Tools', 'list', S.listOpen, listInner)
-      + foldCard('tool-changes', 'changes', 'Tool changes', 'undo', S.changesOpen, changesInner);
+    // Two tabs of Settings: the classes with every connection's tools under them, and the changes made.
+    el.innerHTML = `<div data-part="tools">${classesCard()}<section class="tc-card" id="tool-list" aria-label="Tools">${listInner()}</section></div>
+      <section class="tc-card" id="tool-changes" data-part="changes" aria-label="Changes">${changesInner()}</section>`;
+    onDrawn();
     if (keep) { const q = el.querySelector('[data-tc-q]'); q.focus(); q.setSelectionRange(q.value.length, q.value.length); }
     if (!S.drawnAt) S.drawnAt = performance.now();
   }
   function redrawList() {
-    const inner = host()?.querySelector('#tool-list > .tc-body > .tc-inner');
-    if (!inner || !S.listOpen) return;
+    const inner = host()?.querySelector('#tool-list');
+    if (!inner) return;
     const groups = inner.querySelector('.tc-groups');
     const { groups: list, total } = shown();
     const openAll = filtering() && total <= OPEN_ALL_UNDER;
@@ -494,21 +486,13 @@ export function initTools({ api, post, escapeHTML: esc, icon, formatTime, botTit
     body.inert = !open;
     box.querySelectorAll(':scope > .title-bar [aria-expanded], :scope > .tc-conn, :scope > .tc-trow [data-tc-open-tool][aria-expanded]').forEach(b => b.setAttribute('aria-expanded', String(open)));
   }
-  function toggleCard(key, open = null) {
-    const box = host()?.querySelector(`[data-tc-fold="${key}"]`);
-    if (!box) return;
-    const want = open ?? box.classList.contains('is-folded');
-    if (key === 'list') S.listOpen = want;
-    if (key === 'changes') { S.changesOpen = want; if (want) loadChanges(); }
-    openFold(box, want, key === 'list' ? listInner : changesInner);
-  }
   async function loadChanges() {
     try {
       S.changes = (await api('/tools/changes?limit=200')).changes || [];
       S.changesFailed = '';
     } catch (error) { S.changesFailed = error.message; }
-    const inner = host()?.querySelector('#tool-changes > .tc-body > .tc-inner');
-    if (inner && S.changesOpen) inner.innerHTML = changesInner();
+    const inner = host()?.querySelector('#tool-changes');
+    if (inner) inner.innerHTML = changesInner();
   }
   function toggleGroup(box) {
     const key = box.dataset.tcGroup;
@@ -536,7 +520,6 @@ export function initTools({ api, post, escapeHTML: esc, icon, formatTime, botTit
     S.want = null;
     if (!t) return;
     S.q = ''; S.cls = ''; S.only = '';
-    S.listOpen = true;
     S.open.add(t.server || '(built-in)');
     S.openTool = tool;
     draw();
@@ -545,7 +528,7 @@ export function initTools({ api, post, escapeHTML: esc, icon, formatTime, botTit
   }
   function showOnly(only) {
     S.only = only; S.cls = ''; S.q = '';
-    if (!S.listOpen) { S.listOpen = true; draw(); } else redrawList();
+    redrawList();
     const box = host()?.querySelector('#tool-list');
     box?.scrollIntoView({ block: 'start', behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
   }
@@ -690,8 +673,6 @@ export function initTools({ api, post, escapeHTML: esc, icon, formatTime, botTit
       if (unc) return void unclassify(unc.dataset.tcUnclassify, unc);
       const hist = t.closest('[data-tc-history]');
       if (hist) return void toggleHistory(hist.dataset.tcHistory, hist);
-      const toggle = t.closest('[data-tc-toggle]');
-      if (toggle) return void toggleCard(toggle.dataset.tcToggle);
       const group = t.closest('[data-tc-open-group]');
       if (group) return void toggleGroup(group.closest('[data-tc-group]'));
       const row = t.closest('.tc-trow');
@@ -709,6 +690,8 @@ export function initTools({ api, post, escapeHTML: esc, icon, formatTime, botTit
     // Draw what is known now, then read the table (once per visit to Settings).
     async refresh() { bind(); draw(); await refresh(); },
     reveal(tool) { bind(); reveal(tool); },
+    openChanges() { S.changesOpen = true; loadChanges(); },
+    missing: () => S.missing,
     // The Permissions page changed a tool's own permission (an Always rule): read again on the next visit.
     invalidate() { S.loaded = false; },
     timing: () => ({ drawnAt: S.drawnAt }),

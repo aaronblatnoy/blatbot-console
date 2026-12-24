@@ -173,7 +173,7 @@ body.side-closed[data-panel="chats"] .chan-side-toggle { display: inline-grid; }
 .stack { display: grid; gap: 16px; min-width: 0; }
 /* what the page scrolls to stops under its header */
 .section :is(.card, .ln, [id$="-host"]) { scroll-margin-top: calc(var(--f-bar) + 16px); }
-.section > :is(.stack, .card, .panel, .overview-grid, .people-layout, .group-cards, .system-block, #memgraph-host, #goal-layout) { margin-top: 16px; }
+.section > :is(.stack, .card, .panel, .overview-grid, .people-layout, .group-cards, #memgraph-host, #goal-layout) { margin-top: 16px; }
 .section > .list { margin-top: 8px; }
 .section > .card + .card { margin-top: 16px; }
 
@@ -286,7 +286,7 @@ dialog::backdrop { background: var(--f-veil); }
 .startup-banner:not([hidden]) ~ main { top: calc(var(--f-gap) + 48px); }
 
 /* ---- the columns that are not the page's whole width --------------------------------------------------------------------- */
-#settings > :not(.page-bar) { max-width: 1048px; }
+#settings > :not(.page-bar, .under) { max-width: 1048px; }
 
 /* ---- a phone: the page is the window; the strip and the panel push it over --------------------------------------------- */
 @media (max-width: 760px) {
