@@ -1998,8 +1998,21 @@ def main():
                 assert cards.count() == 3, cards.count()      # active, blocked and waiting: one card per goal worked toward
                 assert cards.locator('h2').all_inner_texts() == ['Reach fifty club members', 'Move the website to the new host', 'Tidy the shared drive'], cards.locator('h2').all_inner_texts()
                 first = cards.nth(0)
-                assert first.locator('.goal-line:not(.is-add)').count() == 3 and first.locator('.goal-line.is-done').count() == 1 and first.locator('.goal-line.is-next').count() == 1
-                assert first.locator('.goal-line.is-next .goal-line-text').inner_text().strip() == 'Send the welcome note'
+                # what is left, left to right into the goal: the step that can move first, the one waiting on it after it
+                assert first.locator('.gn-node').count() == 2 and first.locator('.gn-node.st-ready').count() == 1 and first.locator('.gn-end').count() == 1
+                assert first.locator('.gn-node.st-ready .goal-line-text').inner_text().strip() == 'Send the welcome note'
+                at = [first.locator(sel).bounding_box() for sel in ('.gn-done', '.gn-node.st-ready', '.gn-node.st-later', '.gn-end')]
+                assert all(a['x'] + a['width'] < b['x'] for a, b in zip(at, at[1:])), at
+                # what is finished is one stack that opens to its names in place
+                assert first.locator('.gn-done .gn-pips i').count() == 1
+                first.locator('.gn-done').click(); page.wait_for_timeout(500)
+                assert first.locator('.gn-done-row').all_inner_texts() == ['Collect the interest list']
+                first.locator('.gn-done-head').click(); page.wait_for_timeout(500)
+                # a step opens beside the drawing, and closes
+                first.locator('.gn-node.st-ready .goal-line-text').click(); page.wait_for_timeout(500)
+                assert page.locator('#goal-side-body .gs-name').input_value() == 'Send the welcome note'
+                page.keyboard.press('Escape'); page.wait_for_timeout(500)
+                assert page.locator('#goal-layout.is-open').count() == 0
                 assert first.locator('[role=meter]').count() == 1
                 blocked = cards.nth(1)
                 assert blocked.locator('.goal-line').first.get_attribute('class').find('is-blocked') >= 0 and 'domain' in blocked.locator('.goal-line').first.inner_text()
@@ -2019,7 +2032,7 @@ def main():
                 page.screenshot(path=str(SHOTS / 'goals-cards.png'))
             finally:
                 page.unroute('**/console/api/goals*')
-        check(68, 'Goals is one card per goal worked toward with its steps (done ones ticked, the next marked, a blocked goal says what blocks it); Proposed, Paused, Met and Dropped are folded bands', goals_cards)
+        check(68, 'Goals is one card per goal worked toward drawn as what is left of it (finished steps one stack, the next first, the goal at the end, a step opening beside it; a blocked goal says what blocks it); Proposed, Paused, Met and Dropped are folded bands', goals_cards)
 
         def every_file_revalidates():
             import subprocess, socket, time as _t, urllib.request, urllib.error

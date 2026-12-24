@@ -1,23 +1,15 @@
 // Goals (the owner, 2026-12-21): "i hate the horizatonal scolling in goals. find a way to hit it.", "i don't like how
 // these are cut off either", "there is too many icons per card. i don't know what literally any of them do. this is
-// slop ui design." These hold the rules that answer him: nothing on Goals scrolls sideways; a goal's steps are rows
-// with lanes, and the drawing of boxes only when the steps have parallel paths and it fits whole; a card's header and
-// a step's row carry only what they are allowed to, and every control is named.
+// slop ui design." These hold the rules that answer him: nothing on Goals scrolls sideways; a goal is drawn as what is
+// left of it wherever its columns fit, else as rows with lanes (tests/goals-network.test.mjs holds the drawing itself);
+// a card's header and a step carry only what they are allowed to, and every control is named.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { stepsView, netNodeWidth, hasParallelPaths, layoutNet, NODE_MIN, STEPS_PAD } from '../static/goals.js';
 
 const CSS = readFileSync(new URL('../static/goals.css', import.meta.url), 'utf8');
 const JS = readFileSync(new URL('../static/goals.js', import.meta.url), 'utf8');
 const rules = css => [...css.replace(/\/\*[\s\S]*?\*\//g, '').matchAll(/([^{}]+)\{([^{}]*)\}/g)].map(m => ({ selector: m[1].trim(), body: m[2] }));
-
-// The course example: A(3); B(12) after A; C(4) after A; D(6) after C; E(5) after B and D.
-const COURSE = [
-  { sid: 'a', after: [] }, { sid: 'b', after: ['a'] }, { sid: 'c', after: ['a'] }, { sid: 'd', after: ['c'] }, { sid: 'e', after: ['b', 'd'] },
-];
-const CHAIN = [{ sid: 's1', after: [] }, { sid: 's2', after: ['s1'] }, { sid: 's3', after: ['s2'] }, { sid: 's4', after: ['s3'] }];
-const LOOSE = [{ sid: 's1', after: [] }, { sid: 's2', after: [] }, { sid: 's3', after: [] }];
 
 test('nothing on Goals can scroll sideways: no rule in goals.css lets anything scroll on x', () => {
   const found = [];
@@ -36,31 +28,21 @@ test('the panning area, its edge buttons and fades, and the view switch are gone
   }
 });
 
-test('a plain chain, or steps that wait on nothing, are always rows, however wide the card', () => {
-  assert.equal(hasParallelPaths(CHAIN), false);
-  assert.equal(hasParallelPaths(LOOSE), false);
-  assert.equal(stepsView(CHAIN, 4000), 'rows');
-  assert.equal(stepsView(LOOSE, 4000), 'rows');
+test('a step in the drawing: its mark, its whole name, its one value and at most one named control', () => {
+  const net = (JS.match(/function networkHTML\([\s\S]*?\n  \}/) || [''])[0];
+  assert.ok(net, 'networkHTML found');
+  const box = net.slice(net.indexOf('class="gn-in"'), net.indexOf("</div>\n        </div>"));
+  for (const want of ['${m.box}', '${esc(m.words)}', '${esc(value)}', '${m.control}']) assert.ok(box.includes(want), `a box lacks ${want}`);
+  assert.equal((box.match(/\$\{icon\(/g) || []).length, 0, 'a box has an icon beside its mark');
+  // its name is whole: never clamped, never cut
+  assert.ok(!/line-clamp/.test(CSS), 'a name is clamped');
 });
 
-test('parallel paths are drawn as boxes only when the whole drawing fits with every box at least 168 wide', () => {
-  assert.equal(hasParallelPaths(COURSE), true);
-  assert.equal(hasParallelPaths([{ sid: 'x', after: [] }, { sid: 'y', after: ['x'] }, { sid: 'z', after: ['x'] }]), true);
-  // four columns: 4 x 168 + 3 gaps + the card's padding
-  assert.equal(stepsView(COURSE, 1000), 'net');
-  assert.equal(stepsView(COURSE, 640), 'rows');
-  const w = netNodeWidth(COURSE, 1000);
-  assert.ok(w >= NODE_MIN, `boxes ${w} wide`);
-  const { width } = layoutNet(COURSE, w);
-  assert.ok(width <= 1000 - STEPS_PAD, `drawing ${width} wider than the card's room`);
-  // just under what fits: rows, never a narrower box
-  for (let card = 500; card <= 1400; card += 7) {
-    const nw = netNodeWidth(COURSE, card);
-    if (nw) {
-      assert.ok(nw >= NODE_MIN);
-      assert.ok(layoutNet(COURSE, nw).width <= card - STEPS_PAD, `at ${card} the drawing is cut`);
-    } else assert.equal(stepsView(COURSE, card), 'rows');
-  }
+test('what waits on him is on the step it is about: one named action there, the question with its answers in the panel', () => {
+  const ctl = (JS.match(/function stepControl\([\s\S]*?\n  \}/) || [''])[0];
+  assert.ok(ctl.includes("'Answer' : 'Review'"), 'a step waiting on him has no named action');
+  const open = (JS.match(/function stepOpen\([\s\S]*?\n  \}/) || [''])[0];
+  assert.ok(open.includes('askRows(goal, ask)') && open.indexOf('${his}') < open.indexOf('<b>Status</b>'), 'the question does not lead the opened step');
 });
 
 test('a card header holds only the mark, the name, a stamp when not simply active, the meter, Run and the chevron', () => {
@@ -89,11 +71,12 @@ test('a step row at rest: its mark, its name, its duration and slack, and one na
   assert.ok(!ctl.includes('data-action="skip"') && !ctl.includes('>Skip<'), 'Skip is at rest');
 });
 
-test('an opened step holds its name, Duration, Waits on with Add, Skip and Remove, as named controls', () => {
+test('an opened step, in the panel, holds its name, Duration, Waits on with Add, Skip and Remove, as named controls', () => {
   const open = (JS.match(/function stepOpen\([\s\S]*?\n  \}/) || [''])[0];
-  for (const want of ['data-step-name', '<b>Duration</b>', '<b>Waits on</b>', '<span>Add</span>', '>Skip<', "'Remove'", 'data-unlink', 'Last run']) {
+  for (const want of ['data-step-name', '<b>Duration</b>', '<b>Waits on</b>', '<span>Add</span>', '>Skip<', "'Remove'", 'data-unlink', 'Last run', '<b>Goal</b>', '<b>Status</b>', 'data-goal-close']) {
     assert.ok(open.includes(want), `opened step lacks ${want}`);
   }
+  assert.match(JS, /function openStep\(key\) \{[\s\S]*?openPanel\(id, sid\)/);
   assert.match(CSS, /\.gs-fold \{[^}]*grid-template-rows: 0fr[^}]*transition/);
   assert.match(CSS, /\.gs-fold\.is-open \{ grid-template-rows: 1fr; \}/);
 });
