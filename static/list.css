@@ -109,13 +109,27 @@ a.made-item:hover { background: var(--f-fill-2); color: var(--f-fg); }
 
 /* rows folded under a plain heading of their own */
 button.ln-day { display: flex; align-items: center; gap: 6px; width: 100%; border: 0; background: none; text-align: left; cursor: pointer; transition: color var(--m-state) var(--f-ease); }
-button.ln-day:hover { color: var(--f-fg); }
-button.ln-day .ic { width: 14px; height: 14px; transition: transform var(--m-move) var(--f-ease); transform: rotate(-90deg); }
-.more-rows.is-open > .ln-day .ic { transform: none; }
+button.ln-day:hover, .ln-day > button:hover { color: var(--f-fg); }
+/* the same heading as the button of a part that opens in place: its name, then the chevron beside it */
+.ln-day > button { display: inline-flex; align-items: center; gap: 6px; height: 28px; padding: 0; border: 0; background: none; color: inherit; font: inherit; transition: color var(--m-state) var(--f-ease); }
+:is(button.ln-day, .ln-day > button) .ic { width: 14px; height: 14px; transition: transform var(--m-move) var(--f-ease); transform: rotate(-90deg); }
+.more-rows.is-open > .ln-day .ic, .ln-day > button[aria-expanded="true"] .ic { transform: none; }
 .more-rows.is-open > .ln-open, .ln-open.is-open { grid-template-rows: 1fr; }
 :is(.more-rows.is-open > .ln-open, .ln-open.is-open) > .ln-open-in { opacity: 1; }
 .more-rows > .ln-open > .ln-open-in, .section > .ln-open > .ln-open-in { padding: 0 12px; margin: 0 -12px; }
 .more-rows .ln-open-in > :first-child { margin-top: 0; }
+
+/* a name and its value, one to a row, on two columns shared down the page */
+.kv { display: grid; grid-template-columns: 200px minmax(0, 1fr); column-gap: 24px; align-items: center; min-height: 44px; padding: 6px 0; }
+.kv + .kv { box-shadow: inset 0 var(--f-hair) 0 var(--f-hover); }
+.kv > b { color: var(--f-muted); font-weight: 400; }
+.kv-v { min-width: 0; color: var(--f-fg); font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+.kv-v .st { font-size: var(--t13); }
+
+/* a page's parts: one on screen at a time, chosen by the tabs under its header (PAGE_TABS, console.js) */
+[data-part]:not(.is-on) { display: none !important; }
+[data-part].is-on { animation: f-arrive var(--m-state) var(--f-ease) both; }
+.tab[data-dot]::before { content: ""; position: absolute; top: 14px; right: -9px; width: 5px; height: 5px; border-radius: var(--r-full); background: var(--f-wait); }
 
 /* plain words that choose what a list shows, under the page's header; the one shown is underlined */
 .tabs { display: flex; align-items: center; gap: 20px; min-width: 0; height: 40px; margin: 0; }
@@ -129,7 +143,7 @@ button.ln-day .ic { width: 14px; height: 14px; transition: transform var(--m-mov
 .tab:is([aria-pressed="true"], [aria-selected="true"])::after { opacity: 1; transform: none; }
 /* the line under a page's header: its tabs at the left, what else narrows the list at the right */
 .under { display: flex; align-items: center; justify-content: space-between; gap: 0 24px; min-height: 40px; margin-bottom: 8px; box-shadow: inset 0 calc(-1 * var(--f-hair)) 0 var(--f-line); }
-.under > .tabs { overflow: hidden; }
+.under > .tabs { overflow: hidden; padding-right: 12px; }
 .under > :is(select, .button) { flex: none; }
 .under > select { height: 28px; border-color: transparent; background-color: transparent; color: var(--f-fg-2); font-size: var(--t12); }
 
@@ -163,5 +177,10 @@ button.ln-day .ic { width: 14px; height: 14px; transition: transform var(--m-mov
   .ln-st { grid-area: st; justify-self: end; } .ln-when { grid-area: when; }
   .ln.is-needs > .ln-row::after { top: 25px; }
 }
-@media (max-width: 760px) { .tabs { gap: 16px; } .under { flex-wrap: wrap; } .under > .tabs { overflow-x: auto; scrollbar-width: none; } }
+@media (max-width: 760px) {
+  /* a page's own tabs take a second line on a phone: all of them in sight, none past the edge */
+  .under[data-tabs] > .tabs { flex-wrap: wrap; gap: 0 16px; height: auto; padding-bottom: 6px; overflow: visible; }
+  .under[data-tabs] .tab { height: 34px; line-height: 34px; }
+}
+@media (max-width: 760px) { .kv { grid-template-columns: 112px minmax(0, 1fr); column-gap: 12px; } .tabs { gap: 16px; } .under { flex-wrap: wrap; } .under > .tabs { overflow-x: auto; scrollbar-width: none; } }
 @media (prefers-reduced-motion: reduce) { .ln-row, .ln-open, .ln-open-in, .tab, .tab::after, .fig { transition: none; } }

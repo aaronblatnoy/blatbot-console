@@ -22,7 +22,6 @@ The owner: "holistically improve blatbot ui. keep the general functionality/feat
 
 - Nothing is cut without a sign. The owner, the same day: "i don't see what half this ... actually says". A row stays one line; a longer one ends on a whole word and a visible … (`fitWords` in `static/duet.js`, `short` in `static/rows.js`), and its time is a number and a letter (3d, 2h) to give the name the room. An opened item has its whole name, on a second line when it needs one, and its whole words. The gateway keeps about eight words of a title and marks nothing, so `wholeName` (`static/clean.js`) takes the fuller text of the same record when that goes on from the title, else ends a plainly cut one in …; an opened item whose name may still be cut shows its words with it.
 - A page is never a bare panel. While it is read for the first time its rows stand as quiet bars (`[aria-busy="true"]:empty` in `static/list.css`); Approvals draws its frame at once and each part as it comes; nothing waiting reads Nothing waiting, and a failed read Not loaded. The gateway answers one request at a time, so the same read asked for while it is on its way is one read (`api` in `static/console.js`; a write starts them afresh).
-- A Goals step takes the width its card has (up to 420px), so its whole name shows.
 - A proof's picture or film stands large over its words. One the gateway no longer has reads Film missing or Picture missing, with its words whole.
 - A row is its name or one short line of its words, never both (`short` in `static/rows.js`, at most 60 letters, ending on a whole word; the whole of it is its title and what the row opens to; `tests/short-rows.test.mjs`). A row with no one to name gives that room to its name (Runs).
 - A status is one or two words: Needs you, Held, Failed. What simply went as it should (done, sent, scheduled) says nothing on Runs, the Outbox and Upcoming.
@@ -31,6 +30,13 @@ The owner: "holistically improve blatbot ui. keep the general functionality/feat
 - The Event inbox has one menu for where things came from, in place of a row of logos.
 - An open approval keeps his order: its name ("Suggested task: ..." as the card says it), the one line that led to it, then the work. The original email is there under its name, shut; the conversation is behind More. A suggestion is its name, the one line on why now, a table of its few facts and its buttons; its words are behind More.
 - Buttons are one or two words (Open, Sync, Totals). An empty list says None.
+
+**Round 2 (2026-12-23).** The pages round 1 only put in the frame, restructured on the same parts.
+
+- **A page's parts are tabs.** `PAGE_TABS` in `static/console.js` names them, `[data-tabs]` is the line under the header and each `[data-part]` a part; one is on screen at a time, the address carries it (`?tab=`), and a dot by a tab's word means something there waits. On a phone the tabs take a second line, so all of them are in sight.
+- **A name and its value** is one row (`kvHTML` in `static/rows.js`, `.kv` in `static/list.css`), and **a part that opens in place** is a plain heading with its chevron (`foldHTML`, `.ln-more`).
+- **Settings**: every group is a tab of rows, the name at the left and its control on the page's right edge; a name's words open under it; a number shows its slider when its row is pointed at; Reset is there only on a value that was changed. Tools, Changes and System are tabs beside them. No cards.
+- **Goals**: a goal is its bar, then its question and its steps straight on the page, no box around both. A step's name is always whole: on up to two lines in the drawing (which is drawn only when every name fits so, `namesFit` in `static/goals.js`), on as many as it takes in the rows. The question is whole too. Proposed, Paused, Met, Dropped and Heartbeat are plain headings that open.
 
 ## What it shows
 
@@ -85,7 +91,7 @@ One list of pages under three names. A bot is chosen only in the switcher on Con
 | Bot | `/console/bots` | The chosen bot only, as an open card: machine, agent, model, memory, owner, contact lines, keys and connections; the rail item carries its picture (the Bots page is exclusive to the bot being worked on) | remove, and change a value by clicking it; a new bot is made from the switcher's + (`/console/bots/new`, in the chat shell), is chosen at once and opens here |
 | Group chats | `/console/groups` | Group chats and their reply mode | reply mode |
 | Pages | `/console/pages` | The formatted pages the bot has sent, each drawn as a live preview in a sandboxed frame | nothing |
-| Settings | `/console/settings` | System status and every setting with its range, the rarely used ones under Advanced | one value at a time |
+| Settings | `/console/settings` | One tab a group of settings (the rarely used ones under Advanced at its end), then Tools (the classes and every connection's tools), Changes and System (the tunnel, its address, uptime, last restart, interrupted runs, recent errors) | one value at a time |
 
 **Calm (2026-12-12).** The owner found the console visually overwhelming and not clean; the issue was the overstimulation and too many things, not the colours. Headers are never plain text. So the console keeps its own look (title bars with icon tiles, raised cards, the diagram's violet-to-teal edges and lit dots) and the work is the count of things on screen. What stays out: a chip never shows a zero or a normal state, nothing is cut without a sign (a row ends on a whole word and a visible …, with the whole in its title and in what it opens to), and a section's name inside a card sits on its own band rather than as a grey label. The Architecture card no longer draws its own always-green status chip: the rail's is the one indicator of whether the bot is up.
 

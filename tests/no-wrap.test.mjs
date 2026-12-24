@@ -6,8 +6,10 @@ import assert from 'node:assert/strict';
 import { readdirSync, readFileSync } from 'node:fs';
 
 const DIR = new URL('../static/', import.meta.url);
+// A step on Goals is the one row that is not: its name is whole, on a second line when it needs one (the owner,
+// 2026-12-23: "i don't see what half this ... actually says").
 // What is one line: rows of every list, their cells, headings, tabs, stamps and chips.
-const ONE_LINE = /\.(?:ln-row|ln-who|ln-what|ln-st|ln-when|ln-day|ln-none|tab|fig|prep-row|goal-row|ledger-row|ledger-title|ledger-verdict|prep-name|prep-cell|goal-line|goal-line-text|goal-title|goal-act|goal-step|prep-why|st|row-title|row-who|person-name|conn-name|group-member-name|title-bar|page-bar|chan-bar|side-head-title|nav-text|pill|tag|stamp|prep-stamp)\b/;
+const ONE_LINE = /\.(?:ln-row|ln-who|ln-what|ln-st|ln-when|ln-day|ln-none|tab|fig|prep-row|goal-row|ledger-row|ledger-title|ledger-verdict|prep-name|prep-cell|goal-title|goal-act|goal-step|prep-why|st|row-title|row-who|person-name|conn-name|group-member-name|title-bar|page-bar|chan-bar|side-head-title|nav-text|pill|tag|stamp|prep-stamp)\b/;
 // What is prose and may run over lines: what opens under a row after a click.
 const PROSE = /\.(?:ledger-said|prep-side|prep-not\b(?!-row)|goal-event|msg|card-msg|decision-note)/;
 const WRAPS = /(?:white-space\s*:\s*(?:normal|pre-wrap|pre-line|break-spaces)|overflow-wrap\s*:\s*(?:anywhere|break-word)|word-break\s*:\s*break-all|-webkit-line-clamp\s*:\s*[2-9])/;

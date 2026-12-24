@@ -1,5 +1,4 @@
 /* Goals view: reuses the Proactive view's rows, stamps and side panel; only what is new is here. */
-/* Goals view: reuses the Proactive view's rows, stamps and side panel; only what is new is here. */
 #goals-content { display: grid; gap: 16px; align-content: start; min-width: 0; }
 .prep-head.goal-row { cursor: default; background: none; }
 
@@ -10,7 +9,6 @@
 .goal-meter.is-met i b { background: var(--f-done); }
 .goal-meter.is-off i b { background: var(--f-wait); }
 .goal-meter > span { color: var(--f-fg-2); font: 600 var(--t12) var(--f-sans); font-variant-numeric: tabular-nums; white-space: nowrap; min-width: 46px; text-align: right; }
-.goal-beat { margin-left: auto; color: var(--f-muted); font-size: var(--t13); font-variant-numeric: tabular-nums; }
 .goal-kv { display: grid; grid-template-columns: 96px minmax(0, 1fr); align-items: center; gap: 10px; min-height: 32px; font-size: var(--t13); }
 .goal-kv > span { color: var(--f-muted); }
 .goal-kv b { font-weight: 500; overflow-wrap: anywhere; }
@@ -28,16 +26,23 @@
 .goal-spark .goal-target { stroke: var(--f-muted); stroke-width: 1; stroke-dasharray: 3 4; }
 
 /* Phone: the goal's name gets its own line; meter and status sit under it; the rest is in the side panel. */
-/* ---- Goals as cards (2026-12-20): a goal being worked toward is a card with its steps; the rest fold away ---- */
-.goal-cards { display: grid; gap: 16px; min-width: 0; }
-.goal-card > .title-bar h2, .goal-rest > .title-bar h2 { min-width: 0; overflow: hidden; white-space: nowrap; }
+/* ---- A goal being worked toward (round 2, 2026-12-23): its bar, then its question and its steps straight on the page. No
+   box around both, so a step's box is never inside another. The bar's mark, the question's, a step's row and a step's box
+   keep one column for their marks and one for their words (30 and 56 from the page's edge). ---- */
+.goal-cards { display: grid; gap: 32px; min-width: 0; }
+.goal-cards:empty { display: none; }
+.goal-card { min-width: 0; }
+.goal-card > .title-bar { border: var(--f-hair) solid var(--f-line); border-top-color: var(--f-lit); border-radius: var(--r-panel); box-shadow: var(--f-shadow-1); }
+.goal-card.is-open > .title-bar { background: var(--f-fill-2); }
+.goal-card > .title-bar h2 { min-width: 0; overflow: hidden; white-space: nowrap; font-size: var(--t15); }
 .goal-card-meta { grid-auto-flow: column; margin-left: auto; display: flex; align-items: center; gap: 16px; flex: none; }
-.goal-lines { display: grid; padding: 6px 0 10px; }
+.goal-lines { display: grid; padding: 12px 0 0; }
 .goal-line {
-  display: grid; column-gap: 14px; align-items: center; min-height: 36px; padding: 0 20px 0 24px; color: var(--f-fg-2); font-size: var(--t13);
-  grid-template-columns: 20px minmax(0, 1fr) auto; position: relative;
+  display: grid; column-gap: 17px; align-items: center; min-height: 36px; padding: 0 12px 0 21px; color: var(--f-fg-2); font-size: var(--t13);
+  grid-template-columns: 18px minmax(0, 1fr) auto; position: relative;
 }
-.goal-line-text { min-width: 0; overflow: hidden; white-space: nowrap; }
+/* a step's name, a question, what blocks it: whole, over as many lines as it takes */
+.goal-line-text { min-width: 0; line-height: 20px; overflow-wrap: anywhere; }
 .goal-line .goal-box { width: 18px; height: 18px; border-radius: var(--r-ctl); display: grid; place-items: center; box-shadow: inset 0 0 0 1.5px var(--f-lit); color: var(--f-fg); }
 .goal-line .goal-box .ic { width: 12px; height: 12px; stroke-width: 2.4; }
 .goal-line.is-done { color: var(--f-muted); }
@@ -45,19 +50,27 @@
 .goal-line.is-next { color: var(--f-fg); font-weight: 500; }
 .goal-line.is-next .goal-box { box-shadow: inset 0 0 0 1.5px var(--f-fg); }
 .goal-line .goal-box.is-stuck { box-shadow: none; background: var(--f-wait-soft); color: var(--f-wait); }
-.goal-line.is-blocked + .goal-line { margin-top: 2px; }
+.goal-line.is-blocked { align-items: start; padding-top: 8px; padding-bottom: 8px; }
+.goal-line.is-blocked .goal-box { margin-top: 1px; }
 
-/* Goals not being worked toward: a band that opens to rows on shared columns (mark, goal, meter). */
-.goal-rest > .title-bar { cursor: pointer; }
-.goal-fold-mark { margin-left: auto; display: grid; place-items: center; color: var(--f-muted); transform: rotate(-90deg); transition: transform var(--m-move) var(--f-ease); }
-.goal-fold-mark .ic { width: 16px; height: 16px; }
-.goal-rest.is-open .goal-fold-mark { transform: none; }
+/* Goals not being worked toward, and the heartbeat: a plain heading that opens to rows on shared columns. */
+#goals-content { gap: 0 !important; }
+#goals-content > * + * { margin-top: 28px; }
+.goal-rest { min-width: 0; }
+.goal-cards > .goal-rest { margin-top: -20px; }
+.goal-cards > .goal-card + .goal-rest { margin-top: 0; }
+.goal-rest > .ln-day { padding: 0; line-height: 28px; }
 .goal-rest-body { display: grid; grid-template-rows: 0fr; transition: grid-template-rows var(--m-move) var(--f-ease); }
 .goal-rest-body > div { overflow: hidden; min-height: 0; }
 .goal-rest.is-open .goal-rest-body { grid-template-rows: 1fr; }
-.goal-rest-row { grid-template-columns: 28px minmax(0, 1fr) 176px; min-height: 44px; cursor: pointer; }
+.goal-rest-row { grid-template-columns: 20px minmax(0, 1fr) 176px; column-gap: 12px; height: 40px; padding: 0; cursor: pointer; transition: background-color var(--m-state) var(--f-ease); }
+.goal-rest-row :is(.prep-mark, .prep-logo) { width: 20px; height: 20px; background: none; box-shadow: none; }
 .goal-rest-row:hover { background: var(--f-hover); }
 .goal-rest-row.is-open { background: var(--f-pick); }
+#goal-settings-card .prep-set { grid-template-columns: minmax(0, 1fr) auto; min-height: 40px; padding: 0; }
+#goal-settings-card .prep-set-name { color: var(--f-fg-2); font-weight: 400; }
+.goal-rest-row .prep-name { font-weight: 500; }
+#goal-settings-card .prep-set-value { justify-content: flex-end; }
 
 /* A narrow window has no room beside the goals: an opened goal takes the column, and its close control brings the
    goals back. (A wide one pushes the goals over, as before.) */
@@ -124,7 +137,7 @@
 /* a run's line, opened in place under the header (its Failed stamp) or under a question */
 .goal-result { display: grid; grid-template-rows: 0fr; transition: grid-template-rows var(--m-move) var(--f-ease); }
 .goal-result > div { overflow: hidden; min-height: 0; }
-.goal-result-in { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 14px; align-items: baseline; padding: 2px 20px 10px 58px; }
+.goal-result-in { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 14px; align-items: baseline; padding: 2px 12px 10px 56px; }
 .goal-result-in p { margin: 0; color: var(--f-fg-2); font-size: var(--t13); line-height: 1.5; }
 .goal-result-in span { color: var(--f-muted); font-size: var(--t12); white-space: nowrap; font-variant-numeric: tabular-nums; }
 .goal-result.is-open { grid-template-rows: 1fr; }
@@ -150,7 +163,7 @@ a.goal-made:hover { background: var(--f-lit); }
 .goal-card a.goal-act:hover { background: var(--f-wait-line); }
 
 /* its answers: one line of buttons on the steps' text column, then a field for his own words */
-.goal-answer { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 0; padding: 4px 20px 12px 58px; }
+.goal-answer { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 0; padding: 2px 12px 16px 56px; }
 .goal-card button.goal-pick {
   display: inline-flex; align-items: center; gap: 6px; height: 30px; padding: 0 12px; border-radius: var(--r-ctl); white-space: nowrap;
   box-shadow: inset 0 0 0 1px var(--f-lit); background: var(--f-fill); color: var(--f-fg); font-size: var(--t13); font-weight: 500;
@@ -198,13 +211,13 @@ a.goal-made:hover { background: var(--f-lit); }
 
 /* ---- While it runs: one live line under the header, Stop in place of Run, a held write's card ---------------- */
 .goal-live {
-  display: grid; grid-template-columns: 20px minmax(0, 1fr) auto; column-gap: 14px; align-items: center; min-height: 36px; padding: 0 20px 0 24px;
-  border-bottom: var(--f-hair) solid var(--f-line); color: var(--f-fg); font-size: var(--t13);
+  display: grid; grid-template-columns: 18px minmax(0, 1fr) auto; column-gap: 17px; align-items: center; min-height: 40px; padding: 0 12px 0 21px;
+  color: var(--f-fg); font-size: var(--t13);
 }
 .goal-live .goal-spin { justify-self: center; color: var(--f-run); }
 .goal-live-text { min-width: 0; overflow: hidden; white-space: nowrap; }
 .goal-live-when { color: var(--f-muted); font-size: var(--t12); white-space: nowrap; font-variant-numeric: tabular-nums; }
-.goal-held { padding: 12px 20px 4px 24px; }
+.goal-held { padding: 12px 0 4px; }
 .goal-held .acard { margin: 0; }
 
 /* ---- The steps as rows (2026-12-21: nothing on Goals scrolls sideways): what each waits on is drawn as lanes in a
@@ -217,13 +230,13 @@ a.goal-made:hover { background: var(--f-lit); }
 .gr-lane { fill: none; stroke: var(--f-lit); stroke-width: 1.4; }
 .gr-lane.is-done { stroke: var(--f-line); }
 .gr-lane.is-critical { stroke: var(--f-fg-3); stroke-width: 2.4; }
-#goals .goal-line.gr-row { grid-template-columns: var(--gut) minmax(0, 1fr) 92px; column-gap: 14px; min-height: 38px; cursor: pointer; transition: background var(--m-state) var(--f-ease); }
+#goals .goal-line.gr-row { grid-template-columns: var(--gut) minmax(0, 1fr) 92px; column-gap: 15px; min-height: 40px; border-radius: var(--r-ctl); cursor: pointer; transition: background var(--m-state) var(--f-ease); }
 #goals .goal-line.gr-row.is-timed { grid-template-columns: var(--gut) minmax(0, 1fr) 48px 56px 92px; }
 #goals .goal-line.gr-row:hover, #goals .goal-line.gr-row.is-open { background: var(--f-hover); }
-#goals .goal-line.gr-row > .goal-box { justify-self: start; margin-left: calc(var(--lane, 0) * 22px); position: relative; z-index: 1; background-color: var(--f-card); }
-#goals .goal-line.gr-row.is-done > .goal-box { background-color: color-mix(in srgb, var(--f-done) 16%, var(--f-card)); }
+#goals .goal-line.gr-row > .goal-box { justify-self: start; margin-left: calc(var(--lane, 0) * 22px); position: relative; z-index: 1; background-color: var(--f-page); }
+#goals .goal-line.gr-row.is-done > .goal-box { background-color: color-mix(in srgb, var(--f-done) 16%, var(--f-page)); }
 #goals .goal-line.gr-row.is-critical > .goal-box { box-shadow: inset 0 0 0 2px var(--f-fg-3); }
-.goal-card .gr-row button.goal-line-text { justify-self: start; max-width: 100%; padding: 5px 0; border-radius: 0; cursor: pointer; }
+.goal-card .gr-row button.goal-line-text { justify-self: start; max-width: 100%; padding: 8px 0; border-radius: 0; cursor: pointer; }
 .gr-val { justify-self: end; color: var(--f-fg-2); font-size: var(--t13); white-space: nowrap; font-variant-numeric: tabular-nums; }
 .gr-val.is-slack { color: var(--f-muted); }
 .gr-ctl { justify-self: end; display: flex; align-items: center; }
@@ -243,7 +256,7 @@ a.goal-made:hover { background: var(--f-lit); }
 .gs-fold > div { overflow: hidden; min-height: 0; }
 .gs-fold.is-open { grid-template-rows: 1fr; }
 .gs-fold:not(.is-open) .gs-in { visibility: hidden; transition: visibility 0s var(--m-move); }
-.gs-in { display: grid; gap: 8px; padding: 6px 20px 14px calc(24px + var(--gut) + 14px); font-size: var(--t13); }
+.gs-in { display: grid; gap: 8px; padding: 6px 12px 14px calc(21px + var(--gut) + 15px); font-size: var(--t13); }
 .gs-row { display: grid; grid-template-columns: 84px minmax(0, 1fr); align-items: center; column-gap: 12px; min-height: 30px; }
 .gs-row > b { font-weight: 500; color: var(--f-muted); white-space: nowrap; }
 #goals .gs-name, #goals .gs-name:focus {
@@ -298,31 +311,32 @@ a.goal-made:hover { background: var(--f-lit); }
 
 /* ---- The drawing (only when the steps have parallel paths and it fits the card, every box 168px or wider): boxes
    left to right, an arrow from each step it waits on; the critical path heavier and brighter, the rest thin ---- */
-.goal-net { position: relative; margin: 8px 20px 8px 24px; }
+.goal-net { position: relative; margin: 4px 0 8px; }
 .gn-edges { position: absolute; left: 0; top: 0; overflow: visible; pointer-events: none; }
 .gn-edge { fill: none; stroke: var(--f-lit); stroke-width: 1.2; }
 .gn-edge.is-done { stroke: var(--f-line); }
 .gn-edge.is-critical { stroke: var(--f-fg-3); stroke-width: 2.4; }
 .gn-edges marker path { fill: var(--f-edge); }
 .gn-edges #gn-arrow-crit path { fill: var(--f-fg-3); }
+/* a box: its mark, its name whole on up to two lines, its duration, and Run when it is ready */
 .gn-node {
-  position: absolute; display: grid; grid-template-rows: 1fr 1fr; align-items: center; padding: 6px 10px; border-radius: var(--r-panel); cursor: pointer;
-  background: var(--f-fill); box-shadow: inset 0 0 0 1px var(--f-line); color: var(--f-fg-2); font-size: var(--t13);
+  position: absolute; display: grid; grid-template-columns: minmax(0, 1fr) auto auto; align-items: center; column-gap: 10px; padding: 0 10px 0 21px; border-radius: var(--r-panel); cursor: pointer;
+  background: var(--f-card); box-shadow: inset 0 0 0 1px var(--f-line); color: var(--f-fg-2); font-size: var(--t13);
   transition: background var(--m-state) var(--f-ease), box-shadow var(--m-state) var(--f-ease);
 }
-.gn-node:hover { background: var(--f-hover); }
+.gn-node:hover { background: var(--f-fill); }
 .gn-node.is-open { box-shadow: inset 0 0 0 1.5px var(--f-fg-2); }
 .gn-node.is-critical { box-shadow: inset 0 0 0 2px var(--f-fg-3); color: var(--f-fg); }
 .gn-node.is-running { color: var(--f-fg); }
 .gn-node.st-done, .gn-node.st-skipped { opacity: .62; }
-.gn-top { display: grid; grid-template-columns: 18px minmax(0, 1fr); column-gap: 10px; align-items: center; min-width: 0; }
-.goal-card .gn-top button.goal-line-text { justify-self: start; max-width: 100%; min-width: 0; overflow: hidden; white-space: nowrap; padding: 2px 0; cursor: pointer; }
+.gn-top { display: grid; grid-template-columns: 18px minmax(0, 1fr); column-gap: 17px; align-items: center; min-width: 0; }
+.goal-card .gn-top button.goal-line-text { justify-self: start; max-width: 100%; min-width: 0; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; line-height: 18px; text-wrap: balance; cursor: pointer; }
 .gn-top .goal-box { width: 18px; height: 18px; border-radius: var(--r-ctl); display: grid; place-items: center; box-shadow: inset 0 0 0 1.5px var(--f-lit); color: var(--f-fg); }
 .gn-top .goal-box .ic { width: 12px; height: 12px; stroke-width: 2.4; }
 .gn-node.st-done .gn-top .goal-box { box-shadow: none; background: var(--f-done-soft); color: var(--f-done); }
-.gn-bot { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; column-gap: 8px; padding-left: 28px; min-height: 26px; }
-.gn-dur { color: var(--f-fg-2); font-size: var(--t12); white-space: nowrap; font-variant-numeric: tabular-nums; }
+.gn-dur { color: var(--f-muted); font-size: var(--t12); white-space: nowrap; font-variant-numeric: tabular-nums; }
 .gn-ctl { display: flex; align-items: center; }
+.gn-ctl:empty { display: none; }
 .goal-card .gn-ctl button.goal-run.is-step, .goal-card .gn-ctl .goal-run.is-on.is-step { height: 24px; padding: 0 9px 0 7px; }
 
 /* ---- Goals use the width there is: the page column grows with the window, up to 1280 ---- */
@@ -432,9 +446,7 @@ a.gh-made:hover { background: var(--f-hover); }
   .goal-row > :nth-child(4) { grid-column: 3; }
   .goal-row > :nth-child(n+5) { display: none; }
   .prep-head.goal-row { display: none; }
-  .goal-line { padding: 0 14px 0 16px; }
-  .goal-rest-row { grid-template-columns: 22px minmax(0, 1fr) 96px; }
-  .goal-answer { padding-left: 50px; padding-right: 14px; }
+  .goal-rest-row { grid-template-columns: 20px minmax(0, 1fr) 96px; }
 }
 @media (max-width: 1100px) {
   #goal-layout.is-open > #goals-content { display: none; }
@@ -460,11 +472,6 @@ a.gh-made:hover { background: var(--f-hover); }
 @container goalcard (max-width: 480px) {
   #goals .goal-card > .title-bar h2 { flex: 1 1 calc(100% - 44px); }
   #goals .goal-card > .title-bar .goal-work { margin-left: auto; }
-  .goal-line { padding: 0 14px 0 16px; }
-  .goal-result-in, .goal-answer { padding-left: 50px; padding-right: 14px; }
-  .goal-live { padding: 0 14px 0 16px; }
-  .goal-held { padding: 10px 14px 4px 16px; }
-  .gs-in { padding-left: calc(16px + var(--gut) + 14px); padding-right: 14px; }
   .gs-row { grid-template-columns: 70px minmax(0, 1fr); }
   .gs-pick-in { padding-left: 82px; }
   /* the step's name keeps the row; its duration and slack are in its opened view */

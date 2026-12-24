@@ -8,10 +8,9 @@ It starts the repo's stub API (stub/server.py: about 3,000 made-up tools on abou
 checkout's frontend on free ports, reads the page headless (WebKit when it is installed, else Chromium) and stops
 both after. Everything it changes is in the stub's memory. TOOLS_SHOTS=<folder> also saves the pictures.
 
-  T1  the section is inside Settings: the three classes, each with the permission that applies; read is fixed,
-      write and hard write each have their choices; at rest every connection is folded and no tool row is drawn;
-  T2  time to the first row: the class rows within 1.5 s of opening the page, the connections within 300 ms of
-      opening the list, a connection's tools within 300 ms of opening it (the numbers are printed);
+  T1  Tools is a tab of Settings: the three classes, each with the permission that applies; read is fixed, write and
+      hard write each have their choices; under them the connections, every one folded and no tool row drawn;
+  T2  time to the first row: the class rows and the connections within 1.5 s of opening the page, a connection's tools within 300 ms of opening it (the numbers are printed);
   T3  a class's permission changes at once (the stub holds it), the row shows it was saved, and it changes back;
   T4  a tool's class changes from the control on its row, the row shows it was saved, and it changes back;
       clicking an unconfirmed class confirms it;
@@ -20,7 +19,7 @@ both after. Everything it changes is in the stub's memory. TOOLS_SHOTS=<folder> 
   T7  a search narrows the list to the tools whose names hold the words, and a class narrows it further;
   T8  a tool opens to what it does, its class, who set it and when, why its permission applies and its raw name;
       its own permission and one of its rules' own permission set and clear; its changes open;
-  T9  Tool changes opens to the changes, the ones just made first; a change to one tool is named by the tool's own
+  T9  Changes, the tab beside it, shows the changes, the ones just made first; a change to one tool is named by the tool's own
       name with its connection's logo (the Tools list's mark) and name, a class's permission by its colour key;
   T10 no raw tool name anywhere at rest, nothing cut with an ellipsis, and at 390 nothing scrolls sideways;
   T11 the Permissions page's Always allowed rows for a tool open that tool here, and taking one back clears it.
@@ -90,7 +89,7 @@ def main():
                 browser = pw.chromium.launch(headless=True)
             print(f'tools check in {browser.browser_type.name}', flush=True)
 
-            def open_page(width=1440, path='/console/settings'):
+            def open_page(width=1440, path='/console/settings?tab=tools'):
                 context = browser.new_context(viewport={'width': width, 'height': 900 if width > 500 else 844})
                 page = context.new_page()
                 page.set_default_timeout(15000)
@@ -102,7 +101,6 @@ def main():
                 return context, page
 
             def open_list(page):
-                page.locator('#tool-list > .title-bar').click()
                 expect(page.locator('#tool-list .tc-conn').first).to_be_visible()
 
             def open_group(page, key):
@@ -125,29 +123,27 @@ def main():
                 assert [b.get_attribute('data-perm') for b in page.locator('#tool-classes [data-tc-key="class:hard_write"] [data-perm]').all()] == ['ask', 'always_allow', 'never']
                 on = page.locator('#tool-classes [data-tc-key="class:hard_write"] [aria-checked="true"]').get_attribute('data-perm')
                 assert on == table()['classes']['hard_write']['permission']
-                assert page.locator('#tool-list').evaluate('e => e.classList.contains("is-folded")')
-                assert page.locator('.tc-trow').count() == 0 and page.locator('.tc-conn').count() == 0, 'nothing of the list drawn at rest'
+                assert page.locator('.tc-trow').count() == 0 and page.locator('.tc-group:not(.is-folded)').count() == 0, 'every connection folded, no tool drawn at rest'
+                expect(page.locator('#settings-list')).not_to_contain_text('Hard write')
                 shot(page, 'settings-tools-at-rest-1440')
-            check(1, 'In Settings: the three classes with their permissions, read fixed, the list folded and not drawn at rest', t1)
+            check(1, 'In Settings: the three classes with their permissions, read fixed, every connection folded at rest', t1)
 
             def t2():
                 first = page.evaluate('() => window.__tc.classes')
-                t0 = page.evaluate('() => performance.now()')
                 open_list(page)
-                conns = page.evaluate('() => window.__tc.conns') - t0
+                conns = page.evaluate('() => window.__tc.conns')
                 g = page.locator('[data-tc-group="acme-aws"]')
                 t1_ = page.evaluate('() => performance.now()')
                 g.locator('> .tc-conn').click()
                 expect(g.locator('.tc-trow').first).to_be_visible()
                 tools = page.evaluate('() => window.__tc.tools') - t1_
                 n = len(table()['tools'])
-                timings.update(first_row_ms=round(first), list_open_ms=round(conns), connection_open_ms=round(tools), tools=n,
+                timings.update(first_row_ms=round(first), connections_ms=round(conns), connection_open_ms=round(tools), tools=n,
                                aws_rows=g.locator('.tc-trow').count())
                 print('   timings:', json.dumps(timings), flush=True)
                 assert n >= 2500, n
-                assert first < 1500 and conns < 300 and tools < 300, timings
+                assert first < 1500 and conns < 1500 and tools < 300, timings
                 g.locator('> .tc-conn').click()
-                page.locator('#tool-list > .title-bar').click()
             check(2, 'Time to first row with the full stub table', t2)
 
             def t3():
@@ -212,8 +208,6 @@ def main():
             check(5, 'A failed save says so on its row and puts the control back', t5)
 
             def t6():
-                page.locator('#tool-list > .title-bar').click()
-                page.wait_for_timeout(350)
                 data = table()['tools']
                 unc = [t for t in data if t['unclassified']]
                 page.locator('[data-tc-look="unclassified"]').click()
@@ -307,7 +301,7 @@ def main():
             check(8, "A tool opens to what it does, who set it, why; its own permission and a rule's set and clear; its changes open", t8)
 
             def t9():
-                page.locator('#tool-changes > .title-bar').click()
+                page.locator('#settings [data-page-tab="changes"]').click()
                 rows = page.locator('#tool-changes .tc-chrow')
                 expect(rows.first).to_be_visible()
                 assert rows.count() >= 10
@@ -336,8 +330,8 @@ def main():
                         assert head.get_attribute('src') == logo.get_attribute('src'), c
                 page.evaluate("() => document.querySelector('#tool-changes').scrollIntoView()")
                 shot(page, 'tool-changes-opened')
-                page.locator('#tool-changes > .title-bar').click()
-            check(9, 'Tool changes opens to the changes, the latest first, by name', t9)
+                page.locator('#settings [data-page-tab="tools"]').click()
+            check(9, 'Changes opens to the changes, the latest first, by name', t9)
             context.close()
 
             def t10():
@@ -351,7 +345,6 @@ def main():
                     assert cut == 0, f'{cut} cut'
                     if width == 390:
                         shot(p, 'settings-tools-at-rest-390', full=True)
-                        p.locator('#tool-list > .title-bar').click()
                         g = p.locator('[data-tc-group="acme-google"]')
                         g.locator('> .tc-conn').click()
                         p.wait_for_timeout(400)

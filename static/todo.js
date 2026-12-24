@@ -6,9 +6,9 @@
 // it is and why now, ONE filled button in the card's own verb and a quiet Skip, both through the route a card's buttons
 // take in the console (POST /console/api/requests/decide), and More, which unfolds what it would run. Answered anywhere,
 // it moves at once: the page re-reads the list on the event stream's request events. Every value comes from /suggestions.
-import { logoFor, sourceLogo } from './logos.js?v=pass6';
-import { createDecide } from './decide.js?v=pass6';
-import { wholeName, mayBeCut } from './clean.js?v=pass6';
+import { logoFor, sourceLogo } from './logos.js?v=pass7';
+import { createDecide } from './decide.js?v=pass7';
+import { wholeName, mayBeCut } from './clean.js?v=pass7';
 
 // A suggestion that lapsed can still be taken for a day (the gateway's suggestions.EXPIRE_S and decide()).
 export const OPEN_FOR_S = 24 * 3600;

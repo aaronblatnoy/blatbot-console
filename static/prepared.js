@@ -1,6 +1,6 @@
-import { outcomeMenuHTML, listHTML, ACTIONS_PAGE } from './actions.js?v=pass6';
-import { tabsHTML, endHTML, rowHTML, dayHTML, noneHTML } from './rows.js?v=pass6';
-import { sourceLogo } from './logos.js?v=pass6';
+import { outcomeMenuHTML, listHTML, ACTIONS_PAGE } from './actions.js?v=pass7';
+import { tabsHTML, endHTML, rowHTML, dayHTML, noneHTML } from './rows.js?v=pass7';
+import { sourceLogo } from './logos.js?v=pass7';
 
 // The Proactive view: what Blatbot does on its own from the feeds it watches. Each row is one
 // prepared action (the work done, the one write held for a yes, how it ended); the sources are

@@ -3,7 +3,7 @@
 // same line, where it stands as one plain word, when. What needs him is brighter and heavier; what is dealt with
 // recedes. A row that opens does so in place: its fold eases from nothing to its own height.
 // Pure functions: every page hands in the words it has, already escaped where it says HTML.
-import { wholeName } from './clean.js?v=pass6';
+import { wholeName } from './clean.js?v=pass7';
 const esc = value => String(value ?? '').replace(/[&<>'"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', "'": '&#39;', '"': '&quot;' })[c]);
 
 // The mark: the real logo of the product, the bot's own picture for what the bot raised itself, or nothing.
@@ -52,6 +52,13 @@ export const endHTML = (key, more) => (more ? `<div class="ln-end" data-grow="${
 export function tabsHTML(tabs, current, attr, { label = '', cls = '' } = {}) {
   return `<nav class="tabs${cls ? ` ${cls}` : ''}"${label ? ` aria-label="${esc(label)}"` : ''}>${tabs.map(([key, word]) => `<button type="button" class="tab" ${attr}="${esc(key)}" aria-pressed="${key === current}">${esc(word)}</button>`).join('')}</nav>`;
 }
+// A part of a list that opens in place under a plain heading of its own (Advanced, What it met): its name with the chevron
+// beside it, its rows a press away. console.js toggles any [data-fold] and remembers it (foldIsOpen).
+export const foldHTML = ({ key, title, body, open = false, chev = '' }) => `<section class="ln-more${open ? '' : ' is-folded'}" data-fold="${esc(key)}">
+    <h3 class="ln-day"><button type="button" data-fold-toggle aria-expanded="${open}">${esc(title)}${chev}</button></h3>
+    <div class="fold-body"${open ? '' : ' inert'}><div class="fold-inner">${body}</div></div></section>`;
+// A name and its value on one row, on two columns shared down the page; `html` when the value is a control or a mark.
+export const kvHTML = (name, value, { html = '', cls = '', attrs = '' } = {}) => (html || (value ?? '') !== '' ? `<div class="kv${cls ? ` ${cls}` : ''}"${attrs ? ` ${attrs}` : ''}><b>${esc(name)}</b><div class="kv-v">${html || esc(value)}</div></div>` : '');
 // The facts of an opened row: a few values on one line, no boxes.
 export const factsHTML = facts => (facts.filter(Boolean).length ? `<div class="facts">${facts.filter(Boolean).map(f => `<span>${esc(f)}</span>`).join('')}</div>` : '');
 

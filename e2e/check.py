@@ -1995,7 +1995,7 @@ def main():
                 assert cards.count() == 3, cards.count()      # active, blocked and waiting: one card per goal worked toward
                 assert cards.locator('h2').all_inner_texts() == ['Reach fifty club members', 'Move the website to the new host', 'Tidy the shared drive'], cards.locator('h2').all_inner_texts()
                 first = cards.nth(0)
-                assert first.locator('.goal-line').count() == 3 and first.locator('.goal-line.is-done').count() == 1 and first.locator('.goal-line.is-next').count() == 1
+                assert first.locator('.goal-line:not(.is-add)').count() == 3 and first.locator('.goal-line.is-done').count() == 1 and first.locator('.goal-line.is-next').count() == 1
                 assert first.locator('.goal-line.is-next .goal-line-text').inner_text().strip() == 'Send the welcome note'
                 assert first.locator('[role=meter]').count() == 1
                 blocked = cards.nth(1)
@@ -2010,8 +2010,8 @@ def main():
                 bands.nth(3).locator('[data-goal-fold]').click(); page.wait_for_timeout(500)
                 assert bands.nth(3).locator('.goal-rest-body').bounding_box()['height'] > 20 and bands.nth(3).locator('.goal-rest-row', has_text='Learn the old tool').count() == 1
                 assert bands.nth(0).locator('.goal-rest-body').bounding_box()['height'] < 2
-                # a card opens the goal's side panel
-                first.click(); page.wait_for_timeout(500)
+                # its chevron opens the goal's side panel
+                first.locator('[data-goal-open]').click(); page.wait_for_timeout(500)
                 assert page.locator('#goal-list-card .goal-card.is-open').count() == 1
                 page.screenshot(path=str(SHOTS / 'goals-cards.png'))
             finally:
