@@ -30,9 +30,8 @@ export function initDreams(ctx) {
     if (!host || host.dataset.ready) return host;
     host.dataset.ready = '1';
     host.innerHTML = `<div class="dr-layout" id="dr-layout">
-      <section class="card dr-card" id="dr-card">
-        <header class="title-bar"><span class="tb-icon tone-flow">${icon('dream')}</span><h2>Dreams</h2>
-          <div class="dr-tools" id="dr-tools"></div></header>
+      <section class="dr-card" id="dr-card">
+        <div class="part-bar dr-tools" id="dr-tools"></div>
         <div class="dr-table" id="dr-table"><div class="dr-empty"><span class="dr-spin"></span></div></div>
       </section>
       <aside class="dr-side" id="dr-side" aria-hidden="true"><div class="dr-side-inner"><div id="dr-side-body"></div></div></aside>
@@ -70,7 +69,10 @@ export function initDreams(ctx) {
   }
 
   // ---- The card: one row per night, its changes as chips by kind --------------------------------------------------
-  const stamp = (label, tone) => `<span class="dr-stamp is-${tone}"><b>${esc(label)}</b></span>`;
+  // Where a night or a change stands, as the console's one plain word; what simply went as it should says nothing.
+  const TONE = { waiting: 'wait', running: 'run', failed: 'bad', muted: 'off' };
+  const stamp = (label, tone) => (tone === 'done' ? '' : `<span class="st dr-stamp" data-tone="${TONE[tone] || 'off'}">${esc(label)}</span>`);
+  const day = date => { const d = new Date(`${date}T12:00:00`); return Number.isNaN(d.getTime()) ? date : new Intl.DateTimeFormat(undefined, { month: 'short', day: 'numeric' }).format(d); };
   const when = ts => ts ? new Intl.DateTimeFormat(undefined, { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' }).format(new Date(ts * 1000)) : '–';
   // Each chip is a button of its own: it opens its night at that kind's changes.
   function chips(byKind, nightId, { compact = false } = {}) {
@@ -82,18 +84,18 @@ export function initDreams(ctx) {
       const back = (s.undone || 0) + (s.dismissed || 0) + (s.failed || 0);
       if (!live && !back) continue;
       const proposed = s.proposed ? ' is-proposed' : '';
-      out.push(`<button type="button" class="dr-chip${proposed}" data-kind="${kind}" data-dr-night="${nightId}" data-dr-kind="${kind}">${icon(meta.ic)}${compact ? '' : `<b>${esc(meta.name)}</b>`}<span>${live}</span>${back ? `<i>${back}</i>` : ''}</button>`);
+      out.push(`<button type="button" class="dr-chip${proposed}" data-kind="${kind}" data-dr-night="${nightId}" data-dr-kind="${kind}">${compact ? icon(meta.ic) : `<b>${esc(meta.name)}</b>`}<span>${live}</span>${back ? `<i>${back}</i>` : ''}</button>`);
     }
-    return out.join('') || '<span class="dr-none">–</span>';
+    return out.join('');
   }
   function render() {
     const d = dr.data;
     if (!d) return;
     const running = d.running;
     $('dr-tools').innerHTML = `${d.mode === 'propose' ? stamp('Propose', 'waiting') : stamp('Apply', 'done')}
-      <span class="dr-next" title="${esc(when(d.next))}">${icon('timers')}<span>${esc(d.time)}</span></span>
-      <button type="button" class="button button-secondary button-small" data-dr-dry${dr.dry === 'loading' ? ' disabled' : ''}>${icon('search')}Dry run</button>
-      <button type="button" class="button button-small" data-dr-start${running ? ' disabled' : ''}>${icon('dream')}Dream now</button>`;
+      <span class="fig dr-next" title="${esc(when(d.next))}"><span>Nightly</span><b>${esc(d.time)}</b></span>
+      <button type="button" class="button button-quiet" data-dr-dry${dr.dry === 'loading' ? ' disabled' : ''}>Dry run</button>
+      <button type="button" class="button button-secondary" data-dr-start${running ? ' disabled' : ''}>Dream now</button>`;
     // A redraw replaces the buttons: the one that had the keyboard gets it back.
     const had = document.activeElement?.closest?.('#dr-table') ? document.activeElement.dataset : null;
     const rows = (d.dreams || []).map(n => {
@@ -102,15 +104,14 @@ export function initDreams(ctx) {
       const read = n.read || {};
       return `<div class="dr-row dr-night${open}" data-dr-row="${n.id}">
         <button type="button" class="dr-hit" data-dr-night="${n.id}" aria-label="${esc(`${n.date} ${n.time}`)}"${open ? ' aria-expanded="true"' : ' aria-expanded="false"'}></button>
-        <span class="dr-mark">${icon(n.trigger === 'night' ? 'dream' : 'refresh')}</span>
-        <span class="dr-date"><b>${esc(n.date)}</b><span>${esc(n.time)}</span></span>
-        <span class="dr-cell num">${esc(read.requests ?? '–')}</span>
-        <span class="dr-cell num">${esc(read.facts ?? '–')}</span>
+        <span class="dr-date"><b>${esc(day(n.date))}</b><span>${esc(n.time)}</span></span>
+        <span class="dr-cell num">${esc(read.requests ?? '')}</span>
+        <span class="dr-cell num">${esc(read.facts ?? '')}</span>
         <span class="dr-chips">${chips(n.chips, n.id)}</span>
         <span class="dr-cell end">${stamp(label, tone)}</span>
       </div>`;
     }).join('');
-    $('dr-table').innerHTML = `<div class="dr-row dr-night dr-head" aria-hidden="true"><span></span><span>Night</span><span class="num">Requests</span><span class="num">Facts</span><span>Changes</span><span class="end"></span></div>
+    $('dr-table').innerHTML = `<div class="dr-row dr-night dr-head" aria-hidden="true"><span>Night</span><span class="num">Requests</span><span class="num">Facts</span><span>Changes</span><span class="end"></span></div>
       ${rows || '<div class="dr-empty">–</div>'}`;
     if (had?.drNight) $('dr-table').querySelector(`[data-dr-night="${had.drNight}"]${had.drKind ? `[data-dr-kind="${had.drKind}"]` : ':not([data-dr-kind])'}`)?.focus({ preventScroll: true });
   }

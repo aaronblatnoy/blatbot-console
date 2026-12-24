@@ -1,6 +1,5 @@
-/* The memory graph inside the Memory view: a canvas card and a side panel that pushes the page over. */
-/* The memory graph inside the Memory view: a canvas card and a side panel that pushes the page over. */
-#memgraph-host { margin-bottom: 16px; min-width: 0; }
+/* The memory graph inside the Memory view: the canvas and a side panel that pushes the page over. */
+#memgraph-host { min-width: 0; margin: 0 !important; }
 .mg-layout {
   display: grid; grid-template-columns: minmax(0, 1fr) 0; column-gap: 0; align-items: start;
   transition: grid-template-columns var(--m-move) var(--f-ease), column-gap var(--m-move) var(--f-ease);
@@ -9,10 +8,10 @@
 .mg-card { min-width: 0; }
 
 /* ---- Header: name, the type chips, search, fit -------------------------------------------------- */
-.mg-legend { display: flex; flex-wrap: wrap; gap: 2px; padding: 8px 12px; border-bottom: 1px solid var(--f-line); }
+.mg-legend { display: flex; flex-wrap: wrap; gap: 2px; margin-left: -9px; }
 .mg-chip {
   display: inline-flex; align-items: center; gap: 7px; height: 30px; padding: 0 9px; border-radius: var(--r-ctl); border: 1px solid transparent; background: transparent;
-  color: var(--f-fg-2); font: 600 var(--t12) var(--f-sans);
+  color: var(--f-fg-2); font: 500 var(--t12) var(--f-sans);
 }
 .mg-chip i { width: 9px; height: 9px; border-radius: var(--r-full); flex: none; transition: opacity var(--m-state) var(--f-ease), transform var(--m-state) var(--f-ease); }
 .mg-chip:hover { background: var(--f-hover); }
@@ -29,10 +28,10 @@
 .mg-tool .ic { width: 16px; height: 16px; }
 
 /* ---- Search hits: a strip that opens in the flow of the card -------------------------------------- */
-.mg-found { display: grid; grid-template-rows: 0fr; transition: grid-template-rows var(--m-move) var(--f-ease); border-bottom: 1px solid transparent; }
-.mg-found.is-open { grid-template-rows: 1fr; border-bottom-color: var(--f-line); }
-.mg-found > div { overflow: hidden; min-height: 0; display: flex; flex-wrap: wrap; gap: 6px; padding: 0 16px; transition: padding var(--m-move) var(--f-ease); }
-.mg-found.is-open > div { padding: 10px 16px; }
+.mg-found { display: grid; grid-template-rows: 0fr; transition: grid-template-rows var(--m-move) var(--f-ease); }
+.mg-found.is-open { grid-template-rows: 1fr; }
+.mg-found > div { overflow: hidden; min-height: 0; display: flex; flex-wrap: wrap; gap: 6px; padding: 0; transition: padding var(--m-move) var(--f-ease); }
+.mg-found.is-open > div { padding: 4px 0 12px; }
 .mg-hit {
   display: inline-flex; align-items: center; gap: 8px; height: 30px; padding: 0 10px; border-radius: var(--r-ctl); border: 1px solid var(--f-line);
   background: var(--f-hover); color: var(--f-fg); max-width: 100%;
@@ -43,7 +42,8 @@
 .mg-hit span { color: var(--f-muted); font-size: var(--t12); font-variant-numeric: tabular-nums; }
 
 /* ---- The canvas ----------------------------------------------------------------------------------------- */
-.mg-stage { position: relative; height: clamp(420px, 64vh, 680px); background: radial-gradient(circle at 50% 45%, var(--f-fill) 0%, var(--f-page) 70%); overflow: hidden; }
+/* the graph takes what is left of the window under its line of kinds */
+.mg-stage { position: relative; height: max(420px, calc(100vh - 2 * var(--f-gap) - var(--f-bar) - 120px)); border: var(--f-hair) solid var(--f-line); border-radius: var(--r-panel); background: radial-gradient(circle at 50% 45%, var(--f-fill) 0%, var(--f-page) 70%); overflow: hidden; }
 .mg-stage canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; cursor: grab; outline: none; }
 .mg-stage canvas:active { cursor: grabbing; }
 .mg-state { position: absolute; inset: 0; display: none; place-items: center; pointer-events: none; }
@@ -119,4 +119,5 @@
 }
 @media (max-width: 760px) {
   .mg-search { max-width: none; }
+  .mg-stage { height: 60vh; }
 }

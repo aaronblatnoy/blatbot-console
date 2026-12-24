@@ -6,12 +6,11 @@ Needs only the frontend. Every /console/api read is answered in the browser with
 else is a 404. Headless; WebKit when it is installed, else Chromium. It changes nothing: every request
 but GET, HEAD and OPTIONS is refused.
 
-  O1  each stat figure is one button over the whole card; a click opens the section of the same name and
-      scrolls to it, and the address carries it (?open=)
-  O2  each Layers tile opens its section (Task ledger, Brain graph, Notes vault, Owner context,
-      Workstreams) or leads to the page that lists it (Learned notes: Proactive, its Learned card open);
-      there is no Saved texts tile or section, even when the gateway still lists the layer with a count
-      and still answers the old saved-texts read (it is never asked)
+  O1  Memory's parts are tabs, one on screen at a time (2026-12-23, round 2); on Layers each layer is one row, a
+      button over the whole of it: a click opens it in place and the address carries it (?open=)
+  O2  a layer the gateway names that has no row of its own gets one: Learned notes leads to Proactive, its Learned
+      tab open; there is no Saved texts row, even when the gateway still lists the layer with a count and still
+      answers the old saved-texts read (it is never asked)
   O2b an exact text (episode kind "text") is listed in the Episodes with its kind's name, its title as the
       line and the owner's mark; it opens, shows its title, its words unchanged (line breaks kept) and a
       chip per role it is shared with
@@ -19,7 +18,7 @@ but GET, HEAD and OPTIONS is refused.
       that kind of change; a run with no changes opens too
   O4  a reload with the address of an open section or run comes back to it
   O5  Enter works a chip and Space works a card
-  O6  a stat card and a layer tile keep their size once they are controls (same box as a plain one)
+  O6  the layers' rows share one height
   O7  at 390 nothing scrolls sideways
 
   python e2e/check_memory_open.py http://127.0.0.1:18795 [shot-dir]
@@ -142,20 +141,18 @@ def main():
 
             def load(path="/console/memory"):
                 page.goto(FRONTEND + path)
-                page.wait_for_selector("#memory-content .fig", timeout=8000)
-                page.wait_for_selector("#dreams-host .dr-night[data-dr-row]", timeout=8000)
-                page.wait_for_selector("#memory-parts .arch-part", timeout=8000)
+                page.wait_for_selector("#memory-content .layer", state="attached", timeout=8000)
+                page.wait_for_selector("#dreams-host .dr-night[data-dr-row]", state="attached", timeout=8000)
+                page.wait_for_selector("#memory-content [data-layer=learned_notes]", state="attached", timeout=8000)
                 page.wait_for_timeout(500)
+
+            def tab(name):
+                page.locator(f"#memory [data-page-tab={name}]").click()
+                page.wait_for_timeout(300)
+                check(page.locator("#memory > [data-part].is-on").count() == 1, f"[{width}] O1 only {name} is on screen", failures)
 
             def folded(title):
                 return page.evaluate("t => document.querySelector(`[data-fold=\"memory:${t}\"]`).classList.contains('is-folded')", title)
-
-            def top(title):
-                return page.evaluate("t => Math.round(document.querySelector(`[data-fold=\"memory:${t}\"]`).getBoundingClientRect().top)", title)
-
-            def arrived(title):
-                # At the top of the window, or as near as a page this long can scroll.
-                return page.evaluate("t => { const r = document.querySelector(`[data-fold=\"memory:${t}\"]`).getBoundingClientRect().top; const m = document.querySelector('main'); const end = scrollY + innerHeight >= document.documentElement.scrollHeight - 2 && m.scrollTop + m.clientHeight >= m.scrollHeight - 2; return (r >= -30 && r <= 120) || (end && r > -30); }", title)
 
             def query():
                 return parse_qs(urlparse(page.url).query)
@@ -164,39 +161,34 @@ def main():
             if SHOTS:
                 page.screenshot(path=str(SHOTS / f"memory-open-{width}.png"), full_page=True)
             # O1
-            for label in ["User instructions", "User notes", "Past messages", "Task progress", "Graph memory"]:
+            for label in ["User instructions", "User notes", "Past messages", "Task progress", "Graph memory", "Workstreams"]:
                 load()
+                tab("layers")
                 check(folded(label), f"[{width}] O1 {label} folded at rest", failures)
-                hit = page.locator(f"#memory-content button.fig[data-open-section='{label}']")
-                check(hit.count() == 1 and page.evaluate("e => e.getBoundingClientRect().height >= 28", hit.element_handle()), f"[{width}] O1 {label} figure is one button", failures)
+                hit = page.locator(f"[data-fold='memory:{label}'] > button.ln-row")
+                check(hit.count() == 1 and page.evaluate("e => e.getBoundingClientRect().height >= 28", hit.element_handle()), f"[{width}] O1 {label} is one button", failures)
                 hit.click()
-                page.wait_for_timeout(1300)
+                page.wait_for_timeout(500)
                 check(not folded(label), f"[{width}] O1 {label} opens", failures)
-                check(arrived(label), f"[{width}] O1 {label} scrolled to ({top(label)})", failures)
                 check(query().get("open") == [label], f"[{width}] O1 {label} in the address", failures)
             # O2
-            for name, section in [("Task ledger", "Task progress"), ("Brain graph", "Graph memory"), ("Notes vault", "User notes"),
-                                  ("Owner context", "User instructions"), ("Workstreams", "Workstreams")]:
-                load()
-                page.locator(f"#memory-parts button.arch-go:has(.arch-part-name:text-is('{name}'))").click()
-                page.wait_for_timeout(1300)
-                check(not folded(section), f"[{width}] O2 {name} opens {section}", failures)
-                check(arrived(section), f"[{width}] O2 {name} scrolled to ({top(section)})", failures)
             load()
-            # The Saved texts tile and section are gone, whatever the gateway still lists
-            load()
-            check(page.locator("#memory-parts .arch-part-name:text-is('Saved texts')").count() == 0 and page.locator("#memory-parts .arch-part").count() == 6,
-                  f"[{width}] O2 no Saved texts tile ({page.locator('#memory-parts .arch-part').count()} tiles)", failures)
-            check(page.locator("[data-fold='memory:Saved texts'], .memory-texts").count() == 0, f"[{width}] O2 no Saved texts section", failures)
+            tab("layers")
+            check([page.locator("#memory-content [data-layer]").nth(n).get_attribute("data-layer") for n in range(page.locator("#memory-content [data-layer]").count())] == ["learned_notes"],
+                  f"[{width}] O2 a row for the layer with none of its own, and none for Saved texts", failures)
+            check(page.locator("[data-fold='memory:Saved texts']").count() == 0, f"[{width}] O2 no Saved texts section", failures)
             check("/memory/saved-texts" not in asked, f"[{width}] O2 the saved-texts read is never asked", failures)
-            cols = page.evaluate("[...document.querySelectorAll('#memory-parts .arch-part')].map(e => { const r = e.getBoundingClientRect(); return [Math.round(r.left), Math.round(r.top), Math.round(r.width)]; })")
-            first = [c[0] for c in cols if c[1] == cols[0][1]]
-            gaps = {first[i + 1] - first[i] for i in range(len(first) - 1)}
-            check(all(c[0] in first for c in cols) and (not gaps or max(gaps) - min(gaps) <= 2) and len({c[2] for c in cols}) == 1 and (len(first) == 4 if width > 800 else len(first) == 1),
-                  f"[{width}] O2 the tiles keep their columns and spacing, no gap {cols}", failures)
             if SHOTS:
-                page.locator("#memory-parts").scroll_into_view_if_needed()
                 page.screenshot(path=str(SHOTS / f"layers-{width}.png"), full_page=False)
+            page.locator("#memory-content [data-layer=learned_notes] a").click()
+            page.wait_for_selector("#prep-tabs [data-prep-tab=learned]", timeout=8000)
+            page.wait_for_timeout(1300)
+            check("/console/proactive" in page.url, f"[{width}] O2 Learned notes leads to Proactive", failures)
+            check(page.locator("#prep-tabs [data-prep-tab=learned]").get_attribute('aria-pressed') == 'true', f"[{width}] O2 its Learned tab is the one shown", failures)
+            page.go_back()
+            page.wait_for_selector("#memory-content .layer", timeout=8000)
+            check("/console/memory" in page.url, f"[{width}] O2 Back returns to Memory", failures)
+            tab("episodes")
             # O2b an exact text is an ordinary episode
             page.wait_for_selector("#br-list .br-row", timeout=8000)
             row = page.locator("#br-list .br-row[data-br-ep='t-7']")
@@ -215,16 +207,9 @@ def main():
             check([t.strip() for t in page.locator("#br-side-body .br-shares .pill").all_inner_texts()] == ["Planner", "Guest"], f"[{width}] O2b a chip per role it is shared with", failures)
             if SHOTS:
                 page.screenshot(path=str(SHOTS / f"text-episode-{width}.png"), full_page=(width < 800))
-            page.locator("#memory-parts a.arch-go:has(.arch-part-name:text-is('Learned notes'))").click()
-            page.wait_for_selector("#prep-tabs [data-prep-tab=learned]", timeout=8000)
-            page.wait_for_timeout(1300)
-            check("/console/proactive" in page.url, f"[{width}] O2 Learned notes leads to Proactive", failures)
-            check(page.locator("#prep-tabs [data-prep-tab=learned]").get_attribute('aria-pressed') == 'true', f"[{width}] O2 its Learned tab is the one shown", failures)
-            page.go_back()
-            page.wait_for_selector("#memory-content .fig", timeout=8000)
-            check("/console/memory" in page.url, f"[{width}] O2 Back returns to Memory", failures)
             # O3
             load()
+            tab("dreams")
             row = page.locator(".dr-night[data-dr-row]").first
             check(row.locator("button.dr-hit").count() == 1 and row.locator("button.dr-chip").count() == 4, f"[{width}] O3 a row is a button with a button per chip", failures)
             page.locator(".dr-night[data-dr-row] .dr-chip[data-dr-kind='lesson']").first.click()
@@ -243,10 +228,10 @@ def main():
             page.locator(".dr-night[data-dr-row] .dr-chip[data-dr-kind='merge']").first.click()
             page.wait_for_timeout(900)
             check(query().get("kind") == ["merge"] and page.evaluate("document.querySelector('#dr-layout').classList.contains('is-open')"), f"[{width}] O3 another chip of the open run moves to its kind", failures)
-            page.locator(".dr-night[data-dr-row] .dr-hit").first.click()
+            page.locator(".dr-night[data-dr-row] .dr-hit").first.click(position={"x": 30, "y": 14})
             page.wait_for_timeout(600)
             check(not page.evaluate("document.querySelector('#dr-layout').classList.contains('is-open')") and "night" not in query(), f"[{width}] O3 the open run's row closes it", failures)
-            page.locator(".dr-night[data-dr-row] .dr-hit").nth(1).click()
+            page.locator(".dr-night[data-dr-row] .dr-hit").nth(1).click(position={"x": 30, "y": 14})
             page.wait_for_timeout(900)
             check(page.evaluate("document.querySelector('#dr-layout').classList.contains('is-open')"), f"[{width}] O3 a run with no changes opens", failures)
             load("/console/memory?open=Task%20progress")
@@ -254,19 +239,22 @@ def main():
             check(not folded("Task progress"), f"[{width}] O4 a reload comes back to the open section", failures)
             # O5
             load()
+            tab("dreams")
             page.locator(".dr-night[data-dr-row] .dr-chip[data-dr-kind='add']").first.focus()
             page.keyboard.press("Enter")
             page.wait_for_timeout(1000)
             check(page.evaluate("document.querySelector('#dr-layout').classList.contains('is-open')") and query().get("kind") == ["add"], f"[{width}] O5 Enter works a chip", failures)
             check(page.evaluate("document.activeElement.classList.contains('dr-chip')"), f"[{width}] O5 the chip keeps the keyboard", failures)
-            page.locator("#memory-content button.fig[data-open-section='User notes']").focus()
+            tab("layers")
+            page.locator("[data-fold='memory:User notes'] > button.ln-row").focus()
             page.keyboard.press("Space")
             page.wait_for_timeout(900)
             check(not folded("User notes"), f"[{width}] O5 Space works a card", failures)
             # O6
             load()
-            sizes = page.evaluate("[...document.querySelectorAll('#memory-content .fig')].map(e => Math.round(e.getBoundingClientRect().height))")
-            check(max(sizes) - min(sizes) <= 2 or width < 800, f"[{width}] O6 the figures share one height {sizes}", failures)
+            tab("layers")
+            sizes = page.evaluate("[...document.querySelectorAll('#memory-content .layer > .ln-row')].map(e => Math.round(e.getBoundingClientRect().height))")
+            check(max(sizes) - min(sizes) <= 2, f"[{width}] O6 the rows share one height {sizes}", failures)
             # O7
             over = page.evaluate("document.documentElement.scrollWidth - document.documentElement.clientWidth")
             check(over <= 0, f"[{width}] O7 no sideways scroll ({over})", failures)

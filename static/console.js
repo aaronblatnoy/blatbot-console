@@ -1,22 +1,22 @@
-import { kindIcon, loadExtraRules } from './iconrules.js?v=pass8';
-import { initPrepared } from './prepared.js?v=pass8';
-import { initMemGraph } from './memgraph.js?v=pass8';
-import { initBrain } from './brain.js?v=pass8';
-import { initBrainAccess } from './brainaccess.js?v=pass8';
-import { initGoals } from './goals.js?v=pass8';
-import { initTodo, markOf as suggestionMark, titleOf as suggestionTitle, wordsOf, noIds } from './todo.js?v=pass8';
-import { initTerminal } from './terminal.js?v=pass8';
-import { initDreams } from './dreams.js?v=pass8';
-import { initArchitecture } from './architecture.js?v=pass8';
-import { initDuet } from './duet.js?v=pass8';
-import { initApprovalCards } from './approvalcard.js?v=pass8';
-import { createDecide } from './decide.js?v=pass8';
-import { initTools } from './tools.js?v=pass8';
-import { capabilityGroups, capabilitiesHTML, inListOrder } from './capgroups.js?v=pass8';
-import { logoFor, loadPrivateLogos, properWords } from './logos.js?v=pass8';
-import { inboxEvents, barHTML, inboxListHTML, openedHTML, INBOX_PAGE } from './inbox.js?v=pass8';
-import { rowHTML, markHTML, noneHTML, endHTML, tabsHTML, factsHTML, dayHTML, foldHTML, kvHTML, setRowOpen } from './rows.js?v=pass8';
-import { showText, foldAt, wholeSentences, dropClippedTail, wholeName, askName, askWhole } from './clean.js?v=pass8';
+import { kindIcon, loadExtraRules } from './iconrules.js?v=pass9';
+import { initPrepared } from './prepared.js?v=pass9';
+import { initMemGraph } from './memgraph.js?v=pass9';
+import { initBrain } from './brain.js?v=pass9';
+import { initBrainAccess } from './brainaccess.js?v=pass9';
+import { initGoals } from './goals.js?v=pass9';
+import { initTodo, markOf as suggestionMark, titleOf as suggestionTitle, wordsOf, noIds } from './todo.js?v=pass9';
+import { initTerminal } from './terminal.js?v=pass9';
+import { initDreams } from './dreams.js?v=pass9';
+import { initArchitecture } from './architecture.js?v=pass9';
+import { initDuet } from './duet.js?v=pass9';
+import { initApprovalCards } from './approvalcard.js?v=pass9';
+import { createDecide } from './decide.js?v=pass9';
+import { initTools } from './tools.js?v=pass9';
+import { capabilityGroups, capabilitiesHTML, inListOrder } from './capgroups.js?v=pass9';
+import { logoFor, loadPrivateLogos, properWords } from './logos.js?v=pass9';
+import { inboxEvents, barHTML, inboxListHTML, openedHTML, INBOX_PAGE } from './inbox.js?v=pass9';
+import { rowHTML, markHTML, noneHTML, endHTML, tabsHTML, factsHTML, dayHTML, foldHTML, kvHTML, setRowOpen } from './rows.js?v=pass9';
+import { showText, foldAt, wholeSentences, dropClippedTail, wholeName, askName, askWhole } from './clean.js?v=pass9';
 
 // Config comes from config.js, served beside this page. Every request this client
 // makes, including the live event stream, goes through these two values.
@@ -216,11 +216,11 @@ const access = initBrainAccess({ api, post, escapeHTML, icon, showNotice, ownerN
   reloadGraph: () => memgraph.reloadPanel(), reloadEpisode: () => brain.reloadPanel(),
   readerChanged: () => { brain.readerChanged(); memgraph.readerChanged(); } });
 // The memory graph inside the Memory view lives in memgraph.js.
-const memgraph = initMemGraph({ api, escapeHTML, icon, showNotice, state, factEpisodes: (id, text) => brain.showFact(id, text), accessLine: f => access.line(f),
+const memgraph = initMemGraph({ api, escapeHTML, icon, showNotice, state, factEpisodes: (id, text) => { showTab('memory', 'episodes'); brain.showFact(id, text); }, accessLine: f => access.line(f),
   reader: () => access.reader() });
 // The brain's episodes and files (read whole, found and fetched) sit above the graph, in brain.js.
 const brain = initBrain({ api, escapeHTML, icon, avatar: (...a) => avatar(...a), channelMark: (...a) => channelMark(...a), showNotice, state,
-  apiBase: () => API, ownerName: () => duet.owner(), focusNode: id => memgraph.focus(id), accessLine: (e, kind) => access.line(e, kind), reader: () => access.reader() });
+  apiBase: () => API, ownerName: () => duet.owner(), focusNode: id => { showTab('memory', 'graph'); requestAnimationFrame(() => requestAnimationFrame(() => memgraph.focus(id))); }, onState: () => drawTabs('memory'), accessLine: (e, kind) => access.line(e, kind), reader: () => access.reader() });
 // The Goals view and the Overview diagram's Goals node live in goals.js.
 const goalsView = initGoals({ ownerName: () => duet.owner(), api, post, escapeHTML, icon, relTime, formatTime, showNotice, state, approvalCards: () => approvalCards });
 // The Suggested view: the tasks Blatbot suggests, as their cards' rows (todo.js).
@@ -640,10 +640,17 @@ function foldChevron(key, title) {
 function foldBody(key, body) {
   return `<div class="fold-body" id="${escapeHTML(key)}-body"${foldIsOpen(key) ? '' : ' inert'}><div class="fold-inner">${body}</div></div>`;
 }
+// The address says which layer of Memory is open, so a reload or a link comes back to it.
+function addressOpen(name) {
+  const url = new URL(location.href);
+  if (name) url.searchParams.set('open', name); else url.searchParams.delete('open');
+  history.replaceState(history.state, '', url);
+}
 function toggleFold(box) {
   const key = box.dataset.fold;
   const open = box.classList.contains('is-folded');
   state.folds = { ...(state.folds || {}), [key]: open };
+  if (key.startsWith('memory:') && state.activeView === 'memory') addressOpen(open ? key.slice(7) : '');
   box.classList.toggle('is-folded', !open);
   box.querySelector(':scope > .fold-body, :scope > * > .fold-body')?.toggleAttribute('inert', !open);
   for (const chev of box.querySelectorAll('[data-fold-toggle]')) if (chev.closest('[data-fold]') === box) chev.setAttribute('aria-expanded', String(open));
@@ -655,49 +662,12 @@ document.addEventListener('click', event => {
   if (box) toggleFold(box);
 });
 
-// ---- At rest, fewer things at once (2026-12-12: fewer things on screen at once) ------------
-// Shared rules every list page follows, applied to whatever a view has drawn (so a live redraw keeps
-// them): a page's secondary cards are their title bar at rest and open in place. Nothing is removed: every
-// row and value is still drawn, only folded. A list is never folded: it fills the page and goes on as it is
-// scrolled (growLists). What each page folds is named here.
-const REST_FOLD = {
-  memory: ['User instructions', 'Past messages', 'User notes', 'Who can read it', 'Graph memory', 'Task progress', 'Workstreams'],
-  permissions: ['Always allowed', 'Notes and memory'],
-};
+// A part's key: its page and its name.
 function restKey(view, text) { return `${view}:${String(text).trim()}`; }
-function foldCardAtRest(card, key, bar = card.querySelector(':scope > .title-bar')) {
-  if (!bar || card.querySelector(':scope > .fold-body')) return;
-  if (!bar.matches('.title-bar')) bar.setAttribute('data-fold-head', '');
-  const body = document.createElement('div');
-  body.className = 'fold-body';
-  body.id = `${key.replace(/[^\w-]+/g, '-')}-body`;
-  const inner = document.createElement('div');
-  inner.className = 'fold-inner';
-  while (bar.nextSibling) inner.appendChild(bar.nextSibling);
-  body.appendChild(inner);
-  card.appendChild(body);
-  card.dataset.fold = key;
-  const open = foldIsOpen(key);
-  card.classList.toggle('is-folded', !open);
-  body.inert = !open;
-  let actions = bar.querySelector(':scope > .tb-actions');
-  if (!actions) { actions = document.createElement('div'); actions.className = 'tb-actions'; bar.appendChild(actions); }
-  for (const child of [...bar.children]) if (child !== actions && child.matches('.pill, .badge, .button, .prep-chips, .segmented, .search-field, a, button')) { child.classList.add('fold-show'); actions.appendChild(child); }
-  actions.insertAdjacentHTML('beforeend', `<button type="button" class="icon-button fold-chev" data-fold-toggle aria-expanded="${open}" aria-controls="${body.id}" aria-label="${escapeHTML(bar.querySelector('h2, h3')?.textContent.trim() || 'Open')}">${icon('chev')}</button>`);
-}
 let restQueued = false;
 function applyRest() {
   restQueued = false;
   watchEnds();
-  const view = state.activeView;
-  const section = document.querySelector(`#main [data-view="${view}"]:not([hidden])`);
-  if (!section) return;
-  for (const title of REST_FOLD[view] || []) {
-    for (const h of section.querySelectorAll('.card > .title-bar h2')) {
-      if (h.textContent.trim() !== title) continue;
-      foldCardAtRest(h.closest('.card'), restKey(view, title));
-    }
-  }
 }
 // ---- A page's parts as tabs (2026-12-23, round 2: one primary thing on a screen) ------------------------------------
 // [data-tabs] is the line under a page's header and each [data-part] on that page one of its parts; only the chosen one
@@ -706,15 +676,20 @@ function applyRest() {
 const PAGE_TABS = {
   settings: () => (state.settings.length ? [...new Set(state.settings.map(s => s.group || 'Other'))].map(g => [g, g]) : [])
     .concat(toolsView.missing() ? [] : [['tools', 'Tools'], ['changes', 'Changes']], [['system', 'System', systemWaits()]]),
+  permissions: () => [['roles', 'Roles'], ['always', 'Always allowed'], ['memory', 'Memory']],
+  memory: () => [['graph', 'Graph'], ...(brain.available() ? [['episodes', 'Episodes'], ['files', 'Files']] : []), ['layers', 'Layers'], ['dreams', 'Dreams'], ['access', 'Access']],
 };
 state.tabs = {};
 function tabOf(view, tabs = PAGE_TABS[view]?.() || []) { return tabs.some(([k]) => k === state.tabs[view]) ? state.tabs[view] : tabs[0]?.[0]; }
+function showParts(page, on) { for (const part of page.querySelectorAll('[data-part]')) part.classList.toggle('is-on', part.dataset.part.split('|').includes(on)); }
 function drawTabs(view = state.activeView) {
   const page = PAGE_TABS[view] && document.getElementById(view);
-  const bar = page?.querySelector(':scope > [data-tabs]');
-  if (!bar) return;
+  if (!page) return;
+  const bar = page.querySelector(':scope > [data-tabs]');
   const tabs = PAGE_TABS[view]();
   const on = tabOf(view, tabs);
+  // Permissions' tabs are links (one of them is a page of its own): the one for the part shown is marked.
+  if (!bar) { page.querySelectorAll('[data-tab-key]').forEach(tab => tab.setAttribute('aria-selected', String(tab.dataset.tabKey === on))); showParts(page, on); return; }
   const words = tabs.map(t => t.slice(0, 2).join('=')).join('|');
   if (bar._words !== words) {
     bar._words = words;
@@ -726,12 +701,13 @@ function drawTabs(view = state.activeView) {
     tab.setAttribute('aria-pressed', String(key === on));
     tab.toggleAttribute('data-dot', Boolean(waits));
   });
-  for (const part of page.querySelectorAll('[data-part]')) part.classList.toggle('is-on', part.dataset.part === on);
+  showParts(page, on);
 }
 function showTab(view, key, { address = true } = {}) {
   state.tabs[view] = key;
   drawTabs(view);
   if (view === 'settings' && key === 'changes') toolsView.openChanges();
+  if (view === 'memory' && (key === 'episodes' || key === 'files')) brain.setTab(key);
   if (view === 'settings') $$('#settings-list [data-part].is-on textarea').forEach(growSettingTextarea);
   if (!address || state.activeView !== view) return;
   const url = new URL(location.href);
@@ -788,15 +764,18 @@ function openFromAddress(view) {
   const asked = new URLSearchParams(location.search);
   const want = asked.get('open');
   if (PAGE_TABS[view] && (asked.get('tab') || want)) state.tabs[view] = asked.get('tab') || want;
-  if (want && REST_FOLD[view]?.includes(want)) revealFold(restKey(view, want), view);
+  if (view === 'permissions') state.tabs.permissions = asked.get('tab') || 'roles';
+  if (view === 'memory') {
+    // A link to one of the layers opens its row; a link to a night opens Dreams; any other part is its own tab.
+    if (want) state.tabs.memory = 'layers';
+    else if (asked.get('night')) state.tabs.memory = 'dreams';
+    if (['episodes', 'files'].includes(state.tabs.memory)) brain.setTab(state.tabs.memory);
+  }
+  if (want && view === 'memory') revealFold(restKey(view, want), view);
   const tool = new URLSearchParams(location.search).get('tool');
   if (view === 'settings' && tool) { state.tabs.settings = 'tools'; toolsView.reveal(tool); }
   drawTabs(view);
 }
-document.addEventListener('click', event => {
-  const go = event.target.closest('[data-open-section]');
-  if (go) revealFold(restKey(state.activeView, go.dataset.openSection));
-});
 
 // A row at rest is its mark, its name, one value and at most one pill (a state that is not normal).
 // The rest of what it shows is marked .at-open: a row with its own opened view (a dialog, a panel)
@@ -1252,7 +1231,7 @@ function renderScopesBreakdown() {
     });
   }
   const groups = state.scopesBreakdown || [];
-  if (!groups.length) { host.innerHTML = '<div class="empty-state">None</div>'; return; }
+  if (!groups.length) { host.innerHTML = noneHTML(); return; }
   const systems = groups.map(group => {
     const byName = Object.fromEntries((group.scopes || []).map(scope => [scope.name, scope]));
     const always = (group.always || []).filter(name => byName[name]);
@@ -1260,13 +1239,14 @@ function renderScopesBreakdown() {
     const placed = new Set([...always, ...leaves.flatMap(leaf => leaf.grants || [])]);
     const rest = (group.scopes || []).filter(scope => !placed.has(scope.name));
     const branches = [
-      always.length ? treeNode('<span class="h-always">always</span>', always.map(name => scopeTreeNode(byName[name])), { cls: 'h-branch', title: 'Granted whenever this system is picked' }) : '',
+      always.length ? treeNode('<span class="h-always">Always</span>', always.map(name => scopeTreeNode(byName[name])), { cls: 'h-branch', title: 'Granted whenever this system is picked' }) : '',
       ...leaves.map(leaf => treeNode(escapeHTML(leaf.question || leaf.name), (leaf.grants || []).map(name => scopeTreeNode(byName[name])), { cls: 'h-branch' })),
-      rest.length ? treeNode('not on a branch', rest.map(scopeTreeNode), { cls: 'h-branch' }) : '',
+      rest.length ? treeNode('Other', rest.map(scopeTreeNode), { cls: 'h-branch' }) : '',
     ];
-    return treeNode(escapeHTML(group.system), branches, { collapsed: true, cls: 'h-system', title: group.description || '' });
+    const count = (group.scopes || []).length;
+    return treeNode(`${brandMark({ name: group.system })}<span class="h-name">${escapeHTML(properWords(String(group.system).replace(/^conn[_-]/, '')))}</span><span class="h-count">${pl(count, 'permission')}</span>`, branches, { collapsed: true, cls: 'h-system', title: group.description || '' });
   });
-  host.innerHTML = `<div class="h-tree">${treeNode(BOT_TITLE, systems, { cls: 'h-rootnode' })}</div>`;
+  host.innerHTML = `<div class="h-tree">${systems.join('')}</div>`;
   const scopesBadge = $('#scopes-badge'); if (scopesBadge) scopesBadge.textContent = groups.reduce((n, g) => n + (g.scopes || []).length, 0);
 }
 
@@ -1274,28 +1254,17 @@ function systemBySummary(name) {
   return (state.rolesSummary?.systems || []).find(s => s.system === name);
 }
 
+// One system a role may reach: its name, its level as a value changed in place, and the one switch some systems have.
 function roleSystemControl(sv) {
-  const sysDef = systemBySummary(sv.system);
-  const levels = sysDef?.levels || [];
+  const levels = systemBySummary(sv.system)?.levels || [];
   const levelOptions = levels.map(l => `<option value="${escapeHTML(l.value)}" ${l.value === sv.level ? 'selected' : ''}>${escapeHTML(l.label)}</option>`).join('');
   const customOption = sv.level === 'custom' ? `<option value="custom" selected hidden>${escapeHTML(sv.level_label)}</option>` : '';
-  const sendControl = sv.send_label ? `<label class="role-system-send"><input type="checkbox" data-role-send data-system="${escapeHTML(sv.system)}" ${sv.send ? 'checked' : ''}> ${escapeHTML(sv.send_label)}</label>` : '';
-  // The custom-level phrases, when present, read as the plain-words explanation of
-  // what this grant currently does -- they must appear BEFORE the three-way control
-  // that would replace them, not after it.
+  // What a grant made by hand really does is said before the control that would replace it.
   const customPhrases = sv.level === 'custom' && (sv.phrases || []).length
     ? `<ul class="role-custom-phrases">${sv.phrases.map(p => `<li>${escapeHTML(p)}</li>`).join('')}</ul>` : '';
-  return `<div class="role-system-row">
-    <div class="role-system-head">
-      <span class="role-system-label">${escapeHTML(sv.system_label)}</span>
-    </div>
-    ${customPhrases}
-    <div class="role-system-controls">
+  return `<div class="kv role-system-row"><b class="role-system-label">${escapeHTML(sv.system_label)}</b><div class="kv-v">${customPhrases}<div class="role-system-controls">
       <select class="role-system-level-select" data-role-level data-system="${escapeHTML(sv.system)}" aria-label="${escapeHTML(sv.system_label)} level">${levelOptions}${customOption}</select>
-      ${sendControl}
-    </div>
-    ${sv.send ? '<p class="role-system-send-warning">Blatbot can send as itself here without the owner seeing it first.</p>' : ''}
-  </div>`;
+      ${sv.send_label ? `<label class="role-system-send${sv.send ? ' is-on' : ''}"${sv.send ? ' title="Sends as itself, without your seeing it first"' : ''}><input type="checkbox" data-role-send data-system="${escapeHTML(sv.system)}" ${sv.send ? 'checked' : ''}> ${escapeHTML(sentenceCase(sv.send_label))}</label>` : ''}</div></div></div>`;
 }
 
 function roleNotesRow(role) {
@@ -1305,19 +1274,11 @@ function roleNotesRow(role) {
     const on = (notes.folders || []).find(x => x.scope === f.scope)?.on;
     return `<li><label><input type="checkbox" data-role-note-folder data-scope="${escapeHTML(f.scope)}" ${on ? 'checked' : ''}> ${escapeHTML(sentenceCase(f.label))}</label></li>`;
   }).join('')}</ul>` : '';
-  return `<div class="role-notes-row">
-    <div class="role-notes-head">
-      <span class="role-system-label">Notes</span>
-    </div>
-    <div class="role-system-controls">
-      <select class="role-system-level-select" data-role-notes-level aria-label="Notes level">
+  return `<div class="kv role-notes-row"><b class="role-system-label">Notes</b><div class="kv-v"><select data-role-notes-level aria-label="Notes level">
         <option value="none" ${notes.level === 'none' ? 'selected' : ''}>None</option>
         <option value="all" ${notes.level === 'all' ? 'selected' : ''}>All notes</option>
         <option value="some" ${notes.level === 'some' ? 'selected' : ''}>Some folders</option>
-      </select>
-    </div>
-    ${folderList}
-  </div>`;
+      </select>${folderList}</div></div>`;
 }
 
 const MEMORY_LEVEL_WORDS = { own: 'Own conversations', groups: 'Plus every group chat', all: 'Every conversation' };
@@ -1325,66 +1286,39 @@ const MEMORY_LEVEL_WORDS = { own: 'Own conversations', groups: 'Plus every group
 function roleMemoryRow(role) {
   const levels = state.rolesSummary?.memory_levels || Object.entries(MEMORY_LEVEL_WORDS).map(([value, label]) => ({ value, label }));
   const level = role.memory?.level || 'own';
-  return `<div class="role-notes-row">
-    <div class="role-notes-head">
-      <span class="role-system-label">Memory</span>
-    </div>
-    <div class="role-system-controls">
-      <select class="role-system-level-select" data-role-memory-level aria-label="Memory reach">
+  return `<div class="kv role-notes-row"><b class="role-system-label">Memory</b><div class="kv-v"><select data-role-memory-level aria-label="Memory reach">
         ${levels.map(l => `<option value="${escapeHTML(l.value)}" ${l.value === level ? 'selected' : ''}>${escapeHTML(l.label)}</option>`).join('')}
-      </select>
-    </div>
-    ${(role.memory?.chats || []).length ? `<p class="role-knowledge-extra">Also: ${escapeHTML(role.memory.chats.join(', '))}</p>` : ''}
-  </div>`;
+      </select>${(role.memory?.chats || []).length ? `<span class="muted">${escapeHTML(role.memory.chats.join(', '))}</span>` : ''}</div></div>`;
 }
 
-function notesPill(notes) {
+// How far notes and memory reach, as values.
+function notesWords(notes) {
   const level = notes?.level || 'none';
-  if (level === 'all') return `<span class="pill tone-accent">${icon('notes')}All notes</span>`;
-  if (level === 'some') {
-    const names = (notes.folders || []).filter(f => f.on !== false).map(f => typeof f === 'string' ? f : f.label).map(folderName);
-    return names.map(n => `<span class="pill tone-waiting">${icon('notes')}${escapeHTML(n)}</span>`).join('');
-  }
-  return '';
+  if (level === 'all') return 'All notes';
+  if (level !== 'some') return '';
+  return (notes.folders || []).filter(f => f.on !== false).map(f => typeof f === 'string' ? f : f.label).map(folderName).join(', ');
 }
-
-function memoryPill(memory) {
-  const level = memory?.level || 'own';
-  const tone = level === 'all' ? ' tone-accent' : level === 'groups' ? ' tone-waiting' : '';
-  return `<span class="pill${tone}">${icon('graph')}${escapeHTML(MEMORY_LEVEL_WORDS[level] || 'Own conversations')}</span>`;
-}
+const memoryWords = memory => MEMORY_LEVEL_WORDS[memory?.level || 'own'] || MEMORY_LEVEL_WORDS.own;
 
 function folderName(label) {
   return String(label || '').replace(/^read (all of )?your notes (in|on) /i, '');
 }
 
-function roleKnowledgeLine(role) {
-  const folders = role.notes?.level === 'some' ? { ...role.notes, folders: (role.notes.folders || []).filter(f => f.on) } : role.notes;
-  return `<div class="tag-line role-knowledge-line">${notesPill(folders)}${memoryPill(role.memory)}</div>`;
-}
-
 function roleMembersBlock(role) {
   const held = new Set((role.members || []).map(m => m.person_id));
   const addable = (state.people || []).filter(p => !held.has(p.id));
-  return `<div class="role-members">
-    <ul class="role-member-list">${(role.members || []).length ? role.members.map(m => `<li class="role-member-row"><span class="role-member-name">${escapeHTML(m.name || m.person_id)}</span>${chatMark(m.chats)}${role.locked || m.hand === false ? '' : `<button type="button" class="button button-quiet button-small role-member-remove" data-remove-role-member="${escapeHTML(m.person_id)}">Remove</button>`}</li>`).join('') : '<li class="muted">No members</li>'}</ul>
-    ${role.locked ? '' : `<div class="role-add-member"><select data-add-role-member aria-label="Add person to ${escapeHTML(roleLabel(role.name))}"><option value="">Add a person</option>${addable.map(p => `<option value="${escapeHTML(p.id)}">${escapeHTML(personName(p))}</option>`).join('')}</select></div>`}
-  </div>`;
+  return `<div class="kv role-members"><b>Members</b><div class="kv-v"><ul class="role-member-list">${(role.members || []).map(m => `<li class="role-member-row"><span class="role-member-name">${escapeHTML(m.name || m.person_id)}</span>${chatMark(m.chats)}${role.locked || m.hand === false ? '' : `<button type="button" class="role-member-remove" data-remove-role-member="${escapeHTML(m.person_id)}" aria-label="Remove ${escapeHTML(m.name || 'this person')}">${icon('close')}</button>`}</li>`).join('')}
+    ${role.locked ? '' : `<li class="role-add-member"><select data-add-role-member aria-label="Add person to ${escapeHTML(roleLabel(role.name))}"><option value="">Add person</option>${addable.map(p => `<option value="${escapeHTML(p.id)}">${escapeHTML(personName(p))}</option>`).join('')}</select></li>`}</ul></div></div>`;
 }
 
 // Group chats bound to the role: everyone in one holds the role while they are in it.
-function roleChatChips(role) {
-  return (role.chats || []).map(c => `<span class="pill role-chat-chip">${icon('groups')}${escapeHTML(c.title || '')}</span>`).join('');
-}
-
 function roleChatsBlock(role) {
   if (role.locked) return '';
   const bound = new Set((role.chats || []).map(c => c.id));
   const offer = (state.rolesSummary?.bindable_chats || []).filter(c => !bound.has(c.id));
-  return `<div class="role-chats">
-    <ul class="role-member-list">${(role.chats || []).map(c => `<li class="role-member-row role-chat-row"><span class="tb-icon">${icon('groups')}</span><span class="role-member-name">${escapeHTML(c.title || '')}</span><button type="button" class="button button-quiet button-small role-member-remove" data-unbind-role-chat="${escapeHTML(c.id)}" aria-label="Unbind ${escapeHTML(c.title || '')}">${icon('close')}</button></li>`).join('')}</ul>
-    ${offer.length ? `<div class="role-add-member"><select data-bind-role-chat aria-label="Bind a group chat to ${escapeHTML(roleLabel(role.name))}"><option value="">Add a group chat</option>${offer.map(c => `<option value="${escapeHTML(c.id)}">${escapeHTML(c.title || '')}</option>`).join('')}</select></div>` : ''}
-  </div>`;
+  if (!bound.size && !offer.length) return '';
+  return `<div class="kv role-chats"><b>Group chats</b><div class="kv-v"><ul class="role-member-list">${(role.chats || []).map(c => `<li class="role-member-row role-chat-row"><span class="role-member-name">${escapeHTML(c.title || '')}</span><button type="button" class="role-member-remove" data-unbind-role-chat="${escapeHTML(c.id)}" aria-label="Unbind ${escapeHTML(c.title || '')}">${icon('close')}</button></li>`).join('')}
+    ${offer.length ? `<li class="role-add-member"><select data-bind-role-chat aria-label="Bind a group chat to ${escapeHTML(roleLabel(role.name))}"><option value="">Add chat</option>${offer.map(c => `<option value="${escapeHTML(c.id)}">${escapeHTML(c.title || '')}</option>`).join('')}</select></li>` : ''}</ul></div></div>`;
 }
 
 async function bindRoleChat(name, chat, on) {
@@ -1398,37 +1332,37 @@ async function bindRoleChat(name, chat, on) {
 
 function roleDeleteBlock(role) {
   if (!(role.actions || []).includes('delete')) return '';
-  return `<div class="role-delete-block">
-    <button type="button" class="button button-secondary is-danger" data-delete-role-preview>Delete role</button>
+  return `<div class="role-delete-block person-foot">
+    <button type="button" class="button button-quiet is-danger" data-delete-role-preview>Delete</button>
     <div class="role-delete-confirm" hidden></div>
   </div>`;
 }
 
+// A role is a row: its name, the group chats bound to it, how many hold it. Opened: who holds it, how far notes and
+// memory reach, then each system it may touch; the ones it may not are folded under No access.
+function roleBody(role) {
+  const canRename = (role.actions || []).includes('rename');
+  const none = sv => sv.level === 'none' && !sv.send;
+  const some = (role.systems || []).filter(sv => !none(sv)), rest = (role.systems || []).filter(none);
+  const key = `role:none:${role.name}`;
+  return `<div class="role-row-body">
+      ${role.can_text ? `<p class="role-row-can-text">${escapeHTML(role.can_text)}</p>` : ''}
+      ${canRename ? `<label class="kv role-rename"><b>Name</b><span class="kv-v"><input class="role-name-input" data-role-name-input data-original-name="${escapeHTML(role.name)}" value="${escapeHTML(role.name)}" aria-label="Role name"></span></label>` : ''}
+      ${roleMembersBlock(role)}
+      ${roleChatsBlock(role)}
+      ${role.locked ? kvHTML('Notes', notesWords(role.notes)) + kvHTML('Memory', memoryWords(role.memory)) : `${roleNotesRow(role)}${roleMemoryRow(role)}
+      ${some.length ? `<h3 class="ln-day">Access</h3>${some.map(roleSystemControl).join('')}` : ''}
+      ${rest.length ? foldHTML({ key, title: 'No access', body: rest.map(roleSystemControl).join(''), open: foldIsOpen(key), chev: icon('chev') }) : ''}`}
+      ${roleDeleteBlock(role)}
+    </div>`;
+}
 function renderRoleRow(role) {
   const isOpen = state.roleOpen.has(role.name);
   const affects = state.roleAffectsText.get(role.name);
-  const canRename = (role.actions || []).includes('rename');
-  const renameHTML = canRename
-    ? `<label class="field role-rename">Name<input class="role-name-input" data-role-name-input data-original-name="${escapeHTML(role.name)}" value="${escapeHTML(role.name)}" aria-label="Role name"></label>`
-    : '';
-  return `<div class="role-row${isOpen ? ' is-open' : ''}" role="button" tabindex="0" aria-expanded="${isOpen}" aria-label="${escapeHTML(roleLabel(role.name))} details" data-role-name="${escapeHTML(role.name)}">
-    <div class="role-row-head">
-      <div class="role-row-title"><span class="tb-icon">${icon(role.locked ? 'approvals' : 'roles')}</span><h3>${escapeHTML(roleLabel(role.name))}</h3>${role.locked ? '<span class="pill tone-accent">Built in</span>' : ''}${roleChatChips(role)}</div>
-      <span class="pill role-member-count">${role.member_count} ${role.member_count === 1 ? 'member' : 'members'}</span>
-      <button type="button" class="button button-secondary button-small role-row-toggle" data-toggle-role aria-expanded="${isOpen}">${isOpen ? 'Done' : 'Edit'}</button>
-    </div>
-    <p class="role-row-can-text">${escapeHTML(role.can_text || '')}</p>
-    ${roleKnowledgeLine(role)}
-    ${isOpen ? `<div class="role-row-body">
-      ${renameHTML}
-      ${roleMembersBlock(role)}
-      ${roleChatsBlock(role)}
-      ${role.locked ? '' : `<div class="role-systems">${(role.systems || []).map(roleSystemControl).join('')}</div>`}
-      ${role.locked ? '' : roleNotesRow(role)}
-      ${role.locked ? '' : roleMemoryRow(role)}
-      ${roleDeleteBlock(role)}
-    </div>` : ''}
+  return `<div class="ln role-row${isOpen ? ' is-open' : ''}" data-role-name="${escapeHTML(role.name)}">
+    <button type="button" class="ln-row" data-toggle-role aria-expanded="${isOpen}"><span class="ln-who"><b>${escapeHTML(roleLabel(role.name))}</b></span><span class="ln-what"><i>${escapeHTML(role.locked ? 'Built in' : (role.chats || []).map(c => c.title).filter(Boolean).join(', '))}</i></span><span class="ln-when role-member-count">${role.member_count} ${role.member_count === 1 ? 'member' : 'members'}</span></button>
     ${affects ? `<p class="role-affects-text${affects.fading ? ' is-fading' : ''}">${escapeHTML(affects.text)}</p>` : ''}
+    <div class="ln-open"${isOpen ? '' : ' inert'}><div class="ln-open-in">${isOpen ? roleBody(role) : ''}</div></div>
   </div>`;
 }
 
@@ -1436,13 +1370,24 @@ function renderWhoCanResults() {
   const host = $('#who-can-results');
   if (!host) return;
   const term = $('#who-can-search')?.value.trim() || '';
+  $('#permissions').classList.toggle('is-searching', Boolean(term));
   if (!term) { host.hidden = true; host.innerHTML = ''; return; }
   host.hidden = false;
   const matches = state.whoCanMatches || [];
   host.innerHTML = matches.length
-    ? matches.map(m => `<div class="who-can-match"><div class="who-can-phrase">${escapeHTML(sentenceCase(m.phrase))}</div>${(m.roles || []).map(r => `<div class="who-can-role-line"><strong>${escapeHTML(roleLabel(r.name))}</strong>: ${(r.members || []).length ? r.members.map(mm => escapeHTML(mm.name)).join(', ') : 'no members'}</div>`).join('')}</div>`).join('')
-    : '<p class="who-can-empty">None</p>';
+    ? matches.map(m => `<div class="who-can-match"><h3 class="ln-day who-can-phrase">${escapeHTML(sentenceCase(m.phrase))}</h3>${(m.roles || []).map(r => `<div class="kv who-can-role-line"><b>${escapeHTML(roleLabel(r.name))}</b><div class="kv-v">${(r.members || []).map(mm => escapeHTML(mm.name)).join(', ') || 'None'}</div></div>`).join('')}</div>`).join('')
+    : noneHTML();
 }
+
+// Role in the header opens the one field a new role needs, in place over the list.
+function toggleNewRole(open = !$('#new-role').classList.contains('is-open')) {
+  if (open && tabOf('permissions') !== 'roles') navigate(VIEW_PATHS.permissions);
+  $('#new-role').classList.toggle('is-open', open);
+  $('#new-role').setAttribute('aria-hidden', String(!open));
+  $('#add-role').setAttribute('aria-expanded', String(open));
+  if (open) $('#new-role input').focus({ preventScroll: true });
+}
+$('#add-role').addEventListener('click', () => toggleNewRole());
 
 let whoCanDebounceTimer;
 function bindWhoCanSearch() {
@@ -1468,21 +1413,18 @@ function renderRolesPage() {
   const summary = state.rolesSummary;
   const host = $('#roles-list');
   host.setAttribute('aria-busy', 'false');
-  if (!summary) { host.innerHTML = '<div class="empty-state">Not loaded</div>'; return; }
+  if (!summary) { host.innerHTML = noneHTML('Not loaded'); return; }
   // The locked (built-in) role, if present, is shown first -- it is a fixed
   // fact about the system, not something this list can rearrange or edit.
   const ordered = [...(summary.roles || [])].sort((a, b) => (b.locked ? 1 : 0) - (a.locked ? 1 : 0));
-  host.innerHTML = ordered.length ? ordered.map(renderRoleRow).join('') : '<p class="empty-line">None</p>';
+  host.innerHTML = ordered.map(renderRoleRow).join('') || noneHTML();
   const rolesBadge = $('#roles-badge'); if (rolesBadge) rolesBadge.textContent = ordered.length;
   renderKnowledgeAccess();
   renderAlwaysRules();
   renderAutoMode();
   bindWhoCanSearch();
   renderWhoCanResults();
-}
-
-function knowledgeRules(rules) {
-  return `<div class="knowledge-rules">${(rules || []).map(r => `<details class="knowledge-rule"><summary class="knowledge-rule-title">${escapeHTML(r.title)}</summary><span class="knowledge-rule-text">${escapeHTML(r.text)}</span></details>`).join('')}</div>`;
+  drawTabs('permissions');
 }
 
 // Steps the owner said to always allow (the Always button on a card). Names and a remove control only.
@@ -1491,16 +1433,15 @@ function renderAlwaysRules() {
   if (!host) return;
   host.setAttribute('aria-busy', 'false');
   const rules = state.alwaysRules;
-  if (!rules) { host.innerHTML = '<li class="empty-line">Not loaded</li>'; return; }
-  if (!rules.length) { host.innerHTML = '<li class="empty-line">None</li>'; return; }
+  if (!rules) { host.innerHTML = noneHTML('Not loaded'); return; }
   // A rule for one tool's step is that tool's own permission in the tool table (id "tool:<tool>"): its name opens
   // the tool in Settings, where the same permission is shown and changed; taking it back here clears it there.
   const toolOf = r => (String(r.id).startsWith('tool:') ? String(r.tool || String(r.id).slice(5).split('#')[0]) : '');
-  host.innerHTML = rules.map(r => `<li class="row always-rule" data-always-id="${escapeHTML(String(r.id))}">
-      <span class="tb-icon">${icon('check')}</span>
-      <div class="row-main">${toolOf(r) ? `<a class="row-title" href="${VIEW_PATHS.settings}?tool=${encodeURIComponent(toolOf(r))}" data-route="settings">${escapeHTML(r.label)}</a>` : `<span class="row-title">${escapeHTML(r.label)}</span>`}</div>
-      <button type="button" class="button button-quiet button-small" data-always-remove="${escapeHTML(String(r.id))}" aria-label="Ask again for ${escapeHTML(r.label)}">${icon('close')}</button>
-    </li>`).join('');
+  host.innerHTML = rules.map(r => {
+    const tool = toolOf(r), server = (tool.match(/^mcp__(.+?)__/) || [])[1] || '';
+    return `<div class="ln always-rule" data-always-id="${escapeHTML(String(r.id))}"><div class="ln-row">${brandMark({ name: server, title: server ? '' : r.label }, server ? '' : 'check')}<span class="ln-what">${tool ? `<a class="row-title" href="${VIEW_PATHS.settings}?tool=${encodeURIComponent(tool)}" data-route="settings">${escapeHTML(r.label)}</a>` : `<b class="row-title">${escapeHTML(r.label)}</b>`}</span>
+      <button type="button" class="button button-quiet button-small" data-always-remove="${escapeHTML(String(r.id))}" aria-label="Ask again for ${escapeHTML(r.label)}">Ask again</button></div></div>`;
+  }).join('') || noneHTML();
 }
 
 document.addEventListener('click', async event => {
@@ -1539,20 +1480,16 @@ function renderKnowledgeAccess() {
   if (!host) return;
   host.setAttribute('aria-busy', 'false');
   const k = state.knowledge;
-  if (!k) { host.innerHTML = '<p class="empty-line">Not loaded</p>'; return; }
-  const badge = $('#knowledge-badge'); if (badge) badge.textContent = k.counts?.beyond_own ?? 0;
+  if (!k) { host.innerHTML = noneHTML('Not loaded'); return; }
   const people = k.people || [];
   const reach = people.filter(p => p.you || p.notes.level !== 'none' || p.memory.level !== 'own');
   const rest = people.filter(p => !reach.includes(p));
-  const row = p => `<li class="row knowledge-person">
-      <div class="row-main"><span class="row-title">${escapeHTML(p.you ? `${p.name} (you)` : p.name)}</span>
-        <span class="row-sub tag-line">${(p.roles || []).map(r => `<span class="tag">${escapeHTML(r)}</span>`).join('')}</span></div>
-      <span class="row-meta tag-line">${notesPill({ level: p.notes.level, folders: (p.notes.folders || []).map(label => ({ label })) })}${memoryPill(p.memory)}</span>
-    </li>`;
-  host.innerHTML = `${knowledgeRules(k.rules)}
-    ${subBar('Reach beyond their own conversations', 'people', reach.length)}
-    <ul class="row-list">${reach.map(row).join('')}</ul>
-    ${rest.length ? `<details class="lane-more"><summary><span class="pill tone-accent">${escapeHTML(pl(rest.length, 'person', 'people'))} with no notes and their own conversations only</span></summary><ul class="row-list">${rest.map(row).join('')}</ul></details>` : ''}`;
+  const fold = (name, body) => foldHTML({ key: `reach:${name}`, title: name, body, open: foldIsOpen(`reach:${name}`), chev: icon('chev') });
+  const row = p => `<div class="reach-row knowledge-person"><b>${escapeHTML(p.name)}</b><span class="muted">${escapeHTML((p.roles || []).join(', '))}</span><span>${escapeHTML(notesWords({ level: p.notes.level, folders: (p.notes.folders || []).map(label => ({ label })) }))}</span><span>${escapeHTML(memoryWords(p.memory))}</span></div>`;
+  // Who reaches past their own conversations, then the rest, then how it works, each a press away.
+  host.innerHTML = `<div class="reach-row is-head"><span>Name</span><span>Roles</span><span>Notes</span><span>Memory</span></div>${reach.map(row).join('')}
+    ${rest.length ? fold('Own conversations only', rest.map(row).join('')) : ''}
+    ${(k.rules || []).length ? fold('Rules', k.rules.map(r => `<div class="kv"><b>${escapeHTML(r.title)}</b><div class="kv-v knowledge-rule-text">${escapeHTML(r.text)}</div></div>`).join('')) : ''}`;
 }
 
 function showRoleAffects(name, text) {
@@ -2979,7 +2916,7 @@ function applyRoute({ replaceUnknown = false } = {}) {
   });
   $('[data-gear]')?.toggleAttribute('data-lit', !inShell);
   duet.onRoute();
-  $$('.tabs [data-route]').forEach(tab => tab.setAttribute('aria-selected', String(tab.dataset.route === route.view)));
+  $$('.tabs [data-route]:not([data-tab-key])').forEach(tab => tab.setAttribute('aria-selected', String(tab.dataset.route === route.view)));
   document.title = `${VIEW_TITLES[route.view] || 'Console'} · ${BOT_TITLE}`;
   const taskDialog = $('#task-dialog');
   if (!route.taskId && taskDialog.open) taskDialog.close();
@@ -3071,8 +3008,12 @@ document.addEventListener('click', event => {
   const toggleRole = event.target.closest('[data-toggle-role]');
   if (toggleRole) {
     const name = toggleRole.closest('[data-role-name]').dataset.roleName;
-    if (state.roleOpen.has(name)) state.roleOpen.delete(name); else state.roleOpen.add(name);
-    renderRolesPage();
+    const open = !state.roleOpen.has(name);
+    if (open) state.roleOpen.add(name); else state.roleOpen.delete(name);
+    const row = toggleRole.closest('[data-role-name]');
+    const role = (state.rolesSummary?.roles || []).find(r => r.name === name);
+    if (open && role) $('.ln-open-in', row).innerHTML = roleBody(role);
+    setRowOpen(row, open);
   }
   const unbindChatButton = event.target.closest('[data-unbind-role-chat]');
   if (unbindChatButton) bindRoleChat(unbindChatButton.closest('[data-role-name]').dataset.roleName, unbindChatButton.dataset.unbindRoleChat, false);
@@ -3138,6 +3079,7 @@ document.addEventListener('submit', event => {
     const input = event.target.querySelector('[name="name"]');
     createRole(input.value);
     event.target.reset();
+    toggleNewRole(false);
   }
 });
 
@@ -3404,7 +3346,6 @@ function openCardDetail(title, text, facts = '') {
   $('#card-detail-body').textContent = text;
   $('#card-detail-dialog').showModal();
 }
-const cardSelector = '.role-row';
 document.addEventListener('click', event => {
   if (event.target.closest('[data-person-back]')) {
     if (state.personDirty && !confirm('Discard unsaved changes?')) return;
@@ -3420,24 +3361,9 @@ document.addEventListener('click', event => {
     detail.previousElementSibling.focus();
     return;
   }
-  const card = event.target.closest(cardSelector);
-  if (!card || event.target.closest('a, input, textarea, select, label, summary, .role-row-body') || (event.target.closest('button') && event.target.closest('button') !== card)) return;
-  if (card.dataset.cardRoute) {
-    navigate(VIEW_PATHS[card.dataset.cardRoute]);
-  } else if (card.matches('.schedule-card')) {
-    card.querySelector('[data-schedule-history]').click();
-  } else if (card.matches('.role-row')) {
-    card.querySelector('[data-toggle-role]').click();
-    $(`.role-row[data-role-name="${CSS.escape(card.dataset.roleName)}"]`)?.focus();
-  } else {
-    const title = card.querySelector('.group-row-title, .setting-label, dt, h3')?.textContent || 'Details';
-    const control = card.querySelector('select, input, textarea');
-    const value = control?.tagName === 'SELECT' ? control.selectedOptions[0]?.textContent : control?.type === 'checkbox' ? (control.checked ? 'On' : 'Off') : control?.value;
-    openCardDetail(title, [card.innerText, value].filter(Boolean).join('\n\n'), restFactsHTML(card));
-  }
 });
 document.addEventListener('keydown', event => {
-  if (event.target.matches(cardSelector + ', .schedule-run-row') && ['Enter', ' '].includes(event.key)) {
+  if (event.target.matches('.schedule-run-row') && ['Enter', ' '].includes(event.key)) {
     event.preventDefault();
     event.target.click();
   }
@@ -3451,8 +3377,8 @@ function pl(n, one, many = `${one}s`) {
   return `${shown} ${value === 1 ? one : many}`;
 }
 function icon(name) { return `<svg class="ic" aria-hidden="true"><use href="#i-${escapeHTML(name)}"/></svg>`; }
-// Sources and connections are shown as generic line icons chosen by what they are, never as brand logos
-// (the rules live in iconrules.js; a machine can add its own).
+// A source with no logo of its own is a generic line icon chosen by what it is (the rules live in iconrules.js; a
+// machine can add its own).
 
 // A person is drawn as a neutral person mark and a group as a neutral group mark: never initials.
 function avatar(name, size = '') {
@@ -3525,10 +3451,10 @@ function sparkBars(values, variant = '') {
 // One of a page's figures: its name, its value, the small chart when it has one. They sit on one quiet line under the
 // page's header (list.css .figs); a figure that counts something with a place leads there. A zero is not drawn.
 const FIG_TONE = { waiting: 'wait', failed: 'bad' };
-function figure({ label, value = null, unit = '', tone = '', note = '', chart = '', href = '', route = '', open = '', chip = '' }) {
+function figure({ label, value = null, unit = '', tone = '', note = '', chart = '', href = '', route = '', chip = '' }) {
   if ((value === 0 || value === '0') && !chart) return '';
-  const tag = href ? 'a' : open ? 'button' : 'span';
-  const where = href ? ` href="${escapeHTML(href)}"${route ? ` data-route="${escapeHTML(route)}"` : ''}${chip ? ` data-arch-chip="${escapeHTML(chip)}"` : ''}` : open ? ` type="button" data-open-section="${escapeHTML(open)}"` : '';
+  const tag = href ? 'a' : 'span';
+  const where = href ? ` href="${escapeHTML(href)}"${route ? ` data-route="${escapeHTML(route)}"` : ''}${chip ? ` data-arch-chip="${escapeHTML(chip)}"` : ''}` : '';
   const shown = typeof value === 'number' ? value.toLocaleString() : value;
   return `<${tag} class="fig"${where}><span>${escapeHTML(label)}</span>${chart}<b${FIG_TONE[tone] ? ` data-tone="${FIG_TONE[tone]}"` : ''}>${escapeHTML(shown ?? '–')}</b>${unit ? `<small>${escapeHTML(unit)}</small>` : ''}${note ? `<small>${escapeHTML(note)}</small>` : ''}</${tag}>`;
 }
@@ -3613,31 +3539,22 @@ function drawCardScreen() {
   const title = host.querySelector('h1')?.textContent;
   if (title) document.title = `${title} · ${BOT_TITLE}`;
 }
-// The parts a node's own page shows nowhere else (the panel under the map used to): one card each.
-const PAGE_PARTS = { runs: ['runs', 'Engines'], memory: ['memory', 'Layers'] };
-// What a click on each Layers tile opens: a section of this page, or the page that lists the thing.
-function memoryLayerGo() {
-  const go = { task_ledger: { open: 'Task progress' }, brain_graph: { open: 'Graph memory' }, notes_vault: { open: 'User notes' },
-    owner_context: { open: 'User instructions' }, learned_notes: { to: 'proactive?open=Learned' } };
-  if (state.memoryWorkstreams?.length) go.workstreams = { open: 'Workstreams' };
-  return go;
-}
+// The pages that also show the map's parts of their node: the Runs page its engines, Memory its layers.
+const PAGE_PARTS = new Set(['runs', 'memory']);
 function drawPageParts() {
-  const spec = PAGE_PARTS[state.activeView];
-  if (!spec) return;
-  const host = $(`#${state.activeView}-parts`);
+  if (state.activeView === 'memory') { if (state.memory) renderMemory(); return; }
+  const host = state.activeView === 'runs' && $('#runs-parts');
   if (!host) return;
-  // The Engines are a line of names and values, like the page's figures; Memory's Layers stay the tiles that open its parts.
+  // The Engines are a line of names and values, like the page's figures.
   const ended = { sent: 0, quiet: 0 };
   for (const r of state.requests) if (r.outcome?.kind in ended) ended[r.outcome.kind] += 1;
-  const next = state.activeView === 'runs' ? `<div class="figs">${figure({ label: 'Sent', value: ended.sent })}${figure({ label: 'Quiet', value: ended.quiet })}${architecture.partsList('runs').map(p => figure({ label: p.name, value: p.word, tone: p.key === 'stuck' && Number(p.word) ? 'failed' : '', chip: p.to, href: p.to ? architecture.href(p.to) : '' }) || figure({ label: p.name, value: String(p.word) })).join('')}</div>`
-    : architecture.partsCard(...spec, null, memoryLayerGo());
+  const next = `<div class="figs">${figure({ label: 'Sent', value: ended.sent })}${figure({ label: 'Quiet', value: ended.quiet })}${architecture.partsList('runs').map(p => figure({ label: p.name, value: p.word, tone: p.key === 'stuck' && Number(p.word) ? 'failed' : '', chip: p.to, href: p.to ? architecture.href(p.to) : '' }) || figure({ label: p.name, value: String(p.word) })).join('')}</div>`;
   if (host._drawn !== next) { host.innerHTML = next; host._drawn = next; }
   // A value that leads to another page goes there through the console's own navigation.
   architecture.bindScreen(host);
 }
 async function refreshPageParts(view) {
-  if (!PAGE_PARTS[view]) return;
+  if (!PAGE_PARTS.has(view)) return;
   drawPageParts();
   if (view === 'runs' && !state.overview) state.overview = await api('/overview').catch(() => null);
   await refreshLoopData();
@@ -3839,74 +3756,49 @@ function barList(entries, variant = '') {
   return `<div class="bar-list">${entries.map(([label, n]) => `<div class="bar-item"><span>${escapeHTML(label)}</span><span class="bar-track"><span class="bar-fill${variant ? ` ${variant}` : ''}" style="width:${Math.max(2, (n / max) * 100).toFixed(1)}%"></span></span><span class="num">${Number(n).toLocaleString()}</span></div>`).join('')}</div>`;
 }
 
-const WS_STATES = { waiting: ['Waiting', 'pending'], running: ['Running', 'running'], quiet: ['Quiet', 'neutral'] };
+const WS_STATES = { waiting: ['Waiting', 'wait'], running: ['Running', 'run'], quiet: ['Quiet', 'off'] };
 function renderMemory() {
   const host = $('#memory-content');
   if (!host) return;
   host.setAttribute('aria-busy', 'false');
   const m = state.memory;
-  if (!m) { host.innerHTML = '<div class="card"><p class="empty-line">Not loaded</p></div>'; return; }
+  if (!m) { host.innerHTML = noneHTML('Not loaded'); return; }
   const kindWords = { inbound: 'Received', outbound: 'Sent', system: 'Notes to itself' };
+  const sum = list => list.reduce((n, [, v]) => n + v, 0);
   const msgs = Object.entries(m.messages?.by_kind || {}).map(([k, v]) => [kindWords[k] || sentenceCase(k), v]).sort((a, b) => b[1] - a[1]);
-  const msgTotal = msgs.reduce((a, [, v]) => a + v, 0);
   const taskWords = { open: 'Open', running: 'Running', done: 'Done', failed: 'Failed', closed: 'Closed' };
   const tasks = Object.entries(m.tasks?.by_state || {}).map(([k, v]) => [WAITING_STATE.test(k) ? 'Needs you' : (taskWords[k] || sentenceCase(k)), v]).sort((a, b) => b[1] - a[1]);
-  const taskTotal = tasks.reduce((a, [, v]) => a + v, 0);
-  const reported = Object.entries(m.reported?.by_kind || {}).sort((a, b) => b[1] - a[1]);
+  const reported = Object.entries(m.reported?.by_kind || {}).map(([k, v]) => [sentenceCase(String(k).replace(/_/g, ' ').toLowerCase()), v]).sort((a, b) => b[1] - a[1]);
   const paragraphs = m.instructions?.paragraphs || [];
   const workstreams = (state.memoryWorkstreams || []).slice().sort((a, b) => (b.last_at || 0) - (a.last_at || 0));
-  host.innerHTML = `<div class="figs">
-      ${figure({ open: 'User instructions', label: 'Instructions', value: paragraphs.length })}
-      ${figure({ open: 'User notes', label: 'Notes', value: m.notes?.total || 0 })}
-      ${figure({ open: 'Past messages', label: 'Messages', value: msgTotal, chart: sparkBars(m.messages?.per_day || [], 'flow') })}
-      ${figure({ open: 'Task progress', label: 'Tasks', value: taskTotal })}
-      ${figure({ open: 'Graph memory', label: 'Graph', value: m.graph?.enabled ? 'On' : 'Off', tone: m.graph?.enabled ? 'done' : 'failed', note: m.graph?.pending_writes ? `${m.graph.pending_writes} queued` : '' })}
-    </div>
-    <div class="memory-grid">
-      <div class="memory-col">
-      <section class="card">
-        <header class="title-bar"><span class="tb-icon">${icon('instructions')}</span><h2>User instructions</h2></header>
-        ${paragraphs.length ? `<details class="lane-more instructions-fold"><summary><span class="pill tone-accent">${escapeHTML(pl(paragraphs.length, 'paragraph'))}</span></summary><div class="instruction-list">${paragraphs.map(t => `<p class="instruction"><span>${escapeHTML(t)}</span></p>`).join('')}</div></details>`
-          : '<p class="empty-line">None</p>'}
-      </section>
-      <section class="card">
-        <header class="title-bar"><span class="tb-icon">${icon('archive')}</span><h2>Past messages</h2></header>
-        ${barList(msgs, 'flow')}
-        ${subBar('Reported back', 'reported', m.reported?.total || 0)}
-        ${reported.length ? barList(reported) : '<p class="empty-line">None</p>'}
-      </section>
-      ${(m.access || []).length ? `<section class="card memory-access">
-        <header class="title-bar"><span class="tb-icon">${icon('permissions')}</span><h2>Who can read it</h2><a class="pill tone-accent" href="${VIEW_PATHS.permissions}" data-route="permissions">${icon('roles')}Edit on Permissions</a></header>
-        <ul class="row-list">${m.access.map(a => `<li class="row access-part">
-          <div class="row-main"><details class="access-fold"><summary class="row-title">${escapeHTML(a.part)}</summary><span class="row-sub">${escapeHTML(a.readers)}</span></details>
-          ${(a.who || []).length ? `<span class="tag-line">${a.who.map(w => `<span class="pill tone-waiting" title="${escapeHTML(w.people)}">${escapeHTML(folderName(w.reach))} · ${escapeHTML(pl(w.count, 'person', 'people'))}</span>`).join('')}</span>` : ''}</div>
-        </li>`).join('')}</ul>
-      </section>` : ''}
-      </div>
-      <div class="memory-col">
-      <div class="stack">
-        <section class="card">
-          <header class="title-bar"><span class="tb-icon">${icon('notes')}</span><h2>User notes</h2></header>
-          ${m.notes?.available ? barList((m.notes.sections || []).map(s => [s.name, s.count])) : '<p class="empty-line">None</p>'}
-          ${(m.notes?.recent || []).length ? `${subBar('Recently changed', 'notes', m.notes.recent.length)}<ul class="row-list">${m.notes.recent.map(n => `<li class="row"><div class="row-main"><span class="row-title">${escapeHTML(n.title)}</span></div><span class="row-meta"><span class="pill">${escapeHTML(n.section)}</span><span class="pill">${escapeHTML(relTime(n.updated_at))}</span></span></li>`).join('')}</ul>` : ''}
-        </section>
-        <section class="card">
-          <header class="title-bar"><span class="tb-icon tone-flow">${icon('graph')}</span><h2>Graph memory</h2>${m.graph?.enabled ? '' : '<span class="pill tone-failed">Off</span>'}</header>
-          <div class="card-body tag-line"><span class="pill">Recall waits ${escapeHTML(m.graph?.recall_seconds)} s</span><span class="pill">Up to ${escapeHTML(m.graph?.max_facts)} facts a turn</span>${m.graph?.pending_writes ? `<span class="pill">${escapeHTML(pl(m.graph.pending_writes, 'write'))} queued</span>` : ''}</div>
-        </section>
-      </div>
-      <section class="card">
-        <header class="title-bar"><span class="tb-icon">${icon('tasks')}</span><h2>Task progress</h2></header>
-        ${barList(tasks)}
-        ${subBar('Latest', 'tasks', (m.tasks?.latest || []).length)}
-        <div class="row-list">${(m.tasks?.latest || []).map(t => `<button type="button" class="row" data-task-id="${escapeHTML(t.id)}">${statusHTML('task', t.state)}<span class="row-main"><span class="row-title">${escapeHTML(clean(t.title) || 'Untitled task')}</span></span><span class="row-time">${escapeHTML(relTime(t.updated_at))}</span></button>`).join('')}</div>
-      </section>
-      ${workstreams.length ? `<section class="card memory-ws">
-        <header class="title-bar"><span class="tb-icon">${icon('layers')}</span><h2>Workstreams</h2></header>
-        <div class="row-list">${workstreams.map(w => { const [word, tone] = WS_STATES[w.state] || WS_STATES.quiet; return `<a class="row" href="${VIEW_PATHS.workstream}/${encodeURIComponent(w.name)}" data-route="workstream"><span class="state state-${tone}">${word}</span><span class="row-main"><span class="row-title">${escapeHTML(clean(w.name))}</span></span><span class="row-time">${escapeHTML(relTime(w.last_at))}</span></a>`; }).join('')}</div>
-      </section>` : ''}
-      </div>
-    </div>`;
+  const head = word => `<h3 class="ln-day">${word}</h3>`;
+  const num = n => Number(n || 0).toLocaleString();
+  // One row a layer: its mark, its name, how much it holds; a press opens it in place, and the address says which.
+  const layer = (name, mark, value, body, chart = '') => {
+    const key = restKey('memory', name), open = foldIsOpen(key);
+    return `<section class="ln layer${open ? '' : ' is-folded'}" data-fold="${escapeHTML(key)}"><button type="button" class="ln-row" data-fold-toggle aria-expanded="${open}"><span class="ln-mark">${icon(mark)}</span><span class="ln-what"><b>${escapeHTML(name)}</b></span>${chart || '<span></span>'}<span class="layer-value">${value}</span>${icon('chev')}</button>
+      <div class="fold-body"${open ? '' : ' inert'}><div class="fold-inner">${body}</div></div></section>`;
+  };
+  const shown = [
+    layer('Past messages', 'archive', num(sum(msgs)), `${barList(msgs, 'flow')}${reported.length ? head('Reported back') + barList(reported) : ''}`, sparkBars(m.messages?.per_day || [], 'flow')),
+    layer('Task progress', 'tasks', num(sum(tasks)), `${barList(tasks)}${(m.tasks?.latest || []).length ? head('Latest') : ''}${(m.tasks?.latest || []).map(t => `<button type="button" class="kv layer-line" data-task-id="${escapeHTML(t.id)}"><span>${escapeHTML(clean(t.title) || 'Untitled task')}</span>${statusHTML('task', t.state)}<time class="ln-when">${escapeHTML(relTime(t.updated_at))}</time></button>`).join('')}`),
+    layer('User notes', 'notes', num(m.notes?.total), `${m.notes?.available ? barList((m.notes.sections || []).map(s => [s.name, s.count])) : noneHTML()}${(m.notes?.recent || []).length ? head('Recently changed') : ''}${(m.notes?.recent || []).map(n => `<div class="kv layer-line"><span>${escapeHTML(n.title)}</span><span class="muted">${escapeHTML(n.section)}</span><time class="ln-when">${escapeHTML(relTime(n.updated_at))}</time></div>`).join('')}`),
+    layer('User instructions', 'instructions', num(paragraphs.length), paragraphs.length ? `<ol class="instruction-list">${paragraphs.map(t => `<li>${escapeHTML(t)}</li>`).join('')}</ol>` : noneHTML()),
+    workstreams.length ? layer('Workstreams', 'layers', num(workstreams.length), workstreams.map(w => { const [word, tone] = WS_STATES[w.state] || WS_STATES.quiet; return `<a class="kv layer-line" href="${VIEW_PATHS.workstream}/${encodeURIComponent(w.name)}" data-route="workstream"><span>${escapeHTML(clean(w.name))}</span><span class="st" data-tone="${tone}">${word}</span><time class="ln-when">${escapeHTML(relTime(w.last_at))}</time></a>`; }).join('')) : '',
+    layer('Graph memory', 'graph', m.graph?.enabled ? 'On' : '<span class="st" data-tone="bad">Off</span>', `${kvHTML('Recall waits', `${m.graph?.recall_seconds} s`)}${kvHTML('Facts a turn', m.graph?.max_facts)}${m.graph?.pending_writes ? kvHTML('Queued writes', num(m.graph.pending_writes)) : ''}`),
+  ];
+  // The layers the gateway names that none of these is: one that has a page of its own leads there.
+  const HERE = new Set(['task_ledger', 'brain_graph', 'notes_vault', 'owner_context', 'workstreams']);
+  const more = architecture.partsList('memory').filter(p => !HERE.has(p.key)).map(p => {
+    const to = p.key === 'learned_notes' ? 'proactive?open=Learned' : p.to;
+    const inner = `<span class="ln-mark">${icon(p.key === 'learned_notes' ? 'auto' : 'layers')}</span><span class="ln-what"><b>${escapeHTML(p.name)}</b></span><span></span><span class="layer-value">${escapeHTML(p.word)}</span>`;
+    return `<section class="ln layer" data-layer="${escapeHTML(p.key)}">${to ? `<a class="ln-row" href="${escapeHTML(architecture.href(to))}" data-arch-chip="${escapeHTML(to)}">${inner}${icon('chev')}</a>` : `<div class="ln-row">${inner}</div>`}</section>`;
+  });
+  const next = shown.join('') + more.join('');
+  if (host._drawn !== next) { host.innerHTML = next; host._drawn = next; }
+  architecture.bindScreen(host);
+  // Who can read each part: the part, then who reaches it past the owner, with what the part's rule says behind its name.
+  $('#memory-access').innerHTML = (m.access || []).map(a => `<details class="kv access-part"><summary><b>${escapeHTML(a.part)}</b><span>${(a.who || []).map(w => `<span title="${escapeHTML(w.people)}">${escapeHTML(folderName(w.reach))} <span class="muted">${escapeHTML(pl(w.count, 'person', 'people'))}</span></span>`).join('')}</span>${icon('chev')}</summary><p>${escapeHTML(a.readers)}</p></details>`).join('');
 }
 
 // ---- Pages: the formatted web pages Blatbot sends for long answers -----------------------------
@@ -3920,30 +3812,37 @@ async function refreshPages({ throwOnError = false } = {}) {
   }
 }
 
+// The pages as rows at the left, the open one beside them, drawn live at its own size.
 function renderPages() {
   const host = $('#pages-content');
   if (!host) return;
   host.setAttribute('aria-busy', 'false');
   const data = state.pages || { pages: [] };
   const pages = data.pages || [];
+  const keyOf = page => page.token || page.url;
+  if (!pages.length) { host.innerHTML = noneHTML(); return; }
+  const open = pages.find(p => keyOf(p) === state.pageOpen) || pages[0];
+  state.pageOpen = keyOf(open);
+  host.className = `split${state.pageReading ? ' is-reading' : ''}`;
+  const rows = pages.map(p => rowHTML({ title: wholeName(p.title), when: relTime(p.created_at), cls: keyOf(p) === state.pageOpen ? 'is-picked' : '', attrs: `data-page-open="${escapeHTML(keyOf(p))}" aria-current="${keyOf(p) === state.pageOpen}"`, opens: false, body: null })).join('');
+  const list = host.querySelector('.split-list'), top = list?.scrollTop || 0;
   const audience = (CHOICE_WORDS.GATE_HTML_PAGES_AUDIENCE || {})[data.audience] || sentenceCase(data.audience || '');
-  host.innerHTML = `<div class="figs">
-      ${figure({ label: 'Live', value: pages.length })}
-      ${figure({ label: 'Audience', value: audience || 'Unknown' })}
-      ${figure({ label: 'Kept', value: Math.round(data.days || 0), unit: Math.round(data.days || 0) === 1 ? 'day' : 'days' })}
-    </div>
-    ${pages.length ? `<div class="page-cards">${pages.map(page => `<a class="card page-card" href="${escapeHTML(page.url)}" target="_blank" rel="noopener noreferrer">
-        <div class="page-thumb" aria-hidden="true">${page.token ? `<iframe src="${escapeHTML(API)}/pages/preview/${escapeHTML(page.token)}" sandbox loading="lazy" tabindex="-1" title=""></iframe>` : '<i></i><i></i><i></i><i></i>'}</div>
-        <div class="page-card-body">${escapeHTML(wholeName(page.title))}</div>
-        <div class="page-card-foot"><span class="pill">${escapeHTML(relTime(page.created_at))}</span><span class="at-hover"><span class="pill tone-accent">${icon('external')}Open</span><span class="pill">Expires ${escapeHTML(relTime(page.expires_at))}</span><span class="pill">${Math.max(1, Math.round((page.bytes || 0) / 1024))} KB</span></span></div>
-      </a>`).join('')}</div>` : '<div class="card"><p class="empty-line">None</p></div>'}`;
-  fitPageThumbs();
+  const facts = [audience, relTime(open.created_at), `Expires ${relTime(open.expires_at)}`, `${Math.max(1, Math.round((open.bytes || 0) / 1024))} KB`];
+  const shown = host.querySelector('[data-page-shown]');
+  if (list) list.innerHTML = rows; else host.innerHTML = `<div class="split-list list is-brief">${rows}</div>`;
+  if (shown?.dataset.pageShown !== state.pageOpen) {
+    shown?.remove();
+    host.insertAdjacentHTML('beforeend', `<div class="split-open page-open" data-page-shown="${escapeHTML(state.pageOpen)}">
+      <header class="page-open-head"><button type="button" class="button button-quiet button-small" data-page-back>${icon('back')}Pages</button><div><h2 class="decide-name">${escapeHTML(wholeName(open.title))}</h2>${factsHTML(facts)}</div><a class="button button-primary" href="${escapeHTML(open.url)}" target="_blank" rel="noopener noreferrer">Open</a></header>
+      ${open.token ? `<iframe src="${escapeHTML(API)}/pages/preview/${escapeHTML(open.token)}" sandbox title="${escapeHTML(wholeName(open.title))}"></iframe>` : ''}</div>`);
+  }
+  host.querySelector('.split-list').scrollTop = top;
 }
-// A page preview is the page itself drawn at a desktop width and shrunk to the card's width.
-function fitPageThumbs() {
-  $$('#pages-content .page-thumb').forEach(thumb => { thumb.style.setProperty('--k', String((thumb.clientWidth || 300) / 1000)); });
-}
-window.addEventListener('resize', () => { if (state.activeView === 'pages') fitPageThumbs(); });
+document.addEventListener('click', event => {
+  const row = event.target.closest('[data-page-open]');
+  if (row) { state.pageOpen = row.dataset.pageOpen; state.pageReading = true; renderPages(); if (matchMedia('(max-width: 760px)').matches) pageTop(); return; }
+  if (event.target.closest('[data-page-back]')) { state.pageReading = false; renderPages(); }
+});
 
 // ---- Permissions: auto mode and deferral switches ----------------------------------------------
 function renderAutoMode() {
@@ -3956,9 +3855,8 @@ function renderAutoMode() {
     const on = st.kind === 'bool' ? !!st.value : st.value != null;
     return figure({ label: PERMISSION_WORD[name] || st.label, value: st.kind === 'bool' ? (on ? 'On' : 'Off') : String(st.value), tone: on ? 'done' : '', href: VIEW_PATHS.settings, route: 'settings' });
   };
-  const waiting = pendingRequests().length;
   host.innerHTML = [card('GATE_AUTO_MODE', 'auto'), card('GATE_NATIVE_DEFER', 'runs'), card('GATE_ACCESS_ASKS', 'permissions'),
-    figure({ label: 'Needs you', value: waiting, tone: waiting ? 'waiting' : '', href: VIEW_PATHS.approvals, route: 'approvals' })].join('');
+].join('');
 }
 
 

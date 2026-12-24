@@ -1,8 +1,6 @@
-/* The brain's episodes and files inside the Memory view: one raised card of rows, and a reading panel that pushes
+/* The brain's episodes and files inside the Memory view: rows on the page, and a reading panel that pushes
    the list over (on a phone it slides the list aside). Nothing floats; nothing is cut. */
-/* The brain's episodes and files inside the Memory view: one raised card of rows, and a reading panel that pushes
-   the list over (on a phone it slides the list aside). Nothing floats; nothing is cut. */
-#brain-host { margin-bottom: 16px; min-width: 0; }
+#brain-host { min-width: 0; }
 .br-layout { border-radius: var(--r-panel); }
 .br-track {
   display: grid; grid-template-columns: minmax(0, 1fr) 0; column-gap: 0; align-items: start;
@@ -11,30 +9,16 @@
 .br-layout.is-open .br-track { grid-template-columns: minmax(0, 1fr) minmax(380px, 46%); column-gap: 20px; }
 .br-card { min-width: 0; }
 
-/* ---- the title bar: Episodes and Files, the search, the filter ------------------------------------------------------- */
-.br-tabs { display: inline-flex; gap: 2px; padding: 3px; border-radius: var(--r-panel); background: var(--f-page); box-shadow: inset 0 0 0 1px var(--f-line); }
-.br-tab {
-  height: 30px; padding: 0 12px; border: 0; border-radius: var(--r-ctl); background: transparent; color: var(--f-muted); cursor: pointer;
-  transition: background var(--m-state) var(--f-ease), color var(--m-state) var(--f-ease), box-shadow var(--m-state) var(--f-ease);
-}
-.br-tab h2 { margin: 0; font: 600 var(--t13) var(--f-sans); }
-.br-tab:hover { color: var(--f-fg); }
-.br-tab[aria-selected="true"] { background: linear-gradient(180deg, var(--f-line-solid), var(--f-fill-2)); color: var(--f-fg); box-shadow: var(--f-shadow-1); }
-.br-search { position: relative; display: inline-flex; align-items: center; flex: 1 1 200px; max-width: 320px; margin-left: auto; height: 32px; }
+/* ---- the search and the filter ------------------------------------------------------------------------------------------ */
+.br-search { position: relative; display: inline-flex; align-items: center; flex: 1 1 200px; height: 32px; }
 .br-search .ic { position: absolute; left: 10px; width: 15px; height: 15px; color: var(--f-muted); pointer-events: none; }
 .br-search input { width: 100%; height: 32px; }
-.br-tool {
-  height: 32px; display: inline-flex; align-items: center; gap: 7px; padding: 0 11px; border-radius: var(--r-ctl); border: 1px solid var(--f-line);
-  background: var(--f-hover); color: var(--f-fg-2); font: 600 var(--t13) var(--f-sans); cursor: pointer;
-}
-.br-tool:hover, .br-tool[aria-expanded="true"] { background: var(--f-fill); color: var(--f-fg); }
-.br-tool .ic { width: 15px; height: 15px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; }
 
 /* ---- the filters fold open in the card's flow ------------------------------------------------------------------------------ */
-.br-fold { display: grid; grid-template-rows: 0fr; transition: grid-template-rows var(--m-move) var(--f-ease); border-bottom: 1px solid transparent; }
-.br-fold.is-open { grid-template-rows: 1fr; border-bottom-color: var(--f-line); }
+.br-fold { display: grid; grid-template-rows: 0fr; transition: grid-template-rows var(--m-move) var(--f-ease); }
+.br-fold.is-open { grid-template-rows: 1fr; }
 .br-fold-in { overflow: hidden; min-height: 0; }
-.br-filters { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 10px 16px; }
+.br-filters { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 0 0 12px; }
 .br-filters select, .br-filters input[type="date"] { height: 32px; min-width: 0; max-width: 100%; }
 .br-filters select { flex: 0 1 190px; }
 .br-days { align-items: center; gap: 6px; color: var(--f-muted); flex-wrap: wrap; }
@@ -42,7 +26,7 @@
 .br-seg[hidden] { display: none; }
 .br-seg button { height: 28px; padding: 0 10px; border: 0; border-radius: var(--r-ctl); background: transparent; color: var(--f-muted); font: 600 var(--t12) var(--f-sans); cursor: pointer; }
 .br-seg button[aria-pressed="true"] { background: var(--f-fill); color: var(--f-fg); }
-.br-chips { display: none; flex-wrap: wrap; gap: 6px; padding: 10px 16px; border-bottom: 1px solid var(--f-line); }
+.br-chips { display: none; flex-wrap: wrap; gap: 6px; padding: 0 0 12px; }
 .br-chips.is-on { display: flex; }
 .br-fold.is-open + .br-chips .br-chip:not([data-br-clear="fact"]) { display: none; }
 .br-fold.is-open + .br-chips:not(:has([data-br-clear="fact"])) { display: none; }
@@ -55,29 +39,32 @@
 .br-x .ic { width: 12px; height: 12px; }
 .br-chip:hover .br-x { color: var(--f-fg); background: var(--f-hover); }
 
-/* ---- rows: a mark, who, the first line, when; every row on the same columns ---------------------------------------------- */
-.br-list { display: block; }
-
-/* Six rows at rest (the Memory page's calm budget), the rest scroll inside the card. The card ends where the sixth
-   row ends (brain.js fitRest sets --br-rest from the rows' own heights, so no row is cut by the edge); 330px holds
-   the place until the rows are measured. */
-.br-scroll { max-height: var(--br-rest, 330px); overflow-y: auto; overscroll-behavior: contain; -webkit-overflow-scrolling: touch; }
+/* ---- rows: the app it was said in, who, where, the first line, when; every row on the same columns ------------------------ */
+.br-list { margin: 0 -12px; }
 .br-row {
-  display: grid; grid-template-columns: 40px minmax(90px, 160px) minmax(0, 1fr) auto; align-items: center; column-gap: 12px; padding: 10px 16px; min-height: 54px;
-  cursor: pointer; transition: background var(--m-state) var(--f-ease); outline: none;
+  position: relative; display: grid; grid-template-columns: 20px 152px 160px minmax(0, 1fr) 72px; align-items: center; column-gap: 12px; height: 40px; padding: 0 12px; border-radius: var(--r-ctl);
+  cursor: pointer; transition: background-color var(--m-state) var(--f-ease); outline: none;
 }
-.br-row + .br-row { border-top: 1px solid var(--f-line); }
-.br-row:hover, .br-row:focus-visible { background: var(--f-hover); }
-.br-row.is-open { background: var(--f-pick); box-shadow: none; }
-.br-who { font: 600 var(--t13) var(--f-sans); color: var(--f-fg); overflow-wrap: anywhere; }
-.br-line { color: var(--f-fg-2); font-size: var(--t13); line-height: 1.45; overflow-wrap: anywhere; min-width: 0; }
-.br-when { color: var(--f-muted); font-size: var(--t12); font-variant-numeric: tabular-nums; white-space: nowrap; justify-self: end; }
-.br-row.is-withheld .br-line { color: var(--f-muted); }
-.br-who-in { display: grid; gap: 2px; align-content: start; min-width: 0; }
-.br-who-in > b { font: inherit; color: inherit; }
-.br-in { font: 400 var(--t12)/1.35 var(--f-sans); color: var(--f-muted); overflow-wrap: anywhere; }
-.br-pic > img { width: 32px; height: 32px; border-radius: var(--r-ctl); object-fit: cover; display: block; background: var(--f-hover); }
-.br-clip { display: inline-flex; vertical-align: -2px; margin-left: 6px; color: var(--f-muted); }
+.br-row + .br-row::before { content: ""; position: absolute; top: 0; left: 12px; right: 12px; height: var(--f-hair); background: var(--f-hover); }
+.br-row:hover { background: var(--f-hover); }
+.br-row.is-open { background: var(--f-pick); }
+.br-row > * { min-width: 0; overflow: hidden; white-space: nowrap; }
+.br-who { color: var(--f-fg-2); font-weight: 500; }
+.br-in { color: var(--f-muted); font-size: var(--t12); }
+.br-line { display: flex; align-items: center; color: var(--f-fg-2); }
+.br-said { min-width: 0; overflow: hidden; }
+.br-file-row { grid-template-columns: 20px 260px 152px minmax(0, 1fr) 72px; }
+.br-when { color: var(--f-muted); font-size: var(--t12); font-variant-numeric: tabular-nums; text-align: right; }
+.br-row .br-mark { width: 20px; height: 20px; }
+.br-row .br-mark img { width: 18px; height: 18px; object-fit: contain; }
+.br-row .br-mark img.is-face, .br-row .br-pic img { width: 20px; height: 20px; border-radius: var(--r-full); object-fit: cover; }
+.br-row .br-pic img { border-radius: var(--r-ctl); background: var(--f-fill-2); }
+.br-row .br-stamp { width: 20px; height: 20px; background: none; box-shadow: none; }
+.br-row .br-stamp svg { width: 20px; height: 20px; }
+/* beside the reading panel a row is who and what was said */
+.br-layout.is-open .br-row { grid-template-columns: 20px 132px minmax(0, 1fr) 64px; }
+.br-layout.is-open .br-row > .br-in { display: none; }
+.br-clip { display: inline-flex; flex: none; vertical-align: -2px; margin-left: 6px; color: var(--f-muted); }
 .br-clip .ic { width: 13px; height: 13px; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; }
 .br-lock { display: inline-flex; color: var(--f-muted); }
 .br-lock .ic { width: 14px; height: 14px; }
@@ -215,12 +202,10 @@ audio.br-preview { width: 100%; box-shadow: none; }
   .br-layout.is-open .br-card { height: 0; overflow: hidden; }
 }
 @media (max-width: 760px) {
-  .br-search { max-width: none; order: 3; flex-basis: 100%; margin-left: 0; }
-  .br-row { grid-template-columns: 36px minmax(0, 1fr) auto; grid-template-areas: "mark who when" "mark line line"; row-gap: 2px; align-items: start; }
-  .br-row > .br-mark { grid-area: mark; align-self: center; }
-  .br-row > .br-who { grid-area: who; }
-  .br-row > .br-line { grid-area: line; }
-  .br-row > .br-when { grid-area: when; }
+  .br-row, .br-file-row, .br-layout.is-open .br-row { grid-template: "mark who in when" 20px "mark line line line" 20px / 20px minmax(0, max-content) minmax(0, 1fr) auto; row-gap: 2px; align-content: center; height: 56px; }
+  .br-row > .br-mark { grid-area: mark; align-self: start; }
+  .br-row > .br-who { grid-area: who; } .br-row > .br-in { grid-area: in; }
+  .br-row > .br-line { grid-area: line; } .br-row > .br-when { grid-area: when; }
   .br-read { padding: 16px; }
   .br-seg { margin-left: 0; }
 }

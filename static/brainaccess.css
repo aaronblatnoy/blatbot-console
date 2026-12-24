@@ -1,24 +1,15 @@
 /* Who can read the brain: the access line under a fact or an episode, and the View as card. */
-/* Who can read the brain: the access line under a fact or an episode, and the View as card. */
-#viewas-host { margin-bottom: 16px; min-width: 0; }
+#viewas-host { min-width: 0; }
 .ba-card { min-width: 0; }
-.ba-pick { position: relative; display: inline-flex; align-items: center; height: 32px; flex: 0 1 220px; min-width: 150px; margin-left: auto; }
-.ba-pick .ic { position: absolute; left: 10px; width: 15px; height: 15px; color: var(--f-muted); pointer-events: none; }
-#ba-reader {
-  width: 100%; height: 32px; padding: 0 10px 0 33px; border-radius: var(--r-ctl); border: 1px solid var(--f-line); background: var(--f-page); color: var(--f-fg);
-  font: 500 var(--t13) var(--f-sans); transition: border-color var(--m-state) var(--f-ease), background-color var(--m-state) var(--f-ease);
-}
-
-/* A reader picked: the whole page is that reader's view; the picker itself carries the mark. */
-.ba-pick.is-as #ba-reader { border-color: var(--f-ring); background: color-mix(in srgb, var(--f-ring) 14%, var(--f-page)); }
-.ba-pick.is-as .ic { color: var(--f-ring-hi); }
-.ba-card .mg-search { margin-left: 0; }
-#ba-q { width: 100%; height: 32px; padding: 0 10px 0 33px; }
-.ba-results { max-height: 520px; overflow: auto; }
-.ba-results.has-rows { border-top: 1px solid var(--f-line); }
+/* whose view Memory is, in its header: the word and the name in one control; lit while it is someone else's */
+.ba-pick { display: inline-flex; align-items: center; height: 32px; padding-left: 12px; border-radius: var(--r-ctl); color: var(--f-muted); white-space: nowrap; transition: background-color var(--m-state) var(--f-ease); }
+.ba-pick:hover { background: var(--f-hover); }
+.ba-pick.is-as { background: var(--f-pick); }
+#ba-reader { max-width: 160px; height: 32px; padding-left: 8px; border-color: transparent; background-color: transparent; color: var(--f-fg); font-weight: 500; }
+#viewas-host .mg-search { flex: 1 1 200px; max-width: none; margin-left: 0; }
 .ba-results > * { animation: ba-in .3s var(--f-ease) both; }
 @keyframes ba-in { from { opacity: 0; transform: translateY(4px); } }
-.ba-fact { display: grid; gap: 7px; padding: 12px 16px; }
+.ba-fact { display: grid; gap: 7px; padding: 12px 0; }
 .ba-fact + .ba-fact { border-top: 1px solid var(--f-line); }
 .ba-fact.is-ended { opacity: .62; }
 .ba-text { margin: 0; line-height: 1.45; }

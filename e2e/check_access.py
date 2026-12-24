@@ -160,15 +160,21 @@ def main():
             ctx.route(re.compile(r".*/console/(api|events).*"), answer)
             page = ctx.new_page()
             page.goto(f"{FRONTEND}/console/memory")
-            page.wait_for_selector("#ba-card", timeout=15000)
+            page.wait_for_selector("#ba-card", state="attached", timeout=15000)
             page.wait_for_timeout(600)
+
+            def tab(name):       # Memory's parts are tabs; the reader picker is in its header, on every one of them
+                page.locator(f"#memory [data-page-tab={name}]").click()
+                page.wait_for_timeout(300)
+
             # A16: one reader's whole page, with nothing typed.
-            texts = lambda: page.evaluate("[...document.querySelectorAll('#brain-host .title-bar, #memgraph-host .title-bar, #ba-card .title-bar')].map(e => e.innerText.replace(/\\s+/g, ' ').trim())")
+            texts = lambda: page.evaluate("[...document.querySelectorAll('#brain-host .part-bar, #memgraph-host .part-bar')].map(e => e.textContent.replace(/\\s+/g, ''))")
             bars = texts()
             check(as_of(last_asked("/memory/episodes")) == (None, None) and as_of(last_asked("/memory/graph")) == (None, None),
                   f"[{width}] A16 the owner's page asks with no reader", failures)
             check(page.locator("#ba-results .ba-fact").count() == 0, f"[{width}] A16 no View as list for the owner at rest", failures)
             n = len(asked)
+            tab("access")
             page.select_option("#ba-reader", "person:p_dana")
             page.wait_for_selector("#ba-results .ba-fact", timeout=5000)
             page.wait_for_timeout(500)
@@ -183,18 +189,18 @@ def main():
             check(texts() == bars, f"[{width}] A16 no words added to the title bars {bars} {texts()}", failures)
             if SHOTS:
                 page.screenshot(path=str(SHOTS / f"page-as-reader-{width}.png"), full_page=True)
-            page.locator('#brain-host [data-br-tab="files"]').click()
+            tab("files")
             page.wait_for_selector("#brain-host [data-br-file]", timeout=5000)
             check(as_of(last_asked("/memory/files")) == ("person", "p_dana"), f"[{width}] A16 files asked as the reader {last_asked('/memory/files')}", failures)
             # A reader who reads nothing: the dash in the list, the files and the graph.
             page.select_option("#ba-reader", "role:cobalt")
             page.wait_for_selector("#brain-host .br-none", timeout=5000)
-            page.wait_for_selector("#mg-state.is-none", timeout=5000)
+            page.wait_for_selector("#mg-state.is-none", state="attached", timeout=5000)
             page.wait_for_timeout(300)
             check(page.locator("#brain-host .br-none").inner_text().strip() == "–" and page.locator("#mg-state").inner_text().strip() == "–",
                   f"[{width}] A16 nothing to read is the dash", failures)
             check(as_of(last_asked("/memory/files")) == ("role", "cobalt"), f"[{width}] A16 files read again for the new reader", failures)
-            page.locator('#brain-host [data-br-tab="episodes"]').click()
+            tab("episodes")
             # Back to the owner: the full page, and no View as list.
             n = len(asked)
             page.select_option("#ba-reader", "owner:")
@@ -211,6 +217,7 @@ def main():
             labels = page.eval_on_selector_all("#ba-reader optgroup", "els => els.map(e => e.label)")
             check(labels == ["People", "Roles", "Teams", "Group chats"], f"[{width}] A3 reader groups {labels}", failures)
             page.select_option("#ba-reader", "person:p_dana")
+            tab("access")
             page.fill("#ba-q", "main hall")
             # The reader's list is already drawn with no search: wait for the search's own answer.
             for _ in range(50):
@@ -224,7 +231,7 @@ def main():
             if SHOTS:
                 page.locator("#ba-card").screenshot(path=str(SHOTS / f"viewas-{width}.png"))
             # A1/A2: the graph's side panel.
-            page.evaluate("document.getElementById('memgraph-host').scrollIntoView()")
+            tab("graph")
             page.fill("#mg-search", "Dana")
             page.wait_for_timeout(500)
             page.locator("#mg-found [data-mg-pick]").first.click()
@@ -321,7 +328,7 @@ def main():
             second = page.locator("#mg-side-body .mg-fact").nth(1)
             check(second.locator(".ba-mark.ba-owner").count() == 1 and second.locator(".ba-who").count() == 0, f"[{width}] A4 owner only", failures)
             # A11: the change list.
-            page.evaluate("document.getElementById('ba-card').scrollIntoView()")
+            tab("access")
             page.locator('[data-ba-pane="changes"]').click()
             page.wait_for_selector("#ba-pane .ba-change", timeout=5000)
             page.wait_for_timeout(400)
@@ -349,7 +356,7 @@ def main():
             page.wait_for_timeout(500)
             check(posted[-1] == ("/memory/grants/apply", {"kind": "role", "id": "friend", "grants": ["groups", "all"], "token": "tok-1"}), f"[{width}] A12 apply {posted[-1]}", failures)
             # A5: an opened episode says who reads it.
-            page.evaluate("document.getElementById('brain-host').scrollIntoView()")
+            tab("episodes")
             page.locator("#brain-host [data-br-ep]").first.click()
             page.wait_for_selector("#br-side-body .ba-acc", timeout=8000)
             check(page.locator("#br-side-body .ba-acc .ba-mark.ba-chat").count() == 1, f"[{width}] A5 episode read by", failures)

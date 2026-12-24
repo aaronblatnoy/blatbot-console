@@ -366,9 +366,8 @@ def main():
             def t11():
                 rules = json.loads(urllib.request.urlopen(f'{api}/always-rules', timeout=20).read())['rules']
                 r = next(x for x in rules if str(x['id']).startswith('tool:') and not x.get('rule'))
-                ctx, p = open_page(1440, '/console/permissions')
+                ctx, p = open_page(1440, '/console/permissions?tab=always')
                 p.wait_for_timeout(800)
-                p.evaluate("() => document.querySelectorAll('#permissions [data-fold].is-folded [data-fold-toggle]').forEach(b => b.click())")
                 row = p.locator(f'#always-rules [data-always-id="{r["id"]}"]')
                 expect(row).to_be_visible()
                 row.locator('a.row-title').click()
@@ -378,7 +377,6 @@ def main():
                 expect(box.locator('> .tc-trow .tc-val')).to_have_class('tc-val is-own')
                 p.go_back()
                 p.wait_for_timeout(800)
-                p.evaluate("() => document.querySelectorAll('#permissions [data-fold].is-folded [data-fold-toggle]').forEach(b => b.click())")
                 p.locator(f'#always-rules [data-always-id="{r["id"]}"] [data-always-remove]').click()
                 expect(p.locator(f'#always-rules [data-always-id="{r["id"]}"]')).to_have_count(0)
                 assert tool_row(r['tool'])['override'] is None

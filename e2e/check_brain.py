@@ -155,6 +155,10 @@ def check(number, title, fn):
             traceback.print_exc()
 
 
+# A row as it is written, before a narrow one ends its line on a whole word.
+AS_WRITTEN = """(r => { const c = r.cloneNode(true); c.querySelectorAll('[data-full], .is-cut').forEach(e => { e.textContent = e.dataset.full || e.textContent; e.classList.remove('is-cut'); ['title', 'data-full', 'data-shown'].forEach(a => e.removeAttribute(a)); }); return c.innerHTML; })"""
+
+
 def main():
     with sync_playwright() as pw:
         engine = pw.webkit
@@ -180,7 +184,7 @@ def main():
             return ctx, page
 
         ctx, page = context(1400, 900)
-        page.goto(FRONTEND + "/console/memory")
+        page.goto(FRONTEND + "/console/memory?tab=episodes")
         page.wait_for_selector("#br-list .br-row")
 
         def b1():
@@ -244,7 +248,7 @@ def main():
         check(3, "Search by words, person and time asks for exactly that, newest first, more as it scrolls", b3)
 
         def b4():
-            page.evaluate("document.getElementById('memgraph-host').scrollIntoView()")
+            page.click('#memory [data-page-tab="graph"]')
             page.wait_for_function("window.__mg && window.__mg.stats().nodes === 2")
             page.wait_for_timeout(900)
             spot = page.evaluate("window.__mg.find('Dana Whitfield')")
@@ -262,13 +266,15 @@ def main():
             page.wait_for_selector(".br-node")
             page.click('.br-node[data-br-node="n2"]')
             page.wait_for_function("document.querySelector('#mg-side-body h2') && document.querySelector('#mg-side-body h2').textContent.includes('Dana') || true")
+            assert page.locator("#memgraph-host").is_visible(), "a learned fact opens the graph"
+            page.click('#memory [data-page-tab="episodes"]')
             page.click("[data-br-close]")
             page.click('[data-br-clear="fact"]')
             page.wait_for_timeout(500)
         check(4, "A fact on the graph opens the episodes it came from; a learned fact opens the graph", b4)
 
         def b5():
-            page.click('[data-br-tab="files"]')
+            page.click('#memory [data-page-tab="files"]')
             page.wait_for_selector("#br-list .br-file-row")
             assert page.locator("#br-list .br-file-row .br-stamp").count() == 2
             page.click('#br-list [data-br-file="f-00000000000000a1"]')
@@ -282,7 +288,7 @@ def main():
             page.wait_for_selector(".br-bigstamp")
             assert page.locator('.br-actions a[target="_blank"]').count() == 0 and page.locator(".br-actions a[download]").count() == 1
             page.click("[data-br-close]")
-            page.click('[data-br-tab="episodes"]')
+            page.click('#memory [data-page-tab="episodes"]')
             page.wait_for_selector('#br-list [data-br-ep="m-999"]')
             page.click('#br-list [data-br-ep="m-999"]')
             page.wait_for_selector(".br-fchip")
@@ -294,18 +300,20 @@ def main():
             page.wait_for_timeout(400)
             cut = page.evaluate("""() => [...document.querySelectorAll('#brain-host *')].filter(el => {
                 const cs = getComputedStyle(el);
+                // a line longer than its row ends on a whole word and a visible … with the whole of it in its title
+                if (el.classList.contains('is-cut') && el.title.length > el.textContent.length) return false;
                 return (cs.textOverflow === 'ellipsis' && el.scrollWidth > el.clientWidth + 1) || /…$/.test((el.childNodes[0] && el.childNodes[0].nodeType === 3 ? el.childNodes[0].textContent : '').trim());
               }).map(el => el.className)""")
             assert not cut, cut[:4]
             xs = page.evaluate("[...document.querySelectorAll('#br-list .br-row')].map(r => [r.querySelector('.br-mark').getBoundingClientRect().left, r.querySelector('.br-line').getBoundingClientRect().left])")
             assert len({round(x[0]) for x in xs}) == 1 and len({round(x[1]) for x in xs}) == 1, "rows do not share columns"
-            bar = page.evaluate("document.querySelector('.br-bar .tb-icon').getBoundingClientRect().left")
-            assert abs(bar - xs[0][0]) <= 2, f"the title bar's tile and the rows' marks are not in one column ({bar} vs {xs[0][0]})"
-        check(6, "Nothing in the brain is cut, and rows share one set of columns with the title bar", b6)
+            bar = page.evaluate("document.querySelector('.br-bar').getBoundingClientRect().left")
+            assert abs(bar - xs[0][0]) <= 2, f"the search and the rows' marks do not share an edge ({bar} vs {xs[0][0]})"
+        check(6, "Nothing in the brain is cut without a sign, and rows share one set of columns and the page's edge", b6)
         ctx.close()
 
         ctx, page = context(390, 844)
-        page.goto(FRONTEND + "/console/memory")
+        page.goto(FRONTEND + "/console/memory?tab=episodes")
         page.wait_for_selector("#br-list .br-row")
 
         def b7():
@@ -325,7 +333,7 @@ def main():
         ctx.close()
 
         ctx, page = context(1400, 900, served=False)
-        page.goto(FRONTEND + "/console/memory")
+        page.goto(FRONTEND + "/console/memory?tab=episodes")
 
         def b8():
             page.wait_for_selector("#memory-content[aria-busy='false']", state="attached")
@@ -338,20 +346,20 @@ def main():
 
         # Today's gateway (no place, no picture, no line): every row is the row it was.
         ctx, page = context(1400, 900)
-        page.goto(FRONTEND + "/console/memory")
+        page.goto(FRONTEND + "/console/memory?tab=episodes")
         page.wait_for_selector("#br-list .br-row")
         page.wait_for_timeout(400)
-        plain_rows = page.evaluate("[...document.querySelectorAll('#br-list .br-row')].slice(0, 8).map(r => r.innerHTML)")
-        page.click('[data-br-tab="files"]')
+        plain_rows = page.evaluate("[...document.querySelectorAll('#br-list .br-row')].slice(0, 8).map(" + AS_WRITTEN + ")")
+        page.click('#memory [data-page-tab="files"]')
         page.wait_for_selector("#br-list .br-file-row")
         page.wait_for_timeout(300)
-        plain_files = page.evaluate("[...document.querySelectorAll('#br-list .br-file-row')].map(r => r.innerHTML)")
+        plain_files = page.evaluate("[...document.querySelectorAll('#br-list .br-file-row')].map(" + AS_WRITTEN + ")")
         ctx.close()
 
         VARIANT["placed"] = True
         for width, height in ((1400, 900), (390, 844)):
             ctx, page = context(width, height)
-            page.goto(FRONTEND + "/console/memory")
+            page.goto(FRONTEND + "/console/memory?tab=episodes")
             page.wait_for_selector("#br-list .br-row")
             page.wait_for_timeout(400)
 
@@ -360,31 +368,32 @@ def main():
                 places = page.evaluate("[...document.querySelectorAll('#br-list .br-row')].map(r => [r.dataset.brEp, (r.querySelector('.br-in') || {}).textContent || ''])")
                 for ref, place in places:
                     e = next(x for x in PLACED if x["id"] == ref)
-                    assert place == e.get("place", ""), (ref, place)
-                rows = page.evaluate("[...document.querySelectorAll('#br-list .br-row')].slice(0, 8).map(r => r.innerHTML)")
+                    whole = page.evaluate("ref => { const el = document.querySelector(`[data-br-ep=\"${ref}\"] .br-in`); return el.dataset.full || el.textContent; }", ref)
+                    assert whole == e.get("place", ""), (ref, place)
+                rows = page.evaluate("[...document.querySelectorAll('#br-list .br-row')].slice(0, 8).map(" + AS_WRITTEN + ")")
                 for before, after, e in zip(plain_rows, rows, PLACED[:8]):
                     if not e.get("place"):
                         assert before == after, f"a row with no place changed: {e['id']}"
                 cols = page.evaluate("[...document.querySelectorAll('#br-list .br-row')].map(r => [r.querySelector('.br-mark').getBoundingClientRect().left, r.querySelector('.br-who').getBoundingClientRect().left])")
                 assert len({round(c[0]) for c in cols}) == 1 and len({round(c[1]) for c in cols}) == 1, "rows do not share columns"
                 assert not page.evaluate("document.documentElement.scrollWidth > document.documentElement.clientWidth + 1"), "scrolls sideways"
-                cut = page.evaluate("[...document.querySelectorAll('#br-list .br-in')].filter(el => getComputedStyle(el).textOverflow === 'ellipsis' || el.scrollWidth > el.clientWidth + 1).length")
-                assert cut == 0, "a place is cut"
+                cut = page.evaluate("[...document.querySelectorAll('#br-list .br-in')].filter(el => el.scrollWidth > el.clientWidth + 1).length")
+                assert cut == 0, "a place is cut without a sign"
             check(9, f"A row says where it was said, in the shared columns, at {width}", b9)
 
             def b10():
-                page.click('[data-br-tab="files"]')
+                page.click('#memory [data-page-tab="files"]')
                 page.wait_for_selector("#br-list .br-file-row")
                 page.wait_for_timeout(500)
                 pic = page.locator('#br-list [data-br-file="f-00000000000000a1"] .br-mark.br-pic img')
                 assert pic.count() == 1 and "memory/file?ref=f-00000000000000a1" in pic.get_attribute("src")
                 assert "download" not in pic.get_attribute("src")
                 page.wait_for_function("document.querySelector('.br-pic img').complete && document.querySelector('.br-pic img').naturalWidth > 0")
-                line = page.locator('#br-list [data-br-file="f-00000000000000a1"] .br-line').text_content()
+                line = page.evaluate("() => { const el = document.querySelector('#br-list [data-br-file=\"f-00000000000000a1\"] .br-said'); return el.dataset.full || el.textContent; }")
                 assert line == LONG_LINE, line
                 assert page.locator('#br-list [data-br-file="f-00000000000000a1"] .br-in').text_content() == "Dana Whitfield"
                 assert page.evaluate("(() => { const el = document.querySelector('[data-br-file=\"f-00000000000000a1\"] .br-line'); return el.scrollWidth <= el.clientWidth + 1 && getComputedStyle(el).textOverflow !== 'ellipsis'; })()"), "the line is cut"
-                rows = page.evaluate("[...document.querySelectorAll('#br-list .br-file-row')].map(r => r.innerHTML)")
+                rows = page.evaluate("[...document.querySelectorAll('#br-list .br-file-row')].map(" + AS_WRITTEN + ")")
                 assert rows[1] == plain_files[1], "a file with neither picture nor line changed"
                 cols = page.evaluate("[...document.querySelectorAll('#br-list .br-file-row')].map(r => [r.querySelector('.br-mark').getBoundingClientRect().left, r.querySelector('.br-line').getBoundingClientRect().left])")
                 assert len({round(c[0]) for c in cols}) == 1 and len({round(c[1]) for c in cols}) == 1, "file rows do not share columns"
@@ -393,67 +402,35 @@ def main():
             ctx.close()
         VARIANT["placed"] = False
 
-        # B11: the list ends on a row boundary, whatever the rows' heights, and does not move when more load.
+        # B11: every row is one height, one line, and more come as the page is scrolled.
         VARIANT["ragged"] = True
         for width, height in ((1400, 900), (390, 844)):
             ctx, page = context(width, height)
-            page.goto(FRONTEND + "/console/memory")
+            page.goto(FRONTEND + "/console/memory?tab=episodes")
             page.wait_for_selector("#br-list .br-row")
             page.wait_for_timeout(500)
-            edge_js = """() => {
-                const sc = document.getElementById('br-scroll'), rows = [...document.querySelectorAll('#br-list .br-row')];
-                const box = sc.getBoundingClientRect();
-                const sixth = rows[5].getBoundingClientRect(), seventh = rows[6] ? rows[6].getBoundingClientRect() : null;
-                return { h: sc.clientHeight, rows: rows.length, scrollable: sc.scrollHeight > sc.clientHeight + 1,
-                         sixthEnd: sixth.bottom - box.top + sc.scrollTop, seventhTop: seventh ? seventh.top - box.top + sc.scrollTop : null,
-                         heights: rows.slice(0, 8).map(r => Math.round(r.getBoundingClientRect().height)) };
-            }"""
 
             def b11():
-                st = page.evaluate(edge_js)
-                assert len(set(st["heights"])) > 1, f"the rows have one height, so this proves nothing: {st['heights']}"
-                assert st["scrollable"], "the list does not scroll inside the card"
-                assert abs(st["h"] - st["sixthEnd"]) <= 1, f"the card ends at {st['h']}, the sixth row ends at {st['sixthEnd']}"
-                assert abs(st["seventhTop"] - st["h"]) <= 1.5, f"the seventh row begins at {st['seventhTop']}, the card ends at {st['h']}"
-                first = st["h"]
-                rows_before = st["rows"]
-                for _ in range(8):          # the loader asks again each time the list is brought to its end
-                    page.evaluate("document.getElementById('br-scroll').scrollTop = 0")
-                    page.wait_for_timeout(150)
-                    page.evaluate("document.getElementById('br-scroll').scrollTop = document.getElementById('br-scroll').scrollHeight")
+                heights = page.evaluate("[...document.querySelectorAll('#br-list .br-row')].map(r => Math.round(r.getBoundingClientRect().height))")
+                assert len(set(heights)) == 1, f"the rows are not one height: {sorted(set(heights))}"
+                before = page.evaluate("window.__brain.rows()")
+                for _ in range(8):
+                    if not page.evaluate("window.__brain.next()"): break
+                    page.evaluate("document.getElementById('br-foot').scrollIntoView()")
                     page.wait_for_timeout(500)
-                    if page.evaluate("document.querySelectorAll('#br-list .br-row').length") > rows_before:
-                        break
-                assert page.evaluate("document.querySelectorAll('#br-list .br-row').length") > rows_before, "no more rows loaded"
-                page.wait_for_timeout(300)
-                page.evaluate("document.getElementById('br-scroll').scrollTop = 0")
-                after = page.evaluate(edge_js)
-                assert after["h"] == first, f"the card moved when more rows loaded ({first} -> {after['h']})"
-                assert abs(after["h"] - after["sixthEnd"]) <= 1, "after more loaded the card no longer ends on a row"
-                if width > 1100:
-                    page.click('#br-list .br-row')
-                    page.wait_for_selector(".br-read")
-                    page.wait_for_timeout(700)
-                    opened = page.evaluate(edge_js)
-                    assert abs(opened["h"] - opened["sixthEnd"]) <= 1, f"with the panel open the card ends mid-row ({opened['h']} vs {opened['sixthEnd']})"
-                    page.click("[data-br-close]")
-                    page.wait_for_timeout(700)
-                    closed = page.evaluate(edge_js)
-                    assert abs(closed["h"] - closed["sixthEnd"]) <= 1, "after the panel closed the card ends mid-row"
-                    assert closed["h"] == first, f"the card did not come back to its height ({first} vs {closed['h']})"
-            check(11, f"The episodes card ends on a row boundary, and stays there as rows load, at {width}", b11)
+                assert page.evaluate("window.__brain.rows()") >= before and not page.evaluate("window.__brain.next()"), "the rest of the rows never came"
+            check(11, f"Every row is one line of one height and the list goes on as the page is scrolled, at {width}", b11)
 
             def b12():
-                page.click('[data-br-tab="files"]')
+                page.click('#memory [data-page-tab="files"]')
                 page.wait_for_selector("#br-list .br-file-row")
                 page.wait_for_timeout(500)
-                st = page.evaluate(edge_js.replace("'#br-list .br-row'", "'#br-list .br-file-row'"))
-                assert st["scrollable"] and len(set(st["heights"])) > 1, st
-                assert abs(st["h"] - st["sixthEnd"]) <= 1 and abs(st["seventhTop"] - st["h"]) <= 1.5, st
-            check(12, f"The files card ends on a row boundary too, at {width}", b12)
+                heights = page.evaluate("[...document.querySelectorAll('#br-list .br-file-row')].map(r => Math.round(r.getBoundingClientRect().height))")
+                assert len(set(heights)) == 1, heights
+            check(12, f"The files are rows of one height too, at {width}", b12)
 
             def b13():
-                page.evaluate("document.getElementById('memgraph-host').scrollIntoView()")
+                page.click('#memory [data-page-tab="graph"]')
                 page.wait_for_function("window.__mg && window.__mg.stats().nodes === 3")
                 page.wait_for_timeout(900)
                 page.fill("#mg-search", "member")

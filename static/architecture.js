@@ -671,34 +671,6 @@ export function initArchitecture(ctx) {
       </section>
     </div>`;
   }
-  // The parts of a node that its own console page does not show elsewhere, as one card on that page
-  // (the Runs page: its engines; Memory: its layers): what the panel under the map used to show.
-  // Only the named keys; a value that led to this same page (or to a block on the map) is a plain pill here.
-  function partsCard(id, head, keys = null, go = null) {
-    const m = model();
-    const node = m[id];
-    if (!node) return '';
-    const here = to => !to || to.startsWith('#') || to.split('?')[0] === node.route;
-    const pick = list => (list || []).filter(p => !keys || keys.includes(p.key)).map(p => (here(p.to) ? { ...p, to: '' } : p));
-    // A part named in `go` is one button over its whole tile: it opens a section of this page (open) or leads to the page that lists it (to).
-    const goRow = (p, extra) => {
-      const act = go?.[p.key];
-      if (!act) return partRow(p, extra, node);
-      const dimmed = p.state === 'off' || p.state === 'unset';
-      const [word, tone] = p.value && !dimmed ? [p.value, ''] : p.state ? stateWord(node, p.state) : [p.value, ''];
-      const value = word ? `<span class="pill${tone ? ` tone-${tone}` : ''}">${esc(word)}</span>` : '';
-      const inner = `<span class="arch-part-mark" aria-hidden="true">${icon(p.icon)}</span><span class="arch-part-name" title="${esc(p.name)}">${esc(p.name)}</span>${value}`;
-      return `<li class="arch-item" data-arch-${extra ? 'extra' : 'part'}="${esc(p.key)}">${act.to
-        ? `<a class="arch-part arch-go${dimmed ? ' is-dim' : ''}" href="${esc(chipHref(act.to))}" data-arch-chip="${esc(act.to)}">${inner}</a>`
-        : `<button type="button" class="arch-part arch-go${dimmed ? ' is-dim' : ''}" data-open-section="${esc(act.open)}">${inner}</button>`}</li>`;
-    };
-    const rows = [...pick(node.parts).map(p => goRow(p, false)), ...pick(node.extra).map(p => goRow(p, true))];
-    if (!rows.length) return '';
-    return `<section class="card arch arch-page-parts" data-arch-page="${esc(id)}">
-      <header class="title-bar"><span class="tb-icon">${icon(node.icon)}</span><h2>${esc(head)}</h2></header>
-      <ul class="arch-parts">${rows.join('')}</ul>
-    </section>`;
-  }
   // The address named a part (?part=): that one row opens, the rest close.
   function openPart(id, key) {
     arch.folds = new Set(key ? [`${id}:${key}`] : []);
@@ -834,5 +806,5 @@ export function initArchitecture(ctx) {
     return [...(node.parts || []), ...(node.extra || [])].map(p => ({ key: p.key, name: p.name, word: String((p.state === 'off' || p.state === 'unset' || !p.value) && p.state ? stateWord(node, p.state)[0] : p.value ?? ''),
       to: p.to && !p.to.startsWith('#') && p.to.split('?')[0] !== node.route ? p.to : '' }));
   }
-  return { html, ensure, bind, model, screen, openPart, bindScreen, partsCard, partsList, href: to => chipHref(to), hasScreen: id => Boolean(ARCHITECTURE.nodes.find(x => x.id === id)?.screen) };
+  return { html, ensure, bind, model, screen, openPart, bindScreen, partsList, href: to => chipHref(to), hasScreen: id => Boolean(ARCHITECTURE.nodes.find(x => x.id === id)?.screen) };
 }

@@ -1,12 +1,13 @@
 // The brain's episodes and files, inside the Memory view. The owner (2026-12-12): "with brain i actually want to be
 // able to legibly read the episodes", "and retrieve files", "and retrieve episodes".
 //
-// At rest: one card, Episodes and Files in its title bar, a search, and rows (a mark, who, the first line of what
-// was said, when) in a list that scrolls inside the card: six rows at rest, the rest as it is scrolled. A row opens a side panel that pushes the list over (on a phone it slides the list aside): the
+// At rest: a search and Filter, then one row each (the mark of where it was said, who, where, the first line of what
+// was said, when), more as the page is scrolled. A row opens a side panel that pushes the list over (on a phone it slides the list aside): the
 // episode whole as a message, the files that came with it, what the brain learned from it, and the conversation
 // around it to step through. Everything is read from the gateway (/memory/episodes, /episode, /files, /file,
 // /brain/facets); a gateway that does not serve them yet answers 404 and the card stays away.
 
+import { logoFor } from './logos.js?v=pass9';
 const PAGE = 30;
 const SVG = (body, cls = 'ic') => `<svg class="${cls}" viewBox="0 0 24 24" aria-hidden="true">${body}</svg>`;
 const GLYPHS = {
@@ -84,16 +85,11 @@ export function initBrain(ctx) {
     if (!host || host.dataset.ready) return host;
     host.dataset.ready = '1';
     host.innerHTML = `<div class="br-layout" id="br-layout"><div class="br-track">
-      <section class="card br-card" aria-labelledby="br-tab-episodes">
-        <header class="title-bar br-bar">
-          <span class="tb-icon tone-running">${icon('memory')}</span>
-          <div class="br-tabs" role="tablist">
-            <button type="button" role="tab" class="br-tab" id="br-tab-episodes" data-br-tab="episodes" aria-selected="true"><h2>Episodes</h2></button>
-            <button type="button" role="tab" class="br-tab" id="br-tab-files" data-br-tab="files" aria-selected="false"><h2>Files</h2></button>
-          </div>
+      <section class="br-card">
+        <div class="part-bar br-bar">
           <label class="br-search">${icon('search')}<input id="br-q" type="search" autocomplete="off" spellcheck="false" aria-label="Search"></label>
-          <button type="button" class="br-tool" id="br-filter" aria-expanded="false" aria-controls="br-filters">${glyph('filter')}<span>Filter</span></button>
-        </header>
+          <button type="button" class="button button-quiet" id="br-filter" aria-expanded="false" aria-controls="br-filters">Filter</button>
+        </div>
         <div class="br-fold" id="br-filters"><div class="br-fold-in"><div class="br-filters">
           <select id="br-person" aria-label="Person"><option value="">Anyone</option></select>
           <select id="br-chat" aria-label="Chat"><option value="">Every chat</option></select>
@@ -113,8 +109,6 @@ export function initBrain(ctx) {
 
   function wire() {
     $('br-layout').addEventListener('click', e => {
-      const tab = e.target.closest('[data-br-tab]');
-      if (tab) { setTab(tab.dataset.brTab); return; }
       const row = e.target.closest('[data-br-ep]');
       if (row && !e.target.closest('a')) { openEpisode(row.dataset.brEp); return; }
       const file = e.target.closest('[data-br-file]');
@@ -148,19 +142,8 @@ export function initBrain(ctx) {
       if (!st.open || ctx.state.activeView !== 'memory') return;
       if (e.key === 'Escape' && !e.target.closest('input, select')) closePanel();
     });
-    // The list scrolls inside the card (a few rows at rest, the rest as it is scrolled); more load near its end.
-    new IntersectionObserver(entries => { if (entries.some(en => en.isIntersecting)) more(); }, { root: $('br-scroll'), rootMargin: '300px' }).observe($('br-foot'));
-    // Rows re-wrap when the list's width changes (the reading panel opening, the window resizing): the card follows.
-    if (window.ResizeObserver) {
-      let width = 0, frame = 0;
-      new ResizeObserver(([entry]) => {
-        const w = Math.round(entry.contentRect.width);
-        if (w === width) return;
-        width = w;
-        cancelAnimationFrame(frame);
-        frame = requestAnimationFrame(fitRest);
-      }).observe($('br-list'));
-    }
+    // The list is the page: more load as its end comes near.
+    new IntersectionObserver(entries => { if (entries.some(en => en.isIntersecting)) more(); }, { rootMargin: '400px 0px', scrollMargin: '400px 0px' }).observe($('br-foot'));
   }
   const secondsToday = () => { const d = new Date(); return d.getHours() * 3600 + d.getMinutes() * 60 + d.getSeconds(); };
 
@@ -174,10 +157,10 @@ export function initBrain(ctx) {
   function syncMode() {
     document.querySelectorAll('[data-br-mode]').forEach(b => b.setAttribute('aria-pressed', String((b.dataset.brMode === 'meaning') === st.meaning)));
   }
+  // Episodes and Files are two of Memory's own tabs (console.js): the one shown is the list drawn here.
   function setTab(tab) {
-    if (st.tab === tab) return;
+    if (!frame() || st.tab === tab) return;
     st.tab = tab;
-    document.querySelectorAll('[data-br-tab]').forEach(b => b.setAttribute('aria-selected', String(b.dataset.brTab === tab)));
     $('br-mode').hidden = tab !== 'episodes';
     st.fact = ''; st.factText = '';
     closePanel();
@@ -234,7 +217,7 @@ export function initBrain(ctx) {
       if (seq !== st.seq) return;
       // Before the gateway serves the brain its answer is a 404, or no answer the browser may read at all
       // (an unknown route carries no cross-origin headers): the card stays away, with no notice.
-      if (!st.ready) { st.off = true; $('brain-host').hidden = true; return; }
+      if (!st.ready) { st.off = true; $('brain-host').hidden = true; ctx.onState?.(); return; }
       if (!cursor) { list.innerHTML = '<div class="br-none">–</div>'; releaseHeight(); }
       if (error.status !== 404) showNotice(`Brain not loaded: ${error.message}`, 'error');
     } finally {
@@ -252,40 +235,28 @@ export function initBrain(ctx) {
     const html = st.tab === 'episodes' ? st.rows.map(episodeRow).join('') : st.rows.map(fileRow).join('');
     list.innerHTML = html || '<div class="br-none">–</div>';
     $('br-foot').innerHTML = st.next ? '<span class="mg-spin"></span>' : '';
-    if (fresh) $('br-scroll').scrollTop = 0;
     markOpen();
-    fitRest();
     releaseHeight();
   }
 
-  // The card shows REST_ROWS rows at rest and ends on the edge of the last of them, whatever heights the rows
-  // have (a line that wraps makes a taller row): the height is where the sixth row ends, worked out from the
-  // rows themselves, so the rest scrolls and no row is cut by the card's edge. The first rows do not change when
-  // more load after them, so the height does not move then; it follows the rows when they re-wrap (the panel
-  // opening, the window resizing). While a list loads the card keeps the height it had.
-  const REST_ROWS = 6;
-  function fitRest() {
-    const sc = $('br-scroll'), rows = $('br-list').querySelectorAll('.br-row');
-    if (!sc || !rows.length || !rows[0].offsetHeight) return;   // not drawn yet: the observer measures it when it is
-    let edge = 'none';
-    if (rows.length > REST_ROWS) {
-      const top = sc.getBoundingClientRect().top - sc.scrollTop;
-      edge = `${Math.ceil(rows[REST_ROWS - 1].getBoundingClientRect().bottom - top)}px`;
-    }
-    if (sc.style.getPropertyValue('--br-rest') !== edge) sc.style.setProperty('--br-rest', edge);
-  }
+  // While a list loads it keeps the height it had, so what is under it does not jump.
   function holdHeight() {
     const sc = $('br-scroll');
-    if (sc && !sc.style.minHeight) sc.style.minHeight = `${Math.max(sc.offsetHeight, REST_FALLBACK)}px`;
+    if (sc && !sc.style.minHeight) sc.style.minHeight = `${Math.min(sc.offsetHeight, 900)}px`;
   }
   const releaseHeight = () => { const sc = $('br-scroll'); if (sc) sc.style.minHeight = ''; };
-  const REST_FALLBACK = 330;
 
-  // Who, and under it where it was said (a group's title, the chat a reply went to) when the gateway names the place.
-  // A gateway that does not name it yet leaves the row exactly as it was.
-  const whoCell = (name, place) => place
-    ? `<span class="br-who br-who-in"><b>${esc(name || '')}</b><span class="br-in">${esc(place)}</span></span>`
-    : `<b class="br-who">${esc(name || '')}</b>`;
+  // Where it was said (a group's title, the chat a reply went to) when the gateway names the place.
+  const whoCell = (name, place) => `<b class="br-who">${esc(name || '')}</b><span class="br-in"${place ? ` title="${esc(place)}"` : ''}>${esc(place || '')}</span>`;
+  // The mark of a row: the app it was said in, else the bot's own picture for what the bot said, else the person.
+  function rowMark(who, where, owner = false) {
+    const role = owner ? 'owner' : who?.role;
+    const channel = where?.channel || '';
+    const logo = channel ? logoFor(channel) : '';
+    const inner = logo ? `<img src="${esc(logo)}" alt="" loading="lazy">` : role === 'bot' ? `<img class="is-face" src="${esc(ctx.apiBase())}/avatar" alt="" loading="lazy">`
+      : channel ? channelMark(channel === 'mail' ? 'email' : channel) : icon('user');
+    return `<span class="br-mark ln-mark${role === 'owner' ? ' is-owner' : ''}">${inner}</span>`;
+  }
   // An exact text is the owner's own words kept as written: the owner's mark, the kind's name, its title as the line.
   const isText = e => e.kind === 'text';
   const textMark = (e, size) => whoMark({ name: e.who?.name || (ctx.ownerName ? ctx.ownerName() : ''), role: 'owner' }, null, size);
@@ -296,9 +267,9 @@ export function initBrain(ctx) {
     const clip = e.files ? `<span class="br-clip" title="Files">${glyph('clip')}</span>` : '';
     const text = isText(e);
     return `<div class="br-row${e.withheld ? ' is-withheld' : ''}" role="listitem" tabindex="0" data-br-ep="${esc(e.id)}">
-      ${text ? textMark(e) : whoMark(e.who, e.where)}
-      ${text ? `<b class="br-who">${KIND_TEXT}</b>` : whoCell(e.who?.name, e.withheld ? '' : e.place)}
-      <span class="br-line">${e.withheld ? lockLine() : esc(text ? textTitle(e) || e.line || '' : e.line || '')}${clip}</span>
+      ${text ? rowMark(e.who, null, true) : rowMark(e.who, e.where)}
+      ${text ? whoCell(KIND_TEXT, '') : whoCell(e.who?.name, e.withheld ? '' : e.place)}
+      <span class="br-line">${e.withheld ? lockLine() : `<span class="br-said">${esc(text ? textTitle(e) || e.line || '' : e.line || '')}</span>`}${clip}</span>
       <time class="br-when" datetime="${esc(String(e.at))}" title="${esc(whenFull(e.at))}">${esc(when(e.at))}</time>
     </div>`;
   }
@@ -307,15 +278,12 @@ export function initBrain(ctx) {
   function fileRow(f) {
     const pic = f.thumb && !f.withheld;
     const line = !f.withheld && f.line;
-    const mark = pic ? `<span class="br-mark br-pic"><img src="${esc(fileHref(f.ref))}" alt="" loading="lazy" decoding="async"></span>`
-      : `<span class="br-mark">${stamp(f.kind)}</span>`;
-    const name = line
-      ? `<span class="br-who br-fname br-who-in"><b>${esc(f.name)}</b><span class="br-in">${esc(f.who?.name || '')}</span></span>`
-      : `<b class="br-who br-fname">${esc(f.name)}</b>`;
+    const mark = pic ? `<span class="br-mark ln-mark br-pic"><img src="${esc(fileHref(f.ref))}" alt="" loading="lazy" decoding="async"></span>`
+      : `<span class="br-mark ln-mark">${stamp(f.kind)}</span>`;
     return `<div class="br-row br-file-row${f.withheld ? ' is-withheld' : ''}" role="listitem" tabindex="0" data-br-file="${esc(f.ref)}">
       ${mark}
-      ${name}
-      <span class="br-line">${esc(line || f.who?.name || '')}</span>
+      <b class="br-who br-fname">${esc(f.name)}</b><span class="br-in">${esc(f.who?.name || '')}</span>
+      <span class="br-line"><span class="br-said">${esc(line || '')}</span></span>
       <time class="br-when" title="${esc(whenFull(f.at))}">${esc(when(f.at))}</time>
     </div>`;
   }
@@ -484,7 +452,7 @@ export function initBrain(ctx) {
     frame();
     if (st.off) return;
     st.tab = 'episodes';
-    document.querySelectorAll('[data-br-tab]').forEach(b => b.setAttribute('aria-selected', String(b.dataset.brTab === 'episodes')));
+    $('br-mode').hidden = false;
     st.fact = factId; st.factText = text || '';
     toggleFilters(false);
     closePanel();
@@ -508,5 +476,5 @@ export function initBrain(ctx) {
     closePanel();
     reload();
   }
-  return { refresh, showFact, available: () => !st.off, reloadPanel, readerChanged };
+  return { refresh, showFact, available: () => !st.off, setTab, reloadPanel, readerChanged };
 }

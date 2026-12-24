@@ -78,7 +78,7 @@
    more to it is a fold that eases open from 0fr to 1fr. */
 .arch-screen .page-bar .arch-screen-value { font-variant-numeric: tabular-nums; }
 .arch-screen .page-bar .arch-screen-value b { font-weight: 600; color: var(--f-fg); margin-right: 2px; }
-.arch-screen .card > .arch-parts, .arch-page-parts > .arch-parts { padding: 4px 16px 16px; }
+.arch-screen .card > .arch-parts { padding: 4px 16px 16px; }
 .arch-screen-parts, .arch-screen-parts:has(> .arch-result-kind) { grid-template-columns: minmax(0, 1fr); gap: 6px; }
 .arch-item { list-style: none; display: grid; }
 .arch-fold {
@@ -96,7 +96,6 @@
 .arch-unfold-inner { overflow: hidden; min-height: 0; }
 .arch-more { display: grid; gap: 8px; padding: 10px 10px 6px 46px; }
 .arch-more:empty { display: none; }
-.arch-page-parts .arch-parts { grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); }
 .section > [id$="-parts"]:not(:empty) { margin-block: 24px; }
 .stack > [id$="-parts"]:empty { display: none; }
 
@@ -138,9 +137,8 @@
   .arch-stack a.pill-link:hover { box-shadow: inset 0 0 0 1px var(--f-ring-hi); }
   .arch-pick-members { grid-template-columns: minmax(0, 1fr); }
   .loop-card .loop-stack { padding: 0; }
-  .arch-screen .card > .arch-parts, .arch-page-parts > .arch-parts { padding: 4px 10px 12px; }
+  .arch-screen .card > .arch-parts { padding: 4px 10px 12px; }
   .arch-more { padding-left: 10px; }
-  .arch-page-parts .arch-parts { grid-template-columns: minmax(0, 1fr); }
 }
 @media (hover: none) {
   .loop-svg a.node .arch-mark, .loop-svg a.node .chip:not(.tone-failed) { pointer-events: none; }
