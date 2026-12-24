@@ -8,25 +8,25 @@
   <title>Blatbot console</title>
   <link rel="icon" id="favicon" type="image/png" sizes="64x64" href="/favicon.png?v=3">
   <link rel="apple-touch-icon" id="touch-icon" sizes="180x180" href="/apple-touch-icon.png?v=3">
-  <link rel="stylesheet" href="/static/tokens.css?v=pass7">
-  <link rel="stylesheet" href="/static/frame.css?v=pass7">
-  <link rel="stylesheet" href="/static/list.css?v=pass7">
-  <link rel="stylesheet" href="/static/pages.css?v=pass7">
-  <link rel="stylesheet" href="/static/chat.css?v=pass7">
-  <link rel="stylesheet" href="/static/decide.css?v=pass7">
-  <link rel="stylesheet" href="/static/prepared.css?v=pass7">
-  <link rel="stylesheet" href="/static/goals.css?v=pass7">
-  <link rel="stylesheet" href="/static/memgraph.css?v=pass7">
-  <link rel="stylesheet" href="/static/brain.css?v=pass7">
-  <link rel="stylesheet" href="/static/brainaccess.css?v=pass7">
-  <link rel="stylesheet" href="/static/dreams.css?v=pass7">
-  <link rel="stylesheet" href="/static/architecture.css?v=pass7">
-  <link rel="stylesheet" href="/static/tools.css?v=pass7">
-  <link rel="stylesheet" href="/static/capabilities.css?v=pass7">
-  <link rel="stylesheet" href="/static/terminal.css?v=pass7">
+  <link rel="stylesheet" href="/static/tokens.css?v=pass8">
+  <link rel="stylesheet" href="/static/frame.css?v=pass8">
+  <link rel="stylesheet" href="/static/list.css?v=pass8">
+  <link rel="stylesheet" href="/static/pages.css?v=pass8">
+  <link rel="stylesheet" href="/static/chat.css?v=pass8">
+  <link rel="stylesheet" href="/static/decide.css?v=pass8">
+  <link rel="stylesheet" href="/static/prepared.css?v=pass8">
+  <link rel="stylesheet" href="/static/goals.css?v=pass8">
+  <link rel="stylesheet" href="/static/memgraph.css?v=pass8">
+  <link rel="stylesheet" href="/static/brain.css?v=pass8">
+  <link rel="stylesheet" href="/static/brainaccess.css?v=pass8">
+  <link rel="stylesheet" href="/static/dreams.css?v=pass8">
+  <link rel="stylesheet" href="/static/architecture.css?v=pass8">
+  <link rel="stylesheet" href="/static/tools.css?v=pass8">
+  <link rel="stylesheet" href="/static/capabilities.css?v=pass8">
+  <link rel="stylesheet" href="/static/terminal.css?v=pass8">
   <link rel="stylesheet" href="/static/vendor/xterm-5.5.0/xterm.css?v=duet20261210a">
   <script src="/static/config.js"></script>
-  <script src="/static/keys.js?v=pass7"></script>
+  <script src="/static/keys.js?v=pass8"></script>
 </head>
 <body>
   <svg class="sprite" aria-hidden="true" focusable="false">
@@ -364,7 +364,7 @@
       </div>
     </section>
 
-    <section id="people" class="section" data-view="people" aria-labelledby="people-title" hidden>
+    <section id="people" class="section is-split" data-view="people" aria-labelledby="people-title" hidden>
       <header class="page-bar">
         <button class="side-icon chan-side-toggle" type="button" data-side-open aria-label="Show sidebar"><svg class="ic"><use href="#i-panel"/></svg></button>
         <span class="pb-icon"><svg class="ic"><use href="#i-people"/></svg></span>
@@ -372,33 +372,22 @@
         <div class="pb-actions">
           <label class="search-field">
             <span class="visually-hidden">Search people</span>
-            <input id="people-search" type="search" placeholder="Find a person" autocomplete="off">
+            <input id="people-search" type="search" placeholder="Search" autocomplete="off">
           </label>
-          <button id="sync-people" class="button button-secondary" type="button"><svg class="ic"><use href="#i-refresh"/></svg>Sync</button>
-          <button id="add-person" class="button button-primary" type="button"><svg class="ic"><use href="#i-plus"/></svg>Add person</button>
+          <button id="sync-people" class="button button-quiet" type="button"><svg class="ic"><use href="#i-refresh"/></svg>Sync</button>
+          <button id="add-person" class="button button-primary" type="button"><svg class="ic"><use href="#i-plus"/></svg>Add</button>
         </div>
       </header>
-      <div class="people-layout">
-        <div class="people-pane panel">
-          <div class="people-switch" role="group" aria-label="People list">
-            <button type="button" data-list-mode="people" aria-pressed="true">People <span id="people-count" class="seg-count">0</span></button>
-            <button type="button" data-list-mode="unassigned" aria-pressed="false">Unassigned <span id="switch-unassigned-count" class="seg-count">0</span></button>
-            <button type="button" data-list-mode="review" aria-pressed="false">Review <span id="switch-review-dot" class="review-dot" hidden></span></button>
-          </div>
-          <div id="people-records">
-            <div id="people-list" class="people-list" role="listbox" aria-label="People"></div>
-          </div>
-          <div id="unassigned-block" class="unassigned-block">
-            <div id="unassigned-list"></div>
-            <span id="unassigned-count" hidden>0</span>
-          </div>
-          <div id="review-block" class="review-block">
-            <div id="review-list"></div>
-          </div>
-        </div>
-        <div id="person-editor" class="editor-pane panel">
-          <div class="empty-state">Select a person</div>
-        </div>
+      <div class="under"><nav class="tabs" aria-label="People">
+        <button type="button" class="tab" data-list-mode="people" aria-pressed="true">People</button>
+        <button type="button" class="tab" data-list-mode="unassigned" aria-pressed="false">Unassigned</button>
+        <button type="button" class="tab" data-list-mode="review" aria-pressed="false">Review</button>
+      </nav></div>
+      <div class="split people-layout" data-mode="people">
+        <div id="people-records" class="split-list"><div id="people-list" class="people-list" role="listbox" aria-label="People"></div></div>
+        <div id="person-editor" class="split-open"></div>
+        <div id="unassigned-block" class="split-whole"><div id="unassigned-list"></div><span id="unassigned-count" hidden>0</span></div>
+        <div id="review-block" class="split-whole"><div id="review-list"></div></div>
       </div>
     </section>
 
@@ -409,7 +398,7 @@
         <h1 id="groups-title">Group chats</h1>
         <div class="pb-actions"><button id="refresh-groups" class="button button-quiet" type="button"><svg class="ic"><use href="#i-refresh"/></svg>Refresh</button></div>
       </header>
-      <div id="groups-list" class="group-cards" aria-live="polite" aria-busy="true"></div>
+      <div id="groups-list" class="list" aria-live="polite" aria-busy="true"></div>
     </section>
 
     <section id="connections" class="section" data-view="connections" aria-labelledby="connections-title" hidden>
@@ -422,8 +411,8 @@
           <button id="add-connection" class="button button-primary" type="button" aria-expanded="false" aria-controls="connections-add"><svg class="ic"><use href="#i-plus"/></svg>Add</button>
         </div>
       </header>
-      <div id="connections-add" class="conn-drawer" aria-hidden="true"><div class="conn-drawer-inner"><div id="connections-add-body" class="card conn-add"></div></div></div>
-      <div id="connections-list" class="stack" aria-live="polite" aria-busy="true"></div>
+      <div id="connections-add" class="conn-drawer" aria-hidden="true"><div class="conn-drawer-inner"><div id="connections-add-body" class="conn-add"></div></div></div>
+      <div id="connections-list" class="list" aria-live="polite" aria-busy="true"></div>
     </section>
 
     <section id="bots" class="section" data-view="bots" aria-labelledby="bots-title" hidden>
@@ -435,7 +424,7 @@
           <button id="refresh-bots" class="button button-quiet" type="button"><svg class="ic"><use href="#i-refresh"/></svg>Refresh</button>
         </div>
       </header>
-      <div id="bots-list" class="stack" aria-live="polite" aria-busy="true"></div>
+      <div id="bots-list" aria-live="polite" aria-busy="true"></div>
     </section>
 
     <section id="proactive" class="section" data-view="proactive" aria-labelledby="proactive-title" hidden>
@@ -585,6 +574,6 @@
     </fieldset>
   </template>
 
-  <script type="module" src="/static/console.js?v=pass7"></script>
+  <script type="module" src="/static/console.js?v=pass8"></script>
 </body>
 </html>

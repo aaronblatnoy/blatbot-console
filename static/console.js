@@ -1,22 +1,22 @@
-import { kindIcon, loadExtraRules } from './iconrules.js?v=pass7';
-import { initPrepared } from './prepared.js?v=pass7';
-import { initMemGraph } from './memgraph.js?v=pass7';
-import { initBrain } from './brain.js?v=pass7';
-import { initBrainAccess } from './brainaccess.js?v=pass7';
-import { initGoals } from './goals.js?v=pass7';
-import { initTodo, markOf as suggestionMark, titleOf as suggestionTitle, wordsOf, noIds } from './todo.js?v=pass7';
-import { initTerminal } from './terminal.js?v=pass7';
-import { initDreams } from './dreams.js?v=pass7';
-import { initArchitecture } from './architecture.js?v=pass7';
-import { initDuet } from './duet.js?v=pass7';
-import { initApprovalCards } from './approvalcard.js?v=pass7';
-import { createDecide } from './decide.js?v=pass7';
-import { initTools } from './tools.js?v=pass7';
-import { capabilityGroups, capabilitiesHTML, inListOrder } from './capgroups.js?v=pass7';
-import { logoFor } from './logos.js?v=pass7';
-import { inboxEvents, barHTML, inboxListHTML, openedHTML, INBOX_PAGE } from './inbox.js?v=pass7';
-import { rowHTML, markHTML, noneHTML, endHTML, tabsHTML, factsHTML, dayHTML, foldHTML, kvHTML, setRowOpen } from './rows.js?v=pass7';
-import { showText, foldAt, wholeSentences, dropClippedTail, wholeName, askName, askWhole } from './clean.js?v=pass7';
+import { kindIcon, loadExtraRules } from './iconrules.js?v=pass8';
+import { initPrepared } from './prepared.js?v=pass8';
+import { initMemGraph } from './memgraph.js?v=pass8';
+import { initBrain } from './brain.js?v=pass8';
+import { initBrainAccess } from './brainaccess.js?v=pass8';
+import { initGoals } from './goals.js?v=pass8';
+import { initTodo, markOf as suggestionMark, titleOf as suggestionTitle, wordsOf, noIds } from './todo.js?v=pass8';
+import { initTerminal } from './terminal.js?v=pass8';
+import { initDreams } from './dreams.js?v=pass8';
+import { initArchitecture } from './architecture.js?v=pass8';
+import { initDuet } from './duet.js?v=pass8';
+import { initApprovalCards } from './approvalcard.js?v=pass8';
+import { createDecide } from './decide.js?v=pass8';
+import { initTools } from './tools.js?v=pass8';
+import { capabilityGroups, capabilitiesHTML, inListOrder } from './capgroups.js?v=pass8';
+import { logoFor, loadPrivateLogos, properWords } from './logos.js?v=pass8';
+import { inboxEvents, barHTML, inboxListHTML, openedHTML, INBOX_PAGE } from './inbox.js?v=pass8';
+import { rowHTML, markHTML, noneHTML, endHTML, tabsHTML, factsHTML, dayHTML, foldHTML, kvHTML, setRowOpen } from './rows.js?v=pass8';
+import { showText, foldAt, wholeSentences, dropClippedTail, wholeName, askName, askWhole } from './clean.js?v=pass8';
 
 // Config comes from config.js, served beside this page. Every request this client
 // makes, including the live event stream, goes through these two values.
@@ -664,10 +664,6 @@ const REST_FOLD = {
   memory: ['User instructions', 'Past messages', 'User notes', 'Who can read it', 'Graph memory', 'Task progress', 'Workstreams'],
   permissions: ['Always allowed', 'Notes and memory'],
 };
-// Sections inside a card that fold under their own band: [heading selector, its text].
-const REST_SECTIONS = {
-  bots: [['.bot-choice > .bot-choice-title', 'Contact'], ['.bot-choice > .bot-choice-title', 'Connections'], ['.bot-choice > .bot-choice-title', 'Keys'], ['.bot-choice > .bot-choice-title', 'Owner'], ['.bot-choice > .bot-choice-title', 'Model']],
-};
 function restKey(view, text) { return `${view}:${String(text).trim()}`; }
 function foldCardAtRest(card, key, bar = card.querySelector(':scope > .title-bar')) {
   if (!bar || card.querySelector(':scope > .fold-body')) return;
@@ -700,13 +696,6 @@ function applyRest() {
     for (const h of section.querySelectorAll('.card > .title-bar h2')) {
       if (h.textContent.trim() !== title) continue;
       foldCardAtRest(h.closest('.card'), restKey(view, title));
-    }
-  }
-  // A section inside a card (the Bot card's blocks) folds the same way under its own band.
-  for (const [where, title] of REST_SECTIONS[view] || []) {
-    for (const head of section.querySelectorAll(where)) {
-      if (head.textContent.trim() !== title) continue;
-      foldCardAtRest(head.parentElement, restKey(view, title), head);
     }
   }
 }
@@ -1017,8 +1006,8 @@ function addableRoleOptions(p) {
 }
 function personRoleChips(p) {
   const chips = (p.role_badges || []).map(rb => `<span class="tag person-role-chip${rb.locked ? ' person-role-chip-locked' : ''}">${escapeHTML(roleLabel(rb.name))}${chatMark(rb.chats)}${rb.locked || rb.hand === false ? '' : `<button type="button" class="person-role-chip-remove" data-remove-person-role="${escapeHTML(rb.name)}" aria-label="Remove ${escapeHTML(roleLabel(rb.name))} from ${escapeHTML(personName(p))}">&times;</button>`}</span>`).join('');
-  const addControl = p.commander ? '' : `<span class="person-role-add"><select data-add-person-role aria-label="Add a role"><option value="">Add a role</option>${addableRoleOptions(p)}</select></span>`;
-  return `<div class="person-role-chips">${chips || '<span class="muted">None</span>'}${addControl}</div>`;
+  const addControl = p.commander ? '' : `<span class="person-role-add"><select data-add-person-role aria-label="Add a role"><option value="">Add role</option>${addableRoleOptions(p)}</select></span>`;
+  return `<div class="person-role-chips">${chips}${addControl}</div>`;
 }
 const personName = p => p?.display || '(unnamed)';
 // A role held through a bound group chat (the chat's name on hover); no text.
@@ -1033,57 +1022,79 @@ function filteredPeople() {
   const term = state.search.trim().toLowerCase();
   return state.people.filter(p => [p.display, p.role, p.contact_name, ...(p.alt_names || []), ...(p.effective_scopes || []), ...(p.contacts || []).flatMap(c => [c.value, c.raw_value])].some(v => String(v || '').toLowerCase().includes(term)));
 }
+// Names before bare numbers, each in the alphabet's order.
+const byName = (a, b) => /^\p{L}/u.test(personName(b).trim()) - /^\p{L}/u.test(personName(a).trim()) || personName(a).localeCompare(personName(b));
+// What a row says beside a name: the roles that set someone apart. The one nearly everyone holds says nothing.
+const rolesOf = p => heldRoles(p.role).filter(r => r !== 'general').map(roleLabel).join(', ');
 function renderPeople() {
-  state.people.sort((a,b) => personName(a).localeCompare(personName(b)));
+  state.people.sort(byName);
   if (state.selectedPerson && !state.people.some(p => p.id === state.selectedPerson) && !state.personDirty) state.selectedPerson = null;
   const people = filteredPeople();
-  $('#people-count').textContent = state.search ? `${people.length} of ${state.people.length}` : `${state.people.length}`;
-  const peopleBadge = $('#people-badge'); if (peopleBadge) peopleBadge.textContent = state.people.length;
-  $('#people-list').innerHTML = people.length ? people.map(p => `<button type="button" class="person-row${p.id === state.selectedPerson ? ' is-selected' : ''}" role="option" aria-selected="${p.id === state.selectedPerson}" data-person-key="${escapeHTML(p.id)}">${avatar(personName(p))}<span class="person-name">${escapeHTML(personName(p))}${contactMark(p)}</span><span class="person-role">${escapeHTML(heldRoles(p.role).map(roleLabel).join(', ') || 'No role')}</span><span class="person-impact">${contactsOf(p).length} contact${contactsOf(p).length === 1 ? '' : 's'}</span></button>`).join('') : `<div class="empty-state">${state.people.length ? 'No people match this search.' : 'No people yet'}</div>`;
+  // Someone is always open beside the list where there is room for both.
+  if (!state.selectedPerson && !state.personDirty && people.length && !matchMedia('(max-width: 760px)').matches) { state.selectedPerson = people[0].id; renderPersonEditor(); }
+  $('#people-list').innerHTML = people.length ? people.map(p => `<div class="ln${p.id === state.selectedPerson ? ' is-picked' : ''}"><button type="button" class="ln-row person-row${p.id === state.selectedPerson ? ' is-selected' : ''}" role="option" aria-selected="${p.id === state.selectedPerson}" data-person-key="${escapeHTML(p.id)}"><span class="person-name">${escapeHTML(personName(p))}</span><span class="person-role">${escapeHTML(rolesOf(p))}</span></button></div>`).join('') : noneHTML();
   const selected = state.people.find(p => p.id === state.selectedPerson);
   const unassigned = state.unassigned.filter(c => c.kind !== 'name');
   $('#unassigned-count').textContent = unassigned.length;
-  $('#switch-unassigned-count').textContent = unassigned.length;
-  $('#unassigned-list').innerHTML = unassigned.filter(c => !state.search || `${c.value} ${c.raw_value || ''} ${contactKind(c.kind).label}`.toLowerCase().includes(state.search.toLowerCase())).map(c => `<div class="unassigned-row" data-contact-id="${escapeHTML(c.id)}"><strong>${escapeHTML(c.raw_value || c.value)}</strong><span class="row-meta">${escapeHTML(contactKind(c.kind).label)}, seen ${escapeHTML(formatTime(c.last_seen))}</span><div class="unassigned-actions"><button type="button" class="button button-secondary button-small" data-assign ${selected ? '' : 'disabled'}>Assign to ${escapeHTML(selected ? personName(selected) : 'selected person')}</button><button type="button" class="button button-quiet button-small" data-new-contact-person>New person</button><button type="button" class="button button-quiet button-small is-danger" data-delete-unassigned>Delete</button></div></div>`).join('') || '<p class="empty-line">No unassigned contacts.</p>';
+  const term = state.search.toLowerCase();
+  $('#unassigned-list').innerHTML = unassigned.filter(c => !term || `${c.value} ${c.raw_value || ''} ${contactKind(c.kind).label}`.toLowerCase().includes(term)).map(c => `<div class="unassigned-row" data-contact-id="${escapeHTML(c.id)}">${contactLogo(c.kind)}<strong>${escapeHTML(c.raw_value || c.value)}</strong><span class="unassigned-actions"><button type="button" class="button button-secondary button-small" data-assign ${selected ? '' : 'disabled'}>Assign to ${escapeHTML(selected ? personName(selected) : 'someone')}</button><button type="button" class="button button-quiet button-small" data-new-contact-person>New person</button><button type="button" class="button button-quiet button-small is-danger" data-delete-unassigned>Delete</button></span><time class="ln-when" title="${escapeHTML(formatTime(c.last_seen))}">${escapeHTML(relTime(c.last_seen))}</time></div>`).join('') || noneHTML();
   renderReview();
   $(`[data-person-key="${CSS.escape(state.selectedPerson || '')}"]`)?.scrollIntoView({block:'nearest'});
+}
+// The channel a contact is on: its real logo when it is a product, a plain glyph for an email address or a phone number.
+function contactLogo(kind) {
+  const src = logoFor(String(kind || '').replace(/_.*/, ''));
+  return src ? markHTML({ logo: src }) : `<span class="ln-mark">${channelMark(kind)}</span>`;
+}
+function showPeopleMode(mode) {
+  $('.people-layout').dataset.mode = mode;
+  $$('[data-list-mode]').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.listMode === mode)));
 }
 // The review list: records whose names match, and keys a source tied to someone that could not be put
 // there on an exact key. Names, keys and marks at rest; where it came from opens on a click.
 const linkMark = conflict => `<span class="review-tie${conflict ? ' is-conflict' : ''}" role="img" aria-label="${conflict ? 'Key on another person' : 'Same name'}"><svg viewBox="0 0 16 16" width="16" height="16"><path d="M6.5 9.5l3-3M5 11a2.1 2.1 0 0 1 0-3l1.5-1.5M11 5a2.1 2.1 0 0 1 0 3L9.5 9.5" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/></svg></span>`;
-const reviewKey = k => { const [kind, ...rest] = String(k).split(':'); const value = rest.join(':'); return `<span class="pill" title="${escapeHTML(contactKind(kind).label)}">${channelMark(kind.startsWith('telegram') ? 'telegram' : kind)}${escapeHTML(value)}</span>`; };
+const reviewKey = k => { const [kind, ...rest] = String(k).split(':'); const value = rest.join(':'); return `<span class="review-key" title="${escapeHTML(contactKind(kind).label)}">${contactLogo(kind)}<span>${escapeHTML(value)}</span></span>`; };
 function renderReview() {
   const items = state.review || [];
-  const dot = $('#switch-review-dot'); if (dot) dot.hidden = !items.length;
+  $('[data-list-mode="review"]')?.toggleAttribute('data-dot', items.length > 0);
   const list = $('#review-list'); if (!list) return;
   list.innerHTML = items.map(it => {
-    const who = it.people.map(p => `<span class="review-who">${avatar(p.display || '?')}${escapeHTML(p.display || '(unnamed)')}</span>`);
+    const who = it.people.map(p => `<span class="review-who">${escapeHTML(p.display || '(unnamed)')}</span>`);
     const offered = it.people.length === 1 ? (it.names || []).find(n => n && n !== it.people[0].display) : '';
-    const left = offered ? `<span class="review-who">${avatar(offered)}${escapeHTML(offered)}</span>` : '';
+    const left = offered ? `<span class="review-who">${escapeHTML(offered)}</span>` : '';
     const pair = [left || who[0], ...(left ? who : who.slice(1))].join(linkMark(it.kind === 'conflict'));
-    const why = [it.source, it.detail, formatTime(it.created_at)].filter(Boolean).map(t => `<span class="pill">${escapeHTML(t)}</span>`).join('');
-    return `<div class="review-row" data-review-id="${escapeHTML(it.id)}" tabindex="0"><div class="review-pair">${pair}</div><div class="review-actions"><button type="button" class="button button-secondary button-small" data-review-link>Link</button><button type="button" class="button button-quiet button-small" data-review-dismiss aria-label="Dismiss">&times;</button></div>${it.keys.length ? `<div class="review-keys">${it.keys.map(reviewKey).join('')}</div>` : ''}<div class="review-why" hidden>${why}</div></div>`;
-  }).join('') || `<div class="empty-state empty-mark">${icon('user')}<span class="visually-hidden">Nothing to review</span></div>`;
+    const why = factsHTML([it.source, it.detail, formatTime(it.created_at)]);
+    return `<div class="review-row" data-review-id="${escapeHTML(it.id)}" tabindex="0"><div class="review-pair">${pair}</div><div class="review-keys">${it.keys.map(reviewKey).join('')}</div><div class="review-actions"><button type="button" class="button button-quiet button-small" data-review-dismiss>Dismiss</button><button type="button" class="button button-secondary button-small" data-review-link>Link</button></div><div class="review-why" hidden>${why}</div></div>`;
+  }).join('') || noneHTML();
 }
 // Where Blatbot met this person and when, from auto-indexing; nothing for a record made by hand.
 function personMet(p) {
-  const places = p.met_in || [];
-  if (!p.first_seen && !places.length) return '';
-  const where = places.length ? `Met in ${places.map(escapeHTML).join(', ')}` : 'Met';
-  return `<p class="person-met"><span class="pill">${where}</span>${p.first_seen ? `<span class="pill">First seen ${escapeHTML(formatTime(p.first_seen))}</span>` : ''}</p>`;
+  return kvHTML('Met in', (p.met_in || []).join(', ')) + kvHTML('First seen', p.first_seen ? formatTime(p.first_seen) : '');
 }
 function renderPersonEditor() {
   const p = state.people.find(p => p.id === state.selectedPerson);
   state.editorPerson = p ? structuredClone(p) : null;
   state.personDirty = false;
-  if (!p) { $('#person-editor').innerHTML = `<div class="empty-state empty-mark">${icon('user')}<span class="visually-hidden">Select a person</span></div>`; return; }
+  const host = $('#person-editor');
+  if (!p) { host.innerHTML = ''; return; }
   const contacts = contactsOf(p);
-  $('#person-editor').innerHTML = `<div class="editor-head title-bar"><button type="button" class="button button-quiet button-small" data-person-back>All people</button>${avatar(personName(p), 'lg')}<h2>${escapeHTML(personName(p))}${contactMark(p)}</h2><span class="chan-row">${[...new Set(contacts.map(c => c.kind))].map(kind => channelMark(kind)).join('')}</span></div><p id="person-external-change" hidden>Changed elsewhere. <button type="button" class="button button-secondary button-small" data-reload-person>Reload</button></p>
-    <form id="person-form"><label class="field">Name<input name="display" value="${escapeHTML(p.display || '')}"></label><label class="field">Note<textarea name="note" rows="3">${escapeHTML(p.note || '')}</textarea></label><div class="person-save-actions"><button class="button button-primary" type="submit" disabled>Save</button><button class="button button-quiet" type="button" data-discard-person disabled>Discard</button><span id="person-dirty-label" class="row-meta" hidden>Unsaved changes</span></div></form>
-    ${personMet(p)}${subBar('Contacts', 'user', contacts.length)}<div id="person-contacts">${contacts.length ? contacts.map(c => `<div class="person-contact" data-contact-id="${escapeHTML(c.id)}"><select aria-label="Contact type" data-contact-kind>${kindOptions(c.kind)}</select><input aria-label="Contact value" data-contact-value value="${escapeHTML(c.raw_value || c.value)}" placeholder="${escapeHTML(contactKind(c.kind).hint)}"><button class="button button-quiet button-small" type="button" data-remove-contact>Remove</button><div class="contact-status" role="status"></div></div>`).join('') : '<p class="empty-line">No contacts.</p>'}</div>
+  const fold = (key, title, body) => foldHTML({ key: `people:${key}`, title, body, open: foldIsOpen(`people:${key}`), chev: icon('chev') });
+  const contactRow = c => `<div class="person-contact" data-contact-id="${escapeHTML(c.id)}"><select aria-label="Contact type" data-contact-kind>${kindOptions(c.kind)}</select><input aria-label="Contact value" data-contact-value value="${escapeHTML(c.raw_value || c.value)}" placeholder="${escapeHTML(contactKind(c.kind).hint)}"><button class="button button-quiet button-small" type="button" data-remove-contact>Remove</button><div class="contact-status" role="status"></div></div>`;
+  host.innerHTML = `<div class="editor-head"><button type="button" class="button button-quiet button-small" data-person-back>${icon('back')}People</button><h2 class="decide-name">${escapeHTML(personName(p))}${contactMark(p)}</h2>${p.commander ? '<span class="st" title="This person cannot be deleted or merged into another person here.">Locked</span>' : ''}</div>
+    <p id="person-external-change" hidden>Changed elsewhere. <button type="button" class="button button-secondary button-small" data-reload-person>Reload</button></p>
+    <form id="person-form"><div class="person-save-actions"><span id="person-dirty-label" hidden>Unsaved</span><button class="button button-quiet" type="button" data-discard-person disabled>Discard</button><button class="button button-primary" type="submit" disabled>Save</button></div>
+      <label class="kv"><b>Name</b><span class="kv-v"><input name="display" value="${escapeHTML(p.display || '')}"></span></label>
+      <label class="kv"><b>Note</b><span class="kv-v"><textarea name="note" rows="1">${escapeHTML(p.note || '')}</textarea></span></label></form>
+    <div class="person-access"><div class="kv"><b>Roles</b><div class="kv-v">${personRoleChips(p)}</div></div>${personMet(p)}</div>
+    <h3 class="ln-day">Contacts</h3>
+    <div id="person-contacts">${contacts.map(contactRow).join('') || noneHTML()}</div>
     <form id="contact-add-form" class="person-contact"><select aria-label="New contact type" name="kind">${kindOptions()}</select><input name="value" aria-label="New contact value" required placeholder="${escapeHTML((state.contactKinds || []).find(k => k.addable)?.hint || '')}"><button class="button button-secondary button-small" type="submit">Add</button><div class="contact-status" role="status"></div></form>
-    <div class="person-access">${subBar('Roles', 'roles', heldRoles(p.role).length)}${personRoleChips(p)}${p.can_text ? `<details class="can-do"><summary>Can do</summary><p class="person-can-text">${escapeHTML(p.can_text)}</p></details>` : ''}<p class="person-can-text-link"><a class="button button-secondary button-small" href="/console/permissions" data-route="permissions">Edit roles</a></p></div>
-    ${p.commander ? '<p class="person-commander-note"><span class="pill tone-accent" title="This person cannot be deleted or merged into another person here.">${icon(\'approvals\')}Locked</span></p>' : `<details class="person-advanced"><summary>Move or merge</summary><form id="contact-move-form"><label class="field">Contact<select name="contact_id" required><option value="">Choose contact</option>${contacts.map(c => `<option value="${escapeHTML(c.id)}">${escapeHTML(contactKind(c.kind).label + ' ' + (c.raw_value || c.value))}</option>`).join('')}</select></label><label class="field">To person (or Unassigned)<select name="person_id"><option value="">Unassigned</option>${personOptions(p.id)}</select></label><button class="button button-secondary button-small" type="submit">Move</button></form><form id="person-merge-form"><label class="field">This is the same person as<select name="keep_id" required><option value="">Choose person</option>${personOptions(p.id)}</select></label><p class="row-meta">Their contacts move to that person. Roles and note are not combined.</p><button class="button button-secondary button-small" type="submit">Merge into them</button></form></details><div class="danger-zone"><button class="button button-secondary is-danger" type="button" data-delete-person>Delete person</button></div>`}`;
+    ${fold('more', 'More', `${kvHTML('Can do', p.can_text || '')}<div class="kv"><b>Roles</b><div class="kv-v"><a class="button button-quiet button-small" href="/console/permissions" data-route="permissions">Edit roles</a></div></div>${p.commander ? '' : `<form id="contact-move-form" class="kv person-advanced"><b>Move</b><div class="kv-v"><select name="contact_id" aria-label="Contact" required><option value="">Contact</option>${contacts.map(c => `<option value="${escapeHTML(c.id)}">${escapeHTML(contactKind(c.kind).label + ' ' + (c.raw_value || c.value))}</option>`).join('')}</select><select name="person_id" aria-label="To"><option value="">Unassigned</option>${personOptions(p.id)}</select><button class="button button-secondary button-small" type="submit">Move</button></div></form><form id="person-merge-form" class="kv person-advanced"><b>Same person as</b><div class="kv-v"><select name="keep_id" aria-label="Same person as" required><option value="">Person</option>${personOptions(p.id)}</select><button class="button button-secondary button-small" type="submit" title="Their contacts move to that person. Roles and note are not combined.">Merge</button></div></form>
+      <div class="person-foot"><button class="button button-quiet is-danger" type="button" data-delete-person>Delete</button></div>`}`)}`;
+  const note = $('#person-form textarea');
+  const fit = () => { note.style.height = 'auto'; note.style.height = `${note.scrollHeight + 2}px`; };
+  note.addEventListener('input', fit);
+  if (note.offsetParent) fit();
 }
 function markPersonDirty() {
   const form = $('#person-form'); if (!form || !state.editorPerson) return;
@@ -1144,7 +1155,7 @@ async function savePerson(form) {
 }
 async function createPerson(display = '') {
   const p = await peoplePost('/people/create',{display},e => e.kind === 'person' && e.action === 'created');
-  state.personDirty = false; state.selectedPerson = (p.person || p).id; await refreshPeople(); $('#person-form input')?.focus(); return state.selectedPerson;
+  state.personDirty = false; state.selectedPerson = (p.person || p).id; showPeopleMode('people'); await refreshPeople(); $('#person-form input')?.focus(); return state.selectedPerson;
 }
 async function immediatePeople(path,body,match) {
   const result = await peoplePost(path,body,match); await refreshPeople({localContacts:true}); state.invalidated.permissions = true; return result;
@@ -2419,9 +2430,8 @@ function groupMemberHTML(m) {
   const name = m.person_id
     ? `<a class="group-member-name" href="${VIEW_PATHS.people}" data-route="people" data-open-person="${escapeHTML(m.person_id)}">${escapeHTML(m.name)}</a>`
     : `<span class="group-member-name">${escapeHTML(m.name)}</span>`;
-  const handle = m.person_id && m.handle && formatHandle(m.handle) !== m.name ? `<span class="row-meta">${escapeHTML(formatHandle(m.handle))}</span>` : '';
-  const me = m.is_blatbot ? '<span class="pill tone-accent">Blatbot</span>' : '';
-  return `<li class="group-member">${avatar(m.name)}${name}${handle}${me}</li>`;
+  const handle = m.person_id && m.handle && formatHandle(m.handle) !== m.name ? `<span class="group-member-handle">${escapeHTML(formatHandle(m.handle))}</span>` : '';
+  return `<li class="group-member">${name}${handle}</li>`;
 }
 // A phone number the way a person reads it; the API already formats unmatched members.
 function formatHandle(handle) {
@@ -2432,26 +2442,18 @@ function formatHandle(handle) {
 function renderGroups() {
   const host = $('#groups-list');
   host.setAttribute('aria-busy', 'false');
-  const badge = $('#groups-badge'); if (badge) badge.textContent = state.groups.length;
-  if (!state.groups.length) {
-    host.innerHTML = '<div class="card"><p class="empty-line">None</p></div>';
-    return;
-  }
+  if (!state.groups.length) { host.innerHTML = noneHTML(); return; }
   host.innerHTML = state.groups.map(g => {
     const open = state.openGroups.has(g.chat_id);
     const count = g.member_count ?? (g.members || []).length;
-    return `<article class="card group-card group-row${open ? ' is-open' : ''}" data-chat-id="${escapeHTML(g.chat_id)}">
-    <header class="title-bar group-row-head" data-group-toggle>${avatar(g.title, 'group')}<h2 class="group-row-title">${escapeHTML(g.title)}</h2>${channelMark(g.channel)}</header>
-    <div class="card-body">
-      <span class="tag-line at-hover"><button type="button" class="pill group-members-toggle" data-group-toggle aria-expanded="${open}" aria-controls="members-${escapeHTML(g.chat_id)}">${count} member${count === 1 ? '' : 's'}<span class="group-chevron" aria-hidden="true"></span></button>${g.updated_at ? `<span class="pill">${escapeHTML(relTime(g.updated_at))}</span>` : ''}</span>
-      <label class="group-row-mode at-hover">
-        <span class="visually-hidden">Reply mode for ${escapeHTML(g.title)}</span>
-        <select data-group-mode aria-label="Reply mode for ${escapeHTML(g.title)}">${GROUP_MODE_OPTIONS.map(o => `<option value="${o.value}" ${o.value === g.response_mode ? 'selected' : ''}>${o.label}</option>`).join('')}</select>
-      </label>
-      <span class="group-row-save-state pill" role="status" hidden></span>
-    </div>
-    ${open ? `<ul class="group-members" id="members-${escapeHTML(g.chat_id)}">${(g.members || []).map(groupMemberHTML).join('') || '<li class="empty-line">None</li>'}</ul>` : ''}
-  </article>`;
+    return `<article class="ln group-row${open ? ' is-open' : ''}" data-chat-id="${escapeHTML(g.chat_id)}">
+      <div class="ln-row" data-group-toggle>${contactLogo(g.channel)}<span class="ln-what"><b class="group-row-title">${escapeHTML(g.title)}</b></span>
+        <span class="group-row-save-state" role="status" hidden></span>
+        <label class="group-row-mode"><span class="visually-hidden">Reply mode for ${escapeHTML(g.title)}</span><select data-group-mode aria-label="Reply mode for ${escapeHTML(g.title)}">${GROUP_MODE_OPTIONS.map(o => `<option value="${o.value}" ${o.value === g.response_mode ? 'selected' : ''}>${o.label}</option>`).join('')}</select></label>
+        <button type="button" class="group-members-toggle" data-group-toggle aria-expanded="${open}" aria-controls="members-${escapeHTML(g.chat_id)}">${count} member${count === 1 ? '' : 's'}${icon('chev')}</button>
+        <time class="ln-when">${g.updated_at ? escapeHTML(relTime(g.updated_at)) : ''}</time></div>
+      <div class="ln-open"${open ? '' : ' inert'}><div class="ln-open-in"><ul class="group-members" id="members-${escapeHTML(g.chat_id)}">${(g.members || []).map(groupMemberHTML).join('') || `<li>${noneHTML()}</li>`}</ul></div></div>
+    </article>`;
   }).join('');
 }
 
@@ -3019,9 +3021,11 @@ document.addEventListener('click', event => {
   const groupToggle = event.target.closest('[data-group-toggle]');
   if (groupToggle && !event.target.closest('select, a')) {
     const chatId = groupToggle.closest('[data-chat-id]').dataset.chatId;
-    if (state.openGroups.has(chatId)) state.openGroups.delete(chatId); else state.openGroups.add(chatId);
-    renderGroups();
-    $(`.group-row[data-chat-id="${CSS.escape(chatId)}"] .group-members-toggle`)?.focus({ preventScroll: true });
+    const open = !state.openGroups.has(chatId);
+    if (open) state.openGroups.add(chatId); else state.openGroups.delete(chatId);
+    const row = groupToggle.closest('.group-row');
+    setRowOpen(row, open);
+    $('.group-members-toggle', row).setAttribute('aria-expanded', String(open));
     return;
   }
   const routeLink = event.target.closest('a[data-route]');
@@ -3284,8 +3288,7 @@ document.addEventListener('click',async event => {
   const row = button.closest('[data-contact-id]'), contact_id = row?.dataset.contactId;
   try {
     if(button.matches('[data-list-mode]')) {
-      const unassigned = button.dataset.listMode === 'unassigned'; $('.people-pane').dataset.mode = button.dataset.listMode;
-      $$('[data-list-mode]').forEach(b => b.setAttribute('aria-pressed',String(b === button))); if(unassigned) $('#unassigned-block').open = true;
+      showPeopleMode(button.dataset.listMode); pageTop();
     }
     if(button.matches('[data-review-link],[data-review-dismiss]')) {
       const id = button.closest('[data-review-id]')?.dataset.reviewId; if(!id) return;
@@ -3296,7 +3299,7 @@ document.addEventListener('click',async event => {
     }
     if(button.matches('[data-discard-person],[data-reload-person]')) {state.personDirty = false; renderPersonEditor();}
     if(button.matches('[data-assign]')) await immediatePeople('/people/contact/move',{contact_id,person_id:state.selectedPerson},e => e.contact_id === contact_id && e.action === 'moved');
-    if(button.matches('[data-new-contact-person]')) { const c = state.unassigned.find(c => c.id === contact_id); const id = await createPerson(c.raw_value || c.value); await immediatePeople('/people/contact/move',{contact_id,person_id:id},e => e.contact_id === contact_id && e.action === 'moved'); }
+    if(button.matches('[data-new-contact-person]')) { const c = state.unassigned.find(c => c.id === contact_id); const id = await createPerson(c.raw_value || c.value); await immediatePeople('/people/contact/move',{contact_id,person_id:id},e => e.contact_id === contact_id && e.action === 'moved'); showPeopleMode('people'); }
     if(button.matches('[data-remove-contact],[data-delete-unassigned]')) {
       if(button.matches('[data-delete-unassigned]') && !confirm('Delete this contact? It will reappear on the next sync if seen again.')) return;
       await immediatePeople('/people/contact/remove',{contact_id},e => e.contact_id === contact_id && e.action === 'removed');
@@ -3963,29 +3966,39 @@ function renderAutoMode() {
 // What Blatbot is connected to, and adding one. Marks and names only; every word beyond a
 // name, a value or a control appears only after a click.
 
-function connLogo(c) {
-  return `<span class="conn-logo conn-stamp" aria-hidden="true">${icon(kindIcon(c.name, c.key, c.title, c.logo))}</span>`;
+// The mark of a connection, a machine or an agent: the product's own logo from this repository, else the gateway's copy
+// of its site's, else the plain glyph of what kind of thing it is (a picture that fails turns into that too).
+function brandMark(o, fallback = '') {
+  const tools = (o?.tools || []).map(t => t.name || '');
+  const src = logoFor(o?.name, tools) || logoFor(o?.title) || (/^[a-z0-9][a-z0-9.-]*\.[a-z]{2,}$/i.test(o?.logo || '') ? `${API}/connections/logo/${o.logo.toLowerCase()}` : '');
+  const kind = fallback || kindIcon(o?.name, o?.key, o?.title, o?.logo);
+  return src ? `<span class="ln-mark" data-mark-kind="${escapeHTML(kind)}"><img src="${escapeHTML(src)}" alt="" width="18" height="18" loading="lazy"></span>` : `<span class="ln-mark">${icon(kind)}</span>`;
 }
 
-const CONN_STATE = { connected: ['Connected', 'done'], pending: ['Waiting', 'pending'], failed: ['Not working', 'failed'], unavailable: ['Off', 'neutral'] };
+const CONN_STATE = { pending: ['Waiting', 'wait'], failed: ['Not working', 'bad'], unavailable: ['Off', 'off'] };
 function connState(c) {
-  const [word, tone] = CONN_STATE[c.status] || [stateWord(c.status, 'connection'), 'neutral'];
-  return `<span class="state state-${tone}">${escapeHTML(word)}</span>`;
+  // A connection that works says nothing: only one that does not has a word.
+  if (c.status === 'connected') return '';
+  const [word, tone] = CONN_STATE[c.status] || [stateWord(c.status, 'connection'), 'off'];
+  return `<span class="st" data-tone="${tone}">${escapeHTML(word)}</span>`;
 }
 
 function connRow(c) {
   const open = state.openConnections.has(c.name);
   const busy = state.connectionBusy === c.name;
-  const tools = (c.tools || []).map(t => `<span class="scope-chip${t.read ? '' : ' conn-write'}">${escapeHTML(t.name)}</span>`).join('');
   const actions = c.removable
-    ? `<div class="conn-actions"><button type="button" class="button button-secondary button-small" data-conn-test="${escapeHTML(c.name)}" ${busy ? 'disabled' : ''}>${icon('refresh')}Test</button><button type="button" class="button button-quiet button-small" data-conn-remove="${escapeHTML(c.name)}" ${busy ? 'disabled' : ''}>${icon('trash')}${state.connectionBusy === `confirm:${c.name}` ? 'Remove?' : 'Remove'}</button></div>`
+    ? `<div class="op-acts conn-actions"><button type="button" class="button button-secondary button-small" data-conn-test="${escapeHTML(c.name)}" ${busy ? 'disabled' : ''}>${icon('refresh')}Test</button><button type="button" class="button button-quiet button-small" data-conn-remove="${escapeHTML(c.name)}" ${busy ? 'disabled' : ''}>${icon('trash')}${state.connectionBusy === `confirm:${c.name}` ? 'Remove?' : 'Remove'}</button></div>`
     : '';
-  const detail = open ? `<div class="conn-detail">
-      ${c.error ? `<p class="conn-error">${escapeHTML(c.error)}</p>` : ''}
-      ${c.where ? `<code class="conn-where">${escapeHTML(c.where)}</code>` : ''}
-      <div class="tag-line">${tools}</div>${actions}</div>` : '';
-  return `<article class="card conn-row${open ? ' is-open' : ''}" data-conn="${escapeHTML(c.name)}">
-    <header class="title-bar conn-head" data-conn-toggle aria-expanded="${open}">${connLogo(c)}<h2 class="conn-name">${escapeHTML(c.title)}</h2>${connState(c)}</header>${detail}</article>`;
+  // Its tools are drawn when it is opened: a big connection has hundreds.
+  const detail = () => {
+    const word = t => `<li>${escapeHTML(t.name)}</li>`;
+    const list = (title, some) => some.length ? kvHTML(title, '', { html: `<ul class="conn-tools">${some.map(word).join('')}</ul>`, cls: 'is-top' }) : '';
+    return `${c.error ? `<p class="conn-error">${escapeHTML(c.error)}</p>` : ''}${kvHTML('Address', c.where || '')}${list('Reads', (c.tools || []).filter(t => t.read))}${list('Writes', (c.tools || []).filter(t => !t.read))}${actions}`;
+  };
+  const count = (c.tools || []).length;
+  return `<article class="ln conn-row${open ? ' is-open' : ''}" data-conn="${escapeHTML(c.name)}">
+    <button type="button" class="ln-row" data-conn-toggle aria-expanded="${open}">${brandMark(c)}<span class="ln-what"><b class="conn-name">${escapeHTML(c.title)}</b></span><span class="ln-st">${connState(c)}</span><span class="ln-when">${count ? pl(count, 'tool') : ''}</span></button>
+    <div class="ln-open"${open ? '' : ' inert'}><div class="ln-open-in">${open ? detail() : ''}</div></div></article>`;
 }
 
 function renderConnections() {
@@ -3993,8 +4006,10 @@ function renderConnections() {
   if (!host) return;
   host.setAttribute('aria-busy', 'false');
   const data = state.connections || { added: [], builtin: [], catalog: [] };
-  const block = (title, rows) => rows.length ? `<div class="conn-group"><h2 class="conn-group-title">${escapeHTML(title)}</h2>${rows.map(connRow).join('')}</div>` : '';
-  host.innerHTML = block('Added', data.added) + block('Built in', data.builtin);
+  // The two kinds are named only when there are both.
+  const both = data.added.length && data.builtin.length;
+  const block = (title, rows) => rows.length ? `<div class="conn-group">${both ? `<h2 class="ln-day conn-group-title">${escapeHTML(title)}</h2>` : ''}${rows.map(connRow).join('')}</div>` : '';
+  host.innerHTML = block('Added', data.added) + block('Built in', data.builtin) || noneHTML();
   renderConnectionDrawer();
 }
 
@@ -4003,8 +4018,8 @@ function renderConnectionDrawer() {
   if (!body) return;
   const data = state.connections || { catalog: [] };
   const pick = state.connectionPick;
-  const tiles = data.catalog.filter(c => !c.connected).map(c => `<button type="button" class="conn-tile${pick === c.key ? ' is-picked' : ''}" data-conn-pick="${escapeHTML(c.key)}">${connLogo(c)}<span>${escapeHTML(c.title)}</span></button>`).join('')
-    + `<button type="button" class="conn-tile${pick === 'custom' ? ' is-picked' : ''}" data-conn-pick="custom">${connLogo({})}<span>Custom</span></button>`;
+  const tiles = data.catalog.filter(c => !c.connected).map(c => `<button type="button" class="conn-tile${pick === c.key ? ' is-picked' : ''}" data-conn-pick="${escapeHTML(c.key)}">${brandMark(c)}<span>${escapeHTML(c.title)}</span></button>`).join('')
+    + `<button type="button" class="conn-tile${pick === 'custom' ? ' is-picked' : ''}" data-conn-pick="custom">${brandMark({})}<span>Custom</span></button>`;
   let form = '';
   const picked = data.catalog.find(c => c.key === pick);
   if (picked) {
@@ -4034,7 +4049,7 @@ function toggleConnectionDrawer(force) {
 
 async function refreshConnections({ throwOnError = false } = {}) {
   try {
-    state.connections = await api('/connections');
+    [state.connections] = await Promise.all([api('/connections'), loadPrivateLogos()]);
     renderConnections();
   } catch (error) {
     if (throwOnError) throw error;
@@ -4120,21 +4135,23 @@ document.addEventListener('click', event => {
   }
   const toggle = event.target.closest('[data-conn-toggle]');
   if (toggle) {
-    const name = toggle.closest('[data-conn]').dataset.conn;
-    if (state.openConnections.has(name)) state.openConnections.delete(name); else state.openConnections.add(name);
+    const row = toggle.closest('[data-conn]'), name = row.dataset.conn;
+    const open = !state.openConnections.has(name);
+    if (open) state.openConnections.add(name); else state.openConnections.delete(name);
     if (state.connectionBusy.startsWith('confirm:')) state.connectionBusy = '';
-    renderConnections();
+    if (open) {
+      const c = [...(state.connections?.added || []), ...(state.connections?.builtin || [])].find(x => x.name === name);
+      const holder = document.createElement('template');
+      holder.innerHTML = c ? connRow(c) : '';
+      $('.ln-open-in', row).innerHTML = holder.content.querySelector('.ln-open-in')?.innerHTML || '';
+    }
+    setRowOpen(row, open);
   }
 });
-// A service with no logo of its own gets the plug stamp instead of a broken image.
+// A logo that is not there turns into the plain glyph of its kind, never a broken picture.
 document.addEventListener('error', event => {
-  const img = event.target;
-  if (img instanceof HTMLImageElement && img.classList.contains('conn-logo')) {
-    const stamp = document.createElement('span');
-    stamp.className = 'conn-logo conn-stamp';
-    stamp.innerHTML = icon('plug');
-    img.replaceWith(stamp);
-  }
+  const mark = event.target instanceof HTMLImageElement && event.target.closest('[data-mark-kind]');
+  if (mark) mark.innerHTML = icon(mark.dataset.markKind);
 }, true);
 document.addEventListener('submit', event => {
   const form = event.target.closest('[data-conn-form]');
@@ -4159,10 +4176,10 @@ async function homeApi(path, options = {}) {
 }
 const homePost = (path, body) => homeApi(path, { method: 'POST', body: JSON.stringify(body) });
 
-const BOT_STATE = { ready: ['Ready', 'done'], needs_login: ['Sign in', 'pending'], starting: ['Starting', 'running'], down: ['Down', 'failed'] };
+const BOT_STATE = { ready: ['Ready', 'ok'], needs_login: ['Sign in', 'wait'], starting: ['Starting', 'run'], down: ['Down', 'bad'] };
 function botMark(b) {
-  if (b.slug === 'blatbot') return `<img class="conn-logo bot-photo" src="${HOME_API}/avatar" alt="">`;
-  return `<span class="conn-logo conn-stamp" aria-hidden="true">${icon('system')}</span>`;
+  if (b.slug === 'blatbot') return `<img class="bot-photo" src="${HOME_API}/avatar" alt="">`;
+  return `<span class="tb-icon">${icon('system')}</span>`;
 }
 
 // Choosing a bot rescopes everything to it: nothing of the bot before stays on screen while the next
@@ -4259,15 +4276,13 @@ async function loadBotSwitcher() {
   renderBotSwitcher();
 }
 
-// The parts of a bot that are its own and chosen per bot. Each choice is a tile: the real
-// organization's logo (or a stamp) and its name. The options and what works come from the API.
+// The parts of a bot that are its own and chosen per bot. Each choice is the real
+// organization's logo (or a plain glyph) and its name. The options and what works come from the API.
 const BOT_CHOICES = [['machine', 'Machine'], ['agent', 'Agent'], ['memory', 'Memory']];
 const NEW_BOT = {};
 const CHOICE_FALLBACK = { machine: 'system', agent: 'dispatcher', memory: 'memory', key: 'permissions' };
 function choiceMark(o, kind = '') {
-  const found = kindIcon(o?.title, o?.name, o?.key, o?.logo);
-  const name = o?.stamp || (found !== 'plug' ? found : (CHOICE_FALLBACK[kind] || 'plug'));
-  return `<span class="conn-logo conn-stamp" aria-hidden="true">${icon(name)}</span>`;
+  return brandMark({ title: o?.title, name: o?.key, logo: o?.logo }, o?.stamp || CHOICE_FALLBACK[kind] || '');
 }
 function choiceGroup(kind, title, picked, slug = '') {
   // An option made for one bot (the team brain) is offered to that bot alone.
@@ -4285,7 +4300,7 @@ function choiceGroup(kind, title, picked, slug = '') {
     return `<button type="button" class="conn-tile bot-tile${on ? ' is-picked' : ''}${unset ? ' is-unset' : ''}" role="radio" aria-checked="${on}" ${attr}${off ? ' disabled' : ''}>${choiceMark(o, kind)}<span>${escapeHTML(o.title)}</span></button>`;
   }).join('');
   const setup = kind === 'machine' ? machineSetup(opts) : '';
-  return `<div class="bot-choice" role="radiogroup" aria-label="${escapeHTML(title)}"><h3 class="bot-choice-title">${escapeHTML(title)}</h3><div class="bot-choice-tiles">${tiles}</div>${setup}</div>`;
+  return `<div class="bot-choice" role="radiogroup" aria-label="${escapeHTML(title)}"><h3 class="ln-day bot-choice-title">${escapeHTML(title)}</h3><div class="bot-choice-tiles">${tiles}</div>${setup}</div>`;
 }
 // The machine a person opened from an unset tile: an ssh host is set up here (host, user, and
 // the server's public key to add on that host); a target that cannot hold a bot says why.
@@ -4299,64 +4314,44 @@ function machineSetup(opts) {
     <div class="bot-login"><code class="conn-where" data-bot-cmd>${escapeHTML(state.machineKey || '')}</code><button type="button" class="button button-secondary button-small" data-bot-copy="key">${icon('notes')}Copy</button></div>
     <button type="button" class="button button-primary button-small" data-machine-save>${icon('check')}Save</button></div>`;
 }
-// A built-in bot's machine, agent and memory side by side, each its current value: a click on
-// a value opens its choices beneath, and a choice is applied at once.
-function builtinChoices(b) {
-  const find = (kind, key) => (((state.botOptions || {})[kind]) || []).find(o => o.key === key);
-  const groups = [
-    ['machine', 'Machine', find('machine', b.machine) || { title: b.machine_title || b.machine, logo: '' }],
-    ['agent', 'Agent', find('agent', b.agent) || { title: b.agent_title, logo: '' }],
-    ['memory', 'Memory', find('memory', b.memory) || { title: b.memory_title, stamp: 'memory' }],
-  ];
-  const open = openPick(b);
-  const lit = kind => open === kind || (kind === 'agent' && terminal.isOpen(b.slug));
-  const tile = (kind, o) => `<button type="button" class="conn-tile bot-tile is-picked${lit(kind) ? ' is-open' : ''}" data-bot-pick="${kind}" data-slug="${escapeHTML(b.slug)}" aria-expanded="${lit(kind)}">${choiceMark(o, kind)}<span>${escapeHTML(o.title)}</span></button>`;
-  const model = b.model ? `<div class="bot-chips"><button type="button" class="bot-chip is-picked${open === 'model' ? ' is-open' : ''}" data-bot-pick="model" data-slug="${escapeHTML(b.slug)}" aria-expanded="${open === 'model'}">${escapeHTML(b.model)}</button></div>` : '';
-  const row = `<div class="bot-choices bot-choices-row">${groups.map(([kind, t, o]) => `<div class="bot-choice"><h3 class="bot-choice-title">${t}</h3><div class="bot-choice-tiles">${tile(kind, o)}</div>${kind === 'agent' ? model : ''}</div>`).join('')}</div>`;
-  const titles = { machine: 'Machine', agent: 'Agent', memory: 'Memory' };
-  const picker = open === 'model' ? modelGroup(b.agent, b.model, b.slug) : open ? choiceGroup(open, titles[open], b[open], b.slug) : '';
-  return row + terminal.slot(b) + (picker ? `<div class="bot-picker">${picker}</div>` : '');
+// One value of a bot as a button that opens its choices right under its row.
+function pickButton(b, kind, o) {
+  const open = openPick(b) === kind || (kind === 'agent' && terminal.isOpen(b.slug));
+  return `<button type="button" class="kv-btn" data-bot-pick="${kind}" data-slug="${escapeHTML(b.slug)}" aria-expanded="${open}"${kind === 'model' ? ' aria-label="Model"' : ''}>${kind === 'model' || kind === 'owner' ? '' : choiceMark(o, kind)}<span>${escapeHTML(o.title)}</span>${icon('chev')}</button>`;
+}
+// One part of a bot: its name, its value, and what the value may be when it is pressed.
+function pickRow(b, kind, title, o, choices = '', beside = '') {
+  return `<div class="kv"><b>${title}</b><div class="kv-v bot-values">${pickButton(b, kind, o)}${beside}</div></div>${choices ? `<div class="bot-picker">${choices}</div>` : ''}`;
 }
 function openPick(b) {
   const [slug, kind] = String(state.openPick || '').split(':');
   return slug === b.slug ? kind : '';
 }
 // The owner as its name: a click opens the field where it is changed.
-function ownerBlock(b) {
+function ownerRow(b) {
   if (!b.owner) return '';
-  const open = openPick(b) === 'owner';
-  const chip = `<button type="button" class="bot-chip is-picked${open ? ' is-open' : ''}" data-bot-pick="owner" data-slug="${escapeHTML(b.slug)}" aria-expanded="${open}">${escapeHTML(b.owner)}</button>`;
-  const form = open ? `<form class="bot-key bot-owner" data-bot-owner="${escapeHTML(b.slug)}" autocomplete="off"><span></span><input name="owner" value="${escapeHTML(b.owner)}" aria-label="Owner" required pattern="[A-Za-z][A-Za-z0-9 .'-]{1,39}" spellcheck="false"><button type="submit" class="button button-primary button-small">${icon('check')}Save</button></form>` : '';
-  return `<div class="bot-choice"><h3 class="bot-choice-title">Owner</h3><div class="bot-chips">${chip}</div>${form}</div>`;
+  return pickRow(b, 'owner', 'Owner', { title: b.owner }, openPick(b) !== 'owner' ? '' : `<form class="bot-key" data-bot-owner="${escapeHTML(b.slug)}" autocomplete="off"><input name="owner" value="${escapeHTML(b.owner)}" aria-label="Owner" required pattern="[A-Za-z][A-Za-z0-9 .'-]{1,39}" spellcheck="false"><button type="submit" class="button button-primary button-small">Save</button></form>`);
 }
-// The bot's own contact identity: one row per channel, its logo, name and value. A missing one
-// opens, on a click, the fields where it is entered and a link to where it is made.
+// The bot's own contact identity: one row per channel, its logo and value. A missing one opens, on a
+// click, the fields where it is entered and a link to where it is made.
 function contactRows(b) {
   const rows = b.contacts || [];
   if (!rows.length) return '';
-  const open = state.openContact || '';
-  const body = rows.map(r => {
-    const id = `${b.slug}:${r.kind}`;
-    const isOpen = open === id && r.missing;
-    const fields = isOpen ? `<div class="bot-contact-fields">${(r.fields || []).map(f => f.secret
-        ? `<form class="bot-key" data-bot-secret="${escapeHTML(b.slug)}" data-name="${escapeHTML(f.name)}" autocomplete="off"><span></span><input type="password" name="value" placeholder="${escapeHTML(f.title)}" aria-label="${escapeHTML(f.title)}" required minlength="8" spellcheck="false" autocomplete="new-password"><button type="submit" class="button button-primary button-small">${icon('check')}Save</button></form>`
-        : `<form class="bot-key" data-bot-value="${escapeHTML(b.slug)}" data-name="${escapeHTML(f.name)}" autocomplete="off"><span></span><input name="value" placeholder="${escapeHTML(f.title)}" aria-label="${escapeHTML(f.title)}" value="${escapeHTML(f.value || '')}" required spellcheck="false"><button type="submit" class="button button-primary button-small">${icon('check')}Save</button></form>`).join('')}
-        ${r.where ? `<a class="button button-secondary button-small bot-where" href="${escapeHTML(r.where)}" target="_blank" rel="noopener">${icon('external')}${escapeHTML(new URL(r.where).hostname.replace(/^www\./, ''))}</a>` : ''}</div>` : '';
-    return `<div class="bot-contact${r.missing ? ' is-missing' : ''}${isOpen ? ' is-open' : ''}"${r.missing ? ` data-bot-contact="${escapeHTML(id)}" role="button" tabindex="0" aria-expanded="${isOpen}"` : ''}>${choiceMark({ logo: r.logo, title: r.title, name: r.kind })}<span class="bot-contact-name">${escapeHTML(r.title)}</span><span class="bot-contact-value">${r.missing ? `<span class="state state-pending">Missing</span>` : escapeHTML(r.value)}</span></div>${fields}`;
-  }).join('');
-  return `<div class="bot-choice"><h3 class="bot-choice-title">Contact</h3><div class="bot-contacts">${body}</div></div>`;
+  const field = (r, f) => `<form class="bot-key" data-bot-${f.secret ? 'secret' : 'value'}="${escapeHTML(b.slug)}" data-name="${escapeHTML(f.name)}" autocomplete="off"><input ${f.secret ? 'type="password" minlength="8" autocomplete="new-password" ' : ''}name="value" placeholder="${escapeHTML(f.title)}" aria-label="${escapeHTML(f.title)}" value="${f.secret ? '' : escapeHTML(f.value || '')}" required spellcheck="false"><button type="submit" class="button button-primary button-small">Save</button></form>`;
+  const mark = r => brandMark({ name: r.kind, title: r.title, logo: r.logo }, kindIcon(r.kind));
+  const name = r => escapeHTML(properWords(r.kind || r.title));
+  const missing = rows.filter(r => r.missing);
+  const open = missing.find(r => state.openContact === `${b.slug}:${r.kind}`);
+  return rows.filter(r => !r.missing).map(r => `<div class="kv"><b>${name(r)}</b><div class="kv-v"><span class="kv-mark">${mark(r)}<span>${escapeHTML(r.value)}</span></span></div></div>`).join('')
+    // The channels it does not have yet are one row; each opens the fields where it is entered.
+    + (missing.length ? `<div class="kv"><b><span class="st" data-tone="wait">Missing</span></b><div class="kv-v bot-values">${missing.map(r => `<button type="button" class="kv-btn" data-bot-contact="${escapeHTML(`${b.slug}:${r.kind}`)}" aria-expanded="${r === open}">${mark(r)}<span>${name(r)}</span>${icon('chev')}</button>`).join('')}</div></div>` : '')
+    + (open ? `<div class="bot-picker">${(open.fields || []).map(f => field(open, f)).join('')}${open.where ? `<a class="button button-secondary button-small bot-where" href="${escapeHTML(open.where)}" target="_blank" rel="noopener">${icon('external')}${escapeHTML(new URL(open.where).hostname.replace(/^www\./, ''))}</a>` : ''}</div>` : '');
 }
-// What the bot is connected to, from its own console API: the same list its Connections page
-// shows, one row each with the service's own logo, and the way to add one.
-function connectionMarks(b) {
+// What the bot is connected to, as one value that leads to its Connections page, where each is listed and one is added.
+function connectionsRow(b) {
   const list = (state.botConnections || {})[b.slug];
-  const rows = (list || []).map(c => {
-    const tools = (c.tools || []).length;
-    const value = c.status && c.status !== 'connected' ? statusHTML('connection', c.status) : (tools || '');
-    return `<div class="bot-contact bot-conn-row">${connLogo(c)}<span class="bot-contact-name">${escapeHTML(c.title || c.name)}</span><span class="bot-contact-value">${value}</span></div>`;
-  }).join('');
-  const add = `<button type="button" class="bot-contact bot-conn-add" data-bot-connections="${escapeHTML(b.slug)}"><span class="conn-logo conn-stamp" aria-hidden="true">${icon('plus')}</span><span class="bot-contact-name">Add</span><span class="bot-contact-value"></span></button>`;
-  return `<div class="bot-choice"><h3 class="bot-choice-title">Connections</h3><div class="bot-contacts bot-conn-rows">${rows}${add}</div></div>`;
+  const bad = (list || []).filter(c => c.status && c.status !== 'connected').length;
+  return `<div class="kv"><b>Connections</b><div class="kv-v"><button type="button" class="kv-btn is-link" data-bot-connections="${escapeHTML(b.slug)}"><span>${list ? list.length : 'Open'}</span>${bad ? `<span class="st" data-tone="bad">${bad} not working</span>` : ''}${icon('chev')}</button></div></div>`;
 }
 async function loadBotConnections(b) {
   state.botConnections = state.botConnections || {};
@@ -4382,22 +4377,21 @@ function modelGroup(agentKey, picked, slug = '') {
   const a = agentOf(agentKey);
   if (!a || !(a.models || []).length) return '';
   const busy = state.botBusy === `cfg:${slug}`;
-  const chips = a.models.map(m => `<button type="button" class="bot-chip${m === picked ? ' is-picked' : ''}" role="radio" aria-checked="${m === picked}" data-bot-choice="model" data-value="${escapeHTML(m)}"${slug ? ` data-slug="${escapeHTML(slug)}"` : ''}${busy ? ' disabled' : ''}>${escapeHTML(m)}</button>`).join('');
-  return `<div class="bot-choice" role="radiogroup" aria-label="Model"><h3 class="bot-choice-title">Model</h3><div class="bot-chips">${chips}</div></div>`;
+  const chips = a.models.map(m => `<button type="button" class="bot-chip${m === picked ? ' is-picked' : ''}" role="radio" aria-checked="${m === picked}" data-bot-choice="model" data-value="${escapeHTML(m)}"${slug ? ` data-slug="${escapeHTML(slug)}"` : ''}${busy ? ' disabled' : ''}>${escapeHTML(sentenceCase(m))}</button>`).join('');
+  return `<div class="bot-choice" role="radiogroup" aria-label="Model"><h3 class="ln-day bot-choice-title">Model</h3><div class="bot-chips">${chips}</div></div>`;
 }
 // A key the bot's agent still needs: its logo, a one-time field and Save. A stored key shows only as done.
 function keyFields(b) {
   const a = agentOf(b.agent);
   const keys = (a && a.keys) || [];
   if (!keys.length) return '';
-  const rows = keys.map(k => {
-    const missing = (b.missing || []).includes(k.name);
+  return keys.map(k => {
     const mark = choiceMark({ logo: k.logo, title: k.title }, 'key');
-    return missing
-      ? `<form class="bot-key" data-bot-secret="${escapeHTML(b.slug)}" data-name="${escapeHTML(k.name)}" autocomplete="off">${mark}<input type="password" name="value" placeholder="${escapeHTML(k.title)}" aria-label="${escapeHTML(k.title)}" required minlength="8" spellcheck="false" autocomplete="new-password"><button type="submit" class="button button-primary button-small">${icon('check')}Save</button></form>`
-      : `<div class="bot-key is-set">${mark}<span class="bot-key-name">${escapeHTML(k.title)}</span>${icon('check')}</div>`;
+    const value = (b.missing || []).includes(k.name)
+      ? `<form class="bot-key" data-bot-secret="${escapeHTML(b.slug)}" data-name="${escapeHTML(k.name)}" autocomplete="off">${mark}<input type="password" name="value" placeholder="${escapeHTML(k.title)}" aria-label="${escapeHTML(k.title)}" required minlength="8" spellcheck="false" autocomplete="new-password"><button type="submit" class="button button-primary button-small">Save</button></form>`
+      : `<span class="kv-mark">${mark}<span>Set</span></span>`;
+    return `<div class="kv"><b>${escapeHTML(k.title)}</b><div class="kv-v">${value}</div></div>`;
   }).join('');
-  return `<div class="bot-choice"><h3 class="bot-choice-title">Keys</h3><div class="bot-keys">${rows}</div></div>`;
 }
 function renderNewBotChoices() {
   const host = $('#bot-form-choices');
@@ -4407,35 +4401,35 @@ function renderNewBotChoices() {
   host.innerHTML = BOT_CHOICES.map(([kind, title]) => choiceGroup(kind, title, NEW_BOT[kind] || def(kind))
     + (kind === 'agent' ? modelGroup(agentKey, NEW_BOT.model || agentOf(agentKey)?.default_model || '') : '')).join('');
 }
-function botChoices(b) {
+// The Bot page is about the bot chosen on the main screen only: its picture and name, then everything about it as one
+// list of names and values. A value that can be changed opens its choices under its row.
+function botHTML(b) {
   loadBotConnections(b);
-  const extra = `<div class="bot-choices">${contactRows(b)}${connectionMarks(b)}</div>`;
-  if (b.builtin) return builtinChoices(b) + extra;
-  return `<div class="bot-choices">${BOT_CHOICES.map(([kind, title]) => choiceGroup(kind, title, b[kind], b.slug)
-    + (kind === 'agent' ? modelGroup(b.agent, b.model, b.slug) + keyFields(b) : '')).join('')}</div>` + extra;
-}
-
-function botRow(b) {
-  const open = state.openBots.has(b.slug);
-  const [word, tone] = BOT_STATE[b.state] || [stateWord(b.state, 'bot'), 'neutral'];
+  const [word, tone] = BOT_STATE[b.state] || [stateWord(b.state, 'bot'), 'off'];
   const confirm = state.botBusy === `confirm:${b.slug}`;
-  const login = b.login_command
-    ? `<div class="bot-login${b.signed_in ? ' is-done' : ''}"><code class="conn-where" data-bot-cmd>${escapeHTML(b.login_command)}</code><button type="button" class="button button-secondary button-small" data-bot-copy="${escapeHTML(b.slug)}">${icon(b.signed_in ? 'check' : 'notes')}${b.signed_in ? 'Signed in' : 'Copy'}</button></div>`
-    : '';
-  const values = ownerBlock(b);
-  const remove = b.builtin ? '' : `<div class="conn-actions"><button type="button" class="button button-quiet button-small" data-bot-remove="${escapeHTML(b.slug)}" ${state.botBusy === b.slug ? 'disabled' : ''}>${icon('trash')}${confirm ? 'Remove?' : 'Remove'}</button></div>`;
-  const detail = open ? `<div class="conn-detail">${login}${botChoices(b)}<div class="bot-choices">${values}</div>${remove}</div>` : '';
-  return `<article class="card conn-row${open ? ' is-open' : ''}" data-bot="${escapeHTML(b.slug)}">
-    <header class="title-bar conn-head" data-bot-toggle aria-expanded="${open}">${botMark(b)}<h2 class="conn-name">${escapeHTML(b.title)}</h2><span class="state state-${tone}">${escapeHTML(word)}</span></header>${detail}</article>`;
+  const find = (kind, key, title) => (((state.botOptions || {})[kind]) || []).find(o => o.key === key) || { title: title || key || 'None' };
+  const choice = (kind, title, o) => pickRow(b, kind, title, o, openPick(b) === kind ? choiceGroup(kind, title, b[kind], b.slug) : '');
+  const signIn = `bot:signin:${b.slug}`;
+  const command = b.login_command ? `<div class="bot-login"><code data-bot-cmd>${escapeHTML(b.login_command)}</code><button type="button" class="button button-quiet button-small" data-bot-copy="${escapeHTML(b.slug)}">Copy</button></div>` : '';
+  return `<article class="bot" data-bot="${escapeHTML(b.slug)}">
+    <header class="bot-head">${botMark(b)}<h2 class="decide-name">${escapeHTML(b.title)}</h2>${b.state === 'ready' ? '' : `<span class="st" data-tone="${tone}">${escapeHTML(word)}</span>`}</header>
+    ${choice('machine', 'Machine', find('machine', b.machine, b.machine_title))}
+    ${pickRow(b, 'agent', 'Agent', find('agent', b.agent, b.agent_title), openPick(b) === 'agent' ? choiceGroup('agent', 'Agent', b.agent, b.slug) : openPick(b) === 'model' ? modelGroup(b.agent, b.model, b.slug) : '', b.model ? pickButton(b, 'model', { title: sentenceCase(b.model) }) : '')}${terminal.slot(b)}
+    ${keyFields(b)}
+    ${choice('memory', 'Memory', find('memory', b.memory, b.memory_title))}
+    ${ownerRow(b)}
+    ${connectionsRow(b)}
+    ${contactRows(b)}
+    ${!command ? '' : b.signed_in ? foldHTML({ key: signIn, title: 'Sign in', body: command, open: foldIsOpen(signIn), chev: icon('chev') }) : `<div class="kv"><b>Sign in</b><div class="kv-v">${command}</div></div>`}
+    ${b.builtin ? '' : `<div class="person-foot"><button type="button" class="button button-quiet is-danger" data-bot-remove="${escapeHTML(b.slug)}" ${state.botBusy === b.slug ? 'disabled' : ''}>${confirm ? 'Remove?' : 'Remove'}</button></div>`}
+  </article>`;
 }
-
-// The Bot page is about the bot chosen on the main screen only: its own card, open, and nothing of the others.
 function renderBots() {
   const host = $('#bots-list');
   if (!host) return;
   host.setAttribute('aria-busy', 'false');
   state.openBots.add(CURRENT_BOT);
-  host.innerHTML = (state.bots || []).filter(b => b.slug === CURRENT_BOT).map(botRow).join('');
+  host.innerHTML = (state.bots || []).filter(b => b.slug === CURRENT_BOT).map(botHTML).join('');
   terminal.mount();
 }
 
@@ -4565,7 +4559,7 @@ document.addEventListener('click', async event => {
     return;
   }
   const contact = event.target.closest('[data-bot-contact]');
-  if (contact && !event.target.closest('form, a, input, button')) {
+  if (contact) {
     state.openContact = state.openContact === contact.dataset.botContact ? '' : contact.dataset.botContact;
     renderBots();
     return;
@@ -4635,13 +4629,5 @@ document.addEventListener('click', async event => {
       state.botBusy = ''; renderBots();
     }
     return;
-  }
-  const toggle = event.target.closest('[data-bot-toggle]');
-  if (toggle) {
-    const slug = toggle.closest('[data-bot]').dataset.bot;
-    if (state.openBots.has(slug)) state.openBots.delete(slug); else state.openBots.add(slug);
-    if (state.botBusy.startsWith('confirm:')) state.botBusy = '';
-    renderBots();
-    watchBots();
   }
 });

@@ -3,7 +3,7 @@
 // same line, where it stands as one plain word, when. What needs him is brighter and heavier; what is dealt with
 // recedes. A row that opens does so in place: its fold eases from nothing to its own height.
 // Pure functions: every page hands in the words it has, already escaped where it says HTML.
-import { wholeName } from './clean.js?v=pass7';
+import { wholeName } from './clean.js?v=pass8';
 const esc = value => String(value ?? '').replace(/[&<>'"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', "'": '&#39;', '"': '&quot;' })[c]);
 
 // The mark: the real logo of the product, the bot's own picture for what the bot raised itself, or nothing.

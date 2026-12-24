@@ -121,10 +121,27 @@ button.ln-day:hover, .ln-day > button:hover { color: var(--f-fg); }
 
 /* a name and its value, one to a row, on two columns shared down the page */
 .kv { display: grid; grid-template-columns: 200px minmax(0, 1fr); column-gap: 24px; align-items: center; min-height: 44px; padding: 6px 0; }
-.kv + .kv { box-shadow: inset 0 var(--f-hair) 0 var(--f-hover); }
+.kv + .kv, .kv + .term-slot + .kv, .bot-picker + .kv { box-shadow: inset 0 var(--f-hair) 0 var(--f-hover); }
 .kv > b { color: var(--f-muted); font-weight: 400; }
+.kv > b > .st { font-size: var(--t13); font-weight: 400; }
 .kv-v { min-width: 0; color: var(--f-fg); font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
 .kv-v .st { font-size: var(--t13); }
+
+/* a list at the left and the one that is open beside it (People, Pages): each scrolls, the page itself does not */
+.section.is-split:not([hidden]) { display: flex; flex-direction: column; height: 100%; padding-bottom: 0; }
+.is-split > :is(.page-bar, .under, .figs) { flex: none; }
+.is-split > .under { margin-bottom: 0; }
+.split { flex: 1; min-height: 0; display: grid; grid-template-columns: 300px minmax(0, 1fr); margin: 0 calc(-1 * var(--f-pad)) !important; }
+.split-list, .split-whole { min-width: 0; min-height: 0; overflow: hidden auto; padding: 8px var(--f-pad) 24px; }
+.split-list { border-right: var(--f-hair) solid var(--f-line); }
+.split-open { position: relative; min-width: 0; min-height: 0; overflow: hidden auto; padding: 20px 32px 48px; }
+@media (max-width: 760px) {
+  .section.is-split:not([hidden]) { height: auto; min-height: 100dvh; }
+  .split { display: block; }
+  .split-list { border-right: 0; }
+  .split-open { padding: 12px var(--f-pad) 40px; }
+  .split .decide-name { font-size: var(--t18); }
+}
 
 /* a page's parts: one on screen at a time, chosen by the tabs under its header (PAGE_TABS, console.js) */
 [data-part]:not(.is-on) { display: none !important; }
