@@ -60,10 +60,10 @@ def main():
             # The pages behind the gear are one list, unfolded; the four things he comes back to are on the strip.
             if page.locator('.side-pages').is_visible(): return page.locator(f'.side-pages .main-nav a[data-route={route}]')
             return page.locator(f'#side .side-nav a[data-route={route}]')
-        def open_moves():
-            fold = page.locator('#person-editor [data-fold="people:move"]')
+        def open_more():
+            fold = page.locator('#person-editor [data-fold="people:more"]')
             if 'is-folded' in fold.get_attribute('class'): fold.locator('[data-fold-toggle]').click()
-            expect(page.locator('#person-merge-form button')).to_be_visible()
+            expect(page.locator('[data-delete-person]')).to_be_visible()
         def save():
             page.locator('#person-form button[type=submit]').click()
             expect(page.locator('#person-form button[type=submit]')).to_be_disabled()
@@ -139,7 +139,7 @@ def main():
         def six():
             p = api('/people/create', {'display':'Delete Sample'})
             api('/people/contact/add',{'person_id':p['id'],'kind':'email','value':'delete@example.com'})
-            open_people(); select('Delete Sample'); page.locator('[data-delete-person]').click()
+            open_people(); select('Delete Sample'); open_more(); page.locator('[data-delete-person]').click()
             expect(page.locator('.person-row',has_text='Delete Sample')).to_have_count(0)
             show_unassigned()
             expect(page.locator('#unassigned-list')).to_contain_text('delete@example.com')
@@ -149,7 +149,7 @@ def main():
             a = api('/people/create',{'display':'Merge Sample A','role':'ops'})
             b = api('/people/create',{'display':'Merge Sample B','role':'read-only'})
             api('/people/contact/add',{'person_id':a['id'],'kind':'email','value':'merge@example.com'})
-            open_people(); select('Merge Sample A'); open_moves()
+            open_people(); select('Merge Sample A'); open_more()
             page.locator('#person-merge-form select').select_option(b['id'])
             page.locator('#person-merge-form button').click()
             expect(page.locator('.person-row',has_text='Merge Sample A')).to_have_count(0)
@@ -247,7 +247,7 @@ def main():
             row.locator('select').select_option('other'); row.locator('select').press('Tab')
             expect(row.locator('.contact-status')).to_have_text('Saved')
             assert person('Created Sample')['contacts'][0]['kind'] == 'other'
-            open_moves()
+            open_more()
             page.locator('#contact-move-form select[name=contact_id]').select_option(person('Created Sample')['contacts'][0]['id'])
             page.locator('#contact-move-form button').click()
             expect(page.locator('#person-contacts')).to_have_text('None')

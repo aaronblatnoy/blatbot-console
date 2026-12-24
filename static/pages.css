@@ -448,7 +448,9 @@ button.row:hover { background: var(--f-press); }
 .person-role-chip-remove:hover { color: var(--f-bad); }
 .person-role-add select { height: 26px; border-color: transparent; background-color: transparent; color: var(--f-muted); font-size: var(--t12); }
 .person-can-text { padding-bottom: 12px; color: var(--f-fg-2); line-height: 1.6; }
-.person-advanced .kv-v { display: flex; flex-wrap: wrap; gap: 8px; }
+.bot-values { display: flex; flex-wrap: wrap; gap: 4px 12px; }
+.person-advanced .kv-v { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.kv-v > .button-quiet:first-child { margin-left: -10px; }
 .person-advanced select { flex: 0 1 200px; min-width: 0; }
 .person-foot { margin-top: 28px; }
 .person-foot > .button { margin-left: -12px; }
@@ -529,7 +531,6 @@ a.group-member-name:hover { color: var(--f-fg); text-decoration: underline; text
 .kv-btn > .ic { width: 14px; height: 14px; flex: none; color: var(--f-muted); transition: transform var(--m-move) var(--f-ease); }
 .kv-btn[aria-expanded="true"] > .ic { transform: rotate(180deg); }
 .kv-btn.is-link > .ic { transform: rotate(-90deg); }
-.kv + .term-slot + .kv { box-shadow: inset 0 var(--f-hair) 0 var(--f-hover); }
 .kv-mark { display: flex; align-items: center; gap: 8px; min-width: 0; }
 .kv-mark > .ln-mark { flex: none; }
 .bot-picker { display: grid; gap: 8px; justify-items: start; padding: 2px 0 12px 144px; animation: f-arrive var(--m-move) var(--f-ease); }

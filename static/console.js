@@ -1007,7 +1007,7 @@ function addableRoleOptions(p) {
 function personRoleChips(p) {
   const chips = (p.role_badges || []).map(rb => `<span class="tag person-role-chip${rb.locked ? ' person-role-chip-locked' : ''}">${escapeHTML(roleLabel(rb.name))}${chatMark(rb.chats)}${rb.locked || rb.hand === false ? '' : `<button type="button" class="person-role-chip-remove" data-remove-person-role="${escapeHTML(rb.name)}" aria-label="Remove ${escapeHTML(roleLabel(rb.name))} from ${escapeHTML(personName(p))}">&times;</button>`}</span>`).join('');
   const addControl = p.commander ? '' : `<span class="person-role-add"><select data-add-person-role aria-label="Add a role"><option value="">Add role</option>${addableRoleOptions(p)}</select></span>`;
-  return `<div class="person-role-chips">${chips}${addControl}<a class="button button-quiet button-small" href="/console/permissions" data-route="permissions">Edit roles</a></div>`;
+  return `<div class="person-role-chips">${chips}${addControl}</div>`;
 }
 const personName = p => p?.display || '(unnamed)';
 // A role held through a bound group chat (the chat's name on hover); no text.
@@ -1089,9 +1089,8 @@ function renderPersonEditor() {
     <h3 class="ln-day">Contacts</h3>
     <div id="person-contacts">${contacts.map(contactRow).join('') || noneHTML()}</div>
     <form id="contact-add-form" class="person-contact"><select aria-label="New contact type" name="kind">${kindOptions()}</select><input name="value" aria-label="New contact value" required placeholder="${escapeHTML((state.contactKinds || []).find(k => k.addable)?.hint || '')}"><button class="button button-secondary button-small" type="submit">Add</button><div class="contact-status" role="status"></div></form>
-    ${p.can_text ? fold('can', 'Can do', `<p class="person-can-text">${escapeHTML(p.can_text)}</p>`) : ''}
-    ${p.commander ? '' : fold('move', 'Move or merge', `<div class="person-advanced"><form id="contact-move-form" class="kv"><b>Move</b><div class="kv-v"><select name="contact_id" aria-label="Contact" required><option value="">Contact</option>${contacts.map(c => `<option value="${escapeHTML(c.id)}">${escapeHTML(contactKind(c.kind).label + ' ' + (c.raw_value || c.value))}</option>`).join('')}</select><select name="person_id" aria-label="To"><option value="">Unassigned</option>${personOptions(p.id)}</select><button class="button button-secondary button-small" type="submit">Move</button></div></form><form id="person-merge-form" class="kv"><b>Same person as</b><div class="kv-v"><select name="keep_id" aria-label="Same person as" required><option value="">Person</option>${personOptions(p.id)}</select><button class="button button-secondary button-small" type="submit" title="Their contacts move to that person. Roles and note are not combined.">Merge</button></div></form></div>`)}
-    ${p.commander ? '' : '<div class="person-foot"><button class="button button-quiet is-danger" type="button" data-delete-person>Delete</button></div>'}`;
+    ${fold('more', 'More', `${kvHTML('Can do', p.can_text || '')}<div class="kv"><b>Roles</b><div class="kv-v"><a class="button button-quiet button-small" href="/console/permissions" data-route="permissions">Edit roles</a></div></div>${p.commander ? '' : `<form id="contact-move-form" class="kv person-advanced"><b>Move</b><div class="kv-v"><select name="contact_id" aria-label="Contact" required><option value="">Contact</option>${contacts.map(c => `<option value="${escapeHTML(c.id)}">${escapeHTML(contactKind(c.kind).label + ' ' + (c.raw_value || c.value))}</option>`).join('')}</select><select name="person_id" aria-label="To"><option value="">Unassigned</option>${personOptions(p.id)}</select><button class="button button-secondary button-small" type="submit">Move</button></div></form><form id="person-merge-form" class="kv person-advanced"><b>Same person as</b><div class="kv-v"><select name="keep_id" aria-label="Same person as" required><option value="">Person</option>${personOptions(p.id)}</select><button class="button button-secondary button-small" type="submit" title="Their contacts move to that person. Roles and note are not combined.">Merge</button></div></form>
+      <div class="person-foot"><button class="button button-quiet is-danger" type="button" data-delete-person>Delete</button></div>`}`)}`;
   const note = $('#person-form textarea');
   const fit = () => { note.style.height = 'auto'; note.style.height = `${note.scrollHeight + 2}px`; };
   note.addEventListener('input', fit);
@@ -4315,11 +4314,14 @@ function machineSetup(opts) {
     <div class="bot-login"><code class="conn-where" data-bot-cmd>${escapeHTML(state.machineKey || '')}</code><button type="button" class="button button-secondary button-small" data-bot-copy="key">${icon('notes')}Copy</button></div>
     <button type="button" class="button button-primary button-small" data-machine-save>${icon('check')}Save</button></div>`;
 }
-// One part of a bot: its name, and its value as a button that opens the choices right under its row.
-function pickRow(b, kind, title, o, choices = '') {
+// One value of a bot as a button that opens its choices right under its row.
+function pickButton(b, kind, o) {
   const open = openPick(b) === kind || (kind === 'agent' && terminal.isOpen(b.slug));
-  return `<div class="kv"><b>${title}</b><div class="kv-v"><button type="button" class="kv-btn" data-bot-pick="${kind}" data-slug="${escapeHTML(b.slug)}" aria-expanded="${open}">${kind === 'model' || kind === 'owner' ? '' : choiceMark(o, kind)}<span>${escapeHTML(o.title)}</span>${icon('chev')}</button></div></div>`
-    + (openPick(b) === kind && choices ? `<div class="bot-picker">${choices}</div>` : '');
+  return `<button type="button" class="kv-btn" data-bot-pick="${kind}" data-slug="${escapeHTML(b.slug)}" aria-expanded="${open}"${kind === 'model' ? ' aria-label="Model"' : ''}>${kind === 'model' || kind === 'owner' ? '' : choiceMark(o, kind)}<span>${escapeHTML(o.title)}</span>${icon('chev')}</button>`;
+}
+// One part of a bot: its name, its value, and what the value may be when it is pressed.
+function pickRow(b, kind, title, o, choices = '', beside = '') {
+  return `<div class="kv"><b>${title}</b><div class="kv-v bot-values">${pickButton(b, kind, o)}${beside}</div></div>${choices ? `<div class="bot-picker">${choices}</div>` : ''}`;
 }
 function openPick(b) {
   const [slug, kind] = String(state.openPick || '').split(':');
@@ -4328,7 +4330,7 @@ function openPick(b) {
 // The owner as its name: a click opens the field where it is changed.
 function ownerRow(b) {
   if (!b.owner) return '';
-  return pickRow(b, 'owner', 'Owner', { title: b.owner }, `<form class="bot-key" data-bot-owner="${escapeHTML(b.slug)}" autocomplete="off"><input name="owner" value="${escapeHTML(b.owner)}" aria-label="Owner" required pattern="[A-Za-z][A-Za-z0-9 .'-]{1,39}" spellcheck="false"><button type="submit" class="button button-primary button-small">Save</button></form>`);
+  return pickRow(b, 'owner', 'Owner', { title: b.owner }, openPick(b) !== 'owner' ? '' : `<form class="bot-key" data-bot-owner="${escapeHTML(b.slug)}" autocomplete="off"><input name="owner" value="${escapeHTML(b.owner)}" aria-label="Owner" required pattern="[A-Za-z][A-Za-z0-9 .'-]{1,39}" spellcheck="false"><button type="submit" class="button button-primary button-small">Save</button></form>`);
 }
 // The bot's own contact identity: one row per channel, its logo and value. A missing one opens, on a
 // click, the fields where it is entered and a link to where it is made.
@@ -4336,14 +4338,14 @@ function contactRows(b) {
   const rows = b.contacts || [];
   if (!rows.length) return '';
   const field = (r, f) => `<form class="bot-key" data-bot-${f.secret ? 'secret' : 'value'}="${escapeHTML(b.slug)}" data-name="${escapeHTML(f.name)}" autocomplete="off"><input ${f.secret ? 'type="password" minlength="8" autocomplete="new-password" ' : ''}name="value" placeholder="${escapeHTML(f.title)}" aria-label="${escapeHTML(f.title)}" value="${f.secret ? '' : escapeHTML(f.value || '')}" required spellcheck="false"><button type="submit" class="button button-primary button-small">Save</button></form>`;
-  return `<h3 class="ln-day">Contact</h3>` + rows.map(r => {
-    const id = `${b.slug}:${r.kind}`;
-    const open = state.openContact === id && r.missing;
-    const mark = brandMark({ name: r.kind, title: r.title, logo: r.logo }, kindIcon(r.kind));
-    const value = r.missing ? `<button type="button" class="kv-btn" data-bot-contact="${escapeHTML(id)}" aria-expanded="${open}">${mark}<span class="st" data-tone="wait">Missing</span>${icon('chev')}</button>` : `<span class="kv-mark">${mark}<span>${escapeHTML(r.value)}</span></span>`;
-    return `<div class="kv"><b>${escapeHTML(properWords(r.kind || r.title))}</b><div class="kv-v">${value}</div></div>`
-      + (open ? `<div class="bot-picker">${(r.fields || []).map(f => field(r, f)).join('')}${r.where ? `<a class="button button-secondary button-small bot-where" href="${escapeHTML(r.where)}" target="_blank" rel="noopener">${icon('external')}${escapeHTML(new URL(r.where).hostname.replace(/^www\./, ''))}</a>` : ''}</div>` : '');
-  }).join('');
+  const mark = r => brandMark({ name: r.kind, title: r.title, logo: r.logo }, kindIcon(r.kind));
+  const name = r => escapeHTML(properWords(r.kind || r.title));
+  const missing = rows.filter(r => r.missing);
+  const open = missing.find(r => state.openContact === `${b.slug}:${r.kind}`);
+  return rows.filter(r => !r.missing).map(r => `<div class="kv"><b>${name(r)}</b><div class="kv-v"><span class="kv-mark">${mark(r)}<span>${escapeHTML(r.value)}</span></span></div></div>`).join('')
+    // The channels it does not have yet are one row; each opens the fields where it is entered.
+    + (missing.length ? `<div class="kv"><b><span class="st" data-tone="wait">Missing</span></b><div class="kv-v bot-values">${missing.map(r => `<button type="button" class="kv-btn" data-bot-contact="${escapeHTML(`${b.slug}:${r.kind}`)}" aria-expanded="${r === open}">${mark(r)}<span>${name(r)}</span>${icon('chev')}</button>`).join('')}</div></div>` : '')
+    + (open ? `<div class="bot-picker">${(open.fields || []).map(f => field(open, f)).join('')}${open.where ? `<a class="button button-secondary button-small bot-where" href="${escapeHTML(open.where)}" target="_blank" rel="noopener">${icon('external')}${escapeHTML(new URL(open.where).hostname.replace(/^www\./, ''))}</a>` : ''}</div>` : '');
 }
 // What the bot is connected to, as one value that leads to its Connections page, where each is listed and one is added.
 function connectionsRow(b) {
@@ -4375,7 +4377,7 @@ function modelGroup(agentKey, picked, slug = '') {
   const a = agentOf(agentKey);
   if (!a || !(a.models || []).length) return '';
   const busy = state.botBusy === `cfg:${slug}`;
-  const chips = a.models.map(m => `<button type="button" class="bot-chip${m === picked ? ' is-picked' : ''}" role="radio" aria-checked="${m === picked}" data-bot-choice="model" data-value="${escapeHTML(m)}"${slug ? ` data-slug="${escapeHTML(slug)}"` : ''}${busy ? ' disabled' : ''}>${escapeHTML(m)}</button>`).join('');
+  const chips = a.models.map(m => `<button type="button" class="bot-chip${m === picked ? ' is-picked' : ''}" role="radio" aria-checked="${m === picked}" data-bot-choice="model" data-value="${escapeHTML(m)}"${slug ? ` data-slug="${escapeHTML(slug)}"` : ''}${busy ? ' disabled' : ''}>${escapeHTML(sentenceCase(m))}</button>`).join('');
   return `<div class="bot-choice" role="radiogroup" aria-label="Model"><h3 class="ln-day bot-choice-title">Model</h3><div class="bot-chips">${chips}</div></div>`;
 }
 // A key the bot's agent still needs: its logo, a one-time field and Save. A stored key shows only as done.
@@ -4407,17 +4409,18 @@ function botHTML(b) {
   const confirm = state.botBusy === `confirm:${b.slug}`;
   const find = (kind, key, title) => (((state.botOptions || {})[kind]) || []).find(o => o.key === key) || { title: title || key || 'None' };
   const choice = (kind, title, o) => pickRow(b, kind, title, o, openPick(b) === kind ? choiceGroup(kind, title, b[kind], b.slug) : '');
+  const signIn = `bot:signin:${b.slug}`;
+  const command = b.login_command ? `<div class="bot-login"><code data-bot-cmd>${escapeHTML(b.login_command)}</code><button type="button" class="button button-quiet button-small" data-bot-copy="${escapeHTML(b.slug)}">Copy</button></div>` : '';
   return `<article class="bot" data-bot="${escapeHTML(b.slug)}">
     <header class="bot-head">${botMark(b)}<h2 class="decide-name">${escapeHTML(b.title)}</h2>${b.state === 'ready' ? '' : `<span class="st" data-tone="${tone}">${escapeHTML(word)}</span>`}</header>
     ${choice('machine', 'Machine', find('machine', b.machine, b.machine_title))}
-    ${choice('agent', 'Agent', find('agent', b.agent, b.agent_title))}${terminal.slot(b)}
-    ${b.model ? pickRow(b, 'model', 'Model', { title: sentenceCase(b.model) }, modelGroup(b.agent, b.model, b.slug)) : ''}
+    ${pickRow(b, 'agent', 'Agent', find('agent', b.agent, b.agent_title), openPick(b) === 'agent' ? choiceGroup('agent', 'Agent', b.agent, b.slug) : openPick(b) === 'model' ? modelGroup(b.agent, b.model, b.slug) : '', b.model ? pickButton(b, 'model', { title: sentenceCase(b.model) }) : '')}${terminal.slot(b)}
     ${keyFields(b)}
     ${choice('memory', 'Memory', find('memory', b.memory, b.memory_title))}
     ${ownerRow(b)}
     ${connectionsRow(b)}
-    ${b.login_command ? `<div class="kv"><b>Sign in</b><div class="kv-v bot-login"><code data-bot-cmd>${escapeHTML(b.login_command)}</code><button type="button" class="button button-quiet button-small" data-bot-copy="${escapeHTML(b.slug)}">Copy</button></div></div>` : ''}
     ${contactRows(b)}
+    ${!command ? '' : b.signed_in ? foldHTML({ key: signIn, title: 'Sign in', body: command, open: foldIsOpen(signIn), chev: icon('chev') }) : `<div class="kv"><b>Sign in</b><div class="kv-v">${command}</div></div>`}
     ${b.builtin ? '' : `<div class="person-foot"><button type="button" class="button button-quiet is-danger" data-bot-remove="${escapeHTML(b.slug)}" ${state.botBusy === b.slug ? 'disabled' : ''}>${confirm ? 'Remove?' : 'Remove'}</button></div>`}
   </article>`;
 }
@@ -4556,7 +4559,7 @@ document.addEventListener('click', async event => {
     return;
   }
   const contact = event.target.closest('[data-bot-contact]');
-  if (contact && !event.target.closest('form, a, input, button')) {
+  if (contact) {
     state.openContact = state.openContact === contact.dataset.botContact ? '' : contact.dataset.botContact;
     renderBots();
     return;
