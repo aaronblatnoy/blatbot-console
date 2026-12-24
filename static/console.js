@@ -1,22 +1,22 @@
-import { kindIcon, loadExtraRules } from './iconrules.js?v=pass5';
-import { initPrepared } from './prepared.js?v=pass5';
-import { initMemGraph } from './memgraph.js?v=pass5';
-import { initBrain } from './brain.js?v=pass5';
-import { initBrainAccess } from './brainaccess.js?v=pass5';
-import { initGoals } from './goals.js?v=pass5';
-import { initTodo, markOf as suggestionMark, titleOf as suggestionTitle, wordsOf, noIds } from './todo.js?v=pass5';
-import { initTerminal } from './terminal.js?v=pass5';
-import { initDreams } from './dreams.js?v=pass5';
-import { initArchitecture } from './architecture.js?v=pass5';
-import { initDuet } from './duet.js?v=pass5';
-import { initApprovalCards } from './approvalcard.js?v=pass5';
-import { createDecide } from './decide.js?v=pass5';
-import { initTools } from './tools.js?v=pass5';
-import { capabilityGroups, capabilitiesHTML, inListOrder } from './capgroups.js?v=pass5';
-import { logoFor } from './logos.js?v=pass5';
-import { inboxEvents, barHTML, inboxListHTML, openedHTML, INBOX_PAGE } from './inbox.js?v=pass5';
-import { rowHTML, markHTML, noneHTML, endHTML, tabsHTML, factsHTML, dayHTML, setRowOpen } from './rows.js?v=pass5';
-import { showText, foldAt, wholeSentences, dropClippedTail, wholeName, askName, askWhole } from './clean.js?v=pass5';
+import { kindIcon, loadExtraRules } from './iconrules.js?v=pass6';
+import { initPrepared } from './prepared.js?v=pass6';
+import { initMemGraph } from './memgraph.js?v=pass6';
+import { initBrain } from './brain.js?v=pass6';
+import { initBrainAccess } from './brainaccess.js?v=pass6';
+import { initGoals } from './goals.js?v=pass6';
+import { initTodo, markOf as suggestionMark, titleOf as suggestionTitle, wordsOf, noIds } from './todo.js?v=pass6';
+import { initTerminal } from './terminal.js?v=pass6';
+import { initDreams } from './dreams.js?v=pass6';
+import { initArchitecture } from './architecture.js?v=pass6';
+import { initDuet } from './duet.js?v=pass6';
+import { initApprovalCards } from './approvalcard.js?v=pass6';
+import { createDecide } from './decide.js?v=pass6';
+import { initTools } from './tools.js?v=pass6';
+import { capabilityGroups, capabilitiesHTML, inListOrder } from './capgroups.js?v=pass6';
+import { logoFor } from './logos.js?v=pass6';
+import { inboxEvents, barHTML, inboxListHTML, openedHTML, INBOX_PAGE } from './inbox.js?v=pass6';
+import { rowHTML, markHTML, noneHTML, endHTML, tabsHTML, factsHTML, dayHTML, setRowOpen } from './rows.js?v=pass6';
+import { showText, foldAt, wholeSentences, dropClippedTail, wholeName, askName, askWhole } from './clean.js?v=pass6';
 
 // Config comes from config.js, served beside this page. Every request this client
 // makes, including the live event stream, goes through these two values.
@@ -3884,7 +3884,7 @@ function renderPages() {
     </div>
     ${pages.length ? `<div class="page-cards">${pages.map(page => `<a class="card page-card" href="${escapeHTML(page.url)}" target="_blank" rel="noopener noreferrer">
         <div class="page-thumb" aria-hidden="true">${page.token ? `<iframe src="${escapeHTML(API)}/pages/preview/${escapeHTML(page.token)}" sandbox loading="lazy" tabindex="-1" title=""></iframe>` : '<i></i><i></i><i></i><i></i>'}</div>
-        <div class="page-card-body">${escapeHTML(page.title)}</div>
+        <div class="page-card-body">${escapeHTML(wholeName(page.title))}</div>
         <div class="page-card-foot"><span class="pill">${escapeHTML(relTime(page.created_at))}</span><span class="at-hover"><span class="pill tone-accent">${icon('external')}Open</span><span class="pill">Expires ${escapeHTML(relTime(page.expires_at))}</span><span class="pill">${Math.max(1, Math.round((page.bytes || 0) / 1024))} KB</span></span></div>
       </a>`).join('')}</div>` : '<div class="card"><p class="empty-line">None</p></div>'}`;
   fitPageThumbs();

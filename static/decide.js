@@ -3,7 +3,7 @@
 // foot. The first open item is open on arrival. Up and down step to the next one in place; an answered one leaves and
 // the next slides in. In a window too narrow for both, the list and the decision are two steps.
 // It holds no data of its own: a page hands in its tabs and its items, each with the row to draw and the article to open.
-import { rowHTML, noneHTML, tabsHTML } from './rows.js?v=pass5';
+import { rowHTML, noneHTML, tabsHTML } from './rows.js?v=pass6';
 
 const MOVE = { duration: 280, easing: 'cubic-bezier(.2, .7, .2, 1)', fill: 'both' };
 const LEAVE = { duration: 180, easing: 'cubic-bezier(.2, .7, .2, 1)', fill: 'both' };

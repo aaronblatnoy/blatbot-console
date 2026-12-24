@@ -170,6 +170,9 @@ export function foldLead(text, { chars = 280, lines = 4 } = {}) {
     }
     head.push(row); used += c; len += row.length;
   }
+  // It never ends on a line that only opens what follows ("Approved so far:"): that line goes with its list.
+  const said = () => head.filter(r => r.trim());
+  while (said().length > 1 && /:\s*$/.test(said().at(-1))) { while (!head.at(-1).trim()) head.pop(); head.pop(); }
   const h = head.join('\n').trimEnd();
   const rest = t.slice(h.length).replace(/^\s+/, '');
   return rest ? { head: h, rest } : { head: t, rest: '' };
