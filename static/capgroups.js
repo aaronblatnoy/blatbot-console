@@ -2,7 +2,7 @@
 // gateway's scope registry groups every scope under the system it belongs to (GET /scopes/breakdown) and marks it
 // read, write or send; the roles summary (GET /roles/summary) names each system. Nothing here maps a name by hand:
 // a capability the registry places in no system goes to the last group.
-import { logoFor } from './logos.js?v=pass8';
+import { logoFor } from './logos.js?v=pass9';
 
 export const NO_SYSTEM = 'Not in a system';
 

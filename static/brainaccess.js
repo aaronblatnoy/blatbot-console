@@ -241,14 +241,15 @@ export function initBrainAccess(ctx) {
     const host = $('viewas-host');
     if (!host || st.built) return host;
     st.built = true;
-    host.innerHTML = `<section class="card ba-card" id="ba-card">
-      <header class="title-bar">
-        <span class="tb-icon tone-accent">${icon('permissions')}</span><h2>View as</h2>
-        <label class="ba-pick">${icon('user')}<select id="ba-reader" aria-label="Reader"></select></label>
+    // Whose view the page is: on the page's header, since the graph, the episodes and the files are all that reader's.
+    const slot = $('reader-slot');
+    if (slot) slot.innerHTML = '<label class="ba-pick"><span>View as</span><select id="ba-reader" aria-label="View as"></select></label>';
+    host.innerHTML = `<section class="ba-card" id="ba-card">
+      <div class="part-bar">
         <label class="mg-search">${icon('search')}<input id="ba-q" type="search" autocomplete="off" spellcheck="false" aria-label="Search as this reader"></label>
-        <button type="button" class="mg-tool" id="ba-grants-btn" data-ba-pane="grants" aria-pressed="false" aria-label="Memory grants" title="Memory grants" hidden>${icon('edit')}</button>
-        <button type="button" class="mg-tool" data-ba-pane="changes" aria-pressed="false" aria-label="Changes" title="Changes">${icon('undo')}</button>
-      </header>
+        <button type="button" class="button button-quiet" id="ba-grants-btn" data-ba-pane="grants" aria-pressed="false" hidden>Grants</button>
+        <button type="button" class="button button-quiet" data-ba-pane="changes" aria-pressed="false">Changes</button>
+      </div>
       <div class="ba-pane" id="ba-pane"><div class="ba-pane-in" id="ba-pane-in"></div></div>
       <div class="ba-results" id="ba-results"></div>
     </section>`;

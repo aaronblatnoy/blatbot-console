@@ -8,25 +8,25 @@
   <title>Blatbot console</title>
   <link rel="icon" id="favicon" type="image/png" sizes="64x64" href="/favicon.png?v=3">
   <link rel="apple-touch-icon" id="touch-icon" sizes="180x180" href="/apple-touch-icon.png?v=3">
-  <link rel="stylesheet" href="/static/tokens.css?v=pass8">
-  <link rel="stylesheet" href="/static/frame.css?v=pass8">
-  <link rel="stylesheet" href="/static/list.css?v=pass8">
-  <link rel="stylesheet" href="/static/pages.css?v=pass8">
-  <link rel="stylesheet" href="/static/chat.css?v=pass8">
-  <link rel="stylesheet" href="/static/decide.css?v=pass8">
-  <link rel="stylesheet" href="/static/prepared.css?v=pass8">
-  <link rel="stylesheet" href="/static/goals.css?v=pass8">
-  <link rel="stylesheet" href="/static/memgraph.css?v=pass8">
-  <link rel="stylesheet" href="/static/brain.css?v=pass8">
-  <link rel="stylesheet" href="/static/brainaccess.css?v=pass8">
-  <link rel="stylesheet" href="/static/dreams.css?v=pass8">
-  <link rel="stylesheet" href="/static/architecture.css?v=pass8">
-  <link rel="stylesheet" href="/static/tools.css?v=pass8">
-  <link rel="stylesheet" href="/static/capabilities.css?v=pass8">
-  <link rel="stylesheet" href="/static/terminal.css?v=pass8">
+  <link rel="stylesheet" href="/static/tokens.css?v=pass9">
+  <link rel="stylesheet" href="/static/frame.css?v=pass9">
+  <link rel="stylesheet" href="/static/list.css?v=pass9">
+  <link rel="stylesheet" href="/static/pages.css?v=pass9">
+  <link rel="stylesheet" href="/static/chat.css?v=pass9">
+  <link rel="stylesheet" href="/static/decide.css?v=pass9">
+  <link rel="stylesheet" href="/static/prepared.css?v=pass9">
+  <link rel="stylesheet" href="/static/goals.css?v=pass9">
+  <link rel="stylesheet" href="/static/memgraph.css?v=pass9">
+  <link rel="stylesheet" href="/static/brain.css?v=pass9">
+  <link rel="stylesheet" href="/static/brainaccess.css?v=pass9">
+  <link rel="stylesheet" href="/static/dreams.css?v=pass9">
+  <link rel="stylesheet" href="/static/architecture.css?v=pass9">
+  <link rel="stylesheet" href="/static/tools.css?v=pass9">
+  <link rel="stylesheet" href="/static/capabilities.css?v=pass9">
+  <link rel="stylesheet" href="/static/terminal.css?v=pass9">
   <link rel="stylesheet" href="/static/vendor/xterm-5.5.0/xterm.css?v=duet20261210a">
   <script src="/static/config.js"></script>
-  <script src="/static/keys.js?v=pass8"></script>
+  <script src="/static/keys.js?v=pass9"></script>
 </head>
 <body>
   <svg class="sprite" aria-hidden="true" focusable="false">
@@ -288,14 +288,14 @@
         <button class="side-icon chan-side-toggle" type="button" data-side-open aria-label="Show sidebar"><svg class="ic"><use href="#i-panel"/></svg></button>
         <span class="pb-icon"><svg class="ic"><use href="#i-memory"/></svg></span>
         <h1 id="memory-title">Memory</h1>
-        <div class="pb-actions"><button id="refresh-memory" class="button button-quiet" type="button"><svg class="ic"><use href="#i-refresh"/></svg>Refresh</button></div>
+        <div class="pb-actions"><span id="reader-slot"></span><button id="refresh-memory" class="button button-quiet" type="button"><svg class="ic"><use href="#i-refresh"/></svg>Refresh</button></div>
       </header>
-      <div id="memgraph-host"></div>
-      <div id="brain-host" hidden></div>
-      <div id="viewas-host"></div>
-      <div id="dreams-host"></div>
-      <div id="memory-parts"></div>
-      <div id="memory-content" class="stack" aria-live="polite" aria-busy="true"></div>
+      <div class="under" data-tabs></div>
+      <div id="memgraph-host" data-part="graph"></div>
+      <div id="brain-host" data-part="episodes|files" hidden></div>
+      <div id="memory-content" class="list" data-part="layers" aria-live="polite" aria-busy="true"></div>
+      <div id="dreams-host" data-part="dreams"></div>
+      <div data-part="access"><div id="viewas-host"></div><div id="memory-access"></div></div>
     </section>
 
     <section id="permissions" class="section" data-view="permissions" aria-labelledby="permissions-title" hidden>
@@ -308,41 +308,25 @@
             <span class="visually-hidden">Who can</span>
             <input id="who-can-search" type="search" placeholder="Search" autocomplete="off">
           </label>
+          <button id="add-role" class="button button-primary" type="button" aria-expanded="false" aria-controls="new-role"><svg class="ic"><use href="#i-plus"/></svg>Add</button>
         </div>
       </header>
-      <div class="under"><div class="tabs" role="tablist" aria-label="Permission sections">
-        <a class="tab" href="/console/permissions" data-route="permissions" role="tab" aria-selected="true">Roles</a>
+      <div class="under"><nav class="tabs" role="tablist" aria-label="Permission sections">
+        <a class="tab" href="/console/permissions" data-route="permissions" data-tab-key="roles" role="tab" aria-selected="false">Roles</a>
+        <a class="tab" href="/console/permissions?tab=always" data-route="permissions" data-tab-key="always" role="tab" aria-selected="false">Always allowed</a>
+        <a class="tab" href="/console/permissions?tab=memory" data-route="permissions" data-tab-key="memory" role="tab" aria-selected="false">Memory</a>
         <a class="tab" href="/console/permissions/all" data-route="scopes" role="tab" aria-selected="false">Every permission</a>
-      </div></div>
-      <div id="automode-content" class="figs"></div>
-      <div id="who-can-results" class="who-can-results panel" hidden></div>
-      <div class="card">
-        <header class="title-bar">
-          <span class="tb-icon"><svg class="ic"><use href="#i-roles"/></svg></span>
-          <h2>Roles</h2>
-          <div class="tb-actions">
-            <form id="new-role-form" class="new-role-form" autocomplete="off">
-              <input name="name" class="new-role-name" placeholder="Role name" aria-label="New role name" required>
-              <button class="button button-primary" type="submit"><svg class="ic"><use href="#i-plus"/></svg>Add role</button>
-            </form>
-          </div>
-        </header>
-        <div id="roles-list" class="row-list roles-list" aria-busy="true"></div>
+      </nav><div id="automode-content" class="figs"></div></div>
+      <div id="who-can-results" class="who-can-results" hidden></div>
+      <div data-part="roles">
+        <div id="new-role" class="conn-drawer" aria-hidden="true"><div class="conn-drawer-inner"><form id="new-role-form" class="new-role-form" autocomplete="off">
+          <input name="name" class="new-role-name" placeholder="Name" aria-label="New role name" required>
+          <button class="button button-primary" type="submit">Add</button>
+        </form></div></div>
+        <div id="roles-list" class="list roles-list" aria-busy="true"></div>
       </div>
-      <div class="card">
-        <header class="title-bar">
-          <span class="tb-icon"><svg class="ic"><use href="#i-check"/></svg></span>
-          <h2>Always allowed</h2>
-        </header>
-        <ul id="always-rules" class="row-list always-rules" aria-busy="true"></ul>
-      </div>
-      <div class="card">
-        <header class="title-bar">
-          <span class="tb-icon"><svg class="ic"><use href="#i-notes"/></svg></span>
-          <h2>Notes and memory</h2>
-        </header>
-        <div id="knowledge-access" class="knowledge-access" aria-busy="true"></div>
-      </div>
+      <div id="always-rules" class="list always-rules" data-part="always" aria-busy="true"></div>
+      <div id="knowledge-access" class="knowledge-access" data-part="memory" aria-busy="true"></div>
     </section>
 
     <section id="scopes" class="section" data-view="scopes" aria-labelledby="scopes-title" hidden>
@@ -351,17 +335,13 @@
         <span class="pb-icon"><svg class="ic"><use href="#i-permissions"/></svg></span>
         <h1 id="scopes-title">Permissions</h1>
       </header>
-      <div class="under"><div class="tabs" role="tablist" aria-label="Permission sections">
-        <a class="tab" href="/console/permissions" data-route="permissions" role="tab" aria-selected="false">Roles</a>
-        <a class="tab" href="/console/permissions/all" data-route="scopes" role="tab" aria-selected="true">Every permission</a>
-      </div></div>
-      <div class="card">
-        <header class="title-bar">
-          <span class="tb-icon"><svg class="ic"><use href="#i-list"/></svg></span>
-          <h2>Every permission</h2>
-        </header>
-        <div id="scopes-breakdown" class="scopes-panel" aria-live="polite" aria-busy="true"></div>
-      </div>
+      <div class="under"><nav class="tabs" role="tablist" aria-label="Permission sections">
+        <a class="tab" href="/console/permissions" data-route="permissions" data-tab-key="roles" role="tab" aria-selected="false">Roles</a>
+        <a class="tab" href="/console/permissions?tab=always" data-route="permissions" data-tab-key="always" role="tab" aria-selected="false">Always allowed</a>
+        <a class="tab" href="/console/permissions?tab=memory" data-route="permissions" data-tab-key="memory" role="tab" aria-selected="false">Memory</a>
+        <a class="tab" href="/console/permissions/all" data-route="scopes" role="tab" aria-selected="false">Every permission</a>
+      </nav></div>
+      <div id="scopes-breakdown" class="scopes-panel" aria-live="polite" aria-busy="true"></div>
     </section>
 
     <section id="people" class="section is-split" data-view="people" aria-labelledby="people-title" hidden>
@@ -465,14 +445,14 @@
       <div id="todo-content" aria-live="polite" aria-busy="true"></div>
     </section>
 
-    <section id="pages" class="section" data-view="pages" aria-labelledby="pages-title" hidden>
+    <section id="pages" class="section is-split" data-view="pages" aria-labelledby="pages-title" hidden>
       <header class="page-bar">
         <button class="side-icon chan-side-toggle" type="button" data-side-open aria-label="Show sidebar"><svg class="ic"><use href="#i-panel"/></svg></button>
         <span class="pb-icon"><svg class="ic"><use href="#i-pages"/></svg></span>
         <h1 id="pages-title">Pages</h1>
         <div class="pb-actions"><button id="refresh-pages" class="button button-quiet" type="button"><svg class="ic"><use href="#i-refresh"/></svg>Refresh</button></div>
       </header>
-      <div id="pages-content" class="stack" aria-live="polite" aria-busy="true"></div>
+      <div id="pages-content" aria-live="polite" aria-busy="true"></div>
     </section>
 
     <section id="settings" class="section" data-view="settings" aria-labelledby="settings-title" hidden>
@@ -574,6 +554,6 @@
     </fieldset>
   </template>
 
-  <script type="module" src="/static/console.js?v=pass8"></script>
+  <script type="module" src="/static/console.js?v=pass9"></script>
 </body>
 </html>

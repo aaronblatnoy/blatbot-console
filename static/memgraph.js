@@ -43,13 +43,10 @@ export function initMemGraph(ctx) {
     mg.colors.line = (css.getPropertyValue('--f-line-solid') || '').trim() || '#22252f';
     mg.colors.accentHi = (css.getPropertyValue('--f-ring-hi') || '').trim() || '#6cb1f2';
     host.innerHTML = `<div class="mg-layout" id="mg-layout">
-      <section class="card mg-card">
-        <header class="title-bar">
-          <span class="tb-icon tone-flow">${icon('graph')}</span><h2>Graph</h2>
+      <section class="mg-card">
+        <div class="part-bar"><div class="mg-legend" id="mg-legend">${TYPES.map(([key, name]) => `<button type="button" class="mg-chip" data-mg-type="${key}" aria-pressed="true"><i style="background:${mg.colors[key]}"></i>${esc(name)}</button>`).join('')}</div>
           <label class="mg-search">${icon('search')}<input id="mg-search" type="search" autocomplete="off" spellcheck="false" aria-label="Search the graph"></label>
-          <button type="button" class="mg-tool" id="mg-fit" aria-label="Fit" title="Fit">${icon('fit')}</button>
-        </header>
-        <div class="mg-legend" id="mg-legend">${TYPES.map(([key, name]) => `<button type="button" class="mg-chip" data-mg-type="${key}" aria-pressed="true"><i style="background:${mg.colors[key]}"></i>${esc(name)}</button>`).join('')}</div>
+          <button type="button" class="button button-quiet" id="mg-fit">Fit</button></div>
         <div class="mg-found" id="mg-found"><div id="mg-found-in"></div></div>
         <div class="mg-stage" id="mg-stage"><canvas id="mg-canvas" tabindex="0" aria-label="Memory graph"></canvas><div class="mg-state" id="mg-state"></div></div>
       </section>
