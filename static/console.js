@@ -946,6 +946,8 @@ async function decide(requestId, decision, note, element = null, extra = {}) {
     const result = await post('/requests/decide', payload);
     if (result && result.ok === false) throw Object.assign(new Error(result.error || 'Not done.'), { payload: result });
     const actualState = result?.state || (decision === 'no' ? 'rejected' : 'approved');
+    // His change is on the card and it still waits: it stays, drawn again with the change (refreshApprovals below).
+    if (decision === 'edit' && actualState === 'pending') { showNotice('Changed.'); card.querySelector('textarea').value = ''; const box = card.querySelector('.decision-note'); if (box) box.hidden = true; return; }
     showNotice(result?.line ? result.line : `${stateWord(actualState)}.`);
     // A settled card folds away (approvalcard.js) before the list is drawn again.
     if (state.activeView === 'approvals') {
@@ -3644,7 +3646,7 @@ function scheduleDecision(sch) {
 // Where an ask came from; one the bot put together by itself came from the bot.
 const cameFrom = (card, request) => (card.source === 'built' ? '' : card.source || request.surface);
 // Its name in the list: without the kind it opens with, and a repository by its own name.
-const rowTitle = text => askName(text, BOT_TITLE).replace(/^Suggested task:\s*/, '').replace(/(^|\s)[\w.-]+\/([\w.-]+)(?=\s|$)/g, '$1$2');
+const rowTitle = text => askName(text, BOT_TITLE).replace(/^(?:Suggested task|Approval needed):\s*/, '').replace(/(^|\s)[\w.-]+\/([\w.-]+)(?=\s|$)/g, '$1$2');
 function waitingItems() {
   const proofs = (state.proofs || []).map(proof => ({ key: `proof-${proof.key}`, sign: JSON.stringify(proof), keep: keepAsk, restore: restoreAsk, html: () => approvalCards.proofHtml(proof),
     row: { mark: { html: icon('image') }, title: wholeName(proof.title, proof.about), when: relTime(proof.at), whenTitle: formatTime(isoOf(proof.at)), at: proof.at } }));

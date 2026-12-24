@@ -18,36 +18,75 @@ const MARK_ICON = { '\u21a9': 'undo', '\ud83d\udd27': 'code', '\ud83d\udcc5': 'c
 
 // The card's words, read as what they are. A part whose lines are "Name: value" (under a first line that names it, or
 // not) is a set of fields; "Message:" starts the words of the letter they belong to, and what follows is that letter
-// until the next named set; "Note:" lines are notes; anything else is a paragraph. Every word stays, in the card's order.
+// until the next named set; another name alone over several lines ("Brief:", "Answers:") is a field that long; a line
+// "I would ..." on its own names the set under it; "Note:" lines are notes; anything else is a paragraph. Every word
+// stays, in the card's order.
 const FIELD = /^([A-Z][A-Za-z ]{0,18}):(?:\s+(.*))?$/;
+const PHRASE = /^I would [a-z ]{2,24}$/;
 export function blocksOf(parts) {
   const out = [];
   let panel = null;       // the set of fields being filled
-  let body = false;       // whether its letter has started
-  for (const part of parts || []) {
-    const lines = String(part).split('\n');
+  let words = null;       // where the paragraphs that follow belong: the letter's words, or one long field
+  const start = (title, fields = []) => { panel = { type: 'panel', title, fields, body: [] }; words = null; out.push(panel); };
+  const rest = (parts || []).map(String);
+  for (const [at, part] of rest.entries()) {
+    const lines = part.split('\n');
     const pairs = lines.map(line => line.match(FIELD));
     const titled = !pairs[0] && lines.length > 1 && pairs.slice(1).every(Boolean);
     const allPairs = pairs.every(Boolean);
     if (/^Message:/.test(lines[0])) {
-      const words = part.replace(/^Message:\s*/, '');
-      if (!panel) { panel = { type: 'panel', title: '', fields: [], body: [] }; out.push(panel); }
-      if (words) panel.body.push(words);
-      body = true;
+      const said = part.replace(/^Message:\s*/, '');
+      if (!panel) start('');
+      const letter = panel;
+      if (said) letter.body.push(said);
+      words = lines.length > 1 ? more => letter.body.push(more) : null;      // on its name's own line it is whole
       continue;
     }
-    if (lines.every(line => /^(?:Note:|Could not be shown:)/.test(line))) { out.push({ type: 'notes', lines }); panel = null; body = false; continue; }
-    if (titled || (allPairs && !body)) {
-      const fields = (titled ? pairs.slice(1) : pairs).map(m => [m[1], m[2] || '']);
-      panel = { type: 'panel', title: titled ? lines[0] : '', fields, body: [] };
-      body = false;
-      out.push(panel);
+    if (lines.every(line => /^(?:Note:|Could not be shown:)/.test(line))) { out.push({ type: 'notes', lines }); panel = null; words = null; continue; }
+    if (PHRASE.test(part)) { start(part); continue; }
+    if (titled) { start(lines[0], pairs.slice(1).map(m => [m[1], m[2] || ''])); continue; }
+    if (allPairs && !words) {
+      const fields = pairs.map(m => [m[1], m[2] || '']);
+      if (panel) panel.fields.push(...fields); else start('', fields);
       continue;
     }
-    if (body) panel.body.push(part);
+    // Fields, the last of them a name alone on its line with its value on the lines under it.
+    const alone = words ? -1 : pairs.findIndex(m => m && !m[2]);
+    if (panel && alone >= 0 && alone < lines.length - 1 && pairs.slice(0, alone).every(Boolean)) {
+      // What merging does stands on the last line of a merge's summary, under its own name.
+      const last = lines.length > alone + 2 && /^Merging it: /.test(lines[lines.length - 1]) ? pairs[lines.length - 1] : null;
+      const field = [pairs[alone][1], lines.slice(alone + 1, last ? -1 : undefined).join('\n')];
+      panel.fields.push(...pairs.slice(0, alone).map(m => [m[1], m[2]]), field, ...(last ? [[last[1], last[2]]] : []));
+      if (last) continue;
+      words = more => { field[1] += `\n\n${more}`; };
+      continue;
+    }
+    // The files that go with a letter stand after its words, each under its own name: they are its fields, not its words.
+    if (panel?.body.length && lines.every(line => /^File: \S/.test(line)) && !rest.slice(at + 1).some(more => !/^(?:File|Note|Could not be shown): /.test(more))) { panel.fields.push(...pairs.map(m => [m[1], m[2]])); continue; }
+    if (words) words(part);
     else { out.push({ type: 'words', text: part }); panel = null; }
   }
   return out;
+}
+
+// A held write's card is laid out as a suggested task's is (the owner, 2026-12-24: "for the approvals use the same format as
+// for suggested"): its headline opens with fixed words that this page already says, so its name is the action after them.
+export const APPROVAL = 'Approval needed: ';
+export const isTask = card => /^(?:Approval needed|Suggested task): \S/.test(String(card?.headline || ''));
+export const taskName = name => String(name || '').replace(/^Approval needed:\s*/, '');
+// What set it off, from the card's own source line ("↩ Dana Lee · email · 5:21 PM"), as the few facts a suggestion shows.
+export function factsOf(line) {
+  const parts = String(line || '').replace(/^[^\p{L}\p{N}]+/u, '').split(' · ').map(p => p.trim()).filter(Boolean);
+  const when = parts.length > 1 && /\d:\d\d/.test(parts[parts.length - 1]) ? parts.pop() : '';
+  if (/^(?:Goal|Schedule|Coding run)$/.test(parts[0] || '')) return [['From', parts.join(': ')], ['When', when]].filter(([, v]) => v);
+  return [['Who', parts[0] || ''], ['From', parts.slice(1).join(' · ')], ['When', when]].filter(([, v]) => v);
+}
+// The one line that led to it: the sentence that says what a short message was about, else that message when it is one
+// short line (a longer one is under its own name, Original).
+export function ledTo(card) {
+  const t = card?.trigger || {};
+  const words = String(t.words || '').trim();
+  return t.context || (words && words.length <= 160 && !words.includes('\n') ? words : '');
 }
 
 export function initApprovalCards(ctx) {
@@ -107,13 +146,15 @@ export function initApprovalCards(ctx) {
     // What it answers (the original email) is there under its name, shut; what it would do is open.
     const shut = /^Original\b/.test(title);
     return `<${shut ? 'details' : 'div'} class="letter">${title ? (shut ? `<summary class="letter-name">${text(title)}${icon('chev')}</summary>` : `<div class="letter-name">${text(title)}</div>`) : ''}
-      ${rows.length ? `<dl class="letter-to">${rows.map(([name, value]) => `<dt>${text(name)}</dt><dd${name === 'Subject' ? ' class="is-subject"' : CODE.test(name) ? ' class="is-code"' : ''}>${text(value)}</dd>`).join('')}</dl>` : ''}
+      ${rows.length ? `<dl class="letter-to">${rows.map(([name, value]) => `<dt>${text(name)}</dt><dd${name === 'Subject' ? ' class="is-subject"' : CODE.test(name) ? ' class="is-code"' : ''}>${linked(value)}</dd>`).join('')}</dl>` : ''}
       ${body.length ? `<div class="letter-words">${body.map(words => `<p>${linked(words)}</p>`).join('')}</div>` : ''}</${shut ? 'details' : 'div'}>`;
   }
   const blockHTML = b => (b.type === 'panel' ? panelHTML(b) : b.type === 'notes' ? `<div class="op-block is-quiet">${text(b.lines.join('\n'))}</div>` : `<p class="acard-part">${lines(b.text)}</p>`);
 
   // The action's words in the card's own order: an email's parts as a letter, a message as a message, the rest as they are.
   function words(card) {
+    // A task's words are already named sets of fields: the original, then the work under what it would do.
+    if (isTask(card)) return blocksOf(card.words || []).map(blockHTML).join('');
     const email = card.email;
     const message = card.message;
     const parts = card.words || [];
@@ -145,7 +186,9 @@ export function initApprovalCards(ctx) {
   // holds that the card at rest does not (a whole brief, someone's whole words), then the run's machinery last.
   function fold(card, request) {
     const shown = new Set(card.words || []);
-    const extra = (card.words_opened || []).filter(part => !shown.has(part));
+    // The conversation is drawn as a thread, so the card's own lines of it are not said again.
+    const talk = (card.conversation || []).length > 0;
+    const extra = (card.words_opened || []).filter(part => !shown.has(part) && !(talk && isTask(card) && /^Conversation:/.test(part)));
     const parts = [];
     if ((card.conversation || []).length) parts.push(thread(card));
     else if (card.trigger_opened && card.trigger_opened !== card.trigger_line) parts.push(triggerLine(card.trigger_opened));
@@ -189,6 +232,12 @@ export function initApprovalCards(ctx) {
       buttons: [{ label: 'Approve', does: 'yes' }, { label: 'Decline', does: 'skip' }, { label: 'Edit', does: 'edit' }] };
   }
 
+  // Who it concerns, where it came from and when: the small table a suggestion's facts stand in.
+  function taskFacts(card) {
+    const facts = factsOf(card.trigger_line);
+    return facts.length ? `<dl class="ask-facts">${facts.map(([name, value]) => `<dt>${text(name)}</dt><dd>${text(value)}</dd>`).join('')}</dl>` : '';
+  }
+
   function html(request, { compact = false, bare = false } = {}) {
     const card = cardOf(request);
     const id = esc(request.id);
@@ -199,7 +248,9 @@ export function initApprovalCards(ctx) {
       ? `<p class="acard-question">${lines(card.question)}</p>` : '';
     // His order: what it would do (its name), the one line that led to it, then the original and the work.
     const { name, told } = askWhole(card);
-    const body = `${told ? '' : triggerLine(card.trigger_line)}${words(card)}${question}`;
+    const task = isTask(card);
+    const led = task ? ledTo(card) : '';
+    const body = `${told || (task && !compact) ? '' : triggerLine(card.trigger_line)}${words(card)}${question}`;
     const note = `<div class="decision-note acard-edit" hidden>
         <textarea aria-label="${card.takes_words ? 'Your answer' : 'Your change'}" rows="3"></textarea>
         <button class="button button-primary" type="button" data-decision="edit">${card.takes_words ? 'Answer' : 'Change'}</button>
@@ -212,8 +263,8 @@ export function initApprovalCards(ctx) {
     </article>`;
     return `<article ${open}>
       <div class="decide-scroll">
-        <h2 class="decide-name" id="acard-head-${uid}">${text(name)}</h2>
-        ${factsHTML([KIND_WORD[card.kind], card.source === 'built' ? '' : surfaceWord(card.source || request.surface), formatTime(request.created_at)])}
+        <h2 class="decide-name" id="acard-head-${uid}">${text(task ? taskName(name) : name)}</h2>
+        ${task ? `${led ? triggerLine(`↩ ${led}`) : ''}${taskFacts(card)}` : factsHTML([KIND_WORD[card.kind], card.source === 'built' ? '' : surfaceWord(card.source || request.surface), formatTime(request.created_at)])}
         ${body ? `<div class="acard-body">${body}</div>` : ''}${foldHTML(foldId, foldBody)}
       </div>
       <footer class="decide-bar">${note}<div class="acard-actions">${buttons(card, foldId)}</div></footer>

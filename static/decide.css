@@ -81,7 +81,7 @@
 .letter-name { padding: 10px 20px; border-bottom: var(--f-hair) solid var(--f-line); background: var(--f-fill); color: var(--f-fg); font-weight: 600; }
 .letter-to { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 6px 20px; margin: 0; padding: 14px 20px; line-height: 1.5; }
 .letter-to dt { min-width: 52px; color: var(--f-muted); }
-.letter-to dd { margin: 0; color: var(--f-fg-2); overflow-wrap: anywhere; }
+.letter-to dd { margin: 0; color: var(--f-fg-2); white-space: pre-wrap; overflow-wrap: anywhere; }
 .letter-to .is-subject { color: var(--f-fg); font-weight: 600; }
 .letter-to .is-code { font: var(--t12)/1.6 var(--f-mono); }
 .letter-words { padding: 18px 20px 20px; color: var(--f-fg); font-size: var(--t15); line-height: 1.6; }
