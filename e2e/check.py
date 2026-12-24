@@ -39,7 +39,7 @@ def main():
             back = page.locator('[data-person-back]')
             if back.is_visible(): back.click()
             page.locator('[data-list-mode=people]').click()
-            expect(page.locator('#people-records')).to_be_visible()
+            expect(page.locator('#people-records, #person-editor').first).to_be_visible()
         def select(name):
             if not page.locator('#people-list').is_visible(): show_people_list()
             page.locator('.person-row', has=page.locator('.person-name', has_text=name)).click()
@@ -60,21 +60,24 @@ def main():
             # The pages behind the gear are one list, unfolded; the four things he comes back to are on the strip.
             if page.locator('.side-pages').is_visible(): return page.locator(f'.side-pages .main-nav a[data-route={route}]')
             return page.locator(f'#side .side-nav a[data-route={route}]')
+        def open_moves():
+            fold = page.locator('#person-editor [data-fold="people:move"]')
+            if 'is-folded' in fold.get_attribute('class'): fold.locator('[data-fold-toggle]').click()
+            expect(page.locator('#person-merge-form button')).to_be_visible()
         def save():
             page.locator('#person-form button[type=submit]').click()
             expect(page.locator('#person-form button[type=submit]')).to_be_disabled()
             expect(page.locator('#person-dirty-label')).to_be_hidden()
 
         def one():
-            open_people(); expect(page.locator('#person-editor')).to_contain_text('Select a person'); select('Sam Parker')
+            open_people(); expect(page.locator('#person-form')).to_be_visible(); select('Sam Parker')  # someone is open on arrival
             assert page.locator('.person-row', has_text='Sam Parker').count() == 1
-            expect(page.locator('.person-row', has_text='Sam Parker')).to_contain_text('2 contacts')
             assert page.locator('#person-contacts .person-contact').count() == 2
             page.screenshot(path=str(SHOTS / 'people-desktop.png'))
             show_unassigned()
             page.screenshot(path=str(SHOTS / 'people-unassigned.png'))
             show_people_list()
-        check(1, 'One person row, two contact fields and contact count', one)
+        check(1, 'Someone is open on arrival; one person row, two contact fields', one)
 
         def two():
             page.locator('#person-form input[name=display]').fill('Sam Draft')
@@ -146,7 +149,7 @@ def main():
             a = api('/people/create',{'display':'Merge Sample A','role':'ops'})
             b = api('/people/create',{'display':'Merge Sample B','role':'read-only'})
             api('/people/contact/add',{'person_id':a['id'],'kind':'email','value':'merge@example.com'})
-            open_people(); select('Merge Sample A'); page.locator('.person-advanced').evaluate('(e) => e.open = true')
+            open_people(); select('Merge Sample A'); open_moves()
             page.locator('#person-merge-form select').select_option(b['id'])
             page.locator('#person-merge-form button').click()
             expect(page.locator('.person-row',has_text='Merge Sample A')).to_have_count(0)
@@ -244,17 +247,17 @@ def main():
             row.locator('select').select_option('other'); row.locator('select').press('Tab')
             expect(row.locator('.contact-status')).to_have_text('Saved')
             assert person('Created Sample')['contacts'][0]['kind'] == 'other'
-            page.locator('.person-advanced').evaluate('(e) => e.open = true')
+            open_moves()
             page.locator('#contact-move-form select[name=contact_id]').select_option(person('Created Sample')['contacts'][0]['id'])
             page.locator('#contact-move-form button').click()
-            expect(page.locator('#person-contacts')).to_contain_text('No contacts.')
+            expect(page.locator('#person-contacts')).to_have_text('None')
             show_unassigned()
             row = page.locator('.unassigned-row',has_text='created@example.com')
             row.locator('[data-new-contact-person]').click()
             expect(page.locator('#person-form input[name=display]')).to_have_value('created@example.com')
             row = page.locator('#person-contacts .person-contact').first
             row.locator('[data-remove-contact]').click()
-            expect(page.locator('#person-contacts')).to_contain_text('No contacts.')
+            expect(page.locator('#person-contacts')).to_have_text('None')
             response = context.request.get(LOOPBACK + '/console/api/overview')
             assert response.status == 404
             response = context.request.post(BACKEND + '/console/api/roles',data={'name':'forbidden','scopes':[]},headers={'Origin':'http://disallowed.example.test'})
