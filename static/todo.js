@@ -6,9 +6,9 @@
 // it is and why now, ONE filled button in the card's own verb and a quiet Skip, both through the route a card's buttons
 // take in the console (POST /console/api/requests/decide), and More, which unfolds what it would run. Answered anywhere,
 // it moves at once: the page re-reads the list on the event stream's request events. Every value comes from /suggestions.
-import { logoFor, sourceLogo } from './logos.js?v=pass4';
-import { createDecide } from './decide.js?v=pass4';
-import { wholeName, mayBeCut } from './clean.js?v=pass4';
+import { logoFor, sourceLogo } from './logos.js?v=pass5';
+import { createDecide } from './decide.js?v=pass5';
+import { wholeName, mayBeCut } from './clean.js?v=pass5';
 
 // A suggestion that lapsed can still be taken for a day (the gateway's suggestions.EXPIRE_S and decide()).
 export const OPEN_FOR_S = 24 * 3600;
@@ -104,7 +104,7 @@ export function statusOf(row, nowS = Date.now() / 1000) {
 }
 
 // The tabs, by what he must do: Needs you (his to take), Started (he took it), Closed (skipped, or lapsed for good).
-export const TABS = [['needs', 'Needs you'], ['started', 'Started'], ['closed', 'Closed']];
+export const TABS = [['needs', 'Needs you', 'Nothing waiting'], ['started', 'Started', 'None started'], ['closed', 'Closed', 'None closed']];
 export function tabOf(row, nowS = Date.now() / 1000) {
   if (isOpen(row, nowS)) return 'needs';
   return row && row.status === 'accepted' ? 'started' : 'closed';
@@ -135,7 +135,16 @@ export function statusHTML(row, nowS = Date.now() / 1000) {
 }
 
 // The card's own headline when the gateway gives it, else its first sentence.
-export const titleOf = row => wholeName(noIds(row.title || ''), noIds(row.text)) || nameOf(row.text);
+// Its name. One cut by the gateway and not picked up by its words (it stops at "the live") is named by the first sentence
+// of the task it would run, when that is a name's length; with neither it is seen to be cut.
+const STOPS = /\s(?:the|a|an|your|its|their)\s[a-z]+$/;
+export function titleOf(row) {
+  const name = wholeName(noIds(row.title || ''), noIds(row.text));
+  if (!name) return nameOf(row.text);
+  if (!name.endsWith('…') && !(name.split(' ').length === 8 && STOPS.test(name))) return name;
+  const task = String(noIds(row.task) || '').replace(/\s+/g, ' ').match(/^.+?[.!?](?=\s|$)/)?.[0].replace(/\.$/, '') || '';
+  return task && task.length <= 110 && !/^Draft this\b/.test(task) ? task : `${name.replace(/…$/, '')}…`;
+}
 // Who it concerns, with where it came from after it when that is something else.
 export function whoOf(row, view = {}) {
   const src = row.source && typeof row.source === 'object' ? row.source : null;
@@ -185,7 +194,7 @@ export function initTodo(ctx) {
   const t = { data: null, busy: new Map() };
   const apiBase = () => (ctx.apiBase ? ctx.apiBase() : '');
   const looks = () => ({ busy: t.busy, apiBase: apiBase(), botAvatar: apiBase() ? `${apiBase()}/avatar` : '', botTitle: ctx.botTitle || 'Blatbot', icon });
-  const view = createDecide({ host: () => document.getElementById('todo-content'), name: 'suggested', icon, tabs: TABS, onTab: () => render() });
+  const view = createDecide({ host: () => document.getElementById('todo-content'), name: 'suggested', icon, tabs: TABS, mark: 'auto', onTab: () => render() });
 
   function renderOff() {
     const bar = document.querySelector('#todo .pb-actions');
@@ -206,9 +215,12 @@ export function initTodo(ctx) {
 
   async function refresh({ throwOnError = false, arrived = false } = {}) {
     try {
+      if (!t.data) view.waiting(true);
       t.data = await api(`/suggestions?limit=${LIMIT}`);
+      view.waiting(false);
       render({ arrived });
     } catch (error) {
+      view.failed();
       if (throwOnError) throw error;
       showNotice(`Suggested not refreshed: ${error.message}`, 'error');
     }

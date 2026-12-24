@@ -4,7 +4,7 @@
 // over with the outcome, the metric's history, the checklist, the log and the linked asks and
 // runs. Status, target, due and cadence change by clicking the value. Loaded by console.js.
 
-import { logoFor } from './logos.js?v=pass4';
+import { logoFor } from './logos.js?v=pass5';
 
 const STATUS = {
   proposed: { word: 'Proposed', tone: 'muted', mark: 'M12 7.5v5M12 15.8v.4' },
@@ -38,7 +38,7 @@ export function originIconFor(by, owner) {
 // have parallel paths (some step has two steps after it or waits on two), and only when the whole drawing fits the
 // card with every box at least NODE_MIN wide. A plain chain is always rows. These are pure, so tests/ hold them.
 export const NODE_MIN = 168;
-export const NODE = { max: 248, gx: 36, h: 64, gy: 14, pad: 4 };
+export const NODE = { max: 420, gx: 36, h: 64, gy: 14, pad: 4 };
 // the steps' side padding inside a card (24 at the left, 20 at the right)
 export const STEPS_PAD = 44;
 const depsOf = (m, by) => [...new Set(m.after || [])].filter(d => by.has(d) && d !== m.sid);

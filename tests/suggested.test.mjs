@@ -4,7 +4,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { verbFor, statusOf, isOpen, shownRows, serviceOf, markOf, noIds, nameOf, wordsOf, rowOf, openHTML, whoOf, TABS, OPEN_FOR_S, tabOf, whenText } from '../static/todo.js';
+import { verbFor, statusOf, isOpen, shownRows, serviceOf, markOf, noIds, nameOf, titleOf, wordsOf, rowOf, openHTML, whoOf, TABS, OPEN_FOR_S, tabOf, whenText } from '../static/todo.js';
 
 const read = p => readFileSync(new URL(`../${p}`, import.meta.url), 'utf8');
 const NOW = 1_800_000_000;
@@ -203,4 +203,11 @@ test('with the card\'s headline from the gateway: its name, who with where after
   assert.match(openHTML(r, { apiBase: '/api' }, NOW), /<dt>Who<\/dt><dd>Sam Doe<\/dd><dt>From<\/dt><dd>Club site<\/dd><dt>When<\/dt><dd>10 min ago<\/dd>/);
   // what Blatbot raised itself names Blatbot as who
   assert.deepEqual(whoOf(row({ refs: [], title: 'Check the deploy lock', who: '', source: null }), { botTitle: 'Blatbot' }), { who: 'Blatbot', where: '' });
+});
+
+test('a name that stops short is the first sentence of its task; with none it is seen to be cut', () => {
+  const cut = { title: 'Compare May 5 greenhouse notes with the live', text: "I'll read the page and compare it.", why: '' };
+  assert.equal(titleOf({ ...cut, task: 'Check that the May 5 greenhouse notes match the live page. Change nothing.' }), 'Check that the May 5 greenhouse notes match the live page');
+  assert.equal(titleOf({ ...cut, task: 'Draft this for Sam and show it to him.' }), 'Compare May 5 greenhouse notes with the live…');
+  assert.equal(titleOf({ ...cut, title: 'Pick helpers for the big greenhouse request list', task: 'Read the list. Then pick.' }), 'Pick helpers for the big greenhouse request list');
 });

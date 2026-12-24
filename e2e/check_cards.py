@@ -356,6 +356,34 @@ def main():
                 assert 'The last words of it.' in item.inner_text()
                 context.close()
 
+        def c12():
+            # The page stands at once: rows still being read are drawn as such, the parts that are in are drawn before the
+            # slowest is, and with nothing waiting it says so. Never a bare panel.
+            context = browser.new_context(viewport={'width': 1400, 'height': 900}); page = context.new_page(); page.set_default_timeout(12000)
+            held, asked = [], []
+            page.route('**/console/api/requests?*', lambda route: (asked.append(route.request.url), held.append(route)) if 'state=pending' in route.request.url else route.continue_())
+            page.route('**/console/api/proofs/open*', lambda route: route.fulfill(status=200, content_type='application/json', body=json.dumps({'proofs': [{'key': 'one', 'title': 'Greenhouse page', 'about': 'It.', 'on_approve': '', 'at': time.time() - 60, 'kind': 'photo', 'buttons': [], 'pictures': [], 'commented': False, 'failed': False, 'withheld': False}]})))
+            page.goto(FRONTEND + '/console/approvals')
+            expect(page.locator('#approvals .rows-coming')).to_be_visible()
+            expect(page.locator('#approvals [data-decide-open="proof-one"]')).to_be_visible()
+            expect(page.locator('#approvals .decide-none')).to_have_count(0)
+            page.wait_for_timeout(2200)
+            assert len(asked) == 1, asked          # the same read, still on its way, is not asked for twice
+            for route in held: route.fulfill(status=200, content_type='application/json', body='[]')
+            expect(page.locator('#approvals .rows-coming')).to_have_count(0)
+            context.close()
+            for body, status, word in (('[]', 200, 'Nothing waiting'), ('{"error": "no"}', 400, 'Not loaded')):
+                context = browser.new_context(viewport={'width': 1400, 'height': 900}); page = context.new_page(); page.set_default_timeout(12000)
+                errors = []; page.on('pageerror', lambda e: errors.append(str(e)))
+                page.route('**/console/api/requests?*', lambda route: route.fulfill(status=status, content_type='application/json', body=body))
+                page.route('**/console/api/proofs/open*', lambda route: route.fulfill(status=200, content_type='application/json', body='{"proofs": []}'))
+                page.route('**/console/api/schedules*', lambda route: route.fulfill(status=200, content_type='application/json', body='{"schedules": []}'))
+                page.goto(FRONTEND + '/console/approvals')
+                expect(page.locator('#approvals .decide-none h2')).to_have_text(word)
+                assert not errors, errors
+                context.close()
+
+        check(12, 'The page stands at once with rows still coming, asks for nothing twice, and says so when nothing waits or it could not load', c12)
         check(10, 'Nothing is cut without a sign: a row ends in a visible … on a whole word; an opened ask has its whole name', c10)
         check(11, 'A proof shows its picture over its words; one that is gone says so, with its words whole', c11)
         check(1, "Each card shows the card's headline, its words whole in order, and its trigger line", c1)

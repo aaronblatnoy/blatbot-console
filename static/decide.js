@@ -3,7 +3,7 @@
 // foot. The first open item is open on arrival. Up and down step to the next one in place; an answered one leaves and
 // the next slides in. In a window too narrow for both, the list and the decision are two steps.
 // It holds no data of its own: a page hands in its tabs and its items, each with the row to draw and the article to open.
-import { rowHTML, noneHTML, tabsHTML } from './rows.js?v=pass4';
+import { rowHTML, noneHTML, tabsHTML } from './rows.js?v=pass5';
 
 const MOVE = { duration: 280, easing: 'cubic-bezier(.2, .7, .2, 1)', fill: 'both' };
 const LEAVE = { duration: 180, easing: 'cubic-bezier(.2, .7, .2, 1)', fill: 'both' };
@@ -20,8 +20,8 @@ export function nextOpen(items, open, before = []) {
   return at >= 0 ? items[items.length - 1].key : items[0].key;
 }
 
-export function createDecide({ host: find, name, tabs, icon, onTab = () => {}, onDrawn = () => {} }) {
-  const d = { tab: tabs[0][0], items: [], order: [], open: '', drawn: '', reading: false, listHTML: '', limit: 60 };
+export function createDecide({ host: find, name, tabs, icon, mark = 'list', onTab = () => {}, onDrawn = () => {} }) {
+  const d = { tab: tabs[0][0], items: [], order: [], open: '', drawn: '', reading: false, listHTML: '', limit: 60, state: '' };
   const root = () => find()?.querySelector(':scope > .decide');
   const pane = () => root()?.querySelector('.decide-pane');
   const article = () => pane()?.querySelector(':scope > .decide-item:not(.is-out)');
@@ -57,9 +57,10 @@ export function createDecide({ host: find, name, tabs, icon, onTab = () => {}, o
   function drawList() {
     const box = root();
     if (!box) return;
-    const html = d.items.length
+    // While it is being read, rows still to come stand under the ones that are there.
+    const html = (d.items.length
       ? d.items.slice(0, d.limit).map(i => rowHTML({ ...i.row, item: `data-decide-row="${i.key}"`, attrs: `data-decide-open="${i.key}" aria-current="${i.key === d.open}"`, opens: false, body: null, cls: i.key === d.open ? 'is-picked' : '' })).join('')
-      : noneHTML();
+      : '') + (d.state === 'waiting' ? '<div class="rows-coming" aria-hidden="true"></div>' : '');
     const list = box.querySelector('.list');
     if (html === d.listHTML) return;
     const top = list.scrollTop;
@@ -77,6 +78,7 @@ export function createDecide({ host: find, name, tabs, icon, onTab = () => {}, o
     if (!box) return;
     const item = current();
     root().classList.toggle('is-empty', !item);
+    drawNone(!item && d.state !== 'waiting');
     root().classList.toggle('is-reading', d.reading && !!item);
     const at = d.items.indexOf(item);
     box.querySelector('[data-decide-step="-1"]').disabled = at <= 0;
@@ -102,6 +104,16 @@ export function createDecide({ host: find, name, tabs, icon, onTab = () => {}, o
     if (kept && item.restore) item.restore(fresh, kept);
     onDrawn(fresh, item);
   }
+  // Nothing on this tab: the page's own mark and one plain word for it, and the way to the next tab.
+  function drawNone(none) {
+    const [, , word] = tabs.find(t => t[0] === d.tab) || [];
+    const next = tabs[(tabs.findIndex(t => t[0] === d.tab) + 1) % tabs.length];
+    const html = !none ? '' : `<span class="tb-icon">${icon(mark)}</span><h2>${d.state === 'failed' ? 'Not loaded' : word || 'None'}</h2>${d.state === 'failed' ? '' : `<button type="button" class="button button-secondary" data-decide-tab="${next[0]}">${next[1]}</button>`}`;
+    const was = root().querySelector(':scope > .decide-none');
+    if ((was?.innerHTML || '') === html) return;
+    was?.remove();
+    if (html) root().insertAdjacentHTML('beforeend', `<div class="decide-none">${html}</div>`);
+  }
   function slideOut(el, direction) {
     el.classList.add('is-out');
     el.inert = true;
@@ -110,6 +122,10 @@ export function createDecide({ host: find, name, tabs, icon, onTab = () => {}, o
     el.querySelector('.decide-bar')?.animate([{ opacity: 1 }, { opacity: 0 }], LEAVE);
     el.querySelector('.decide-scroll').animate([{ opacity: 1, transform: 'none' }, { opacity: 0, transform: `translateY(${-direction * 20}px)` }], LEAVE).finished.then(() => el.remove(), () => el.remove());
   }
+
+  // Being read for the first time, or could not be: drawn as that, never as a bare panel.
+  function waiting(on) { d.state = on ? 'waiting' : ''; if (on) render([]); }
+  function failed() { if (d.state !== 'waiting') return; d.state = 'failed'; render(d.items); }
 
   function render(items, { arrived = false } = {}) {
     if (!frame()) return;
@@ -166,5 +182,5 @@ export function createDecide({ host: find, name, tabs, icon, onTab = () => {}, o
     return false;
   }
 
-  return { render, open, move, leave, onKey, current, get tab() { return d.tab; }, article };
+  return { render, waiting, failed, open, move, leave, onKey, current, get tab() { return d.tab; }, article };
 }

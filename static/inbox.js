@@ -7,8 +7,9 @@
 // him is brighter and heavier, one dealt with dimmer. A click opens it in place: its name, a few fact chips, what was
 // said as a message, and one named action when there is something to do.
 // Pure functions: console.js hands in its helpers (esc, clean, status, ...) and draws what these return.
-import { logoFor, sourceLogo } from './logos.js?v=pass4';
-import { rowHTML, markHTML as rowMark, dayHTML, tabsHTML, factsHTML } from './rows.js?v=pass4';
+import { logoFor, sourceLogo } from './logos.js?v=pass5';
+import { wholeName } from './clean.js?v=pass5';
+import { rowHTML, markHTML as rowMark, dayHTML, tabsHTML, factsHTML } from './rows.js?v=pass5';
 
 // Which state an event shows, or none when it is simply finished. The word and tone are the console's own table
 // for an inbox event (statusHTML('event', state) in console.js).
@@ -150,9 +151,10 @@ export function whatOf(event, clean = v => v, from = {}) {
     if (spoke) return { title: '', preview: firstWords(spoke[2]) };
     return subject ? { title: subject, preview: '' } : { title: '', preview: '' };
   }
-  let words = firstWords(clean(event?.preview));
+  const all = firstWords(clean(event?.preview));
+  let words = all;
   if (subject && words.toLowerCase().startsWith(subject.toLowerCase())) words = words.slice(subject.length).replace(/^[\s:,.;–—-]+/, '');
-  return { title: subject, preview: words };
+  return { title: wholeName(subject, all), preview: words };
 }
 
 // A failure leads to the page that holds what failed: the one action of an opened failed event.

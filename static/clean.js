@@ -275,15 +275,39 @@ export function stripMedia(text) {
 const DANGLES = /\s(?:and|or|but|the|a|an|to|with|of|for|in|on|is|it|as|at|by|from|that|you|your|every|be|able|whose|which|\+|&)$|[,:(+&-]$/i;
 export function wholeName(title, ...fuller) {
   const name = String(title ?? '').replace(/\s+/g, ' ').trim();
-  if (!name || name.endsWith('…') || name.split(' ').length < 6) return name;
+  if (!name || name.endsWith('…') || name.split(' ').length < 4) return name;
   for (const text of fuller) {
     const whole = String(text ?? '').replace(/\s+/g, ' ').trim();
-    if (!whole.startsWith(`${name} `)) continue;
+    if (!whole.toLowerCase().startsWith(`${name.toLowerCase()} `)) continue;
     const said = whole.match(/^.+?[.!?](?=\s|$)/)?.[0] || whole;
     return said.length <= 140 ? said.replace(/\.$/, '') : `${name}…`;
   }
   const open = name.split('(').length > name.split(')').length || name.split('"').length % 2 === 0;
-  return open || DANGLES.test(name) ? `${name.replace(/[\s,:(+&-]+$/, '')}…` : name;
+  return name.split(' ').length > 5 && (open || DANGLES.test(name)) ? `${name.replace(/[\s,:(+&-]+$/, '')}…` : name;
+}
+// An answer to someone, in a list: who asked and what, without the words every such row opens with
+// ("Answer Robin — Hi bot, when does it open" is "Robin: when does it open").
+export function askName(text, bot = '') {
+  const m = String(text ?? '').match(/^Answer (.{2,40}?) [—–-] (.+)$/s);
+  if (!m) return String(text ?? '');
+  const name = bot.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  const said = m[2].replace(new RegExp(`^(?:(?:hi|hey|hello)\\b[\\s,]*)?(?:@?${name || '\\b\\B'}\\b[\\s,:]*)?`, 'i'), '');
+  return `${m[1]}: ${said || m[2]}`;
+}
+// An ask's name whole. The gateway cuts "Answer Robin — ..." to its first words; what led to the ask, opened, holds each
+// message whole, so the name is the one it starts. `told`: that message is all there was, so it is not shown twice.
+export function askWhole(card = {}) {
+  const head = String(card.headline ?? '').replace(/\s+/g, ' ').trim();
+  const m = head.match(/^(Answer (.{2,40}?) [—–-] )(.+)$/);
+  if (!m) return { name: wholeName(head), told: false };
+  const cut = m[3].replace(/…$/, '');
+  const said = String(card.trigger_opened || card.trigger_line || '').replace(/^[^\p{L}\p{N}@]+/u, '').replace(/ · [^·\n]*$/, '').split(/\n\s*\n/).map(t => t.replace(/\s+/g, ' ').trim());
+  if (said[0].toLowerCase().startsWith(`${m[2].toLowerCase()}: `)) said[0] = said[0].slice(m[2].length + 2);
+  const whole = said.find(t => t.toLowerCase().startsWith(cut.toLowerCase()));
+  if (!whole) return { name: wholeName(head), told: false };
+  if (whole.length <= 160) return { name: `${m[1]}${whole}`, told: said.length === 1 };
+  const first = whole.match(/^.+?[.!?](?=\s|$)/)?.[0] || '';
+  return { name: `${m[1]}${first && first.length <= 160 ? first : `${cut}…`}`, told: false };
 }
 // Whether a name may still be cut: it holds as many words as the gateway keeps. What it is about is then shown with it.
 export const mayBeCut = name => /…$/.test(name) || String(name ?? '').trim().split(/\s+/).length === 8;

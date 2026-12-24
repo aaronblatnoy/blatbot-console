@@ -3,7 +3,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { short, rowHTML } from '../static/rows.js';
-import { wholeName, mayBeCut } from '../static/clean.js';
+import { wholeName, mayBeCut, askName, askWhole } from '../static/clean.js';
 
 test('a short line is whole; a cut one ends on a whole word and is seen to be cut', () => {
   assert.equal(short('Water the tomatoes'), 'Water the tomatoes');
@@ -47,4 +47,20 @@ test('how long ago is a number and a letter', () => {
 
 test('any row whose name arrived cut inside a bracket is seen to be cut', () => {
   assert.match(rowHTML({ title: 'Find the greenhouse watering plan (beds, paths' }), />Find the greenhouse watering plan \(beds, paths…<\/b>/);
+});
+
+test('an answer to someone is who asked and what', () => {
+  assert.equal(askName('Answer Robin — Hi Gardenbot, when does the greenhouse open', 'Gardenbot'), 'Robin: when does the greenhouse open');
+  assert.equal(askName('Answer Robin — when does it open', 'Gardenbot'), 'Robin: when does it open');
+  assert.equal(askName('Answer Robin — Hi Gardenbot', 'Gardenbot'), 'Robin: Hi Gardenbot');
+  assert.equal(askName('Send the seed list', 'Gardenbot'), 'Send the seed list');
+});
+
+test('an ask the gateway named by its first words is named by the whole message, and one message is not said twice', () => {
+  const card = { headline: 'Answer Robin — Hi Gardenbot, when does the', trigger_line: '↩ Robin: hi Gardenbot, when does the greenhouse open · 9:41 PM' };
+  assert.deepEqual(askWhole(card), { name: 'Answer Robin — hi Gardenbot, when does the greenhouse open', told: true });
+  const two = { ...card, trigger_opened: '↩ Robin: is it raining\n\nhi Gardenbot, when does the greenhouse open\n\nand the shed · 9:41 PM' };
+  assert.deepEqual(askWhole(two), { name: 'Answer Robin — hi Gardenbot, when does the greenhouse open', told: false });
+  assert.deepEqual(askWhole({ ...card, trigger_line: '↩ Robin: something else · 9:41 PM' }).told, false);
+  assert.deepEqual(askWhole({ headline: 'Send the seed list', trigger_line: '↩ Robin: please send it · 9:41 PM' }), { name: 'Send the seed list', told: false });
 });

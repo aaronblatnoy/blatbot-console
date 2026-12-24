@@ -1,22 +1,22 @@
-import { kindIcon, loadExtraRules } from './iconrules.js?v=pass4';
-import { initPrepared } from './prepared.js?v=pass4';
-import { initMemGraph } from './memgraph.js?v=pass4';
-import { initBrain } from './brain.js?v=pass4';
-import { initBrainAccess } from './brainaccess.js?v=pass4';
-import { initGoals } from './goals.js?v=pass4';
-import { initTodo, markOf as suggestionMark, titleOf as suggestionTitle, wordsOf, noIds } from './todo.js?v=pass4';
-import { initTerminal } from './terminal.js?v=pass4';
-import { initDreams } from './dreams.js?v=pass4';
-import { initArchitecture } from './architecture.js?v=pass4';
-import { initDuet } from './duet.js?v=pass4';
-import { initApprovalCards } from './approvalcard.js?v=pass4';
-import { createDecide } from './decide.js?v=pass4';
-import { initTools } from './tools.js?v=pass4';
-import { capabilityGroups, capabilitiesHTML, inListOrder } from './capgroups.js?v=pass4';
-import { logoFor } from './logos.js?v=pass4';
-import { inboxEvents, barHTML, inboxListHTML, openedHTML, INBOX_PAGE } from './inbox.js?v=pass4';
-import { rowHTML, markHTML, noneHTML, endHTML, tabsHTML, factsHTML, dayHTML, setRowOpen } from './rows.js?v=pass4';
-import { showText, foldAt, wholeSentences, dropClippedTail, wholeName } from './clean.js?v=pass4';
+import { kindIcon, loadExtraRules } from './iconrules.js?v=pass5';
+import { initPrepared } from './prepared.js?v=pass5';
+import { initMemGraph } from './memgraph.js?v=pass5';
+import { initBrain } from './brain.js?v=pass5';
+import { initBrainAccess } from './brainaccess.js?v=pass5';
+import { initGoals } from './goals.js?v=pass5';
+import { initTodo, markOf as suggestionMark, titleOf as suggestionTitle, wordsOf, noIds } from './todo.js?v=pass5';
+import { initTerminal } from './terminal.js?v=pass5';
+import { initDreams } from './dreams.js?v=pass5';
+import { initArchitecture } from './architecture.js?v=pass5';
+import { initDuet } from './duet.js?v=pass5';
+import { initApprovalCards } from './approvalcard.js?v=pass5';
+import { createDecide } from './decide.js?v=pass5';
+import { initTools } from './tools.js?v=pass5';
+import { capabilityGroups, capabilitiesHTML, inListOrder } from './capgroups.js?v=pass5';
+import { logoFor } from './logos.js?v=pass5';
+import { inboxEvents, barHTML, inboxListHTML, openedHTML, INBOX_PAGE } from './inbox.js?v=pass5';
+import { rowHTML, markHTML, noneHTML, endHTML, tabsHTML, factsHTML, dayHTML, setRowOpen } from './rows.js?v=pass5';
+import { showText, foldAt, wholeSentences, dropClippedTail, wholeName, askName, askWhole } from './clean.js?v=pass5';
 
 // Config comes from config.js, served beside this page. Every request this client
 // makes, including the live event stream, goes through these two values.
@@ -170,7 +170,19 @@ class ApiError extends Error {
   }
 }
 
-async function api(path, options = {}) {
+// The gateway answers one request at a time: the same read asked for while it is still on its way is that one read. A
+// write starts them afresh, so nothing after his press is answered from before it.
+const reading = new Map();
+function api(path, options = {}) {
+  if (options.method && options.method !== 'GET') { reading.clear(); return request(path, options).finally(() => reading.clear()); }
+  if (Object.keys(options).length) return request(path, options);
+  if (!reading.has(path)) {
+    const read = request(path).finally(() => { if (reading.get(path) === read) reading.delete(path); });
+    reading.set(path, read);
+  }
+  return reading.get(path).then(structuredClone);
+}
+async function request(path, options = {}) {
   const response = await fetch(`${API}${path}`, {
     ...options,
     headers: { 'Accept': 'application/json', ...(options.body ? { 'Content-Type': 'application/json' } : {}), ...options.headers },
@@ -799,7 +811,7 @@ function homeRows(tab) {
   return [...pendingRequests().map(request => {
     const card = approvalCards.cardOf(request);
     const key = `ask:${request.id}`;
-    return rowHTML({ attrs: `data-ln="${escapeHTML(key)}"`, mark: surfaceMark(cameFrom(card, request)), title: rowTitle(card.headline), when: relTime(request.created_at), at: request.created_at, needs: true,
+    return rowHTML({ attrs: `data-ln="${escapeHTML(key)}"`, mark: surfaceMark(cameFrom(card, request)), title: rowTitle(askWhole(card).name), when: relTime(request.created_at), at: request.created_at, needs: true,
       open: state.rowsOpen.has(key), body: approvalCards.html(request, { compact: true, bare: true }) });
   }), ...waitingProposals().map(row => homeRow(tab, `${row.kind}:${row.id}`, row, { mark: { html: icon('schedule') }, needs: true, when: homeWhen(row.since_text) }))];
 }
@@ -3603,7 +3615,16 @@ function recentProofs(list) {
 
 async function refreshApprovals({ throwOnError = false, arrived = false } = {}) {
   try {
-    const [pending, schedules, ledger, proofs] = await Promise.all([api('/requests?state=pending'), api('/schedules').catch(() => null), api('/approvals/ledger?limit=200').catch(() => null), api('/proofs/open').catch(() => null)]);
+    await null;      // the first route runs while this file is still being read: what is declared below it stands after this
+    const reads = [api('/requests?state=pending'), api('/schedules').catch(() => null), api('/approvals/ledger?limit=200').catch(() => null), api('/proofs/open').catch(() => null)];
+    if (!state.loaded.approvals) {
+      // The first time: the page stands at once and each part is drawn as it comes, not when the slowest has.
+      decisions.waiting(true); renderApprovals({ arrived });
+      reads[3].then(out => { if (out && !state.loaded.approvals) { state.proofs = recentProofs(out.proofs); renderApprovals(); } });
+      reads[2].then(out => { if (out && !state.loaded.approvals) { state.approvalsLedger = out.rows || []; if (decisions.tab === 'history') renderApprovals(); } });
+    }
+    const [pending, schedules, ledger, proofs] = await Promise.all(reads);
+    decisions.waiting(false);
     if (ledger) state.approvalsLedger = ledger.rows || [];
     await foldGone(pending);
     if (proofs) { const fresh = recentProofs(proofs.proofs); await foldGoneProofs(fresh); state.proofs = fresh; }
@@ -3613,6 +3634,7 @@ async function refreshApprovals({ throwOnError = false, arrived = false } = {}) 
     loadScopeLabels();
     renderApprovals({ arrived });
   } catch (error) {
+    decisions.failed();
     if (throwOnError) throw error;
     showNotice(`Approvals not refreshed: ${error.message}`, 'error');
   }
@@ -3625,7 +3647,7 @@ async function refreshApprovals({ throwOnError = false, arrived = false } = {}) 
 const LEDGER_TONE = { Approved: 'ok', Declined: 'bad', Disapproved: 'bad', Expired: 'off', Commented: 'wait' };
 const isoOf = seconds => (Number(seconds) > 0 ? new Date(Number(seconds) * 1000).toISOString() : '');
 const decisions = createDecide({ host: () => $('#approvals-content'), name: 'approvals', icon,
-  tabs: [['waiting', 'Waiting'], ['history', 'History']], onTab: () => renderApprovals() });
+  tabs: [['waiting', 'Waiting', 'Nothing waiting'], ['history', 'History', 'No history']], mark: 'approvals', onTab: () => renderApprovals() });
 
 // What he was typing, what he had open and the picture he had picked, kept when the item's own record changes under him.
 const keepAsk = el => ({ more: $('.acard-fold', el)?.dataset.open === 'true', open: !$('.decision-note', el)?.hidden, kind: $('.decision-note', el)?.dataset.kind || '',
@@ -3655,14 +3677,14 @@ function scheduleDecision(sch) {
 // Where an ask came from; one the bot put together by itself came from the bot.
 const cameFrom = (card, request) => (card.source === 'built' ? '' : card.source || request.surface);
 // Its name in the list: without the kind it opens with, and a repository by its own name.
-const rowTitle = text => String(text || '').replace(/^Suggested task:\s*/, '').replace(/(^|\s)[\w.-]+\/([\w.-]+)(?=\s|$)/g, '$1$2');
+const rowTitle = text => askName(text, BOT_TITLE).replace(/^Suggested task:\s*/, '').replace(/(^|\s)[\w.-]+\/([\w.-]+)(?=\s|$)/g, '$1$2');
 function waitingItems() {
   const proofs = (state.proofs || []).map(proof => ({ key: `proof-${proof.key}`, sign: JSON.stringify(proof), keep: keepAsk, restore: restoreAsk, html: () => approvalCards.proofHtml(proof),
     row: { mark: { html: icon('image') }, title: wholeName(proof.title, proof.about), when: relTime(proof.at), whenTitle: formatTime(isoOf(proof.at)), at: proof.at } }));
   const asks = pendingRequests().map(request => {
     const card = approvalCards.cardOf(request);
     return { key: `ask-${request.id}`, ask: request, sign: JSON.stringify([request.updated_at, request.card, request.scopes]), keep: keepAsk, restore: restoreAsk, html: () => approvalCards.html(request),
-      row: { mark: surfaceMark(cameFrom(card, request)), title: rowTitle(card.headline), when: relTime(request.created_at), whenTitle: formatTime(request.created_at) } };
+      row: { mark: surfaceMark(cameFrom(card, request)), title: rowTitle(askWhole(card).name), when: relTime(request.created_at), whenTitle: formatTime(request.created_at) } };
   });
   const held = (state.schedules || []).filter(sch => sch.needs_approval).map(sch => ({ key: `schedule-${sch.id}`, sign: JSON.stringify(sch), html: () => scheduleDecision(sch),
     row: { mark: { html: icon('schedule') }, title: sch.title, when: '' } }));
