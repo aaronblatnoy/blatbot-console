@@ -14,8 +14,8 @@ with no argument: it then serves this repo's frontend itself on a free port and 
   S1  every setting is a row (.setting-row.f-row, data-setting-name) with its control, in its group;
   S2  a row's words sit behind its name at rest, open on a click and shut on a second click;
   S3  a switch, a choice, a number and a text each post {name, value} to /settings, as before;
-  S4  the page is skinned: .f-skin on the section, the frame's page level behind it (the page card, main), the header a
-      48px row with its mark in a tile, cards on the frame's card level;
+  S4  the page wears the frame (2026-12-23, on every page): the frame's page level behind it, the header a
+      56px row with its mark in a tile, cards on the frame's card level;
   S5  at 390 the page never scrolls sideways, with a group and a row's words open;
   S6  the side menu and the page share the chat area's colouring (2026-12-17: "dark sidebar nonsidebar same
       coloring"): on Settings the menu's background is the chat side list's and the page's is the chat page's,
@@ -173,14 +173,13 @@ def main():
                   const root = getComputedStyle(document.documentElement);
                   const bg = el => getComputedStyle(el).backgroundColor;
                   const probe = v => { const d = document.createElement('div'); d.style.background = root.getPropertyValue(v); document.body.append(d); const c = bg(d); d.remove(); return c; };
-                  return { skinned: s.classList.contains('f-skin'), page: bg(s.closest('main')), wantPage: probe('--f-page'), barH: bar.getBoundingClientRect().height,
+                  return { page: (e => { for (let el = e; el && el !== document.body; el = el.parentElement) { const c = getComputedStyle(el).backgroundColor; if (c !== 'rgba(0, 0, 0, 0)' && c !== 'transparent') return c; } return getComputedStyle(document.body, '::before').backgroundColor; })(s.closest('main')), wantPage: probe('--f-page'), barH: bar.getBoundingClientRect().height,
                            tile: getComputedStyle(bar.querySelector('.pb-icon')).width, card: bg(card), wantCard: probe('--f-card') };
                 }""")
-                assert look['skinned'], look
                 assert look['page'] == look['wantPage'], look
                 assert look['card'] == look['wantCard'], look
-                assert abs(look['barH'] - 48) < 1, look
-                assert look['tile'] == '26px', look
+                assert abs(look['barH'] - 56) < 1, look
+                assert look['tile'] == '28px', look
                 context.close()
 
             def s5():
@@ -194,12 +193,12 @@ def main():
             def s6():
                 for width in (1400, 390):
                     context, page = open_page(width)
-                    gear = page.evaluate("() => ({ menu: getComputedStyle(document.querySelector('.side-panel')).backgroundColor, page: getComputedStyle(document.querySelector('main')).backgroundColor })")
+                    gear = page.evaluate("() => ({ menu: (e => { for (let el = e; el && el !== document.body; el = el.parentElement) { const c = getComputedStyle(el).backgroundColor; if (c !== 'rgba(0, 0, 0, 0)' && c !== 'transparent') return c; } return getComputedStyle(document.body, '::before').backgroundColor; })(document.querySelector('.side-panel')), page: (e => { for (let el = e; el && el !== document.body; el = el.parentElement) { const c = getComputedStyle(el).backgroundColor; if (c !== 'rgba(0, 0, 0, 0)' && c !== 'transparent') return c; } return getComputedStyle(document.body, '::before').backgroundColor; })(document.querySelector('main')) })")
                     page.goto(frontend + '/console/')
                     page.wait_for_selector('body[data-side="main"] .side')
-                    chat = page.evaluate("""() => ({ list: getComputedStyle(document.querySelector('.side'), '::before').backgroundColor,
-                                                   head: getComputedStyle(document.querySelector('.side-panel')).backgroundColor,
-                                                   page: getComputedStyle(document.querySelector('main')).backgroundColor })""")
+                    chat = page.evaluate("""() => ({ list: (e => { for (let el = e; el && el !== document.body; el = el.parentElement) { const c = getComputedStyle(el).backgroundColor; if (c !== 'rgba(0, 0, 0, 0)' && c !== 'transparent') return c; } return getComputedStyle(document.body, '::before').backgroundColor; })(document.querySelector('#side-workstreams')),
+                                                   head: (e => { for (let el = e; el && el !== document.body; el = el.parentElement) { const c = getComputedStyle(el).backgroundColor; if (c !== 'rgba(0, 0, 0, 0)' && c !== 'transparent') return c; } return getComputedStyle(document.body, '::before').backgroundColor; })(document.querySelector('.side-panel')),
+                                                   page: (e => { for (let el = e; el && el !== document.body; el = el.parentElement) { const c = getComputedStyle(el).backgroundColor; if (c !== 'rgba(0, 0, 0, 0)' && c !== 'transparent') return c; } return getComputedStyle(document.body, '::before').backgroundColor; })(document.querySelector('main')) })""")
                     assert chat['list'] == chat['head'], (width, chat)
                     if width > 760:
                         assert gear['menu'] == chat['list'], (width, gear, chat)
@@ -212,7 +211,7 @@ def main():
             check(1, 'Every setting is a row with its control, in its group', s1)
             check(2, "A row's words sit behind its name, open on a click and shut on a second", s2)
             check(3, 'A switch, a choice, a number and a text post the same payload to /settings', s3)
-            check(4, "The page wears the chat area's skin: page level, 48px header, mark tile, card level", s4)
+            check(4, "The page wears the chat area's skin: page level, 56px header, mark tile, card level", s4)
             check(5, 'At 390 nothing scrolls sideways', s5)
             check(6, "The side menu and the page share the chat area's colouring, at 1400 and 390", s6)
             browser.close()

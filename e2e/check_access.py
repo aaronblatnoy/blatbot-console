@@ -180,7 +180,7 @@ def main():
             check(page.locator("#ba-results .ba-fact").count() == 1 and page.locator("#brain-host [data-br-ep]").count() == 1,
                   f"[{width}] A16 the reader's list and episodes drawn", failures)
             check(page.locator(".ba-pick.is-as").count() == 1, f"[{width}] A16 the picker carries the mark", failures)
-            check(texts() == bars, f"[{width}] A16 no words added to the title bars {texts()}", failures)
+            check(texts() == bars, f"[{width}] A16 no words added to the title bars {bars} {texts()}", failures)
             if SHOTS:
                 page.screenshot(path=str(SHOTS / f"page-as-reader-{width}.png"), full_page=True)
             page.locator('#brain-host [data-br-tab="files"]').click()

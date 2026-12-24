@@ -5,7 +5,8 @@
 // words); a call reads as named fields; a proof is its pictures at the size the page allows.
 // html()/proofHtml() draw the open item of the decision view (decide.js); html(request, { compact: true }) draws the same
 // ask as a card inside something else (a goal), or bare inside its opened row (the Overview). Loaded by console.js, which hands over its helpers.
-import { factsHTML } from './rows.js?v=pass3';
+import { factsHTML } from './rows.js?v=pass4';
+import { wholeName, mayBeCut } from './clean.js?v=pass4';
 
 export const KIND_ICON = { email: 'mail', message: 'chat', calendar: 'calendar', web: 'web', code: 'code',
   access: 'permissions', question: 'bubble', other: 'approvals' };
@@ -72,7 +73,10 @@ export function initApprovalCards(ctx) {
     const card = shot.closest('.acard');
     const other = [...card.querySelectorAll('.shot-thumb:not(.is-gone)')].find(b => b.dataset.proofShot !== shot.dataset.shot);
     if (other) { card.querySelector(`.shot-thumb[data-proof-shot="${shot.dataset.shot}"]`)?.classList.add('is-gone'); other.click(); return; }
-    if (card.querySelector('.acard-fold[data-open="false"]')) toggleFold(card.querySelector('[data-card-more]'));
+    // It says so, and its words stand whole at once (no ease: its height is not known until it is laid out).
+    card.querySelector('.facts')?.insertAdjacentHTML('beforeend', `<span class="st" data-tone="bad">${media.matches('video') ? 'Film missing' : 'Picture missing'}</span>`);
+    const fold = card.querySelector('.acard-fold[data-open="false"]');
+    if (fold) { fold.style.transition = 'none'; toggleFold(card.querySelector('[data-card-more]')); fold.offsetHeight; fold.style.transition = ''; }
   }, true);
   // A picture takes its own shape as soon as it is known, never more than twice its own size.
   const arrived = event => {
@@ -100,9 +104,11 @@ export function initApprovalCards(ctx) {
   const CODE = /^(?:Command|Cwd|Path|Url|Query|Code)$/i;
   function panelHTML({ title = '', fields = [], body = [] }) {
     const rows = fields.filter(([, value]) => value);
-    return `<div class="letter">${title ? `<div class="letter-name">${text(title)}</div>` : ''}
+    // What it answers (the original email) is there under its name, shut; what it would do is open.
+    const shut = /^Original\b/.test(title);
+    return `<${shut ? 'details' : 'div'} class="letter">${title ? (shut ? `<summary class="letter-name">${text(title)}${icon('chev')}</summary>` : `<div class="letter-name">${text(title)}</div>`) : ''}
       ${rows.length ? `<dl class="letter-to">${rows.map(([name, value]) => `<dt>${text(name)}</dt><dd${name === 'Subject' ? ' class="is-subject"' : CODE.test(name) ? ' class="is-code"' : ''}>${text(value)}</dd>`).join('')}</dl>` : ''}
-      ${body.length ? `<div class="letter-words">${body.map(words => `<p>${linked(words)}</p>`).join('')}</div>` : ''}</div>`;
+      ${body.length ? `<div class="letter-words">${body.map(words => `<p>${linked(words)}</p>`).join('')}</div>` : ''}</${shut ? 'details' : 'div'}>`;
   }
   const blockHTML = b => (b.type === 'panel' ? panelHTML(b) : b.type === 'notes' ? `<div class="op-block is-quiet">${text(b.lines.join('\n'))}</div>` : `<p class="acard-part">${lines(b.text)}</p>`);
 
@@ -191,7 +197,8 @@ export function initApprovalCards(ctx) {
     const foldId = foldBody ? `acard-fold-${uid}` : '';
     const question = card.question && !(card.words || []).some(part => part.includes(card.question)) && !String(card.headline || '').includes(card.question)
       ? `<p class="acard-question">${lines(card.question)}</p>` : '';
-    const body = `${words(card)}${question}${triggerLine(card.trigger_line)}`;
+    // His order: what it would do (its name), the one line that led to it, then the original and the work.
+    const body = `${triggerLine(card.trigger_line)}${words(card)}${question}`;
     const note = `<div class="decision-note acard-edit" hidden>
         <textarea aria-label="${card.takes_words ? 'Your answer' : 'Your change'}" rows="3"></textarea>
         <button class="button button-primary" type="button" data-decision="edit">${card.takes_words ? 'Answer' : 'Change'}</button>
@@ -241,7 +248,7 @@ export function initApprovalCards(ctx) {
     clearTimeout(fold._settle);
     const still = fold.style.transition === 'none' || matchMedia('(prefers-reduced-motion: reduce)').matches;
     if (still || !inner) { fold.style.height = ''; return; }
-    const to = open ? inner.getBoundingClientRect().height : 0;
+    const to = open ? inner.offsetHeight : 0;
     fold.style.height = `${from}px`;
     fold.offsetHeight;                              // the start, drawn, so the change runs from it
     fold.style.height = `${to}px`;
@@ -277,14 +284,18 @@ export function initApprovalCards(ctx) {
     const thumb = (p, i) => `<button class="shot-thumb" type="button" data-proof-shot="${Number(p.n)}" aria-pressed="${i === 0}" aria-label="${text(p.caption || proof.title)}">
         ${p.kind === 'clip' ? `<video src="${esc(shotSrc(proof.key, p.n))}#t=0.1" muted playsinline preload="metadata"></video>` : `<img src="${esc(shotSrc(proof.key, p.n))}" alt="" loading="lazy">`}
       </button>`;
-    const more = [proof.about ? `<p class="acard-part">${lines(proof.about)}</p>` : '', proof.on_approve ? `<p class="acard-part">${lines(proof.on_approve)}</p>` : ''].join('');
+    const name = wholeName(proof.title, proof.about);
+    const about = proof.about && proof.about !== name ? proof.about : '';
+    const atRest = about && mayBeCut(name);     // a name that may be cut has its words with it, under the pictures
+    const more = [about && !atRest ? `<p class="acard-part">${lines(proof.about)}</p>` : '', proof.on_approve ? `<p class="acard-part">${lines(proof.on_approve)}</p>` : ''].join('');
     const foldId = more ? `${uid}-fold` : '';
     const labels = proof.labels || { approve: 'Approve', disapprove: 'Disapprove', comment: 'Comment' };
     return `<article class="acard kind-proof" data-proof-key="${key}" aria-labelledby="${uid}-head">
       <div class="decide-scroll">
-        <h2 class="decide-name" id="${uid}-head">${text(proof.title)}</h2>
+        <h2 class="decide-name" id="${uid}-head">${text(name)}</h2>
         ${factsHTML(['Proof', formatTime(proof.at)])}
         ${pics.length ? `<div class="shots">${shotHTML(proof.key, pics[0])}${pics.length > 1 ? `<div class="shot-strip">${pics.map(thumb).join('')}</div>` : ''}</div>` : ''}
+        ${atRest ? `<div class="acard-body"><p class="acard-part">${lines(about)}</p></div>` : ''}
         ${foldHTML(foldId, more)}
       </div>
       <footer class="decide-bar">

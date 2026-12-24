@@ -14,7 +14,7 @@
 .is-begin > .begin-last { display: block; flex: none; box-sizing: border-box; width: 100%; max-width: calc(var(--f-column) + 32px); height: 220px; margin: 20px auto auto; padding: 0 30px; animation: f-arrive var(--m-move) var(--f-ease); }
 .begin-last .ln-mark { display: none; }
 .begin-last.list { --ln: minmax(0, 1fr) 64px; }
-.begin-last .ln-what { grid-column: 1; }
+.list.begin-last .ln.is-plain > .ln-row > .ln-what { grid-column: 1; }
 .begin-last .ln-when { grid-column: 2; }
 .is-begin .density-btn { visibility: hidden; }
 /* the column beside the page already lists them while it is open */

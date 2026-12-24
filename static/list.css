@@ -39,9 +39,13 @@
 .ln:is(:hover, .is-open) .ln-mark { opacity: 1; }
 .ln.is-open .ln-what > b, .ln.is-open .ln-who > b { color: var(--f-fg); }
 
+/* a row with no one to name: its name takes their place */
+.ln.is-plain > .ln-row > .ln-what { grid-column: 2 / 4; }
+
 /* the brief row of the decision view: the mark, the name, when; where it stood under its name once dealt with */
-.list.is-brief { --ln: 20px minmax(0, 1fr) 64px; }
+.list.is-brief { --ln: 20px minmax(0, 1fr) 44px; }
 .is-brief :is(.ln-who, .ln-st:empty) { display: none; }
+.list.is-brief .ln.is-plain > .ln-row > .ln-what { grid-column: auto; }
 .is-brief .ln-row:has(.ln-st:not(:empty)) { height: 56px; grid-template-areas: "mark what when" "mark st st"; row-gap: 2px; align-content: center; }
 .is-brief .ln-row:has(.ln-st:not(:empty)) > .ln-mark { grid-area: mark; align-self: start; }
 .is-brief .ln-row:has(.ln-st:not(:empty)) > .ln-what { grid-area: what; }
@@ -88,6 +92,11 @@
 a.made-item:hover { background: var(--f-fill-2); color: var(--f-fg); }
 .made-item :is(img, .ic) { width: 14px; height: 14px; flex: none; object-fit: contain; }
 
+/* counts folded under a figures line keep its left edge */
+.section .ln-open > .ln-open-in > .figs, #runs-parts > .figs { margin-top: 0; }
+#outbox-fold > .ln-open-in, #runs-fold > .ln-open-in { padding: 0; margin: 0; }
+#outbox-fold > .ln-open-in > :last-child, #runs-fold > .ln-open-in > :last-child { margin-bottom: 0; }
+
 /* rows folded under a plain heading of their own */
 button.ln-day { display: flex; align-items: center; gap: 6px; width: 100%; border: 0; background: none; text-align: left; cursor: pointer; transition: color var(--m-state) var(--f-ease); }
 button.ln-day:hover { color: var(--f-fg); }
@@ -113,17 +122,10 @@ button.ln-day .ic { width: 14px; height: 14px; transition: transform var(--m-mov
 .under > .tabs { overflow: hidden; }
 .under > :is(select, .button) { flex: none; }
 .under > select { height: 28px; border-color: transparent; background-color: transparent; color: var(--f-fg-2); font-size: var(--t12); }
-/* where things came from, beside the tabs: a logo and its name; one menu when the window is narrow */
-.from { display: inline-flex; align-items: center; gap: 6px; font-size: var(--t12); }
-.from::after { display: none; }
-.from img { width: 14px; height: 14px; object-fit: contain; opacity: .7; transition: opacity var(--m-state) var(--f-ease); }
-.from:is(:hover, [aria-pressed="true"]) img { opacity: 1; }
-.from img.is-bot { border-radius: var(--r-full); object-fit: cover; }
-.from-tabs { gap: 14px; }
-.from-menu { display: none; }
 
 /* a page's figures: one quiet line of name and value, the small chart kept in it */
 .figs { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 28px; min-height: 48px; box-shadow: inset 0 calc(-1 * var(--f-hair)) 0 var(--f-line); }
+.figs:not(:has(*)) { display: none; }
 .figs:empty { display: none; }
 .fig { position: relative; display: inline-flex; align-items: center; gap: 8px; height: 32px; padding: 0; border: 0; background: none; color: var(--f-muted); font: 400 var(--t12)/1 var(--f-sans); text-decoration: none; white-space: nowrap; }
 .fig b { color: var(--f-fg); font-size: var(--t15); font-weight: 600; font-variant-numeric: tabular-nums; }
@@ -144,9 +146,12 @@ button.ln-day .ic { width: 14px; height: 14px; transition: transform var(--m-mov
 @container list (max-width: 620px) {
   .ln-row { grid-template-columns: 20px minmax(0, 1fr) auto; grid-template-areas: "mark who when" "mark what st"; row-gap: 2px; height: 56px; align-content: center; }
   .ln-mark { grid-area: mark; align-self: start; }
-  .ln-who { grid-area: who; } .ln-what { grid-area: what; } .ln-st { grid-area: st; justify-self: end; } .ln-when { grid-area: when; }
+  .ln-who { grid-area: who; } .ln-what, .ln.is-plain > .ln-row > .ln-what { grid-area: what; }
+  .ln.is-plain > .ln-row { grid-template-areas: "mark what when" "mark st st"; }
+  .ln.is-plain > .ln-row:not(:has(.ln-st:not(:empty))) { height: 40px; grid-template-areas: "mark what when"; }
+  .ln.is-plain > .ln-row:not(:has(.ln-st:not(:empty))) > .ln-st { display: none; }
+  .ln-st { grid-area: st; justify-self: end; } .ln-when { grid-area: when; }
   .ln.is-needs > .ln-row::after { top: 25px; }
 }
-@media (max-width: 1240px) { .from-tabs { display: none; } .under > .from-menu { display: block; } }
 @media (max-width: 760px) { .tabs { gap: 16px; } .under { flex-wrap: wrap; } .under > .tabs { overflow-x: auto; scrollbar-width: none; } }
 @media (prefers-reduced-motion: reduce) { .ln-row, .ln-open, .ln-open-in, .tab, .tab::after, .fig { transition: none; } }

@@ -20,8 +20,10 @@ run's own backend. It checks:
   C6  the Overview's waiting block draws the same cards;
   C7  with no card served (a gateway from before), the page draws the asks the way it did.
 """
+import base64
 import json
 import sys
+import time
 from pathlib import Path
 
 from playwright.sync_api import expect, sync_playwright
@@ -73,12 +75,15 @@ def main():
             route.fulfill(status=200, content_type='application/json',
                           body=json.dumps({'ok': True, 'state': 'approved', 'line': line, 'error': ''}))
 
-        def open_page(width, path='/console/approvals'):
+        def open_page(width, path='/console/approvals', proofs=None, picture=None):
             context = browser.new_context(viewport={'width': width, 'height': 900 if width > 500 else 844})
             page = context.new_page()
             page.set_default_timeout(12000)
             page.route('**/console/api/requests?*', requests_route)
             page.route('**/console/api/requests/decide', decide_route)
+            if proofs is not None:
+                page.route('**/console/api/proofs/open*', lambda route: route.fulfill(status=200, content_type='application/json', body=json.dumps({'proofs': proofs})))
+                page.route('**/console/api/proofs/picture*', picture)
             page.goto(FRONTEND + path)
             page.wait_for_selector('#main [data-view]:not([hidden]) [data-decide-open], #main [data-view]:not([hidden]) .acard, #main [data-view]:not([hidden]) .approval-row')
             page.wait_for_timeout(500)
@@ -119,7 +124,7 @@ def main():
                             assert found > at, ('a word part is missing or out of order', line, body)
                             at = found
                 if c['trigger_line']:
-                    shown = ' '.join(el.locator('.acard-trigger').inner_text().split())
+                    shown = ' '.join(el.locator('.acard-trigger').first.inner_text().split())
                     assert ' '.join(c['trigger_line'].split()).endswith(shown.lstrip('↩ ').strip()) or ' '.join(c['trigger_line'].split()) == shown, (shown, c['trigger_line'])
             mail = card_of(page, by_kind('email')['id'])
             letter = by_kind('email')['card']['email']
@@ -229,7 +234,7 @@ def main():
                 for b in page.locator('#approvals [data-card-more]').all():
                     b.click()
                 page.wait_for_timeout(450)
-                text = page.locator('#approvals').inner_text()
+                text = page.locator('#approvals .decide-pane').inner_text()     # what is open is whole; a row may end in a visible …
                 assert '…' not in text and '...' not in text
                 assert not page.evaluate('document.documentElement.scrollWidth > document.documentElement.clientWidth + 1'), 'scrolls sideways'
                 cut = page.evaluate("""() => [...document.querySelectorAll('#approvals .acard *')].filter(e => getComputedStyle(e).textOverflow === 'ellipsis' && e.scrollWidth > e.clientWidth + 1).length""")
@@ -240,12 +245,12 @@ def main():
         def c6():
             served.update(cards=True, pending=list(CARDS))
             context, page = open_page(1400, '/console/overview')
-            block = page.locator('#home-content .home-waiting')
+            block = page.locator('#home-now')
             # one row each at rest; it opens in place to the same words and the same buttons
-            expect(block.locator('.home-asks > .ln')).to_have_count(len(CARDS))
+            expect(block.locator('.list > .ln:has(.acard)')).to_have_count(len(CARDS))
             for r in CARDS:
                 row = block.locator(f'.ln:has(.acard[data-request-id="{r["id"]}"])')
-                assert row.locator('.ln-what > b').get_attribute('title') or row.locator('.ln-what > b').inner_text().strip() == r['card']['headline']
+                assert r['card']['headline'].startswith(row.locator('.ln-what > b').inner_text().strip()) or row.locator('.ln-what > b').inner_text().strip() == r['card']['headline']
                 assert row.locator('.ln-open').evaluate('el => el.getBoundingClientRect().height') < 1
                 row.locator('.ln-row').click(); page.wait_for_timeout(400)
                 expect(row.locator('.acard-actions .button').first).to_be_visible()
@@ -304,6 +309,55 @@ def main():
             expect(page.locator('#approvals .decide-side')).to_be_visible()
             context.close()
 
+        def c10():
+            # Nothing is cut without a sign (2026-12-23): a row's name is whole, or ends on a whole word and a visible …;
+            # what is open has its whole name and its whole words.
+            LONG = 'Move the greenhouse opening to the second Saturday in May and tell everyone who said they would come to the first one'
+            first = json.loads(json.dumps(CARDS[0])); first['card']['headline'] = LONG
+            served.update(cards=True, pending=[first, *CARDS[1:]])
+            for width in (1400, 390):
+                context, page = open_page(width)
+                for r in served['pending']:
+                    name = page.locator(f'#approvals [data-decide-open="ask-{r["id"]}"] .ln-what > b').inner_text().strip()
+                    whole = r['card']['headline'].removeprefix('Suggested task: ')
+                    assert name == whole or (name.endswith('…') and whole.startswith(name[:-1]) and whole[len(name) - 1] in ' ,;:.'), (width, name, whole)
+                page.locator(f'#approvals [data-decide-open="ask-{first["id"]}"]').click(); page.wait_for_timeout(400)
+                head = page.locator('#approvals .decide-item:not(.is-out) .decide-name')
+                assert head.inner_text().strip() == LONG
+                assert head.evaluate('e => e.scrollWidth <= e.clientWidth + 1 && e.scrollHeight <= e.clientHeight + 1')
+                context.close()
+
+        def c11():
+            # A proof is there to be looked at: its picture stands large over its words, and one the gateway no longer
+            # has says so and shows its words whole.
+            PNG = base64.b64decode('iVBORw0KGgoAAAANSUhEUgAAAAIAAAABCAYAAAD0In+KAAAADklEQVR42mNkYPj/n4GBAQAJBAIA0wbUuwAAAABJRU5ErkJggg==')
+            ABOUT = 'The greenhouse page on a phone and on a desk. ' * 6 + 'The last words of it.'
+            def proof(key, title, n):
+                return {'key': key, 'title': title, 'about': ABOUT, 'on_approve': '', 'at': time.time() - 3600, 'kind': 'deliverable', 'buttons': ['Approve', 'Disapprove', 'Comment'], 'labels': {'approve': 'Approve', 'disapprove': 'Disapprove', 'comment': 'Comment'},
+                        'pictures': [{'n': i, 'kind': 'photo', 'caption': ''} for i in range(n)], 'commented': False, 'failed': False, 'withheld': False}
+            served.update(cards=True, pending=[])
+            proofs = [proof('one', 'Greenhouse page', 1), proof('many', 'Greenhouse page, three widths', 3), proof('gone', 'Greenhouse page, lost', 1)]
+            for width in (1400, 390):
+                context, page = open_page(width, proofs=proofs, picture=lambda route: route.fulfill(status=404, body='') if 'key=gone' in route.request.url else route.fulfill(status=200, content_type='image/png', body=PNG))
+                for key, strip in (('one', 0), ('many', 3)):
+                    if width < 500 and page.locator('#approvals [data-decide-back]').is_visible(): page.locator('#approvals [data-decide-back]').click()
+                    page.locator(f'#approvals [data-decide-open="proof-{key}"]').click(); page.wait_for_timeout(600)
+                    item = page.locator('#approvals .decide-item:not(.is-out)')
+                    box = item.locator('.shot img').bounding_box()
+                    assert box and box['height'] >= 1 and item.locator('.shot-thumb').count() == strip, (key, box)
+                    assert item.locator('.shot').evaluate("e => { const f = e.closest('.acard').querySelector('.acard-fold'); return e.getBoundingClientRect().top < f.getBoundingClientRect().top; }")
+                    expect(item.locator('.acard-fold')).to_have_attribute('data-open', 'false')
+                if width < 500: page.locator('#approvals [data-decide-back]').click()
+                page.locator('#approvals [data-decide-open="proof-gone"]').click()
+                item = page.locator('#approvals .decide-item:not(.is-out)')
+                expect(item.locator('.facts')).to_contain_text('Picture missing')
+                page.wait_for_timeout(400)
+                assert item.locator('.acard-fold').evaluate('e => e.clientHeight >= e.firstElementChild.offsetHeight && e.clientHeight > 60'), 'its words are clipped'
+                assert 'The last words of it.' in item.inner_text()
+                context.close()
+
+        check(10, 'Nothing is cut without a sign: a row ends in a visible … on a whole word; an opened ask has its whole name', c10)
+        check(11, 'A proof shows its picture over its words; one that is gone says so, with its words whole', c11)
         check(1, "Each card shows the card's headline, its words whole in order, and its trigger line", c1)
         check(2, "The buttons are the card's own, in its order, named as on Telegram", c2)
         check(3, 'Each button posts the decision the same tap makes, and a settled card folds away', c3)

@@ -268,3 +268,22 @@ export function stripMedia(text) {
   out = out.replace(/^[ \t]*[-\u2022]?[ \t]*[^\n]*\((?:image|audio|video|application|text)\/[\w.+-]+\)[ \t]*$/gim, () => { photos += 1; return ''; });
   return { text: out.replace(/\n{3,}/g, '\n\n').trim(), photos, refs };
 }
+
+// A name the gateway cut to its first words with no mark (its titles hold about eight): when a fuller text of the same
+// record goes on from it, that text's first sentence is the name; else one that plainly stops short (on a joining word,
+// inside a bracket or a quote) ends in a visible "…". A name is never left cut without a sign (2026-12-23).
+const DANGLES = /\s(?:and|or|but|the|a|an|to|with|of|for|in|on|is|it|as|at|by|from|that|you|your|every|be|able|whose|which|\+|&)$|[,:(+&-]$/i;
+export function wholeName(title, ...fuller) {
+  const name = String(title ?? '').replace(/\s+/g, ' ').trim();
+  if (!name || name.endsWith('…') || name.split(' ').length < 6) return name;
+  for (const text of fuller) {
+    const whole = String(text ?? '').replace(/\s+/g, ' ').trim();
+    if (!whole.startsWith(`${name} `)) continue;
+    const said = whole.match(/^.+?[.!?](?=\s|$)/)?.[0] || whole;
+    return said.length <= 140 ? said.replace(/\.$/, '') : `${name}…`;
+  }
+  const open = name.split('(').length > name.split(')').length || name.split('"').length % 2 === 0;
+  return open || DANGLES.test(name) ? `${name.replace(/[\s,:(+&-]+$/, '')}…` : name;
+}
+// Whether a name may still be cut: it holds as many words as the gateway keeps. What it is about is then shown with it.
+export const mayBeCut = name => /…$/.test(name) || String(name ?? '').trim().split(/\s+/).length === 8;

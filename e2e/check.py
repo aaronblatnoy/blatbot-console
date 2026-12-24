@@ -896,9 +896,10 @@ def main():
                 assert short.bounding_box()['height'] < 60, short.bounding_box()   # one line, never split mid-word
                 page.evaluate("localStorage.setItem('console.density','compact')"); page.reload(); page.wait_for_selector('#ws-thread .msg-first'); page.wait_for_timeout(300)
                 cut = page.evaluate("""() => [...document.querySelectorAll('.msg-first, .side .nav-text, .ws-sess-name, .chan-bar h1')].filter(e => e.offsetParent)
-                    .map(e => [e.textContent, e.scrollWidth > e.clientWidth + 1 && getComputedStyle(e).overflowX !== 'visible', getComputedStyle(e).textOverflow])""")
-                for text, over, tov in cut:
-                    assert not over and tov != 'ellipsis' and not text.rstrip().endswith(('…', '..')), (text, over, tov)
+                    .map(e => [e.textContent, e.scrollWidth > e.clientWidth + 1 && getComputedStyle(e).overflowX !== 'visible', getComputedStyle(e).textOverflow, e.dataset.full || e.textContent])""")
+                for text, over, tov, whole in cut:
+                    # one line: whole, or cut on a whole word and seen to be cut
+                    assert not over and tov != 'ellipsis' and (text == whole or (text.endswith('…') and whole.startswith(text[:-1]))), (text, over, tov)
                 page.evaluate("localStorage.removeItem('console.density')")
             page.unroute('**/console/api/workstreams/thread*')
             page.set_viewport_size({'width': 1400, 'height': 900})
@@ -1562,7 +1563,7 @@ def main():
             # Calm (2026-12-12): at rest a node keeps a chip only for what waits on the owner or is wrong;
             # every other count moved into the node's opened panel, where its value leads to the same set.
             open_overview(1400)
-            want = {'runs': {'done today': 'runs?show=done', 'stuck': '#home-stuck-title'}, 'outbox': {'queued': 'outbox', 'held': 'outbox'},
+            want = {'runs': {'done today': 'runs?show=done', 'stuck': '#home-stuck'}, 'outbox': {'queued': 'outbox', 'held': 'outbox'},
                     'timers': {'follow-up': 'timers', 'schedule': 'timers'}, 'goals': {'waiting': 'goals', 'met': 'goals'},
                     'inbox': {'done': 'inbox'}, 'speaking': {'quiet': 'outbox'}}
             seen = 0
@@ -1593,9 +1594,9 @@ def main():
             if stuck.count():
                 stuck.click()
             else:
-                open_part('runs').locator('a.pill-link[data-arch-chip="#home-stuck-title"]').click()
+                open_part('runs').locator('a.pill-link[data-arch-chip="#home-stuck"]').click()
             assert page.evaluate('location.pathname') == '/console/overview'
-            page.wait_for_function("document.activeElement && document.activeElement.id === 'home-stuck-title'")
+            expect(page.locator('[data-home-tab="stuck"]')).to_have_attribute('aria-pressed', 'true')
             open_overview(400)
             panel = open_part('outbox', 400)
             panel.locator('a.pill-link').first.click()
@@ -1951,12 +1952,12 @@ def main():
                 for cell, side in (('.ln-mark', 'left'), ('.ln-what', 'left'), ('.ln-st', 'left'), ('.ln-when', 'right')):
                     xs = page.locator('#approvals .decide-side ' + cell).evaluate_all('(es, side) => es.map(e => Math.round(e.getBoundingClientRect()[side]))', side)
                     assert max(xs) - min(xs) <= 1, (cell, xs)
-                # one line, a long title ends on a whole word with the whole of it in its title
+                # one line, a long title ends on a whole word and a visible … with the whole of it in its title
                 for el in page.locator('#approvals .decide-side .ln-row > *').all():
                     if el.is_visible(): assert el.bounding_box()['height'] < 30, el.inner_text()
                 long = page.locator('#approvals .decide-side .ln-what > b').nth(3)
                 shown = long.inner_text().strip(); whole = LEDGER[3]['title']
-                assert shown != whole and whole.startswith(shown) and whole[len(shown)] == ' ' and not shown.endswith(('…', '..')), shown
+                assert shown != whole and shown.endswith('…') and whole.startswith(shown[:-1]) and whole[len(shown) - 1] in ' ,;:.', shown
                 assert whole in (long.get_attribute('title') or long.get_attribute('data-full') or ''), 'the whole of it stays with the row'
                 # each opens beside the list: its name whole, its verdict, his words; one with no words shows none
                 item = page.locator('#approvals .decide-item:not(.is-out)')
@@ -2061,7 +2062,7 @@ def main():
                     page.wait_for_timeout(300)
                     name = row.locator('.nav-text')
                     shown = name.inner_text().strip()
-                    assert shown != LONG and LONG.startswith(shown) and LONG[len(shown)] == ' ' and not shown.endswith(('…', '..')), (width, shown)
+                    assert shown != LONG and shown.endswith('…') and LONG.startswith(shown[:-1]) and LONG[len(shown) - 1] in ' ,;:.', (width, shown)
                     assert row.get_attribute('title') == LONG, row.get_attribute('title')
                     lines = page.evaluate("""el => { const r = document.createRange(); r.selectNodeContents(el); return new Set([...r.getClientRects()].map(q => Math.round(q.top / 4))).size; }""", name.element_handle())
                     assert lines == 1, (width, lines)

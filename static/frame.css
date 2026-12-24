@@ -323,3 +323,5 @@ dialog::backdrop { background: var(--f-veil); }
 :root[data-keyboard] :is(input:not([type="checkbox"], [type="radio"], [type="range"], [type="button"], [type="submit"]), textarea, select[multiple], [contenteditable], h1, main):focus-visible { outline: none !important; }
 
 @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; transition: none !important; } }
+/* a bar with a search or a picker in it: on a phone they go under its name, which keeps its room */
+@media (max-width: 760px) { :is(.card, #memory section) > .title-bar:has(form, select, input, .segmented, .button) { flex-wrap: wrap; row-gap: 8px; } }

@@ -86,8 +86,10 @@ test('a row is its mark, its name and when; where it stands only once it is deal
 test('opened, an open suggestion shows what and why and its card\'s named buttons: the verb, Skip, More', () => {
   const html = openHTML(row(), {}, NOW);
   assert.match(html, /<h2 class="decide-name">Sam Doe asked on the club form whether he can join<\/h2>/);
-  assert.match(html, /Sam Doe asked on the club form whether he can join\. I would check the policy and draft a reply\./);
-  assert.match(html, /class="acard-trigger">[\s\S]*He wrote a few minutes ago\./);
+  // at rest: its name, the one line on why now, a few facts and its buttons; what it is and what it would run are behind More
+  const rest = strip(html.replace(/<div class="acard-fold"[\s\S]*?<\/div><\/div>/, ''));
+  assert.equal(rest, 'Sam Doe asked on the club form whether he can join He wrote a few minutes ago. When 10 min ago Draft Skip More');
+  assert.match(html, /class="acard-fold"[^>]*data-open="false"[\s\S]*I would check the policy and draft a reply\./);
   assert.match(html, /data-sg-act="yes"[^>]*>Draft<\/button>/);
   assert.match(html, /class="button button-quiet" data-sg-act="no"[^>]*>Skip<\/button>/);
   assert.equal((html.match(/button-primary/g) || []).length, 1);
@@ -99,8 +101,8 @@ test('opened, an open suggestion shows what and why and its card\'s named button
 
 test('where it stands is one plain word from its record, coloured by tone, in its own column', () => {
   const at = (over) => statusOf(row(over), NOW);
-  assert.deepEqual(at({}), { word: 'Waiting on you', tone: 'wait' });
-  assert.deepEqual(at({ status: 'expired', created_at: NOW - 3600 }), { word: 'Waiting on you', tone: 'wait' });
+  assert.deepEqual(at({}), { word: 'Needs you', tone: 'wait' });
+  assert.deepEqual(at({ status: 'expired', created_at: NOW - 3600 }), { word: 'Needs you', tone: 'wait' });
   assert.deepEqual(at({ status: 'accepted' }), { word: 'Started', tone: 'ok' });
   assert.deepEqual(at({ status: 'dismissed' }), { word: 'Skipped', tone: 'off' });
   assert.deepEqual(at({ status: 'expired', created_at: NOW - 2 * OPEN_FOR_S }), { word: 'Lapsed', tone: 'off' });
@@ -110,7 +112,8 @@ test('one he answered reads as answered: no buttons, its word in the status colu
   for (const [status, word, tone] of [['accepted', 'Started', 'ok'], ['dismissed', 'Skipped', 'off'], ['expired', 'Lapsed', 'off']]) {
     const html = openHTML(row({ status, created_at: NOW - 2 * OPEN_FOR_S }), {}, NOW);
     assert.doesNotMatch(html, /data-sg-act/, status);
-    assert.match(html, new RegExp(`<span class="st" data-tone="${tone}">${word}</span>`), status);
+    assert.match(html, new RegExp(`<dt>Status</dt><dd>${word}</dd>`), status);
+    assert.match(rowOf(row({ status, created_at: NOW - 2 * OPEN_FOR_S }), {}, NOW).status, new RegExp(`data-tone="${tone}">${word}<`), status);
     assert.doesNotMatch(html, /prep-stamp|class="pill|class="stamp/, status);
   }
 });
@@ -197,7 +200,7 @@ test('with the card\'s headline from the gateway: its name, who with where after
   const r = row({ title: 'Draft a reply about joining', who: 'Sam Doe', source: { key: 'forms', group: 'Clubs', connection: 'sample-site', title: 'Club site', logo: 'club.example' } });
   assert.equal(rowOf(r, { apiBase: '/api' }, NOW).title, 'Draft a reply about joining');
   assert.deepEqual(whoOf(r, { apiBase: '/api' }), { who: 'Sam Doe', where: 'Club site' });
-  assert.match(openHTML(r, { apiBase: '/api' }, NOW), /<div class="facts"><span>Sam Doe<\/span><span>Club site<\/span><span>10 min ago<\/span><\/div>/);
+  assert.match(openHTML(r, { apiBase: '/api' }, NOW), /<dt>Who<\/dt><dd>Sam Doe<\/dd><dt>From<\/dt><dd>Club site<\/dd><dt>When<\/dt><dd>10 min ago<\/dd>/);
   // what Blatbot raised itself names Blatbot as who
   assert.deepEqual(whoOf(row({ refs: [], title: 'Check the deploy lock', who: '', source: null }), { botTitle: 'Blatbot' }), { who: 'Blatbot', where: '' });
 });

@@ -18,7 +18,7 @@ The rules, each page at rest (as loaded, nothing opened or hovered):
   K4  no chip shows a zero or a normal state (On, Live, Done, Sent, Connected, Ready, ...);
   K5  one indicator of whether the bot is up: the rail's; no other live or status chip, and none
       on the Architecture card;
-  K6  nothing is cut with an ellipsis, by the styles or in the text;
+  K6  nothing is cut by the styles' ellipsis; a line the console cut to its room ends on a whole word and a visible …, with the whole in its title;
   K7  at 390 the page never scrolls sideways;
 and the counts (2026-12-12 20:03), at 1400:
   K8  the Overview at rest, beside its pages list: at most 60 text elements, no chip but one for something failing, no
@@ -148,7 +148,7 @@ def main():
           lambda: each(lambda m, w: (m['chipsZero'] or m['chipsNormal']) and [c['text'] for c in m['chipList'] if (c['zero'] or c['normal']) and not c['live']][:6]))
     check(5, "One indicator of whether the bot is up (the rail's); no other live or status chip",
           lambda: each(lambda m, w: m['status_chips'] and m['status_chips'][:4]))
-    check(6, 'Nothing is cut with an ellipsis, by the styles or in the text',
+    check(6, 'Nothing is cut by an ellipsis the styles draw, and no text arrives cut',
           lambda: each(lambda m, w: m['ellipsis'] and m['ellipsis'][:4]))
     check(11, 'Text in a row, a heading, a tab, a stamp or a chip never wraps',
           lambda: each(lambda m, w: m['wrapped'] and m['wrapped'][:4]))
