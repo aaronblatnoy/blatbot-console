@@ -175,3 +175,10 @@ test('code in a fence keeps its indentation while the prose around it is tidied'
   assert.ok(out.includes('    return a + b'), out);
   assert.ok(out.startsWith('Here it is:'), out);
 });
+
+test('a fold never ends on a line that only opens what follows', () => {
+  const text = ['The greenhouse is nearly ready.', '', 'The paths are laid and the beds are filled, and the watering runs on its own from six in the morning.', '- Done so far:', ...Array.from({ length: 8 }, (_, i) => `- bed number ${i + 1} is planted and labelled`)].join('\n');
+  const { head, rest } = foldLead(text);
+  assert.doesNotMatch(head, /:\s*$/);
+  assert.match(rest, /^- Done so far:/);
+});

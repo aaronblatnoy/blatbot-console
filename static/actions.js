@@ -3,8 +3,8 @@
 // one status word, and when. The outcome shown is one named menu beside the page's tabs, no counts (owner, 2026-12-21: the
 // outcome stamps and their counted chips "are completely out of place with the rest of the design language"). The words and
 // tones come from the console's table for a prepared action (statusOf('prepared', outcome) in console.js). Pure functions.
-import { logoFor, sourceLogo } from './logos.js?v=pass5';
-import { rowHTML as row, noneHTML } from './rows.js?v=pass5';
+import { logoFor, sourceLogo } from './logos.js?v=pass6';
+import { rowHTML as row, noneHTML } from './rows.js?v=pass6';
 
 // The outcomes offered, in this order, each when the list holds one; any other after them.
 export const PRIMARY = ['pending', 'preparing', 'done', 'taken', 'declined', 'lapsed', 'failed'];

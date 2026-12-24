@@ -9,12 +9,12 @@
 // reply is read back into the thread like every other message. A new session starts a code change
 // (POST /code/change), whose merge comes back as an ordinary ask.
 
-import { showText, showTitle, foldLead, splitRunOn, sessionName, splitRouting, splitQuote, stripMedia, wholeSentences, dropClippedTail, splitInlineBullets } from './clean.js?v=pass5';
+import { showText, showTitle, foldLead, splitRunOn, sessionName, splitRouting, splitQuote, stripMedia, wholeSentences, dropClippedTail, splitInlineBullets } from './clean.js?v=pass6';
 
 // No blobs at rest: a message past about four lines or 280 characters shows its lead and structure;
 // the rest opens from one control (clean.js foldLead).
 const PREVIEW_CHARS = 240; // the API's short preview; a message longer than this has its whole text fetched
-import { rowHTML } from './rows.js?v=pass5';
+import { rowHTML } from './rows.js?v=pass6';
 
 export function initDuet(deps) {
   const { botTitle = 'Blatbot', apiBase = () => '/console/api', api, post, escapeHTML, icon, avatar, channelMark, formatTime, showNotice, state, navigate, surfaceWord, relTime } = deps;
@@ -231,6 +231,18 @@ export function initDuet(deps) {
   // text stays in its title. Runs after each draw and on resize.
   let fitWatch = null;
   function watchPage() { fitWatch.observe(document.body, { childList: true, subtree: true }); }
+  // All a message says, folded or not, without the words of its controls.
+  function wholeWords(card) {
+    if (!card) return '';
+    const rest = card.querySelector('.fold-rest'); const word = card.querySelector('[data-fold-word]');
+    const shut = rest?.hidden;
+    if (rest) rest.hidden = false;
+    if (word) word.hidden = true;
+    const text = card.innerText.trim();
+    if (rest) rest.hidden = shut;
+    if (word) word.hidden = false;
+    return text;
+  }
   const FIT_SEL = '.acard.kind-proof .acard-head, .side-panel .nav-text, .ln-who > *, .ln-what > *, .msg-first, .ws-sess-name, .chan-bar h1:not([contenteditable="true"]), .msg-quote, .run-title, .prep-row .prep-name, .goal-row .goal-step, .prep-not-row .prep-why, .ledger-title, .goal-line-text, .goal-live-text, .goal-title, .goal-made span, .row-title, .prep-cell, .prep-main b, .prep-main span, .prep-held, .prep-side-head h2, .prep-dry-head b, .dr-cell, .dr-side-head h2, .dr-kv span, .mg-hit b, .mg-side-head h2, .mg-other, .row-who, .person-name, .group-member-name, .stat-note, .conn-name, .bot-contact-value, .dialog-titles h2, .lane-head .who-line strong, .group-row-head .group-row-title, .learn-note';
   let fontsIn = false;
   document.fonts?.ready.then(() => { fontsIn = true; fitWords(); });
@@ -404,7 +416,7 @@ export function initDuet(deps) {
       if (close >= 0) { head += rest.slice(0, close + 3); rest = rest.slice(close + 3).replace(/^\n+/, ''); } else { head += rest; rest = ''; }
     }
     if (!rest) return renderText(head);
-    return `${renderText(head)}<div class="fold-rest" hidden>${renderText(rest)}</div><button class="code-btn fold-btn" type="button" data-fold-toggle aria-expanded="false" aria-label="Expand">${icon('expand')}</button>`;
+    return `${renderText(head)}<div class="fold-rest" hidden>${renderText(rest)}</div><button class="code-btn fold-btn" type="button" data-fold-toggle aria-expanded="false" aria-label="Expand">${icon('expand')}</button><button class="button button-quiet button-small fold-word" type="button" data-fold-word>More</button>`;
   }
   // Machine output (an API's JSON) inside a message, fenced or not, is the same closed JSON mark as a JSON answer.
   function dataMark(code) {
@@ -1138,20 +1150,22 @@ export function initDuet(deps) {
     if (retry) { const id = retry.closest('.msg')?.dataset.sentId; if (id) retrySent(id); return; }
     const mic = t.closest('[data-mic]');
     if (mic) { dictate(mic); return; }
-    const fold = t.closest('[data-fold-toggle]');
+    const fold = t.closest('[data-fold-word]')?.parentElement.querySelector('[data-fold-toggle]') || t.closest('[data-fold-toggle]');
     if (fold) {
       const rest = fold.parentElement.querySelector('.fold-rest');
       const open = rest.hidden;
       rest.hidden = !open;
       fold.setAttribute('aria-expanded', String(open));
       fold.classList.toggle('is-open', open);
+      const word = fold.parentElement.querySelector('[data-fold-word]');
+      if (word) word.textContent = open ? 'Less' : 'More';
       return;
     }
     const expand = t.closest('[data-code-expand]');
     if (expand) { expand.closest('.code-block').classList.toggle('is-open'); return; }
     const copy = t.closest('[data-code-copy], [data-msg-copy], [data-copy-text]');
     if (copy) {
-      const text = copy.dataset.copyText || (copy.closest('.code-block')?.querySelector('pre')?.innerText) || copy.closest('.card-msg')?.innerText || '';
+      const text = copy.dataset.copyText || (copy.closest('.code-block')?.querySelector('pre')?.innerText) || wholeWords(copy.closest('.card-msg')) || '';
       try { await navigator.clipboard.writeText(text.trim()); copy.classList.add('is-copied'); setTimeout(() => copy.classList.remove('is-copied'), 1200); } catch { /* clipboard off */ }
       return;
     }

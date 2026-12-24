@@ -144,6 +144,8 @@
 .msg-in .msg-trouble { align-self: flex-end; }
 .composer textarea, .composer textarea:focus { background: transparent; border: 0; box-shadow: none; }
 .fold-btn { display: inline-flex; }
+.fold-word { display: flex; margin: 6px 0 0 -10px; }
+.fold-word[hidden] { display: none; }
 .fold-btn .ic { transition: transform var(--m-state) var(--f-ease); }
 .fold-btn.is-open .ic { transform: rotate(180deg); }
 .fold-rest { margin-top: 10px; }
