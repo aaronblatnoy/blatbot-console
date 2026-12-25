@@ -96,12 +96,16 @@ export function rhythmWords(seconds) {
 // the goal's own check), what it came to as the one status word, a muted preview of its line, when. Never an id.
 const RUN_WORD = { running: ['Running', 'run'], yes: ['Waiting on you', 'wait'], done: ['Done', 'ok'], failed: ['Failed', 'bad'],
   declined: ['Declined', 'bad'] };
+// A run a restart cut off is not the step's failure: the gateway ends that run and puts the step back in line. The
+// gateway records such a run as failed with these words, so it is told apart here. Pure, so tests/ hold it.
+export const cutOff = run => !!run && run.state === 'failed' && /^interrupted by a restart$/i.test(String(run.line || '').trim());
+const runLine = run => (cutOff(run) ? 'Cut off by a restart' : String(run.line || '').replace(/\s*#\d+\b/g, ''));
 export function runRow(run) {
   const r = run || {};
-  const [word, tone] = RUN_WORD[r.state] || ['Done', 'ok'];
+  const [word, tone] = cutOff(r) ? ['Cut off', 'off'] : RUN_WORD[r.state] || ['Done', 'ok'];
   const clean = s => String(s || '').replace(/\s*#\d+\b/g, '').replace(/\s*\(\s*\)/g, '').replace(/\s+/g, ' ').trim();
   const step = clean(r.step).replace(/\b[a-z][a-z0-9]*(?:_[a-z0-9]+)+\b/g, m => m.replace(/_/g, ' '));
-  return { subject: step || 'Check', word, tone, preview: clean(r.state === 'running' ? r.doing : r.line), at: r.at || 0,
+  return { subject: step || 'Check', word, tone, preview: clean(r.state === 'running' ? r.doing : r.line && runLine(r)), at: r.at || 0,
     made: (r.made || []).filter(m => m && (m.title || m.name)) };
 }
 // The real mark of a thing a run made: the product its link is on (a pull request on GitHub, a draft in Gmail, a
@@ -114,6 +118,19 @@ export function madeMark(link) {
   try { host = new URL(String(link || '')).hostname.toLowerCase(); } catch { return ''; }
   const hit = HOST_MARK.find(([re]) => re.test(host));
   return hit ? hit[1] : '';
+}
+
+// ---- A step's state ----------------------------------------------------------------------------------------------
+// The step's own state says whether it failed; its last run is history. Only a plain checklist, which the gateway
+// keeps no step state for, is read from its last run.
+export function stepState({ done, act = {}, run = null, planned = false, asked = false, next = false }) {
+  if (done) return act.skipped ? 'skipped' : 'done';
+  if ((run && run.state === 'running') || act.state === 'running') return 'running';
+  if (asked || act.state === 'yes' || (run && run.state === 'yes')) return 'him';
+  if (act.state === 'failed' || act.state === 'declined' || (!planned && !!run && run.state === 'failed' && !cutOff(run))) return 'failed';
+  // the step Blatbot takes next (nextStepIds); one that waits on a day or on someone else's reply waits, whoever is ready
+  if (next && act.state !== 'waiting') return 'ready';
+  return act.state === 'waiting' || (act.ready && act.kind === 'reply') ? 'waiting' : 'later';
 }
 
 export function initGoals(ctx) {
@@ -184,7 +201,6 @@ export function initGoals(ctx) {
         : `<span class="goal-made" title="${esc(m.name)}">${inner}</span>`;
     }).join('');
   }
-  const runLine = run => String(run.line || '').replace(/\s*#\d+\b/g, '');
   function resultFold(key, run, open) {
     if (!run) return '';
     const line = runLine(run) || (run.state === 'yes' ? 'Waiting on your yes.' : '');
@@ -337,16 +353,12 @@ export function initGoals(ctx) {
   function stepModel(goal, c, k, acts, marks, plan) {
     const id = goal.id;
     const sid = stepId(c, k), act = acts.get(sid) || {}, run = act.run || null, key = pressKey(id, sid);
-    const busy = !c.done && ((run && run.state === 'running') || act.state === 'running');
+    const asks = !!marks.asked && sid === marks.asked;
+    const state = stepState({ done: c.done, act, run, planned: !!plan.planned, asked: asks, next: marks.next.has(sid) });
+    const busy = state === 'running', onHim = state === 'him', failed = state === 'failed', isNext = state === 'ready';
+    const asked = asks && onHim;
     const local = g.notStarted.get(key);
     const shown = busy ? null : local ? { state: 'none', line: local.line, at: local.at } : run;
-    const asked = !c.done && !busy && !!marks.asked && sid === marks.asked;
-    const onHim = !c.done && !busy && (asked || act.state === 'yes' || (run && run.state === 'yes'));
-    const failed = !c.done && !busy && !onHim && (act.state === 'failed' || act.state === 'declined' || (run && run.state === 'failed'));
-    // the step Blatbot takes next (nextStepIds); one that waits on a day or on someone else's reply waits, whoever is ready
-    const isNext = !c.done && !busy && !failed && !onHim && marks.next.has(sid) && act.state !== 'waiting';
-    const waits = !c.done && !busy && !failed && !onHim && !isNext && (act.state === 'waiting' || (act.ready && act.kind === 'reply'));
-    const state = c.done ? (act.skipped ? 'skipped' : 'done') : busy ? 'running' : onHim ? 'him' : failed ? 'failed' : isNext ? 'ready' : waits ? 'waiting' : 'later';
     const words = plainWords(c.text);
     const box = busy || starting(goal, sid)
       ? `<span class="goal-box is-running">${spinner(busy ? 'Running' : 'Starting')}</span>`
@@ -690,7 +702,7 @@ export function initGoals(ctx) {
     // Its status only when the goal is not simply under way, as a plain word in a fixed column before the meter: its
     // status (Blocked, Waiting, Paused), or Failed when its last run failed (a press that did not start: Not started);
     // Failed opens that run's line under the header.
-    const failed = last && RUN_MARK[last.state];
+    const failed = last && !cutOff(last) && RUN_MARK[last.state];
     let mark = '<span class="goal-st"></span>';
     if (goal.status !== 'active') mark = `<span class="goal-st">${stamp(goal.status)}</span>`;
     else if (failed) mark = `<button type="button" class="goal-st" data-card-result="${headKey}" aria-expanded="${headOpen}"><span class="st" data-tone="bad">${esc(failed.word)}</span></button>`;
