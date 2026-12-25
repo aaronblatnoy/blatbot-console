@@ -243,7 +243,7 @@ export function initDuet(deps) {
     if (word) word.hidden = false;
     return text;
   }
-  const FIT_SEL = '.br-who, .br-in, .br-said, .acard.kind-proof .acard-head, .side-panel .nav-text, .ln-who > *, .ln-what > *, .msg-first, .ws-sess-name, .chan-bar h1:not([contenteditable="true"]), .msg-quote, .run-title, .prep-row .prep-name, .goal-row .goal-step, .prep-not-row .prep-why, .ledger-title, .goal-line-text, .goal-live-text, .goal-title, .goal-made span, .row-title, .prep-cell, .prep-main b, .prep-main span, .prep-held, .prep-side-head h2, .prep-dry-head b, .dr-cell, .dr-side-head h2, .dr-kv span, .mg-hit b, .mg-side-head h2, .mg-other, .row-who, .person-name, .person-role, .group-member-name, .stat-note, .conn-name, .bot-contact-value, .dialog-titles h2, .lane-head .who-line strong, .group-row-head .group-row-title, .learn-note';
+  const FIT_SEL = '.br-who, .br-in, .br-said, .talk-who, .acard.kind-proof .acard-head, .side-panel .nav-text, .ln-who > *, .ln-what > *, .msg-first, .ws-sess-name, .chan-bar h1:not([contenteditable="true"]), .msg-quote, .run-title, .prep-row .prep-name, .goal-row .goal-step, .prep-not-row .prep-why, .ledger-title, .goal-line-text, .goal-live-text, .goal-title, .goal-made span, .row-title, .prep-cell, .prep-main b, .prep-main span, .prep-held, .prep-side-head h2, .prep-dry-head b, .dr-cell, .dr-side-head h2, .dr-kv span, .mg-hit b, .mg-side-head h2, .mg-other, .row-who, .person-name, .person-role, .group-member-name, .stat-note, .conn-name, .bot-contact-value, .dialog-titles h2, .lane-head .who-line strong, .group-row-head .group-row-title, .learn-note';
   let fontsIn = false;
   document.fonts?.ready.then(() => { fontsIn = true; fitWords(); });
   function fitWords(root = document) {
