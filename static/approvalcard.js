@@ -21,16 +21,43 @@ const MARK_ICON = { '\u21a9': 'undo', '\ud83d\udd27': 'code', '\ud83d\udcc5': 'c
 // until the next named set; another name alone over several lines ("Brief:", "Answers:") is a field that long; a line
 // "I would ..." on its own names the set under it; "Note:" lines are notes; anything else is a paragraph. Every word
 // stays, in the card's order.
+// An original from a chat (Telegram, a text, ...) is its heading then one line per message, "who, time: words"; each is a
+// row. A line that is no new message goes on the one before it, until a named set, a note or a card heading.
 const FIELD = /^([A-Z][A-Za-z ]{0,18}):(?:\s+(.*))?$/;
 const PHRASE = /^I would [a-z ]{2,24}$/;
+const TALK_HEAD = /^Original (?:message|text)$/;
+const TALK = /^([^:\n]{1,160}?)(?:, ((?:[A-Z][a-z]{2} \d{1,2}\/\d{1,2} )?\d{1,2}:\d{2} [AP]M))?: (\S.*)$/;
+const NOT_A_NAME = /^(?:From|To|Cc|Bcc|Date|Subject|In|On|Message|File|Note|Could not be shown)$/;
+const AFTER_TALK = /^(?:I would\b|What I (?:did|would do)\b|Done\b|Will do\b|Draft reply$|Reply sent$|Draft saved$|Result$|Original |Message:|Note:|Could not be shown:)/;
+const messageOf = line => { const m = String(line).match(TALK); return m && !NOT_A_NAME.test(m[1]) ? { who: m[1], when: m[2] || '', words: m[3] } : null; };
+// The lines of a chat original, onto its rows.
+function hear(talk, lines, gap) {
+  for (const [at, line] of lines.entries()) {
+    const said = messageOf(line);
+    const last = talk[talk.length - 1];
+    // Among timed messages only a timed line starts one: "Boots: yes" is more of what was being said.
+    if (said && (!last || said.when || (!last.when && said.who === last.who))) talk.push(said);
+    else if (last) last.words += `${at ? '\n' : gap}${line}`;
+  }
+}
 export function blocksOf(parts) {
   const out = [];
   let panel = null;       // the set of fields being filled
   let words = null;       // where the paragraphs that follow belong: the letter's words, or one long field
   const start = (title, fields = []) => { panel = { type: 'panel', title, fields, body: [] }; words = null; out.push(panel); };
   const rest = (parts || []).map(String);
+  let talk = null;        // the rows of the chat original being read
   for (const [at, part] of rest.entries()) {
     const lines = part.split('\n');
+    if (TALK_HEAD.test(lines[0]) && messageOf(lines[1] || '')) {
+      start(lines[0]);
+      talk = panel.talk = [];
+      hear(talk, lines.slice(1), '');
+      panel = null;
+      continue;
+    }
+    if (talk && !AFTER_TALK.test(lines[0])) { hear(talk, lines, '\n\n'); continue; }
+    talk = null;
     const pairs = lines.map(line => line.match(FIELD));
     const titled = !pairs[0] && lines.length > 1 && pairs.slice(1).every(Boolean);
     const allPairs = pairs.every(Boolean);
@@ -141,13 +168,14 @@ export function initApprovalCards(ctx) {
 
   // A panel: a letter, or a call. Its name and its fields, then its words.
   const CODE = /^(?:Command|Cwd|Path|Url|Query|Code)$/i;
-  function panelHTML({ title = '', fields = [], body = [] }) {
+  const talkHTML = talk => `<ol class="letter-talk">${talk.map(m => `<li><b class="talk-who">${text(m.who)}</b><time class="talk-when">${text(m.when)}</time><p class="talk-words">${linked(m.words)}</p></li>`).join('')}</ol>`;
+  function panelHTML({ title = '', fields = [], body = [], talk = [] }) {
     const rows = fields.filter(([, value]) => value);
     // What it answers (the original email) is there under its name, shut; what it would do is open.
     const shut = /^Original\b/.test(title);
     return `<${shut ? 'details' : 'div'} class="letter">${title ? (shut ? `<summary class="letter-name">${text(title)}${icon('chev')}</summary>` : `<div class="letter-name">${text(title)}</div>`) : ''}
       ${rows.length ? `<dl class="letter-to">${rows.map(([name, value]) => `<dt>${text(name)}</dt><dd${name === 'Subject' ? ' class="is-subject"' : CODE.test(name) ? ' class="is-code"' : ''}>${linked(value)}</dd>`).join('')}</dl>` : ''}
-      ${body.length ? `<div class="letter-words">${body.map(words => `<p>${linked(words)}</p>`).join('')}</div>` : ''}</${shut ? 'details' : 'div'}>`;
+      ${body.length ? `<div class="letter-words">${body.map(words => `<p>${linked(words)}</p>`).join('')}</div>` : ''}${talk.length ? talkHTML(talk) : ''}</${shut ? 'details' : 'div'}>`;
   }
   const blockHTML = b => (b.type === 'panel' ? panelHTML(b) : b.type === 'notes' ? `<div class="op-block is-quiet">${text(b.lines.join('\n'))}</div>` : `<p class="acard-part">${lines(b.text)}</p>`);
 
@@ -168,7 +196,19 @@ export function initApprovalCards(ctx) {
       if (first < 0) return blocksOf(parts).map(blockHTML).join('') + letter;
       return blocksOf(parts.slice(0, first)).map(blockHTML).join('') + letter + blocksOf(parts.slice(first).filter(part => !ofLetter(part))).map(blockHTML).join('');
     }
-    if (message) return parts.map(part => part === message.words ? `<div class="letter"><div class="letter-words"><p>${text(part)}</p></div></div>` : blocksOf([part]).map(blockHTML).join('')).join('');
+    if (message) {
+      // The parts around its own words are read together, so "Message:" stays in the panel that names who it goes to.
+      const out = [];
+      let run = [];
+      const read = () => { out.push(...blocksOf(run).map(blockHTML)); run = []; };
+      for (const part of parts) {
+        if (part !== message.words) { run.push(part); continue; }
+        read();
+        out.push(`<div class="letter"><div class="letter-words"><p>${text(part)}</p></div></div>`);
+      }
+      read();
+      return out.join('');
+    }
     return blocksOf(parts).map(blockHTML).join('');
   }
 

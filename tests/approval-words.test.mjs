@@ -82,3 +82,49 @@ test('an approval opens with a suggestion\'s own structure and classes, and has 
   assert.deepEqual([...html.matchAll(/<button[^>]*>([^<]+)<\/button>/g)].map(m => m[1]), ['Change', 'Merge', 'Edit', 'Skip']);
   assert.match(html, /data-show-edit/);
 });
+
+// ---- An original from a chat: a heading, then one line per message "who, time: words" (2026-12-24) -----------------
+const CHAT_ORIGINAL = 'Original message\nDana Reyes, Tue 12/15 4:26 PM: please remind Sam to share the field notes\nDana Reyes, 4:27 PM: Thank you';
+const CHAT_DRAFT = ['I would send\nTo: Dana Reyes\nOn: Telegram', 'Message: Shared it just now'];
+
+test('a chat original is a panel with one row per message', () => {
+  const [original, draft, ...rest] = blocksOf([CHAT_ORIGINAL, ...CHAT_DRAFT]);
+  assert.deepEqual(original, { type: 'panel', title: 'Original message', fields: [], body: [], talk: [
+    { who: 'Dana Reyes', when: 'Tue 12/15 4:26 PM', words: 'please remind Sam to share the field notes' },
+    { who: 'Dana Reyes', when: '4:27 PM', words: 'Thank you' }] });
+  assert.deepEqual(draft, { type: 'panel', title: 'I would send', fields: [['To', 'Dana Reyes'], ['On', 'Telegram']], body: ['Shared it just now'] });
+  assert.deepEqual(rest, []);
+});
+
+test('a text original, an untimed line and a name with a comma', () => {
+  assert.deepEqual(blocksOf(['Original text\nDana Reyes: on my way'])[0].talk, [{ who: 'Dana Reyes', when: '', words: 'on my way' }]);
+  assert.equal(blocksOf(['Original message\nSam Lee, Jr., 4:27 PM: yes: today'])[0].talk[0].who, 'Sam Lee, Jr.');
+});
+
+test('a long chat message keeps its lines and paragraphs, until the next named set', () => {
+  const [original, next, notes] = blocksOf(['Original message\nDana Reyes, 4:26 PM: two things\nNote: bring the map', 'Water: two litres\nBoots: yes',
+    'Sam, 4:30 PM: ok', 'I would send', 'Note: Not confirmed yet.']);
+  assert.deepEqual(original.talk.map(m => m.words), ['two things\nNote: bring the map\n\nWater: two litres\nBoots: yes', 'ok']);
+  assert.equal(next.title, 'I would send');
+  assert.equal(notes.type, 'notes');
+});
+
+test('the email original and draft parse as before', () => {
+  assert.deepEqual(blocksOf(['Original email\nFrom: Dana Reyes <dana@example.org>\nTo: sam@example.org\nDate: Tue, Dec 15, 4:26 PM\nSubject: Field notes',
+    'Message: Can you share the field notes?', 'I would reply\nTo: dana@example.org\nSubject: Re: Field notes', 'Message:\nShared it just now.']), [
+    { type: 'panel', title: 'Original email', fields: [['From', 'Dana Reyes <dana@example.org>'], ['To', 'sam@example.org'], ['Date', 'Tue, Dec 15, 4:26 PM'], ['Subject', 'Field notes']], body: ['Can you share the field notes?'] },
+    { type: 'panel', title: 'I would reply', fields: [['To', 'dana@example.org'], ['Subject', 'Re: Field notes']], body: ['Shared it just now.'] }]);
+});
+
+test('a chat card draws the original shut with its rows, and the draft as one panel, on every path', () => {
+  globalThis.document ??= { addEventListener() {} };
+  const cards = initApprovalCards({ escapeHTML: v => String(v).replace(/</g, '&lt;'), icon: () => '', avatar: () => '', apiBase: () => '', scopeChips: () => '' });
+  for (const headline of ['Approval needed: Send a Telegram message to Dana Reyes', 'Send a Telegram message to Dana Reyes']) {
+    const html = cards.html({ id: 9, created_at: '', scopes: [], card: { headline, kind: 'message', words: [CHAT_ORIGINAL, ...CHAT_DRAFT], words_opened: [], conversation: [], answers: [], buttons: [],
+      trigger_line: '', message: { to: 'Dana Reyes', words: 'Shared it just now' } } });
+    assert.match(html, /<details class="letter"><summary class="letter-name">Original message/);
+    assert.equal([...html.matchAll(/<li><b class="talk-who">/g)].length, 2);
+    assert.match(html, /<div class="letter-name">I would send<\/div>\s*<dl class="letter-to"><dt>To<\/dt><dd>Dana Reyes<\/dd><dt>On<\/dt><dd>Telegram<\/dd><\/dl>\s*<div class="letter-words"><p>Shared it just now<\/p>/);
+    assert.doesNotMatch(html, /acard-part/);
+  }
+});
